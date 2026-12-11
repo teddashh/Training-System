@@ -5,6 +5,7 @@ import type { Attempt, Course, GeneralInvitation, Question, ResultsPage } from '
 import type { EnrollmentRow } from '../src/simpleTraining.ts';
 import type { DemoAttempt, DemoEnrollment } from './data.ts';
 import { relative } from './data.ts';
+import { optionKeys } from '../src/options.ts';
 import type { DemoState } from './state.ts';
 export const notSaved = 'This demo does not save this change.';
 export const notAvailable = 'Not available in this demo.';
@@ -31,7 +32,7 @@ const writes = [
   'auth/login/', 'auth/logout/', 'guest/exam/', 'guest/end/', 'courses/:id/', 'courses/:id/assessments/', 'courses/:id/enroll/', 'courses/:id/cancel-registration/',
   'courses/:id/enrollments/:enrollment/review/', 'courses/:id/roster/', 'courses/:id/complete/',
   'courses/:id/sessions/:session/attendance/', 'scorm/:id/commit/', 'exams/:id/start/', 'attempts/:id/',
-  'courses/:id/sessions/:session/',
+  'courses/:id/sessions/:session/', 'settings/:section/',
 ];
 const postReads = ['registration/lookup/', 'trainings/check-people/', 'courses/:id/content/', 'courses/:id/registration-link/', 'attempts/:id/heartbeat/', 'scorm/:id/launch/', 'guest/exchange/', 'assignments/group-preview/'];
 const unavailable = [
@@ -51,7 +52,7 @@ const unsaved = [
   'assignments/:id/cancel/', 'users/import/', 'users/import-preview/',
   'groups/:id/matching-members/', 'groups/:id/remove-members/', 'groups/entra-create/',
   'groups/:id/entra-sync/', 'groups/:id/entra-link/', 'groups/:id/entra-unlink/',
-  'question-bank/:id/', 'question-figures/', 'documents/convert/', 'settings/:section/',
+  'question-bank/:id/', 'question-figures/', 'documents/convert/',
   'directory/run/', 'email/test/', 'email/:id/retry/', 'email/:id/cancel/',
   'invitations/issue/', 'invitations/bulk/', 'invitations/:id/revoke/',
   'guest/email/request/', 'guest/email/verify/',
@@ -397,7 +398,7 @@ export function createRouter(state: DemoState, options: {
     const d = state.data, parts = path.split('/'), id = Number(parts[1]), key = route.pattern;
     const user = current() || (guestSession && parts[0] === 'attempts' ? d.users[2] : undefined);
     if (key === 'auth/session/' && method === 'GET')
-      return json({ user: user || null, entra_enabled: false, demo_mode: true, languages: ['en', 'zh-TW', 'es'], sign_in: { entra: false, google: false, password: true }, email_enabled: false });
+      return json({ user: user || null, entra_enabled: false, demo_mode: true, languages: ['en', 'zh-TW', 'es'], sign_in: { entra: false, google: false, password: true }, email_enabled: false, options: d.options });
     if (key === 'auth/login/' && method === 'POST') {
       const selected = findPerson(String(body.identifier || '')) || d.users[d.view === 'admin' ? 0 : 2];
       d.userId = selected.id;
@@ -462,6 +463,7 @@ export function createRouter(state: DemoState, options: {
       ? method === 'PATCH' && Object.keys(body).length === 1 && (body.published === true || 'content_timing' in body)
       : key === 'courses/:id/assessments/' ? method === 'PATCH' && typeof body.allow_before_session_end === 'boolean'
       : key === 'courses/:id/sessions/:session/' ? method === 'DELETE'
+      : key === 'settings/:section/' ? method === 'PUT' && parts[1] === 'options'
       : key === 'exams/:id/' ? method === 'PATCH' && ('title' in body || 'style' in body)
       : key === 'courses/:id/materials/uploads/' ? ['POST','DELETE'].includes(method)
       : key === 'courses/:id/materials/:material/' ? ['PATCH','DELETE'].includes(method) : key === 'attempts/:id/' ? ['PATCH', 'POST'].includes(method) : method === 'POST');
@@ -899,10 +901,18 @@ export function createRouter(state: DemoState, options: {
         answer_tolerances: [], answer_matching: [], grading_guide: '', figure: null, figure_alt: '', figure_caption: '',
         ...q, category: 'Core training', archived: false, owner_name: d.users[0].display_name, can_manage: manager(), updated_at: relative(now(), 0)
       })));
+    if (key === 'settings/:section/') {
+      for (const name of optionKeys) if (typeof body[name] === 'boolean') d.options[name] = body[name];
+      return changed(siteSettings());
+    }
     if (key === 'settings/' && method === 'GET')
-      return json({
+      return json(siteSettings());
+    function siteSettings() {
+      return {
+        options: d.options,
         organization: { name: 'Training System', organization_name: '', title: 'Training System', logo_url: null, languages: ['en', 'zh-TW', 'es'], languages_server: false }, sign_in: { provider: 'none', server: true, configured: false, domains: [], client_id: '', tenant_id: '' }, email: { provider: 'off', server: true, configured: false, from_email: '', host: '', port: 587, username: '', security: 'starttls' }
-      });
+      };
+    }
     if (key === 'directory/status/' && method === 'GET')
       return json({ configured: false, interval_hours: 0, last_run: null });
     if (key === 'email/' && method === 'GET')

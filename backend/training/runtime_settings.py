@@ -1,8 +1,10 @@
 """Effective configuration. Only this module reads stored values and deployment overrides."""
 import base64
+import json
 from contextvars import ContextVar
 from contextlib import contextmanager
 from functools import wraps
+from pathlib import Path
 
 from cryptography.fernet import Fernet, InvalidToken
 from cryptography.hazmat.primitives import hashes
@@ -14,6 +16,7 @@ from .brand import BRAND
 from .models import SystemSettings
 
 _cache = ContextVar('system_settings_cache', default=None)
+OPTIONS = json.loads((Path(settings.LOCALE_ROOT).parent / 'options.json').read_text())
 
 
 class SettingsContextMiddleware:
@@ -108,6 +111,16 @@ def languages_server():
 @request_cached
 def allowed_languages():
     return settings.INTERFACE_LANGUAGES if languages_server() else (stored().languages or settings.INTERFACE_LANGUAGES)
+
+
+@request_cached
+def options():
+    saved = stored().options
+    return {key: saved[key] if type(saved.get(key)) is bool else meta['default'] for key, meta in OPTIONS.items()}
+
+
+def option(key):
+    return options()[key]
 
 
 @request_cached

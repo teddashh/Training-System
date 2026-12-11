@@ -1,5 +1,6 @@
 import type { Access, Attempt, Course, CourseSession, Exam, GeneralInvitation, Material, TrainingLink, Question, User } from '../src/types.ts';
 import type { EnrollmentRow } from '../src/simpleTraining.ts';
+import { optionDefaults } from '../src/options.ts';
 export const day = 86400000;
 export const relative = (now: number, days: number) => new Date(now + days * day).toISOString();
 // Calendar arithmetic keeps local wall-clock times stable across daylight-saving changes.
@@ -98,6 +99,6 @@ export function createData(now = Date.now()) {
   return {
     materials: [2,6].map((index): Material & {course:number}=>({id: index+1,course:courses[index].id,title:'Materials',position:0,filename:'material.pdf',size:600,kind:'file',access:'download',timing:'always',state:'open',available:true,url:'',download_url:'',view_url:''})),
     trainingLinks: [] as (TrainingLink & {course:number})[], guestTrainingLink: '' as string, guestVerified: false, guestEmail: '', guestQuiz: 0, guestGeneral: '', trainingVisitors: [] as string[],
-    version: 5, createdAt: now, userId: 1 as number | null, view: 'admin' as 'admin' | 'learner', users, courses, exams, enrollments, attempts, assignments, groups, departments, generalInvitations, earlyQuizzes: [] as string[]
+    version: 6, createdAt: now, options: optionDefaults(), userId: 1 as number | null, view: 'admin' as 'admin' | 'learner', users, courses, exams, enrollments, attempts, assignments, groups, departments, generalInvitations, earlyQuizzes: [] as string[]
   };
 }

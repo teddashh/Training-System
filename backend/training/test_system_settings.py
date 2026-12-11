@@ -27,7 +27,7 @@ from .email_views import configured
 from .mail import ConfiguredEmailBackend
 from .models import AuditEvent, Course, CourseSession, OutboundEmail, SystemSettings, User
 from .notifications import enqueue, deliver_queued, message_content
-from .runtime_settings import (allowed_languages, decrypt, encrypt, from_email, mail_config,
+from .runtime_settings import (OPTIONS, allowed_languages, decrypt, encrypt, from_email, mail_config,
                                organization, sign_in_config)
 
 LOCAL = dict(EMAIL_SERVER=False, EMAIL_BACKEND='training.mail.ConfiguredEmailBackend',
@@ -63,10 +63,39 @@ class SystemSettingsTests(TestCase):
                 user = User.objects.create_user(role, role=role, is_staff=True)
                 self.client.force_authenticate(user)
                 self.assertEqual(self.client.get('/api/settings/').status_code, 403)
-                for section in ('organization', 'sign_in', 'email'):
+                for section in ('organization', 'sign_in', 'email', 'options'):
                     self.assertEqual(self.put(section, {}).status_code, 403)
                 self.assertEqual(self.client.post('/api/settings/logo/').status_code, 403)
                 self.assertEqual(self.client.delete('/api/settings/logo/').status_code, 403)
+
+    def test_options_start_at_their_defaults_and_keep_what_is_saved(self):
+        defaults = {key: meta['default'] for key, meta in OPTIONS.items()}
+        self.assertEqual(self.client.get('/api/settings/').data['options'], defaults)
+        self.assertEqual(self.client.get('/api/auth/session/').data['options'], defaults)
+        self.assertFalse(defaults['answer_legend'])
+        self.assertTrue(defaults['question_points'])
+
+        response = self.put('options', {'answer_legend': True, 'question_points': False})
+        self.assertEqual(response.status_code, 200)
+        changed = {**defaults, 'answer_legend': True, 'question_points': False}
+        self.assertEqual(response.data['options'], changed)
+        self.assertEqual(self.put('options', {'answer_legend': False}).data['options'], {**changed, 'answer_legend': False})
+        self.client.force_authenticate(None)
+        self.assertEqual(self.client.get('/api/auth/session/').data['options'], {**changed, 'answer_legend': False})
+        self.assertEqual(AuditEvent.objects.filter(action='settings.options').count(), 2)
+
+    def test_options_refuse_unknown_names_and_values_that_are_not_switches(self):
+        for body in ({'unknown_option': True}, {'answer_legend': 'yes'}, {'answer_legend': 1}, {'answer_legend': None}, ['answer_legend']):
+            with self.subTest(body=body):
+                self.assertEqual(self.put('options', body).status_code, 400)
+        self.assertEqual(SystemSettings.objects.filter(pk=1).values_list('options', flat=True).first() or {}, {})
+
+    def test_a_stored_value_that_is_not_a_switch_falls_back_to_the_default(self):
+        SystemSettings.objects.create(pk=1, options={'answer_legend': 'yes', 'retired_option': True, 'question_points': False})
+        saved = self.client.get('/api/settings/').data['options']
+        self.assertEqual(set(saved), set(OPTIONS))
+        self.assertFalse(saved['answer_legend'])
+        self.assertFalse(saved['question_points'])
 
     def test_server_lock_partial_credentials_and_languages(self):
         for variable in ('ENTRA_TENANT_ID', 'ENTRA_CLIENT_ID', 'ENTRA_CLIENT_SECRET', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'):

@@ -1791,7 +1791,7 @@ class SimpleTrainingMigrationTests(TransactionTestCase):
         after = [('training', '0029_course_assessment_allow_before_session_end')]
         executor = MigrationExecutor(connection)
         latest = executor.loader.graph.leaf_nodes()
-        self.assertEqual(executor.loader.graph.leaf_nodes('training'), [('training', '0039_results_folders')])
+        self.assertEqual(executor.loader.graph.leaf_nodes('training'), [('training', '0040_system_settings_options')])
         try:
             executor.migrate(before)
             old = executor.loader.project_state(before).apps

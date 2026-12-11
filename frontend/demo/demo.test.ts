@@ -1025,3 +1025,14 @@ test('exam duplication follows demo exam creation while course duplication stays
   state.switchView('learner');
   assert.equal(route('POST',`exams/${source.id}/duplicate/`).status,403);
 });
+test('a site option changed in Settings reaches the session and survives a reload', async () => {
+  const { call, storage, now, route } = setup();
+  assert.equal((await call<{ options: Record<string, boolean> }>('auth/session/')).options.answer_legend, false);
+  const saved = await call<{ options: Record<string, boolean> }>('settings/options/', 'PUT', { answer_legend: true, unknown: true, duplicate: 'no' });
+  assert.equal(saved.options.answer_legend, true);
+  assert.equal(saved.options.duplicate, true);
+  assert.ok(!('unknown' in saved.options));
+  assert.equal((await call<{ options: Record<string, boolean> }>('auth/session/')).options.answer_legend, true);
+  assert.equal(createState(storage, now).data.options.answer_legend, true);
+  assert.equal(route('PUT', 'settings/organization/', undefined, { name: 'Other' }).status, 400);
+});

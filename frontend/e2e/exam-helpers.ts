@@ -1,4 +1,5 @@
 import { test, expect, type Page, type Request, type Response } from "@playwright/test";
+import type { OptionValues } from "../src/options";
 
 const url = (path: string) => (process.env.E2E_SUBPATH || "") + path;
 
@@ -75,6 +76,11 @@ export async function login(page: Page, identifier = "admin@example.com", passwo
   await expect(
     page.locator("header.topbar"),
   ).toBeVisible();
+}
+// Site options apply to everyone: a spec that changes one restores it in `finally`, then reloads the page.
+export async function setOptions(page: Page, values: Partial<OptionValues>) {
+  const response = await page.request.put(url("/api/settings/options/"), { headers: await csrfHeaders(page), data: values });
+  expect(response.status()).toBe(200);
 }
 // Test API helpers retain capabilities in the test process only; player entry uses the real start UI.
 const testRuns = new WeakMap<Page, Map<string, string>>();

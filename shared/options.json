@@ -1,0 +1,11 @@
+{
+  "video_materials": { "group": "features", "default": true, "label": "Video materials" },
+  "duplicate": { "group": "features", "default": true, "label": "Duplicate for courses and exams" },
+  "as400_results": { "group": "features", "default": false, "label": "AS/400 result files" },
+  "review_all_questions": { "group": "exams", "default": false, "label": "Result review lists every question" },
+  "question_points": { "group": "exams", "default": true, "label": "Points beside question numbers" },
+  "answer_legend": { "group": "exams", "default": false, "label": "Legend for answered and unanswered questions" },
+  "review_notice": { "group": "exams", "default": false, "label": "Notice when answers cannot be reviewed" },
+  "sign_in_sheet_email": { "group": "sign_in_sheets", "default": true, "label": "E-mail address in place of employee ID" },
+  "sign_in_sheet_rows": { "group": "sign_in_sheets", "default": true, "label": "Empty rows up to the session capacity" }
+}

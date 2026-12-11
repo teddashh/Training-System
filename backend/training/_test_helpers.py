@@ -9,9 +9,19 @@ from django.core.signals import request_finished
 from django.db import close_old_connections
 from rest_framework.test import APIClient as BaseAPIClient
 
+from . import runtime_settings
+from .models import SystemSettings
 from .services import public_start_attempt, start_attempt as service_start_attempt
 
 _fixture_runs = {}
+
+
+def set_options(**values):
+    """Store site options the way Settings does, for tests of a behaviour behind an option."""
+    row, _ = SystemSettings.objects.get_or_create(pk=1)
+    row.options = {**row.options, **values}
+    row.save()
+    runtime_settings.invalidate()
 
 
 def close_quietly(response):

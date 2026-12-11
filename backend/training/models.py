@@ -991,6 +991,7 @@ class SystemSettings(models.Model):
     sign_in_fields = models.JSONField(default=dict, blank=True)
     email_provider = models.CharField(max_length=10, default="off")
     email_fields = models.JSONField(default=dict, blank=True)
+    options = models.JSONField(default=dict, blank=True)
     updated_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL)
     updated_at = models.DateTimeField(auto_now=True)
 
