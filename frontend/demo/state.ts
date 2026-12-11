@@ -5,7 +5,7 @@ export function createState(storage?: Storage, now = Date.now()) {
   let data = createData(now);
   try {
     const saved = JSON.parse(storage?.getItem(storageKey) || 'null') as DemoData | null;
-    if (saved?.version === data.version && Array.isArray(saved.users) && Array.isArray(saved.attempts)
+    if (saved?.version === data.version && Array.isArray(saved.users) && Array.isArray(saved.attempts) && Array.isArray(saved.generalInvitations) && Array.isArray(saved.earlyQuizzes)
       && new Date(saved.createdAt).toDateString() === new Date(now).toDateString()) {
       data = saved;
     } else if (saved) {

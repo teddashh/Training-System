@@ -18,7 +18,7 @@ export type MonitoredAttempt = {
   answer_revision: number;
   reopen_count: number;
   status: string;
-  deadline: string;
+  deadline: string | null;
   started_at: string;
   submitted_at: string | null;
   last_seen_at: string | null;
@@ -87,7 +87,7 @@ function ExtensionDialog({
     [busy, setBusy] = useState(false),
     [saved, setSaved] = useState<Extension | null>(null);
   const endpoint = `attempts/${attempt.id}/extensions/`;
-  const date = (value: string) => formatDateTime(value, locale);
+  const date = (value: string | null) => value === null ? t("No time limit") : formatDateTime(value, locale);
   useEffect(() => {
     let alive = true;
     api<Page<Extension>>(`${endpoint}?page=${page}&page_size=10`)
@@ -480,7 +480,7 @@ export default function ExamMonitor({
                     </div>
                     <div>
                       <small>{t("Deadline")}</small>
-                      <strong>{date(attempt.deadline)}</strong>
+                      <strong>{attempt.deadline === null ? t("No time limit") : date(attempt.deadline)}</strong>
                       {attempt.extra_time_minutes > 0 && (
                         <small>
                           {t("Extra time granted: {minutes} minutes.", {
@@ -514,13 +514,13 @@ export default function ExamMonitor({
                     >
                       {t("Inspect saved answers")}
                     </button>
-                    <button
+                    {attempt.deadline !== null && <button
                       className="btn"
                       onClick={() => setExtension(attempt)}
                     >
                       <Clock3 size={16} />
                       {t("Time extensions")}
-                    </button>
+                    </button>}
                     {attempt.status !== "in_progress" && (
                       <button
                         className="btn"

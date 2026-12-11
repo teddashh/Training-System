@@ -5,3 +5,9 @@ export function courseProgressLabels({ progress, progress_known }: Pick<Course, 
   const started = progress_known !== false && progress !== null && progress > 0 && progress < 100;
   return { status: started ? "In progress" : "Not started", action: started ? "Continue" : "Open" } as const;
 }
+
+/** A missing attendance mark is optional; only an explicit absence prevents completion. */
+export function endedAbsent(course: Pick<Course, 'enrollment'>, now: number): boolean {
+  const enrollment = course.enrollment;
+  return (enrollment?.attendance ?? '') === 'absent' && !!enrollment?.session && Date.parse(enrollment.session.ends_at) <= now;
+}

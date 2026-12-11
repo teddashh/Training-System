@@ -9,7 +9,7 @@ from rest_framework.exceptions import APIException, PermissionDenied, Validation
 from rest_framework.response import Response
 
 from .i18n import translate
-from .models import Attempt, Course, Enrollment
+from .models import Attempt, Course, Enrollment, User
 from .services import audit
 
 
@@ -38,7 +38,7 @@ def can_learn(user, course, enrollment=None):
 
 def check_learning_access(user, course, save_progress=False):
     if course.venue == 'onsite':
-        raise PermissionDenied(translate('On-site courses use attendance for completion.'))
+        raise PermissionDenied(translate('On-site courses are completed when the session ends.'))
     # A valid launch may flush its last buffered progress just after the window
     # closes. This does not grant content access or bypass revoked admission.
     if save_progress and user.is_active and course.delivery_mode == 'scheduled':
@@ -72,7 +72,8 @@ def enrollment_data(row):
         "effective_attendance": row.attendance or ("present" if row.attended_at else ""),
         "session": ({'id': row.session_id, 'title': row.session.title,
                      'starts_at': row.session.starts_at, 'ends_at': row.session.ends_at,
-                     'cancelled': row.session.cancelled, 'location': row.session.location} if row.session_id else None),
+                     'cancelled': row.session.cancelled, 'location': row.session.location,
+                     'time_zone': row.session.time_zone if row.course.venue == 'onsite' else ''} if row.session_id else None),
     }
 
 
@@ -94,6 +95,15 @@ class RequestInput(serializers.Serializer):
     note = serializers.CharField(
         max_length=1000, allow_blank=True, required=False, default=""
     )
+    time_zone = serializers.CharField(max_length=64, required=False)
+
+    def validate_time_zone(self, value):
+        from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+        try:
+            ZoneInfo(value)
+        except (ValueError, ZoneInfoNotFoundError):
+            raise ValidationError(translate('Choose a valid time zone.')) from None
+        return value
 
 
 class ReviewInput(serializers.Serializer):
@@ -116,6 +126,10 @@ def enroll(user, course_id, data):
         raise PermissionDenied(
             translate("Enrollment was removed. Contact the course organizer.")
         )
+    if values.get('time_zone') and user.time_zone != values['time_zone']:
+        # The participant's device zone, never the organizer's zone. Keep it for later notices.
+        User.objects.filter(pk=user.pk).update(time_zone=values['time_zone'])
+        user.time_zone = values['time_zone']
     switching = bool(row and row.status in ("approved", "pending") and values.get("session") and row.session_id != values["session"])
     old_session = row.session if switching else None
     if row and row.status in ("approved", "pending"):
@@ -158,6 +172,10 @@ def enroll(user, course_id, data):
         row.reviewed_at = None
         row.reviewed_by = None
     row.save()
+    if course.venue == 'onsite' and course.delivery_mode == 'scheduled':
+        from .attendance import complete_ended_sessions
+        complete_ended_sessions(Enrollment.objects.filter(pk=row.pk))
+        row.refresh_from_db()
     audit(
         user,
         "enrollment.switched" if switching else "enrollment.requested" if status == "pending" else "enrollment.enrolled",
@@ -195,6 +213,8 @@ def _audit_data(data):
 def roster(user, course, params):
     if not can_manage_course(user, course):
         raise PermissionDenied()
+    from .attendance import complete_ended_sessions
+    complete_ended_sessions(course.enrollments.all())
     rows = course.enrollments.select_related("user", "reviewed_by", "session").order_by(
         "requested_at", "id"
     )
@@ -272,6 +292,8 @@ def review(user, course_id, enrollment_id, data):
     course = get_object_or_404(Course.objects.select_for_update(), pk=course_id)
     if not can_manage_course(user, course):
         raise PermissionDenied()
+    from .attendance import complete_ended_sessions
+    complete_ended_sessions(course.enrollments.filter(pk=enrollment_id))
     row = get_object_or_404(
         Enrollment.objects.select_related("user"), pk=enrollment_id, course=course
     )

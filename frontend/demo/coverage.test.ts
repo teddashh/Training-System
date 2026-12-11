@@ -51,8 +51,11 @@ export function extractedPaths() {
     if (file.endsWith('/api.ts')) continue; // The transport wrapper, not an endpoint call site.
     const source = program.getSourceFile(file)!;
     const walk = (node: ts.Node) => {
-      if (ts.isCallExpression(node) && ['api', 'downloadFile', 'appPath'].includes(node.expression.getText(source))) {
+      if (ts.isCallExpression(node) && ['api', 'call', 'downloadFile', 'appPath'].includes(node.expression.getText(source))) {
         const name = node.expression.getText(source);
+        // useAttemptSession's call() freezes the sitting header, then delegates to api().
+        if (file.endsWith('/useAttemptSession.ts') && name === 'api') return;
+        if (name === 'call' && !file.endsWith('/useAttemptSession.ts')) return;
         const paths = values(node.arguments[0]).filter(p => name !== 'appPath' || p.startsWith('/api/')).map(p => p.replace(/^\/api\//, '').split('?')[0]);
         if (paths.length) calls.push({ file: file.slice(src.length), line: source.getLineAndCharacterOfPosition(node.getStart()).line + 1, paths });
       }
@@ -68,6 +71,11 @@ test('every frontend API/download path has a handler or explicit refusal in the 
   const missing = calls.flatMap(call => call.paths.filter(path => !matchRoute(path)).map(path => `${call.file}:${call.line} ${path}`));
   assert.deepEqual(missing, []);
   assert.equal(matchRoute('courses/1/new-unimplemented-feature/'), undefined, 'No prefix catchalls that hide new endpoints');
+});
+test('general link manager paths support reading, creation and disabling', () => {
+  assert.equal(matchRoute('general-invitations/')?.read, true);
+  assert.equal(matchRoute('general-invitations/')?.write, true);
+  assert.equal(matchRoute('general-invitations/demo-general-link/revoke/')?.write, true);
 });
 test('every demo t() literal has three translations, with no shared/demo overlap', () => {
   const shared = JSON.parse(readFileSync(new URL('../../shared/locales/messages.json', import.meta.url), 'utf8'));

@@ -86,7 +86,11 @@ export default function Registration({user, entra, onLogin}: {
           onClick={() => {
             try {sessionStorage.removeItem('training-registration');} catch { /* Email sign-in needs no storage. */ }
             if (user) void enroll(); else setSignin(true);
-          }}>{t(busy ? 'Processing…' : course.requires_approval ? 'Request a seat' : 'Register')}</button></div>}
+          }}>{t(busy ? 'Processing…' : course.requires_approval ? 'Request a seat' : 'Register')}</button>
+          {!user && <a className="text-btn" href={appPath('/my-training')} onClick={() => {
+            try {sessionStorage.removeItem('training-registration');} catch { /* Sign-in also works without storage. */ }
+          }}>{t('Already registered? Sign in')}</a>}
+        </div>}
         {reserved && <div className="heading-actions">
           <a className="text-btn" href={appPath('/my-training')}>{t('Go to My Training')}</a>
           {ownCourse?.enrollment?.session && Date.parse(ownCourse.enrollment.session.starts_at) > Date.now() && <button className="text-btn" disabled={busy} onClick={() => void cancel()}>{t('Cancel registration')}</button>}

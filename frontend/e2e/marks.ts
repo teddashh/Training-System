@@ -2,9 +2,9 @@ import {examAction} from "./navigation";
 import { readFile } from "node:fs/promises";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
-async function post<T>(page: Page, path: string, data: unknown): Promise<T> {
+async function post<T>(page: Page, path: string, data: unknown, run?: string): Promise<T> {
   return page.evaluate(
-    async ({ path, data }) => {
+    async ({ path, data, run }) => {
       const cookie = document.cookie
         .split("; ")
         .find((v) => /^(?:__Host-)?training_csrf=/.test(v));
@@ -13,18 +13,20 @@ async function post<T>(page: Page, path: string, data: unknown): Promise<T> {
         headers: {
           "Content-Type": "application/json",
           "X-CSRFToken": decodeURIComponent(cookie?.split("=")[1] || ""),
+          ...(run ? {"X-Attempt-Run": run} : {}),
         },
         body: JSON.stringify(data),
       });
       if (!response.ok) throw new Error(await response.text());
       return response.json();
     },
-    { path, data },
+    { path, data, run },
   );
 }
 
 type Paper = {
   id: string;
+  run?: string;
   questions: { id: number; type: string }[];
   answer_revision: number;
   grading_revision: number;
@@ -96,7 +98,7 @@ export async function marksImportWorkflow(page: Page, browser: Browser) {
         q.type === "essay" ? "Employee response" : 0,
       ]),
     ),
-  });
+  }, account.run);
   const link = await post<{ url: string }>(page, "invitations/issue/", {
     exam: exam.id,
     key,
@@ -108,14 +110,13 @@ export async function marksImportWorkflow(page: Page, browser: Browser) {
   const reviewer = await page.context().newPage();
   try {
     await guest.goto(link.url);
+    const started = guest.waitForResponse(response => response.url().endsWith('/api/guest/exam/') && response.request().method() === 'POST');
     await guest
-      .getByRole("button", { name: "Start / resume exam", exact: true })
+      .getByRole("button", { name: "Start exam", exact: true })
       .click();
     await expect(guest).toHaveURL(/\/attempt\//);
     const id = new URL(guest.url()).pathname.split("/").pop()!;
-    const active = (await (
-      await guest.request.get(`/api/attempts/${id}/`)
-    ).json()) as Paper;
+    const active = await (await started).json() as Paper;
     const savedGuest = await post<Paper>(guest, `attempts/${id}/`, {
       answer_revision: active.answer_revision,
       answers: Object.fromEntries(
@@ -124,7 +125,7 @@ export async function marksImportWorkflow(page: Page, browser: Browser) {
           q.type === "essay" ? "Guest response" : 0,
         ]),
       ),
-    });
+    }, active.run);
     await guest.reload();
     await expect(
       guest.getByRole("heading", {
@@ -174,7 +175,11 @@ export async function marksImportWorkflow(page: Page, browser: Browser) {
     );
     expect(template).toContain(savedAccount.id);
     expect(template).toContain(savedGuest.id);
-    const papers = [savedAccount, savedGuest];
+    // A submitted paper lists only the questions answered incorrectly: take the question list from the started paper.
+    const papers = [
+      { ...savedAccount, questions: account.questions },
+      { ...savedGuest, questions: active.questions },
+    ];
     const content = csv(
       papers,
       [
@@ -204,7 +209,7 @@ export async function marksImportWorkflow(page: Page, browser: Browser) {
       .click();
     await expect(
       dialog.getByText(
-        "No marks were changed. Correct every error and preview again.",
+        "No marks were changed. Please correct all errors and preview again.",
         { exact: true },
       ),
     ).toBeVisible();
@@ -294,7 +299,7 @@ export async function marksImportWorkflow(page: Page, browser: Browser) {
       .click();
     dialog = page.getByRole("dialog", { name: "Import marks", exact: true });
     await expect(dialog.getByRole("status")).toHaveText(
-      "Marks applied. This receipt preserves the changes made at that time; later grading may differ.",
+      "Marks applied. This record shows the changes made at that time. Later grading may differ.",
     );
     await expect(
       dialog.getByRole("button", { name: "Apply reviewed marks", exact: true }),
@@ -321,7 +326,7 @@ export async function marksImportWorkflow(page: Page, browser: Browser) {
       .getByRole("button", { name: "Save grades & feedback", exact: true })
       .click();
     await expect(oldReview.getByRole("alert")).toContainText(
-      "The grades have changed. Reopen the review before saving.",
+      "The grades have changed. Open the review again before saving.",
     );
     await oldReview
       .getByRole("button", { name: "Close", exact: true })
@@ -369,7 +374,7 @@ export async function marksImportWorkflow(page: Page, browser: Browser) {
       .getByRole("button", { name: "Apply reviewed marks", exact: true })
       .click();
     await expect(dialog.getByRole("alert")).toContainText(
-      "An attempt changed after preview. No marks were applied. Create a new preview.",
+      "An attempt has changed since the preview. No marks were applied. Please create a new preview.",
     );
     await expect(
       dialog.getByRole("button", { name: "Apply reviewed marks", exact: true }),

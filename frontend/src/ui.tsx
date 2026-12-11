@@ -1,3 +1,4 @@
+import { formatDateTime } from "./datetime";
 import { t, useLocale, getLocale, LanguagePicker } from "./i18n";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -185,7 +186,7 @@ export function ErrorBox({ message }: { message: string }) {
 }
 export function Empty({
   title = t("No data yet"),
-  description = t("Create your first record to start your training program."),
+  description = "",
   action,
 }: {
   title?: string;
@@ -239,12 +240,7 @@ export function LinkButton({
 }
 export function date(value: string | null) {
   return value
-    ? new Date(value).toLocaleString(getLocale(), {
-        month: "2-digit",
-        day: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
-      })
+    ? formatDateTime(value, getLocale())
     : "—";
 }
 export const statusLabel = (): Record<string, string> => ({

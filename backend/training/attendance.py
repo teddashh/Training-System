@@ -1,5 +1,6 @@
 """Session attendance evidence and organizer decisions."""
 from django.db import transaction
+from django.db.models import Case, F, OuterRef, Q, Subquery, When
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import serializers
@@ -13,6 +14,52 @@ from .services import audit
 
 def effective(row):
     return row.attendance or ('present' if row.attended_at else '')
+
+
+def _unmarked_onsite(enrollments):
+    return enrollments.filter(
+        course__venue='onsite', course__delivery_mode='scheduled', status='approved',
+        attendance='', attended_at=None,
+    )
+
+
+def complete_ended_sessions(enrollments=None, now=None):
+    """Check for completion with a SELECT, then persist it in one idempotent UPDATE.
+
+    Idle reads never take a database write lock, including on SQLite.
+    Present evidence owns its original completion timestamp and is never rewritten.
+    The correlated subquery permits assigning a related field on both SQLite and PostgreSQL.
+    """
+    rows = Enrollment.objects.all() if enrollments is None else enrollments
+    present = Q(attendance='present') | Q(attendance='', attended_at__isnull=False)
+    rows = rows.filter(
+        course__venue='onsite', course__delivery_mode='scheduled', status='approved',
+        session__cancelled=False, session__ends_at__lte=now or timezone.now(),
+    ).exclude(attendance='absent').exclude(
+        Q(progress=100, progress_known=True, completed_at__isnull=False)
+        & (present | Q(completed_at=F('session__ends_at'))),
+    )
+    if not rows.exists():
+        return 0
+    return rows.update(progress=100, progress_known=True, completed_at=Case(
+        When(present & Q(progress=100, completed_at__isnull=False), then=F('completed_at')),
+        default=Subquery(CourseSession.objects.filter(pk=OuterRef('session_id')).order_by().values('ends_at')[:1]),
+    ))
+
+
+def reconcile_session_completion(enrollments, now=None):
+    """After a session mutation, revoke only automatic completion, then reapply R1.
+
+    Admission changes alone must retain past completion. Present evidence, including
+    legacy attended_at evidence, is excluded along with non-approved enrollment history.
+    """
+    now = now or timezone.now()
+    reset = _unmarked_onsite(enrollments).exclude(
+        session__cancelled=False, session__ends_at__lte=now,
+    ).exclude(progress=0, progress_known=True, completed_at=None).update(
+        progress=0, progress_known=True, completed_at=None,
+    )
+    return reset + complete_ended_sessions(enrollments, now)
 
 
 def record_content_access(user, course):
@@ -42,6 +89,7 @@ def session_for_manager(user, course_id, session_id, lock=False):
 
 def attendance_data(session):
     from .enrollments import enrollment_data
+    complete_ended_sessions(session.course.enrollments.all())
     rows = session.enrollments.filter(status='approved').select_related('user', 'session').order_by('user__display_name', 'user__username', 'pk')
     counts = {'present': 0, 'absent': 0, 'no_record': 0}
     result = []
@@ -87,8 +135,11 @@ def mark_attendance(user, course_id, session_id, data):
         if session.course.venue == 'onsite':
             fields += ['progress_known', 'progress', 'completed_at']
             row.progress_known = True
-            row.progress = 100 if effective(row) == 'present' else 0
-            row.completed_at = min(session.ends_at, now) if row.progress == 100 else None
+            present = effective(row) == 'present'
+            ended = (session.course.delivery_mode == 'scheduled' and session.ends_at <= now
+                     and effective(row) != 'absent')
+            row.progress = 100 if present or ended else 0
+            row.completed_at = (min(session.ends_at, now) if present else session.ends_at) if row.progress == 100 else None
         row.revision += 1
         row.save(update_fields=fields)
         count += 1

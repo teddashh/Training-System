@@ -7,7 +7,7 @@ from urllib.parse import quote, urlsplit
 
 from django.conf import settings
 from django.db import transaction
-from django.http import FileResponse
+from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
 from rest_framework.decorators import api_view
@@ -16,7 +16,8 @@ from rest_framework.response import Response
 
 from .access import manages_course, views_materials
 from .i18n import translate
-from .models import Course, CourseMaterial
+from .models import Course, CourseMaterial, MATERIAL_ACCESS, MATERIAL_TIMING
+from .material_timing import phase, state, effective
 from .services import audit
 
 MAX_BYTES = 100 * 1024 * 1024
@@ -71,6 +72,8 @@ def inspect_file(upload):
 
 
 class MaterialInput(serializers.Serializer):
+    access = serializers.ChoiceField(choices=MATERIAL_ACCESS, required=False)
+    timing = serializers.ChoiceField(choices=MATERIAL_TIMING, required=False)
     title = serializers.CharField(max_length=200)
     url = serializers.URLField(max_length=2000, required=False, allow_blank=True)
     position = serializers.IntegerField(min_value=0, max_value=100000, required=False)
@@ -79,11 +82,53 @@ class MaterialInput(serializers.Serializer):
         return https_url(value) if value else value
 
 
-def material_data(row):
-    return {'id': row.pk, 'title': row.title, 'position': row.position,
-            'filename': row.filename, 'size': row.size, 'url': row.url,
-            'created_by': row.created_by_id, 'created_at': row.created_at,
-            'download_url': settings.APP_BASE_PATH + f'/api/courses/{row.course_id}/materials/{row.pk}/download/' if row.file_key else ''}
+def is_pdf(row):
+    return bool(row.file_key and Path(row.file_key).suffix.lower() == '.pdf')
+
+
+def is_video(row):
+    return bool(row.file_key and Path(row.file_key).suffix.lower() == '.mp4')
+
+
+def validate_access(access, viewable):
+    if access == 'view' and not viewable:
+        raise ValidationError({'access': [translate('View only needs a PDF or MP4 file.')]})
+
+
+def material_data(row, *, manager=True, privileged=None, current_phase='before', override='set', guest=False):
+    if privileged is None:
+        privileged = manager
+    availability = 'open' if privileged else state(effective(row.timing, override), current_phase)
+    available = availability == 'open'
+    base = settings.APP_BASE_PATH + (f'/api/guest/materials/{row.pk}' if guest else
+                                    f'/api/courses/{row.course_id}/materials/{row.pk}')
+    data = {'id': row.pk, 'title': row.title, 'position': row.position,
+            'kind': 'file' if row.file_key else 'link', 'filename': row.filename, 'size': row.size,
+            'access': row.access, 'available': available, 'state': availability,
+            'url': row.url if available else '',
+            'download_url': base + '/download/' if row.file_key and available and (privileged or row.access == 'download') else '',
+            'view_url': base + '/view/' if is_pdf(row) and available and (privileged or row.access == 'view') else ''}
+    if is_video(row):
+        data['stream_url'] = base + '/stream/' if available else ''
+    data['view_status_url'] = base + '/view-status/' if data['view_url'] or data.get('stream_url') else ''
+    if manager:
+        data.update(timing=row.timing, created_by=row.created_by_id, created_at=row.created_at)
+    if guest:
+        data['training'] = row.course.title
+    return data
+
+
+def material_rows(course, *, user=None, identity=None, override='set', guest=False):
+    rows = list(course.materials.all())
+    manager = not guest and manages_course(user, course)
+    timings = [effective(row.timing, override) for row in rows]
+    # PDF and video access also depend on the manager's own quiz, even when timing is always.
+    current = phase(course, identity, user=user,
+                    timings=None if manager and any(is_pdf(row) or is_video(row) for row in rows) else timings)
+    privileged = manager and current != 'during'
+    data = [material_data(row, manager=manager, privileged=privileged, current_phase=current,
+                          override=override, guest=guest) for row in rows]
+    return [row for row in data if manager or row['state'] != 'closed']
 
 
 @api_view(['GET', 'POST', 'PATCH', 'DELETE'])
@@ -93,7 +138,11 @@ def materials(request, course_id, material_id=None):
     if request.method == 'GET':
         if not views_materials(request.user, course):
             raise PermissionDenied()
-        data = material_data(get_object_or_404(course.materials, pk=material_id)) if material_id else [material_data(row) for row in course.materials.all()]
+        data = material_rows(course, user=request.user)
+        if material_id:
+            data = next((item for item in data if item['id'] == material_id), None)
+            if data is None:
+                raise Http404
         return Response(data, headers={'Cache-Control': 'private, no-store'})
     if not manages_course(request.user, course):
         raise PermissionDenied()
@@ -127,22 +176,34 @@ def materials(request, course_id, material_id=None):
     if len(request.FILES.getlist('file')) > 1:
         raise ValidationError(translate('Provide either one file or one HTTPS link.'))
     upload = request.FILES.get('file')
+    token = request.data.get('upload')
     if row:
-        if upload or 'url' in data:
+        if upload or 'url' in data or 'upload' in request.data:
             raise ValidationError(translate('Delete the material and add a new one to replace its file or link.'))
+        validate_access(data.get('access', row.access), is_pdf(row) or is_video(row))
+        changed = [key for key, value in data.items() if getattr(row, key) != value]
         for key, value in data.items():
             setattr(row, key, value)
         row.save()
     else:
-        if bool(upload) == bool(data.get('url')):
-            raise ValidationError(translate('Provide either one file or one HTTPS link.'))
+        if (sum((bool(upload), bool(data.get('url')), bool(token))) != 1
+                or 'upload' in request.data and ('file' in request.FILES or 'url' in request.data)):
+            message = ('Provide one file, one HTTPS link or one video upload.' if 'upload' in request.data
+                       else 'Provide either one file or one HTTPS link.')
+            raise ValidationError(translate(message))
+        if upload and Path(upload.name).suffix.lower() == '.mp4':
+            inspect_file(upload)  # This field takes documents; a video arrives in parts.
+        validate_access(data.get('access', 'download'), bool(token or upload and Path(upload.name).suffix.lower() == '.pdf'))
         if 'position' not in data:
             last = course.materials.order_by('-position').first()
             data['position'] = last.position + 1 if last else 0
         row = CourseMaterial(course=course, created_by=request.user, **data)
         path = None
         try:
-            if upload:
+            if token:
+                from .material_uploads import finish_upload
+                path = finish_upload(token, row, request.user)
+            elif upload:
                 ext = inspect_file(upload)
                 row.file_key = uuid.uuid4().hex + ext
                 row.filename, row.size = safe_filename(upload.name), upload.size
@@ -162,24 +223,76 @@ def materials(request, course_id, material_id=None):
                 path.unlink(missing_ok=True)
             raise
     if material_id:
-        audit(request.user, 'course.material_updated', row.pk, {'course': course.pk})
+        audit(request.user, 'course.material_updated', row.pk, {'course': course.pk, 'fields': changed})
     return Response(material_data(row), status=200 if material_id else 201)
 
 
-@api_view(['GET'])
-def download_material(request, course_id, material_id):
-    row = get_object_or_404(CourseMaterial.objects.select_related('course'), pk=material_id, course_id=course_id)
-    if not views_materials(request.user, row.course):
-        raise PermissionDenied()
+def check_availability(row, *, user=None, identity=None, override='set'):
+    timing = effective(row.timing, override)
+    manager = user is not None and manages_course(user, row.course)
+    current = phase(row.course, identity, user=user, timings=None if manager and (is_pdf(row) or is_video(row)) else [timing])
+    privileged = manager and current != 'during'
+    if not privileged and state(timing, current) != 'open':
+        raise PermissionDenied(translate('This material is not available now.'))
+    return privileged
+
+
+def file_response(request, row, *, viewer=False, check_only=False, stream=False,
+                  user=None, identity=None, override='set'):
+    if (stream and not is_video(row)) or (viewer and not (is_pdf(row) or check_only and is_video(row))):
+        raise Http404
+    privileged = check_availability(row, user=user, identity=identity, override=override)
+    if stream:
+        if (row.access == 'view' and not privileged and request.headers.get('Sec-Fetch-Dest') is not None
+                and request.headers['Sec-Fetch-Dest'] != 'video'):
+            raise PermissionDenied(translate('This material is view only.'))
+    elif viewer:
+        if request.headers.get('X-Material-Viewer') != '1':
+            raise PermissionDenied()
+    elif row.access == 'view' and not privileged:
+        raise PermissionDenied(translate('This material is view only.'))
     if not row.file_key:
         raise ValidationError(translate('This material is a link.'))
     path = Path(settings.MEDIA_ROOT) / 'materials' / row.file_key
     if not path.is_file():
-        from django.http import Http404
         raise Http404
+    if check_only:
+        response = Response(status=204)
+        response['Cache-Control'] = 'private, no-store'
+        return response
+    if is_video(row):
+        from .material_video import video_response
+        return video_response(request, row, path, stream=stream)
     ext = Path(row.file_key).suffix
     response = FileResponse(path.open('rb'), content_type=TYPES[ext])
-    response['Content-Disposition'] = disposition(row.filename, inline=ext == '.pdf')
+    response['Content-Disposition'] = 'inline; filename="material.pdf"' if viewer else disposition(row.filename, inline=ext == '.pdf')
     response['X-Content-Type-Options'] = 'nosniff'
     response['Cache-Control'] = 'private, no-store'
     return response
+
+
+def account_file(request, course_id, material_id, *, viewer=False, check_only=False, stream=False):
+    row = get_object_or_404(CourseMaterial.objects.select_related('course'), pk=material_id, course_id=course_id)
+    if not views_materials(request.user, row.course):
+        raise PermissionDenied()
+    return file_response(request, row, user=request.user, viewer=viewer, check_only=check_only, stream=stream)
+
+
+@api_view(['GET'])
+def download_material(request, course_id, material_id):
+    return account_file(request, course_id, material_id)
+
+
+@api_view(['GET'])
+def view_material(request, course_id, material_id):
+    return account_file(request, course_id, material_id, viewer=True)
+
+
+@api_view(['GET'])
+def view_status_material(request, course_id, material_id):
+    return account_file(request, course_id, material_id, viewer=True, check_only=True)
+
+
+@api_view(['GET'])
+def stream_material(request, course_id, material_id):
+    return account_file(request, course_id, material_id, stream=True)

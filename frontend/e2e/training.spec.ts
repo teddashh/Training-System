@@ -1,3 +1,4 @@
+import { login, post, startInPlayer, leavePlayer } from "./exam-helpers";
 import { readFileSync } from 'node:fs';
 const brand = JSON.parse(readFileSync(new URL(`../../shared/brand/${process.env.BRAND || 'default'}/brand.json`, import.meta.url), 'utf8'));
 // The exported player paints the Start button in the pack's dark accent.
@@ -6,7 +7,7 @@ const darkAccent = (() => {
   const hex = /--brand-burgundy:\s*#([0-9a-f]{6})/i.exec(tokens)![1];
   return `rgb(${[0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(", ")})`;
 })();
-import { navigateArea, moreOptions } from "./navigation";
+import { navigateArea, moreOptions, examAction } from "./navigation";
 import { courseAssessmentsWorkflow } from "./course-assessments";
 import { uploadGuestFigure, expectFigureLoaded } from "./figures";
 import { emailWorkflow, notificationCourseLinkWorkflow, notificationExamLinkWorkflow } from "./notifications";
@@ -25,8 +26,6 @@ import {
   test,
   expect,
   type Page,
-  type Request,
-  type Response,
   type Route,
 } from "@playwright/test";
 
@@ -42,94 +41,73 @@ async function downloadText(download: import("@playwright/test").Download) {
     .replace(/^\uFEFF/, "");
 }
 
-async function waitForThrottle(responses: Response[], retry: number) {
-  const throttled = responses.filter((response) => response.status() === 429);
-  if (!throttled.length) {
-    for (const response of responses) expect(response.status()).toBe(200);
-    return false;
-  }
-  let seconds = 0;
-  for (const response of throttled) {
-    const wait = Number(response.headers()["retry-after"]);
-    expect(wait).toBeGreaterThan(0);
-    expect(wait).toBeLessThanOrEqual(60);
-    seconds = Math.max(seconds, wait);
-  }
-  expect(
-    retry,
-    "Request remained throttled after bounded retries",
-  ).toBeLessThan(3);
-  const delay = (seconds + 1) * 1000;
-  test.setTimeout(test.info().timeout + delay);
-  await new Promise((resolve) => setTimeout(resolve, delay));
-  return true;
-}
+test('training quiz early access defaults on and the manager can turn it off and on', async ({ page, browser }) => {
+  test.setTimeout(120000);
+  await login(page);
+  const stamp = Date.now(), title = `Early quiz training ${stamp}`, quizTitle = `Early quiz ${stamp}`;
+  const username = `early-quiz-${stamp}`, password = 'Local-early-quiz-2026!';
+  await post(page, 'users/', { username, email: `${username}@example.test`, password, role: 'learner' });
+  const quiz = await post<{ id: number }>(page, 'exams/', {
+    title: quizTitle, audience: 'course', published: false, max_attempts: 3, retry_interval_minutes: 0,
+    questions: [{ type: 'single', description: 'Choose the safe action', options: ['Report the issue', 'Ignore the issue'], solution: [0], points: 100 }],
+  });
+  await page.goto(url('/authoring/new'));
+  await page.getByLabel('Title', { exact: true }).fill(title);
+  const first = page.getByRole('group', { name: 'Session 1', exact: true });
+  const tomorrow = new Date(Date.now() + 86400000);
+  const day = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`;
+  await first.getByLabel('Date', { exact: true }).fill(day);
+  await first.getByLabel('Start', { exact: true }).fill('09:00');
+  await first.getByLabel('End', { exact: true }).fill('10:00');
+  await first.getByLabel('Place', { exact: true }).fill('Practice room');
+  await first.getByLabel('People', { exact: true }).fill(`${username}@example.test`);
+  await page.getByLabel('Quiz', { exact: true }).selectOption(String(quiz.id));
+  const allow = page.getByRole('checkbox', { name: 'Allow participants to take the quiz before their session ends', exact: true });
+  await expect(allow).toBeChecked();
+  await expect(page.getByText('Session completion is not required.', { exact: true })).toBeVisible();
+  const creating = page.waitForResponse(r => new URL(r.url()).pathname === url('/api/trainings/') && r.request().method() === 'POST');
+  await page.getByRole('button', { name: 'Create and notify', exact: true }).click();
+  const created = await creating;
+  expect(created.status(), await created.text()).toBe(201);
+  const receipt = await created.json();
+  expect(receipt.quiz.allow_before_session_end).toBe(true);
+  await expect(page).toHaveURL(new RegExp(url(`/authoring/${receipt.course}`) + '$'));
+  await expect(allow).toBeChecked();
 
-async function login(page: Page) {
-  // Real limits remain enabled. StrictMode issues two startup requests: inspect
-  // both, since one can succeed while the other exhausts the remaining allowance.
-  const sessions: Promise<Response | null>[] = [];
-  const collect = (request: Request) => {
-    if (new URL(request.url()).pathname === "/api/auth/session/")
-      sessions.push(request.response());
-  };
-  page.on("request", collect);
+  const context = await browser.newContext({ baseURL: new URL(page.url()).origin });
   try {
-    for (let retry = 0; retry < 4; retry++) {
-      sessions.length = 0;
-      const first = page.waitForResponse(
-        (response) => new URL(response.url()).pathname === "/api/auth/session/",
-      );
-      await page.goto("/");
-      await first;
-      const responses = await Promise.all(sessions);
-      for (const response of responses) expect(response).not.toBeNull();
-      if (!(await waitForThrottle(responses as Response[], retry))) break;
+    const learner = await context.newPage();
+    await login(learner, username, password);
+    const coursePath = url(`/courses?course=${receipt.course}&action=register`);
+    await learner.goto(coursePath);
+    const row = learner.getByRole('dialog').locator('.assessment-summary').filter({ hasText: quizTitle });
+    await row.getByRole('link', { name: 'Take assessment', exact: true }).click();
+    await learner.getByRole('dialog', { name: 'Exam instructions', exact: true })
+      .getByRole('button', { name: 'Start exam', exact: true }).click();
+    await expect(learner).toHaveURL(/\/attempt\/[0-9a-f-]+$/);
+    // Submit a failed result so later checks exercise the access checks of a new attempt.
+    await learner.getByRole('radio', { name: /Ignore the issue/ }).check();
+    await learner.getByRole('button', { name: 'Finish and submit', exact: true }).click();
+    const submitting = learner.waitForResponse(r => /\/api\/attempts\/[0-9a-f-]+\/$/.test(new URL(r.url()).pathname) && r.request().method() === 'POST');
+    await learner.getByRole('button', { name: 'Confirm submission', exact: true }).click();
+    expect((await submitting).status()).toBe(200);
+
+    for (const enabled of [false, true]) {
+      const saving = page.waitForResponse(r => new URL(r.url()).pathname === url(`/api/courses/${receipt.course}/assessments/`) && r.request().method() === 'PATCH');
+      await allow.setChecked(enabled);
+      expect((await saving).status()).toBe(200);
+      await expect(allow).toBeEnabled();
+      await expect(allow).toBeChecked({ checked: enabled });
+      await learner.goto(coursePath);
+      await expect(row).toBeVisible();
+      if (enabled) await expect(row.getByRole('link', { name: 'Retake', exact: true })).toBeVisible();
+      else {
+        await expect(row).toContainText('Exam opens at');
+        await expect(row.getByRole('link', { name: /Take assessment|Retake|Resume/ })).toHaveCount(0);
+      }
     }
-  } finally {
-    page.off("request", collect);
-  }
-  await page
-    .getByLabel("Email, username or employee ID")
-    .fill("admin@example.com");
-  await page
-    .getByLabel("Password", { exact: true })
-    .fill(process.env.DEMO_PASSWORD || "Demo-Training-2026!");
-  for (let retry = 0; retry < 4; retry++) {
-    const response = page.waitForResponse(
-      (response) => new URL(response.url()).pathname === "/api/auth/login/",
-    );
-    await page
-      .getByRole("button", { name: "Sign in to workspace", exact: true })
-      .click();
-    if (!(await waitForThrottle([await response], retry))) break;
-  }
-  await expect(
-    page.locator("header.topbar"),
-  ).toBeVisible();
-}
-async function post<T>(page: Page, path: string, data: unknown): Promise<T> {
-  return page.evaluate(
-    async ({ path, data }) => {
-      const csrf =
-        document.cookie
-          .split("; ")
-          .find((v) => /^(?:__Host-)?training_csrf=/.test(v))
-          ?.split("=")[1] || "";
-      const r = await fetch("/api/" + path, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-CSRFToken": decodeURIComponent(csrf),
-        },
-        body: JSON.stringify(data),
-      });
-      if (!r.ok) throw new Error(await r.text());
-      return r.json();
-    },
-    { path, data },
-  );
-}
+  } finally { await context.close(); }
+});
 
 test("paginated results, matching exports and multilingual assessment insights", async ({
   page,
@@ -246,6 +224,227 @@ test("paginated results, matching exports and multilingual assessment insights",
   await marksImportWorkflow(page, browser);
 });
 
+test("exam editor reads saved values while the exams list reload is held", async ({ page }) => {
+  await login(page);
+  const title = `Current exam ${Date.now()}`, savedTitle = `${title} updated`;
+  await post(page, "exams/", {
+    title, published: true, duration_minutes: 30, max_attempts: 3,
+    questions: [{ description: "Choose the safe action", type: "single",
+      options: ["Report the issue", "Ignore the issue"], solution: [0], points: 100 }],
+  });
+  await page.goto(url("/exams"));
+  const edit = page.getByRole("button", { name: "Edit " + title, exact: true });
+  const editor = page.getByRole("dialog", { name: "Edit exam", exact: true });
+  await edit.click();
+  await moreOptions(page);
+  await editor.getByLabel("Exam title", { exact: true }).fill(savedTitle);
+  await editor.getByLabel("Minutes allowed").fill("0");
+  await editor.getByLabel("Attempts allowed", { exact: true }).fill("2");
+
+  let release!: () => void, held!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const requestHeld = new Promise<void>(resolve => { held = resolve; });
+  const listPath = (target: URL) => target.pathname === url("/api/exams/");
+  const holdList = async (route: Route) => {
+    if (route.request().method() !== "GET") { await route.fallback(); return; }
+    held();
+    await gate;
+    await route.continue();
+  };
+  // Install after the initial list and editor have loaded. Only the save's list reload is held.
+  await page.route(listPath, holdList);
+  try {
+    await editor.getByRole("button", { name: "Save exam", exact: true }).click();
+    await expect(editor).toHaveCount(0);
+    await requestHeld;
+    // The unchanged row is still clickable, regardless of server or browser speed.
+    await expect(edit).toBeVisible();
+    await edit.click();
+    await moreOptions(page);
+    await expect(editor.getByLabel("Minutes allowed")).toHaveValue("0");
+    await expect(editor.getByLabel("Attempts allowed", { exact: true })).toHaveValue("2");
+    await expect(editor.getByLabel("Exam title", { exact: true })).toHaveValue(savedTitle);
+    await editor.getByRole("button", { name: "Cancel", exact: true }).click();
+    const reloaded = page.waitForResponse(response => listPath(new URL(response.url())) && response.request().method() === "GET");
+    release();
+    await reloaded;
+    await expect(page.getByRole("button", { name: "Edit " + savedTitle, exact: true })).toBeVisible();
+  } finally {
+    release();
+    await page.unroute(listPath, holdList);
+  }
+});
+
+test("zero minutes restarts answers, preserves monitoring and counts two submissions", async ({ page, browser }) => {
+  test.setTimeout(120000);
+  await login(page);
+  const title = `No time limit ${Date.now()}`, username = `untimed-${Date.now()}`;
+  const password = "Untimed-workflow-2026!";
+  await post(page, "users/", { username, display_name: username, role: "learner", password });
+  const exam = await post<{ id: number }>(page, "exams/", {
+    title, published: true, duration_minutes: 30, max_attempts: 3,
+    questions: [{ description: "Choose the safe action", type: "single",
+      options: ["Report the issue", "Ignore the issue"], solution: [0], points: 100 }],
+  });
+  await page.goto(url("/exams"));
+  const edit = () => page.getByRole("button", { name: "Edit " + title, exact: true }).click();
+  await edit();
+  await moreOptions(page);
+  const editor = page.getByRole("dialog", { name: "Edit exam", exact: true });
+  await editor.getByLabel("Minutes allowed").fill("0");
+  await editor.getByLabel("Attempts allowed", { exact: true }).fill("2");
+  await editor.getByRole("button", { name: "Save exam", exact: true }).click();
+  await expect(editor).toHaveCount(0);
+  await edit();
+  await expect(editor.getByLabel("Minutes allowed")).toHaveValue("0");
+  await expect(editor.getByLabel("Attempts allowed", { exact: true })).toHaveValue("2");
+  await editor.getByRole("button", { name: "Cancel", exact: true }).click();
+
+  const context = await browser.newContext({ baseURL: new URL(page.url()).origin });
+  try {
+    const learner = await context.newPage();
+    await login(learner, username, password);
+    await learner.goto(url("/my-exams"));
+    const card = learner.locator("article").filter({ has: learner.getByRole("heading", { name: title, exact: true }) });
+    const start = learner.getByRole("dialog", { name: "Exam instructions", exact: true });
+    await expect(card).toContainText("No time limit");
+    await card.getByRole("link", { name: "Start", exact: true }).click();
+    await expect(start).toContainText("No time limit");
+    await expect(start).not.toContainText(/\btimer\b/i);
+    await start.getByRole("button", { name: "Start exam", exact: true }).click();
+    await expect(learner).toHaveURL(/\/attempt\//);
+    const attemptUrl = learner.url();
+    const timer = learner.locator(".exam-timer");
+    await expect(timer).toHaveText("No time limit");
+    await expect(timer).not.toHaveText(/\d\d:\d\d/);
+    await expect(timer).not.toHaveClass(/danger-text/);
+    await expect(learner.locator(".attempt-note")).toHaveText("Responses are saved automatically. Submit the exam when you have completed all required questions.");
+    await learner.getByRole("radio", { name: /Ignore the issue/ }).check();
+    await expect(learner.getByRole("status").filter({ hasText: "Answers saved automatically" })).toBeVisible();
+
+    await examAction(page, title, "Live exam monitor");
+    const monitor = page.getByRole("dialog", { name: "Live exam monitor", exact: true });
+    const row = monitor.locator(".monitor-attempt").filter({ hasText: username });
+    await expect(row).toContainText("No time limit");
+    await expect(row.getByRole("button", { name: "Time extensions", exact: true })).toHaveCount(0);
+    await leavePlayer(learner);
+    await learner.goto(url("/my-exams"));
+    await expect(card).toContainText("2 attempts remaining");
+    await card.getByRole("link", { name: "Start", exact: true }).click();
+    await start.getByRole("button", { name: "Start exam", exact: true }).click();
+    await expect(learner).toHaveURL(attemptUrl);
+    await expect(learner.getByRole("radio", { name: /Ignore the issue/ })).not.toBeChecked();
+    await learner.getByRole("radio", { name: /Ignore the issue/ }).check();
+    await expect(timer).toHaveText("No time limit");
+    const submit = async () => {
+      await learner.getByRole("button", { name: "Finish and submit", exact: true }).click();
+      await learner.getByRole("button", { name: "Confirm submission", exact: true }).click();
+      await expect(learner.getByRole("heading", { name: "Assessment completed", exact: true })).toBeVisible();
+    };
+    await submit();
+    await learner.goto(url("/my-exams"));
+    await card.getByRole("link", { name: "Retake", exact: true }).click();
+    await start.getByRole("button", { name: "Retake", exact: true }).click();
+    await expect(learner).toHaveURL(/\/attempt\//);
+    expect(learner.url()).not.toBe(attemptUrl);
+    await learner.getByRole("radio", { name: /Ignore the issue/ }).check();
+    await submit();
+    await learner.goto(url("/my-exams"));
+    await expect(card).toContainText("0 attempts remaining");
+    await expect(card.getByRole("link", { name: /^(Start|Resume|Retake)$/ })).toHaveCount(0);
+    await expect(card.getByRole("link", { name: "View results", exact: true })).toBeVisible();
+  } finally { await context.close(); }
+});
+
+test("open untimed attempt follows closing time being set, removed and expired", async ({ page, browser }) => {
+  test.setTimeout(180000);
+  await login(page);
+  const title = `Changing close ${Date.now()}`, username = `changing-close-${Date.now()}`;
+  const password = "Untimed-workflow-2026!";
+  await post(page, "users/", { username, display_name: username, role: "learner", password });
+  const exam = await post<{ id: number }>(page, "exams/", {
+    title, published: true, duration_minutes: 0, allow_skip: false,
+    questions: [{ description: "Choose the safe action", type: "single",
+      options: ["Report the issue", "Ignore the issue"], solution: [0], points: 100 }],
+  });
+  await page.goto(url("/exams"));
+  const edit = () => page.getByRole("button", { name: "Edit " + title, exact: true }).click();
+  const editor = page.getByRole("dialog", { name: "Edit exam", exact: true });
+  await edit();
+  await moreOptions(page);
+  const hint = editor.locator("label").filter({ hasText: "Closes at" }).locator(".field-hint");
+  await expect(hint).toHaveText("Attempts in progress end at this time.");
+  await editor.getByLabel("Minutes allowed").fill("30");
+  await expect(hint).toHaveCount(0);
+  await editor.getByLabel("Minutes allowed").fill("0");
+  await expect(hint).toBeVisible();
+  await editor.getByRole("button", { name: "Cancel", exact: true }).click();
+  const setClosing = async (iso: string | null) => {
+    await edit();
+    const value = await page.evaluate((iso) => {
+      if (iso === null) return "";
+      const time = new Date(iso);
+      time.setMinutes(time.getMinutes() - time.getTimezoneOffset());
+      return time.toISOString().slice(0, 16);
+    }, iso);
+    await editor.getByLabel("Closes at").fill(value);
+    await editor.getByRole("button", { name: "Save exam", exact: true }).click();
+    await expect(editor).toHaveCount(0);
+  };
+
+  const context = await browser.newContext({ baseURL: new URL(page.url()).origin });
+  try {
+    const learner = await context.newPage();
+    await login(learner, username, password);
+    await learner.goto(url("/my-exams"));
+    const card = learner.locator("article").filter({ has: learner.getByRole("heading", { name: title, exact: true }) });
+    await card.getByRole("link", { name: "Start", exact: true }).click();
+    const started = learner.waitForResponse(response => response.url().endsWith(`/exams/${exam.id}/start/`));
+    await learner.getByRole("dialog", { name: "Exam instructions", exact: true })
+      .getByRole("button", { name: "Start exam", exact: true }).click();
+    const attempt = await (await started).json();
+    await expect(learner).toHaveURL(/\/attempt\//);
+    const timer = learner.locator(".exam-timer");
+    await expect(timer).toHaveText("No time limit");
+    const sync = async () => {
+      await learner.bringToFront();
+      await learner.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    };
+
+    await setClosing(new Date(Date.parse(attempt.server_time) + 3 * 24 * 60 * 60 * 1000).toISOString());
+    await sync();
+    // Visibility syncs immediately; allow one 15-second heartbeat if another request held the flight.
+    await expect(timer.locator("strong")).toHaveText("Deadline", { timeout: 20000 });
+    await expect(timer).not.toHaveClass(/danger-text/);
+    await expect(learner.locator(".exam-policy-notice")).not.toContainText("timer");
+    await expect(learner.locator(".attempt-note")).toHaveText("Responses are saved automatically. Submit the exam when you have completed all required questions.");
+    await setClosing(new Date(Date.parse(attempt.server_time) + 3 * 60 * 60 * 1000).toISOString());
+    await sync();
+    await expect(timer.locator("strong")).toHaveText(/\d{2,}:\d{2}/, { timeout: 20000 });
+    // The rules are read before starting; the player itself only keeps the timer note.
+    await expect(learner.getByText("After 5 minutes of inactivity, you will be signed out and must restart the exam.", {exact:true})).toHaveCount(0);
+    await expect(learner.locator(".attempt-note")).toHaveText("Responses are saved automatically. Submit the exam before the time limit expires.");
+    await setClosing(null);
+    await sync();
+    await expect(timer).toHaveText("No time limit", { timeout: 20000 });
+    await expect(timer).not.toHaveClass(/danger-text/);
+    await expect(learner.locator(".exam-policy-notice")).not.toContainText("timer");
+    await expect(learner.locator(".attempt-note")).toHaveText("Responses are saved automatically. Submit the exam when you have completed all required questions.");
+    await learner.getByRole("radio", { name: /Report the issue/ }).check();
+    await expect(learner.getByRole("status").filter({ hasText: "Answers saved automatically" })).toBeVisible();
+
+    expect((await (await learner.request.get(`/api/exams/${exam.id}/`)).json()).attempts_used).toBe(0);
+    await setClosing(new Date(Date.parse(attempt.server_time) - 1000).toISOString());
+    await sync();
+    await expect(learner.getByRole("heading", { name: "Time is up", exact: true })).toBeVisible({ timeout: 20000 });
+    await expect(learner.locator(".result-score")).toHaveCount(0);
+    expect((await (await learner.request.get(url(`/api/exams/${exam.id}/`))).json()).attempts_used).toBe(0);
+    await setClosing(null);
+    await learner.getByRole("button", { name: "Start again", exact: true }).click();
+    await expect(learner.getByRole("radio", { name: /Report the issue/ })).not.toBeChecked();
+  } finally { await context.close(); }
+});
+
 test("individual attempt limits, live monitoring and safe time extensions", async ({
   page,
   browser,
@@ -279,23 +478,23 @@ test("individual attempt limits, live monitoring and safe time extensions", asyn
   await expect(card).toContainText("1 attempt remaining");
   await card.getByRole("link", {name: "Start", exact: true}).click();
   const dialog = page.getByRole("dialog", {
-    name: "Ready to start?",
+    name: "Exam instructions",
     exact: true,
   });
-  await expect(dialog).toContainText("1 new attempt remaining");
+  await expect(dialog).toContainText("1 attempt remaining");
   await dialog
-    .getByRole("button", { name: "Start / resume attempt", exact: true })
+    .getByRole("button", { name: "Start exam", exact: true })
     .click();
   await expect(page).toHaveURL(/\/attempt\//);
   const attemptUrl = page.url();
+  await leavePlayer(page);
   await page.goto("/my-exams");
-  await card.getByRole("link", {name: "Resume", exact: true}).click();
-  await expect(dialog).toContainText("0 new attempts remaining");
-  await expect(dialog).toContainText(
-    "Resuming uses no extra attempt.",
-  );
+  await expect(card).toContainText("1 attempt remaining");
+  await card.getByRole("link", {name: "Start", exact: true}).click();
+  await expect(dialog).toContainText("1 attempt remaining");
+  await expect(dialog).toContainText("Only submitted exams count toward your attempt limit.");
   await dialog
-    .getByRole("button", { name: "Resume", exact: true })
+    .getByRole("button", { name: "Start exam", exact: true })
     .click();
   await expect(page).toHaveURL(attemptUrl);
   await page.getByRole("radio", { name: /Ignore the issue/ }).check();
@@ -326,7 +525,7 @@ test("individual attempt limits, live monitoring and safe time extensions", asyn
     .click();
   const editor = page.getByRole("dialog");
   await editor
-    .getByLabel("Retry wait (minutes)")
+    .getByLabel("Wait between attempts (minutes)")
     .fill("90");
   await editor.locator(".language-picker select").selectOption("es");
   await expect(
@@ -339,14 +538,14 @@ test("individual attempt limits, live monitoring and safe time extensions", asyn
     name: "Retake",
     exact: true,
   });
-  await expect(dialog).toContainText("2 new attempts remaining");
-  await expect(dialog).toContainText("Next attempt available at");
+  await expect(dialog).toContainText("2 attempts remaining");
+  await expect(dialog).toContainText("You may try again at");
   await expect(startButton).toBeDisabled();
   // The device clock cannot prematurely unlock an attempt.
   await page.clock.setFixedTime(new Date("2099-01-01T00:00:00Z"));
   await dialog.locator(".language-picker select").selectOption("zh-TW");
   const translatedDialog = page.getByRole("dialog");
-  await expect(translatedDialog).toContainText("下一次可開始作答的時間");
+  await expect(translatedDialog).toContainText("可再次作答的時間");
   await expect(
     translatedDialog.getByRole("button", {
       name: "重新應考",
@@ -379,7 +578,7 @@ test("individual attempt limits, live monitoring and safe time extensions", asyn
   expect(budget.attempts_used).toBe(1);
   expect(budget.retry_interval_minutes).toBe(90);
   await dialog
-    .getByRole("button", { name: "Take it later", exact: true })
+    .getByRole("button", { name: "Cancel", exact: true })
     .click();
 
   const session = await (await page.request.get("/api/auth/session/")).json();
@@ -399,7 +598,7 @@ test("individual attempt limits, live monitoring and safe time extensions", asyn
     name: "Open assessment",
     exact: true,
   });
-  await expect(assignment).toContainText("Next attempt available at");
+  await expect(assignment).toContainText("You may try again at");
   await expect(
     assignment.getByRole("button", {
       name: "Retake",
@@ -424,11 +623,11 @@ test("individual attempt limits, live monitoring and safe time extensions", asyn
     ).toBeDisabled();
     await expect(guest).toHaveURL(/\/invite$/);
     await expect(guest.locator(".retry-availability")).toContainText(
-      "Next attempt available at",
+      "You may try again at",
     );
     await guest.locator(".language-picker select").selectOption("es");
     await expect(guest.locator(".retry-availability")).toContainText(
-      "Próximo intento disponible",
+      "Puedes volver a intentarlo",
     );
     await guest.setViewportSize({ width: 390, height: 844 });
     expect(
@@ -442,7 +641,7 @@ test("individual attempt limits, live monitoring and safe time extensions", asyn
       .getByRole("button", { name: "Edit " + title, exact: true })
       .click();
     await editor
-      .getByLabel("Retry wait (minutes)")
+      .getByLabel("Wait between attempts (minutes)")
       .fill("0");
     await editor
       .getByRole("button", { name: "Save exam", exact: true })
@@ -460,14 +659,19 @@ test("individual attempt limits, live monitoring and safe time extensions", asyn
     const after = await (
       await page.request.get(`/api/exams/${exam.id}/`)
     ).json();
-    expect(after.attempts_used).toBe(2);
+    expect(after.attempts_used).toBe(1);
+    await guest.getByRole("radio", {name:/Ignore the issue/}).check();
+    await guest.getByRole("button", {name:"Finish and submit",exact:true}).click();
+    await guest.getByRole("button", {name:"Confirm submission",exact:true}).click();
+    await expect(guest.getByRole("heading", {name:"Assessment completed",exact:true})).toBeVisible();
+    expect((await (await page.request.get(`/api/exams/${exam.id}/`)).json()).attempts_used).toBe(2);
   } finally {
     await context.close();
   }
   await monitorWorkflow(page, browser);
 });
 
-test("dashboard, responsive navigation, library and persisted course editor", async ({
+test("My Training landing, responsive navigation, library and persisted course editor", async ({
   page, browser,
 }) => {
   test.setTimeout(240000);
@@ -521,7 +725,7 @@ test("dashboard, responsive navigation, library and persisted course editor", as
   await page
     .getByRole("button", { name: "Open navigation", exact: true })
     .click();
-  await navigateArea(page, 'Home');
+  await navigateArea(page, 'My Training');
   await expect(
     page.locator("header.topbar"),
   ).toBeVisible();
@@ -579,10 +783,10 @@ test("guest invitation allows a bounded standalone exam and rejects a second att
   await expect(guest.getByText("1 intento", { exact: true })).toBeVisible();
   await guest.locator(".language-picker select").selectOption("en");
   await expect(
-    guest.getByRole("heading", { name: "Welcome to your assessment" }),
+    guest.getByRole("heading", { name: "Exam invitation" }),
   ).toBeVisible();
   await guest
-    .getByRole("button", { name: "Start / resume exam", exact: true })
+    .getByRole("button", { name: "Start exam", exact: true })
     .click();
   await expect(
     guest.getByRole("heading", { name: "Choose the safe action" }),
@@ -1005,12 +1209,8 @@ test("changing language preserves answers and the budget of an active exam", asy
       },
     ],
   });
-  const attempt = await post<{ id: string }>(
-    page,
-    `exams/${exam.id}/start/`,
-    {},
-  );
-  await page.goto(`/attempt/${attempt.id}`);
+  const attempt = await startInPlayer<{ id: string }>(page, exam.id);
+  expect((await (await page.request.get(`/api/exams/${exam.id}/`)).json()).attempts_used).toBe(0);
   await page.getByLabel("ASafe answer").check();
   await page.locator(".language-picker select").first().selectOption("es");
   await expect(
@@ -1032,6 +1232,35 @@ test("changing language preserves answers and the budget of an active exam", asy
   ).toBeVisible();
   const budget = await page.request.get(`/api/exams/${exam.id}/`);
   expect((await budget.json()).attempts_used).toBe(1);
+});
+
+test('submitted participant paper keeps only missed items with exam numbering', async ({page}) => {
+  await login(page);
+  const exam = await post<{id: number}>(page, 'exams/', {
+    title: `Response privacy example ${Date.now()}`, published: true,
+    allow_response_review: true, shuffle_questions: false, shuffle_options: false,
+    questions: [
+      {type: 'single', description: 'Identify the safe reporting action', options: ['Notify the supervisor', 'Ignore the issue'], solution: [0], points: 50},
+      {type: 'single', description: 'Identify the designated pedestrian route', options: ['Marked walkway', 'Vehicle lane'], solution: [0], points: 50},
+    ],
+  });
+  await startInPlayer(page, exam.id);
+  await page.getByRole('radio', {name: /Notify the supervisor$/, exact: true}).check();
+  await expect(page.getByRole('status')).toHaveText('Answers saved automatically');
+  await page.getByRole('button', {name: 'Next question', exact: true}).click();
+  await page.getByRole('radio', {name: /Vehicle lane$/, exact: true}).check();
+  await expect(page.getByRole('status')).toHaveText('Answers saved automatically');
+  await page.getByRole('button', {name: 'Finish and submit', exact: true}).click();
+  await page.getByRole('dialog', {name: 'Confirm submission', exact: true})
+    .getByRole('button', {name: 'Confirm submission', exact: true}).click();
+  const review = page.getByRole('region', {name: 'Questions answered incorrectly', exact: true});
+  await expect(review.getByRole('heading', {name: 'Questions answered incorrectly', exact: true})).toBeVisible();
+  await expect(review.locator('.response-item')).toHaveCount(1);
+  await expect(review.locator('.response-item')).toContainText('2. Identify the designated pedestrian route');
+  await expect(review.getByText('Incorrect', {exact: true})).toBeVisible();
+  await expect(review.getByText('Vehicle lane', {exact: true})).toBeVisible();
+  await expect(page.getByText(/Identify the safe reporting action/)).toHaveCount(0);
+  await expect(page.getByText('Correct', {exact: true})).toHaveCount(0);
 });
 
 test("exam policies preserve audience, enforce sequential guest access and release reviewed responses", async ({
@@ -1088,7 +1317,7 @@ test("exam policies preserve audience, enforce sequential guest access and relea
     .uncheck();
   await modal
     .getByRole("checkbox", {
-      name: "Allow response review",
+      name: "Show incorrect answers after submission",
       exact: true,
     })
     .uncheck();
@@ -1105,7 +1334,7 @@ test("exam policies preserve audience, enforce sequential guest access and relea
   await modal.locator(".language-picker select").selectOption("zh-TW");
   await expect(
     modal.getByRole("checkbox", {
-      name: "允許回顧答案",
+      name: "提交後顯示答錯的題目",
       exact: true,
     }),
   ).not.toBeChecked();
@@ -1146,10 +1375,10 @@ test("exam policies preserve audience, enforce sequential guest access and relea
     const guest = await context.newPage();
     await guest.goto(invitation.url);
     await expect(
-      guest.getByText("Save each answer to unlock the next question.", { exact: false }),
+      guest.getByText("Answer the current question to continue. All questions must be answered before submission.", { exact: true }),
     ).toBeVisible();
     await guest
-      .getByRole("button", { name: "Start / resume exam", exact: true })
+      .getByRole("button", { name: "Start exam", exact: true })
       .click();
     await expect(
       guest.getByRole("heading", { name: "A private assessment", exact: true }),
@@ -1222,13 +1451,17 @@ test("exam policies preserve audience, enforce sequential guest access and relea
       "Answers saved automatically",
     );
     await guest.reload();
-    await expect(guest.getByRole("radio", { name: /Yes/ })).toBeChecked();
-    await guest
-      .getByRole("button", { name: "Go to question 2", exact: true })
-      .click();
-    await expect(
-      guest.getByRole("textbox", { name: "Your answer", exact: true }),
-    ).toHaveValue("Saved confidential procedure");
+    await expect(guest.getByRole("heading", {name:"You left before submitting",exact:true})).toBeVisible();
+    const restarting = guest.waitForResponse(r => r.url().endsWith('/guest/exam/') && r.request().method() === 'POST');
+    await guest.getByRole("button",{name:"Start again",exact:true}).click();
+    const guestRun = (await (await restarting).json()).run;
+    await expect(guest.getByRole("radio",{name:/Yes/})).not.toBeChecked();
+    await expect(guest.getByRole("button",{name:"Next question",exact:true})).toBeDisabled();
+    await guest.getByRole("radio",{name:/Yes/}).check();
+    await guest.getByRole("button",{name:"Next question",exact:true}).click();
+    await expect(guest.getByRole("textbox",{name:"Your answer",exact:true})).toHaveValue("");
+    await guest.getByRole("textbox",{name:"Your answer",exact:true}).fill("Saved confidential procedure");
+    await expect(guest.getByRole("status")).toContainText("Answers saved automatically");
     // New navigation settings must not change an attempt already underway.
     await page
       .getByRole("button", { name: "Edit " + title, exact: true })
@@ -1242,8 +1475,8 @@ test("exam policies preserve audience, enforce sequential guest access and relea
     await modal.getByRole("button", { name: "Save exam", exact: true }).click();
     await expect(modal).toHaveCount(0);
     const inProgress = await guest.evaluate(
-      async (id) => (await fetch(`/api/attempts/${id}/`)).json(),
-      attemptId,
+      async ({id, run}) => (await fetch(`/api/attempts/${id}/`, {headers:{"X-Attempt-Run":run}})).json(),
+      {id:attemptId,run:guestRun},
     );
     expect(inProgress.allow_skip).toBe(false);
     await guest.setViewportSize({ width: 390, height: 844 });
@@ -1306,14 +1539,14 @@ test("exam policies preserve audience, enforce sequential guest access and relea
     expect(hidden.manual_grades).toEqual({});
     await guest.locator(".language-picker select").selectOption("es");
     await expect(
-      guest.getByText("Puede ver su nota, pero no sus respuestas.", {
-        exact: false,
+      guest.getByText("La revisión de respuestas está desactivada para este examen. Solo está disponible su calificación.", {
+        exact: true,
       }),
-    ).toBeVisible();
+    ).toHaveCount(0);
     await guest.locator(".language-picker select").selectOption("zh-TW");
     await expect(
-      guest.getByText("可查看分數，無法回顧答案。", { exact: false }),
-    ).toBeVisible();
+      guest.getByText("此考試未開放答案檢視，僅提供成績。", { exact: true }),
+    ).toHaveCount(0);
     await guest.locator(".language-picker select").selectOption("en");
     const review = await (
       await page.request.get(`/api/results/${attemptId}/review/`)
@@ -1329,9 +1562,7 @@ test("exam policies preserve audience, enforce sequential guest access and relea
         },
       },
     });
-    await guest
-      .getByRole("button", { name: "Refresh result", exact: true })
-      .click();
+    await guest.reload();
     await expect(guest.locator(".result-score")).toContainText("95");
     await expect(
       guest.getByText("Reviewed confidential feedback", { exact: true }),
@@ -1346,15 +1577,13 @@ test("exam policies preserve audience, enforce sequential guest access and relea
       .click();
     await modal
       .getByRole("checkbox", {
-        name: "Allow response review",
+        name: "Show incorrect answers after submission",
         exact: true,
       })
       .check();
     await modal.getByRole("button", { name: "Save exam", exact: true }).click();
     await expect(modal).toHaveCount(0);
-    await guest
-      .getByRole("button", { name: "Refresh result", exact: true })
-      .click();
+    await guest.reload();
     await expect(
       guest.getByText("Reviewed confidential feedback", { exact: true }),
     ).toBeVisible();
@@ -1451,7 +1680,7 @@ test("guest email verification unlocks the invitation without consuming an attem
     .click();
   await expect(
     guest.getByRole("heading", {
-      name: "Welcome to your assessment",
+      name: "Exam invitation",
       exact: true,
     }),
   ).toBeVisible();
@@ -1460,7 +1689,7 @@ test("guest email verification unlocks the invitation without consuming an attem
   ).json();
   expect(before.used).toBe(0);
   await guest
-    .getByRole("button", { name: "Start / resume exam", exact: true })
+    .getByRole("button", { name: "Start exam", exact: true })
     .click();
   await expect(
     guest.getByRole("heading", {
@@ -1471,8 +1700,124 @@ test("guest email verification unlocks the invitation without consuming an attem
   const after = await (
     await page.request.get(`/api/invitations/${invitation.id}/`)
   ).json();
-  expect(after.used).toBe(1);
+  expect(after.used).toBe(0);
+  await guest.getByRole("radio", {name:/Safe$/}).check();
+  await guest.getByRole("button", {name:"Finish and submit",exact:true}).click();
+  await guest.getByRole("button", {name:"Confirm submission",exact:true}).click();
+  await expect(guest.getByRole("heading",{name:"Congratulations, you passed",exact:true})).toBeVisible();
+  expect((await (await page.request.get(`/api/invitations/${invitation.id}/`)).json()).used).toBe(1);
   await context.close();
+});
+
+test("general invitation verifies each email, gives separate attempts and disables the group link", async ({ page, browser }) => {
+  test.setTimeout(120000);
+  test.skip(!process.env.TEST_EMAIL_DIR, "Requires the test-only file email backend; enabled in CI.");
+  const fs = await import("node:fs/promises");
+  const path = await import("node:path");
+  await login(page);
+  const stamp = Date.now();
+  const title = "General invitation " + stamp;
+  const exam = await post<{ id: number }>(page, "exams/", {
+    title, audience: "invitation", published: true, max_attempts: 1,
+    duration_minutes: 5, pass_score: 70, shuffle_options: false,
+    questions: [{ description: "General participant question", type: "single", options: ["Safe", "Unsafe"], solution: [0], points: 100 }],
+  });
+  await navigateArea(page, "Exams", "Guest invitations");
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const name of ["Create general link", "Create invitation batch", "Create personal link"]) {
+    const button = page.getByRole("button", { name, exact: true });
+    await expect(button).toBeVisible();
+    const bounds = await button.boundingBox();
+    expect(bounds).not.toBeNull();
+    expect(bounds!.x).toBeGreaterThanOrEqual(0);
+    expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(390);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.getByRole("button", { name: "Create general link", exact: true }).click();
+  const createDialog = page.getByRole("dialog", { name: "Create general link", exact: true });
+  await createDialog.getByRole("combobox", {name: "Select exam", exact: true}).selectOption(String(exam.id));
+  await expect(createDialog.getByRole('checkbox', {name: "Use the exam's rules", exact: true})).toBeChecked();
+  await expect(createDialog.getByRole('spinbutton', {name: 'Attempts allowed', exact: true})).toHaveCount(0);
+  const creation = page.waitForResponse(r => r.url().includes("/api/general-invitations/") && r.request().method() === "POST");
+  await createDialog.getByRole("button", { name: "Create general link", exact: true }).click();
+  const createdResponse = await creation;
+  expect(createdResponse.status()).toBe(201);
+  const created = await createdResponse.json() as { id: string };
+  const success = page.getByRole("dialog", { name: "General link created", exact: true });
+  const address = success.getByRole("textbox", { name: "General link", exact: true });
+  await expect(address).toHaveAttribute("readonly", "");
+  const invitationUrl = await address.inputValue();
+  expect(new URL(invitationUrl).hash.length).toBeGreaterThan(1);
+  await success.getByRole("button", { name: "Close", exact: true }).click();
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  const emails = ["general-first-" + stamp + "@example.com", "general-second-" + stamp + "@example.com"];
+  const attemptIds: string[] = [];
+  for (const email of emails) {
+    const context = await browser.newContext({ locale: "en-US" });
+    try {
+      const guest = await context.newPage();
+      await guest.goto(invitationUrl);
+      await expect(guest.getByRole("heading", { name: "Enter your email to continue", exact: true })).toBeVisible();
+      expect(new URL(guest.url()).hash).toBe("");
+      await guest.reload();
+      await expect(guest.getByRole("heading", { name: "Enter your email to continue", exact: true })).toBeVisible();
+      await expect(guest.getByRole("heading", { name: title, exact: true })).toBeVisible();
+      await guest.getByRole("textbox", {name: "Email", exact: true}).fill(email);
+      await guest.getByRole("button", { name: "Send verification code", exact: true }).click();
+      await expect(guest.getByRole("status")).toHaveText(`A verification code has been sent to ${email}.`);
+      await expect(guest.getByRole("button", { name: "Send a new code", exact: true })).toBeVisible();
+      let code = "";
+      await expect.poll(async () => {
+        for (const file of await fs.readdir(process.env.TEST_EMAIL_DIR!)) {
+          const text = await fs.readFile(path.join(process.env.TEST_EMAIL_DIR!, file), "utf8");
+          if (text.includes("To: " + email)) code = text.match(/^Your verification code: (\d{6})\s*$/m)?.[1] || "";
+        }
+        return code.length;
+      }).toBe(6);
+      await guest.getByRole("textbox", {name: "Six-digit verification code", exact: true}).fill(code);
+      await guest.getByRole("button", { name: "Verify and continue", exact: true }).click();
+      await expect(guest.getByText("General invitation · No account required", { exact: true })).toBeVisible();
+      await expect(guest.getByText("Only submitted exams count toward your attempt limit.", { exact: true })).toBeVisible();
+      await expect(guest.getByText(email, { exact: true })).toBeVisible();
+      await expect(guest.getByText("1 attempt", { exact: true })).toBeVisible();
+      await guest.getByRole("button", { name: "Start exam", exact: true }).click();
+      await expect(guest.getByRole("heading", { name: "General participant question", exact: true })).toBeVisible();
+      attemptIds.push(new URL(guest.url()).pathname.split("/").at(-1)!);
+      await guest.getByRole("radio", { name: /Safe$/ }).check();
+      await guest.getByRole("button", { name: "Finish and submit", exact: true }).click();
+      await guest.getByRole("button", { name: "Confirm submission", exact: true }).click();
+      await expect(guest.getByRole("heading", { name: "Congratulations, you passed", exact: true })).toBeVisible();
+    } finally { await context.close(); }
+  }
+  expect(new Set(attemptIds).size).toBe(2);
+  await page.reload();
+  await page.getByRole("combobox", {name: "Filter by exam", exact: true}).selectOption(String(exam.id));
+  const generalRow = page.getByRole("region", { name: "General links", exact: true }).getByRole("listitem").filter({ hasText: title });
+  await expect(generalRow.getByText("2 participants", { exact: true })).toBeVisible();
+  await expect(generalRow.getByText("Active", { exact: true })).toBeVisible();
+  for (const email of emails) {
+    const row = page.getByRole("row").filter({ has: page.getByText(email, { exact: true }) });
+    await expect(row.getByText("General link", { exact: true })).toBeVisible();
+    await expect(row).toContainText("1 attempt");
+  }
+  const history = await (await page.request.get(`/api/invitations/?page=1&exam=${exam.id}`)).json();
+  expect(history.results).toHaveLength(2);
+  expect(history.results.every((r: { general: string; used: number }) => r.general === created.id && r.used === 1)).toBe(true);
+  await generalRow.getByRole("button", { name: "Disable", exact: true }).click();
+  const confirmation = page.getByRole("dialog", { name: "Disable general link?", exact: true });
+  await expect(confirmation).toContainText("Disabling this link revokes access immediately, including exams in progress. Existing records are retained.");
+  await confirmation.getByRole("button", { name: "Disable", exact: true }).click();
+  await expect(confirmation).toHaveCount(0);
+  await expect(generalRow.getByText("Disabled", { exact: true })).toBeVisible();
+  await expect(generalRow.getByRole("button", { name: "Copy link", exact: true })).toHaveCount(0);
+  const refusedContext = await browser.newContext();
+  try {
+    const refused = await refusedContext.newPage();
+    await refused.goto(invitationUrl);
+    await expect(refused.getByRole("alert")).toContainText(/expired|disabled|revoked/i);
+    await expect(refused.getByLabel("Email", { exact: true })).toHaveCount(0);
+  } finally { await refusedContext.close(); }
 });
 
 test("assign required training, complete from worklist, and export evidence", async ({
@@ -1606,12 +1951,8 @@ test("question bank, randomized exams and private instructor previews work end t
   expect(exam.shuffle_options).toBe(true);
   expect(exam.questions_per_attempt).toBe(1);
   expect(exam.questions[0].description).toBe(question);
-  const attempt = await post<{ id: string }>(
-    page,
-    `exams/${exam.id}/start/`,
-    {},
-  );
-  await page.goto("/attempt/" + attempt.id);
+  const attempt = await startInPlayer<{ id: string }>(page, exam.id);
+
   await page.getByRole("radio", { name: /Report to IT/ }).check();
   await page
     .getByRole("button", { name: "Finish and submit", exact: true })
@@ -1625,7 +1966,7 @@ test("question bank, randomized exams and private instructor previews work end t
   await previewWorkflow(page);
 });
 
-test("numeric, ordering and text rules round-trip through authoring, resume, grading and reports", async ({
+test("numeric, ordering and text rules round-trip through authoring, clean restart, grading and reports", async ({
   page,
 }) => {
   test.setTimeout(120000);
@@ -1813,20 +2154,19 @@ test("numeric, ordering and text rules round-trip through authoring, resume, gra
   ]);
   expect(exam.questions[1].answer_tolerances).toEqual(["0.05", "0.01"]);
   expect(exam.questions[3].answer_matching).toEqual(["exact", "lower"]);
-  const attempt = await post<{
+  const attempt = await startInPlayer<{
     id: string;
     questions: {
       solution?: unknown;
       answer_tolerances?: unknown;
       answer_matching?: unknown;
     }[];
-  }>(page, `exams/${exam.id}/start/`, {});
+  }>(page, exam.id);
   for (const question of attempt.questions) {
     expect(question.solution).toBeUndefined();
     expect(question.answer_tolerances).toBeUndefined();
     expect(question.answer_matching).toBeUndefined();
   }
-  await page.goto(`/attempt/${attempt.id}`);
   await page
     .getByLabel("Your answer", { exact: true })
     .fill("9007199254740993");
@@ -1840,6 +2180,7 @@ test("numeric, ordering and text rules round-trip through authoring, resume, gra
     .click();
   const ordered = page.getByRole("group", { name: "Your ordered answer" });
   const targets = ["Isolate", "Verify", "Maintain"];
+  async function arrangeAnswer() {
   for (let target = 0; target < targets.length; target++) {
     for (let moves = 0; moves < targets.length; moves++) {
       const current = await ordered.locator(".order-text").allTextContents();
@@ -1858,6 +2199,8 @@ test("numeric, ordering and text rules round-trip through authoring, resume, gra
     exact: true,
   });
   if (await confirmOrder.isVisible()) await confirmOrder.click();
+  }
+  await arrangeAnswer();
   await expect(ordered.locator(".order-text")).toHaveText(targets);
   await expect(page.getByRole("status")).toContainText(
     "Answers saved automatically",
@@ -1874,18 +2217,15 @@ test("numeric, ordering and text rules round-trip through authoring, resume, gra
     "Answers saved automatically",
   );
   await page.reload();
-  await expect(page.getByLabel("Your answer", { exact: true })).toHaveValue(
-    "9007199254740993",
-  );
-  await page
-    .getByRole("button", { name: "Next question", exact: true })
-    .click();
-  await expect(page.getByLabel("Your answer", { exact: true })).toHaveValue(
-    "-12.51",
-  );
-  await page
-    .getByRole("button", { name: "Next question", exact: true })
-    .click();
+  await expect(page.getByRole("heading",{name:"You left before submitting",exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"Start again",exact:true}).click();
+  await expect(page.getByLabel("Your answer",{exact:true})).toHaveValue("");
+  await page.getByLabel("Your answer",{exact:true}).fill("9007199254740993");
+  await page.getByRole("button",{name:"Next question",exact:true}).click();
+  await expect(page.getByLabel("Your answer",{exact:true})).toHaveValue("");
+  await page.getByLabel("Your answer",{exact:true}).fill("-12.51");
+  await page.getByRole("button",{name:"Next question",exact:true}).click();
+  await arrangeAnswer();
   await expect(ordered.locator(".order-text")).toHaveText(targets);
   await page.locator(".language-picker select").selectOption("es");
   await expect(
@@ -1903,15 +2243,13 @@ test("numeric, ordering and text rules round-trip through authoring, resume, gra
   await page
     .getByRole("button", { name: "Next question", exact: true })
     .click();
-  await expect(page.getByLabel("Your answer", { exact: true })).toHaveValue(
-    "APPROVED",
-  );
+  await expect(page.getByLabel("Your answer", { exact: true })).toHaveValue("");
+  await page.getByLabel("Your answer",{exact:true}).fill("APPROVED");
   await page
     .getByRole("button", { name: "Next question", exact: true })
     .click();
-  await expect(page.getByLabel("Your answer", { exact: true })).toHaveValue(
-    "caseid",
-  );
+  await expect(page.getByLabel("Your answer", { exact: true })).toHaveValue("");
+  await page.getByLabel("Your answer",{exact:true}).fill("caseid");
   await page
     .getByRole("button", { name: "Finish and submit", exact: true })
     .click();
@@ -1922,9 +2260,9 @@ test("numeric, ordering and text rules round-trip through authoring, resume, gra
     page.getByRole("heading", { name: "Congratulations, you passed" }),
   ).toBeVisible();
   await expect(page.locator(".result-score")).toContainText("80");
-  await expect(page.locator(".response-item").nth(2)).toContainText(
-    "1. Isolate\n2. Verify\n3. Maintain",
-  );
+  await expect(page.locator(".response-item")).toHaveCount(1);
+  await expect(page.locator(".response-item")).toContainText("5. Enter CaseID with exact capitalization");
+  await expect(page.getByText("Correct", {exact: true})).toHaveCount(0);
   await page.setViewportSize({ width: 1440, height: 1000 });
   const reviewed = await (
     await page.request.get(`/api/results/${attempt.id}/review/`)
@@ -2001,6 +2339,8 @@ test("CSV preview imports learners, profile edits persist, and new pages transla
     .getByRole("button", { name: "Close", exact: true })
     .last()
     .click();
+  // The list shows fifty people a page in the order they were added: find the new one by name.
+  await page.getByLabel("Search people", { exact: true }).fill(username);
   const row = page.getByRole("row").filter({ hasText: username });
   await row.getByRole("button", { name: "Edit person" }).click();
   await page
@@ -2048,11 +2388,7 @@ test("slow autosaves preserve newer edits and submission waits before showing in
       },
     ],
   });
-  const attempt = await post<{ id: string; questions: { id: number }[] }>(
-    page,
-    `exams/${exam.id}/start/`,
-    {},
-  );
+  const attempt = await startInPlayer<{ id: string; questions: { id: number }[] }>(page, exam.id);
   const endpoint = `**/api/attempts/${attempt.id}/`;
   let patches = 0,
     posts = 0,
@@ -2073,7 +2409,6 @@ test("slow autosaves preserve newer edits and submission waits before showing in
     await route.continue();
   };
   await page.route(endpoint, autosaveHandler);
-  await page.goto("/attempt/" + attempt.id);
   const answer = page.getByRole("textbox", { name: "Your answer" });
   await answer.fill("Initial draft");
   await expect.poll(() => !!release).toBe(true);
@@ -2105,16 +2440,18 @@ test("slow autosaves preserve newer edits and submission waits before showing in
       name: "Submitted, awaiting instructor review",
     }),
   ).toBeVisible();
-  await expect(
-    page.getByText(
-      "Final response: isolate the hazard and notify the supervisor.",
-      { exact: true },
-    ),
-  ).toBeVisible();
+  // An ungraded written answer is not listed for the participant; the newest edit is what was stored.
+  await expect(page.locator(".response-item")).toHaveCount(0);
+  const stored = await (
+    await page.request.get(`/api/results/${attempt.id}/review/`)
+  ).json();
+  expect(stored.answers[String(attempt.questions[0].id)]).toBe(
+    "Final response: isolate the hazard and notify the supervisor.",
+  );
   await expect(page.getByRole("link", { name: "Retake", exact: true })).toBeVisible();
   await page.goto("/my-exams");
-  const pendingCard = page.locator(".exam-card").filter({ hasText: "Reliable written response" });
-  await expect(page.locator(".personal-section").filter({ has: page.getByRole("heading", { name: "To do", exact: true }) })).toContainText("Reliable written response");
+  const pendingCard = page.locator(".exam-list .exam-card").filter({ hasText: "Reliable written response" });
+  await expect(pendingCard.getByRole("link", { name: "View results", exact: true })).toBeVisible();
   await expect(pendingCard.getByRole("link", { name: "Retake", exact: true })).toBeVisible();
   await pendingCard.getByRole("link", { name: "View results", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Submitted, awaiting instructor review", exact: true })).toBeVisible();
@@ -2127,6 +2464,12 @@ test("slow autosaves preserve newer edits and submission waits before showing in
     },
   });
   await page.reload();
+  await expect(
+    page.getByText(
+      "Final response: isolate the hazard and notify the supervisor.",
+      { exact: true },
+    ),
+  ).toBeVisible();
   await expect(
     page.getByText("Clear escalation steps. Include the incident record.", {
       exact: true,
@@ -2143,7 +2486,7 @@ test("slow autosaves preserve newer edits and submission waits before showing in
   await page.unroute(endpoint, autosaveHandler);
 });
 
-test("conflicting tabs require recovery and a failed save retries without losing local answers", async ({
+test("a new sitting ends the other tab and a failed save retries without losing local answers", async ({
   page,
   context,
 }) => {
@@ -2161,71 +2504,37 @@ test("conflicting tabs require recovery and a failed save retries without losing
       },
     ],
   });
-  const attempt = await post<{ id: string }>(
-    page,
-    `exams/${exam.id}/start/`,
-    {},
-  );
-  await page.goto("/attempt/" + attempt.id);
+  const attempt = await startInPlayer<{ id: string }>(page, exam.id);
+  await page.getByRole("textbox",{name:"Your answer"}).fill("Saved in the first window");
+  await expect(page.getByRole("status")).toHaveText("Answers saved automatically");
   const other = await context.newPage();
-  await other.goto("/attempt/" + attempt.id);
-  await expect(
-    other.getByRole("textbox", { name: "Your answer" }),
-  ).toBeVisible();
-  await page
-    .getByRole("textbox", { name: "Your answer" })
-    .fill("Saved in the first window");
-  await expect(page.getByRole("status")).toHaveText(
-    "Answers saved automatically",
-  );
-  await other
-    .getByRole("textbox", { name: "Your answer" })
-    .fill("Conflicting local draft");
-  await expect(
-    other.getByText(
-      "This attempt was updated in another window. Reload saved answers before continuing.",
-      { exact: true },
-    ),
-  ).toBeVisible();
-  await expect(other.getByRole("textbox", { name: "Your answer" })).toHaveValue(
-    "Conflicting local draft",
-  );
-  await expect(
-    other.getByRole("button", { name: "Submit", exact: true }),
-  ).toBeDisabled();
-  await other
-    .getByRole("button", { name: "Reload saved answers", exact: true })
-    .click();
-  await expect(other.getByRole("textbox", { name: "Your answer" })).toHaveValue(
-    "Saved in the first window",
-  );
-  let offline = true;
-  await other.route(`**/api/attempts/${attempt.id}/`, async (route) => {
-    if (offline && route.request().method() === "PATCH")
-      await route.abort("connectionfailed");
-    else await route.continue();
-  });
-  await other
-    .getByRole("textbox", { name: "Your answer" })
-    .fill("Recovered after a connection failure");
-  await expect(other.getByRole("status")).toHaveText("Save failed");
-  await expect(other.getByRole("textbox", { name: "Your answer" })).toHaveValue(
-    "Recovered after a connection failure",
-  );
-  offline = false;
-  // The automatic backoff should recover without needing another keystroke.
-  await expect(other.getByRole("status")).toHaveText(
-    "Answers saved automatically",
-    { timeout: 10000 },
-  );
-  const saved = await (
-    await other.request.get(`/api/attempts/${attempt.id}/`)
-  ).json();
-  expect(Object.values(saved.answers)).toEqual([
-    "Recovered after a connection failure",
-  ]);
-  expect(saved.answer_revision).toBe(2);
-  await other.close();
+  try {
+    await other.goto(url("/attempt/"+attempt.id));
+    await expect(other.getByRole("heading",{name:"You left before submitting",exact:true})).toBeVisible();
+    const response = other.waitForResponse(r => r.url().endsWith(`/exams/${exam.id}/start/`) && r.request().method() === "POST");
+    await other.getByRole("button",{name:"Start again",exact:true}).click();
+    const restarted = await (await response).json();
+    await expect(other.getByRole("textbox",{name:"Your answer"})).toHaveValue("");
+    // The old tab receives run_ended on its next heartbeat instead of an answer conflict.
+    await page.bringToFront();
+    await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
+    await expect(page.getByRole("heading",{name:"You left before submitting",exact:true})).toBeVisible();
+    await expect(page.getByText("This exam session is no longer active. Restart the exam to continue.",{exact:true})).toBeVisible();
+    await expect(page.getByRole("button",{name:"Reload saved answers",exact:true})).toHaveCount(0);
+    let offline = true;
+    await other.route(`**/api/attempts/${attempt.id}/`,async route => {
+      if (offline && route.request().method() === "PATCH") await route.abort("connectionfailed");
+      else await route.continue();
+    });
+    await other.getByRole("textbox",{name:"Your answer"}).fill("Recovered after a connection failure");
+    await expect(other.getByRole("status")).toHaveText("Save failed");
+    await expect(other.getByRole("textbox",{name:"Your answer"})).toHaveValue("Recovered after a connection failure");
+    offline = false;
+    await expect(other.getByRole("status")).toHaveText("Answers saved automatically",{timeout:10000});
+    const saved = await (await other.request.get(`/api/attempts/${attempt.id}/`,{headers:{"X-Attempt-Run":restarted.run}})).json();
+    expect(Object.values(saved.answers)).toEqual(["Recovered after a connection failure"]);
+    expect(saved.answer_revision).toBe(restarted.answer_revision+1);
+  } finally { await other.close(); }
 });
 
 test("invitation batches validate aliases, translate, and recover committed links after a lost response", async ({
@@ -2270,7 +2579,7 @@ test("invitation batches validate aliases, translate, and recover committed link
     .click();
   await expect(
     modal.getByText(
-      "This participant appears more than once, possibly under another sign-in identifier.",
+      "This participant is listed more than once, possibly under a different email, username or employee ID.",
     ),
   ).toBeVisible();
   await expect(
@@ -2386,7 +2695,7 @@ test("invitation batches validate aliases, translate, and recover committed link
     const guest = await context.newPage();
     await guest.goto(url);
     await guest
-      .getByRole("button", { name: "Start / resume exam", exact: true })
+      .getByRole("button", { name: "Start exam", exact: true })
       .click();
     await expect(
       guest.getByRole("heading", { name: "Cohort assessment" }),
@@ -2401,7 +2710,9 @@ test("invitation batches validate aliases, translate, and recover committed link
       .getByRole("button", { name: "Disable invitation", exact: true })
       .click();
     await guest.reload();
+    // A disabled link loses access to its attempt before any run check: the page says so instead of offering a restart.
     await expect(guest.getByRole("alert")).toContainText(/revoked|expired/i);
+    await expect(guest.getByRole("button",{name:"Start again",exact:true})).toHaveCount(0);
   } finally {
     await context.close();
   }
@@ -2482,4 +2793,178 @@ test("invitation history pages and filters a cohort and confirms revocation", as
   await expect(
     page.getByText("No matching invitations", { exact: true }),
   ).toBeVisible();
+});
+
+test('leaving with Leave clears answers on the same attempt and only submitting uses one', async ({page}) => {
+  await login(page);
+  const title = `Submission budget ${Date.now()}`;
+  const exam = await post<{id:number}>(page,'exams/',{title,published:true,max_attempts:2,duration_minutes:0,
+    shuffle_questions:false,shuffle_options:false,
+    questions:[{type:'single',description:'Choose the safe action',options:['Report','Ignore'],solution:[0],points:100}]});
+  const first = await startInPlayer<{id:string;number:number}>(page,exam.id);
+  await page.getByRole('radio',{name:/Ignore/}).check();
+  await expect(page.getByRole('status')).toHaveText('Answers saved automatically');
+  await leavePlayer(page);
+  await page.goto(url('/my-exams'));
+  const card = page.locator('article').filter({has:page.getByRole('heading',{name:title,exact:true})});
+  await expect(card).toContainText('2 attempts remaining');
+  const second = await startInPlayer<{id:string;number:number}>(page,exam.id);
+  expect(second.id).toBe(first.id); expect(second.number).toBe(first.number);
+  await expect(page.getByRole('radio',{name:/Ignore/})).not.toBeChecked();
+  await page.getByRole('radio',{name:/Ignore/}).check();
+  await page.getByRole('button',{name:'Finish and submit',exact:true}).click();
+  await page.getByRole('button',{name:'Confirm submission',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Assessment completed',exact:true})).toBeVisible();
+  const budget = await (await page.request.get(`/api/exams/${exam.id}/`)).json();
+  expect(budget.attempts_used).toBe(1); expect(budget.attempts_remaining).toBe(1);
+});
+
+test('reload has no run and Start again begins a clean sitting; browser Back asks first', async ({page}) => {
+  await login(page);
+  const exam = await post<{id:number}>(page,'exams/',{title:`Reload rules ${Date.now()}`,published:true,max_attempts:2,duration_minutes:0,
+    questions:[{type:'essay',description:'Describe the handover',options:[],solution:[],points:10}]});
+  const first = await startInPlayer<{id:string;run:string}>(page,exam.id);
+  await page.getByRole('textbox',{name:'Your answer'}).fill('Discard on leaving');
+  await expect(page.getByRole('status')).toHaveText('Answers saved automatically');
+  page.once('dialog',dialog=>dialog.accept());
+  await page.reload();
+  await expect(page.getByRole('heading',{name:'You left before submitting',exact:true})).toBeVisible();
+  await expect(page.getByText('The exam was not submitted and no attempt was recorded. Restart the exam to continue.',{exact:true})).toBeVisible();
+  const restarting = page.waitForResponse(r=>r.url().endsWith(`/exams/${exam.id}/start/`) && r.request().method()==='POST');
+  await page.getByRole('button',{name:'Start again',exact:true}).click();
+  const second = await (await restarting).json();
+  expect(second.id).toBe(first.id); expect(second.run).not.toBe(first.run);
+  await expect(page.getByRole('textbox',{name:'Your answer'})).toHaveValue('');
+  await page.getByRole('textbox',{name:'Your answer'}).fill('Keep while staying');
+  await page.evaluate(()=>history.back());
+  const leave = page.getByRole('dialog',{name:'Exit without submitting?',exact:true});
+  await expect(leave).toBeVisible();
+  await leave.getByRole('button',{name:'Stay',exact:true}).click();
+  await expect(page.getByRole('textbox',{name:'Your answer'})).toHaveValue('Keep while staying');
+  await page.evaluate(()=>history.back());
+  await leave.getByRole('button',{name:'Leave',exact:true}).click();
+  await expect(page).not.toHaveURL(/\/attempt\//);
+  expect((await (await page.request.get(`/api/exams/${exam.id}/`)).json()).attempts_used).toBe(0);
+});
+
+test('account inactivity warns at four minutes, input resets it and five minutes signs out once', async ({page}) => {
+  await login(page);
+  const exam = await post<{id:number}>(page,'exams/',{title:`Idle rules ${Date.now()}`,published:true,duration_minutes:0,
+    questions:[{type:'essay',description:'Describe the handover',options:[],solution:[],points:10}]});
+  await page.clock.install();
+  await startInPlayer(page,exam.id);
+  await expect(page.getByRole('textbox',{name:'Your answer'})).toBeVisible();
+  let logouts = 0, submissions = 0;
+  page.on('request',request=>{
+    if (request.method()==='POST' && request.url().endsWith('/auth/logout/')) logouts++;
+    if (request.method()==='POST' && /\/attempts\/[^/]+\/$/.test(request.url())) submissions++;
+  });
+  await page.clock.fastForward(240000);
+  await expect(page.getByText('You will be signed out in 60 seconds due to inactivity.',{exact:true})).toBeVisible();
+  await page.getByRole('textbox',{name:'Your answer'}).press('a');
+  await expect(page.getByText(/You will be signed out in \d+ seconds due to inactivity\./)).toHaveCount(0);
+  await page.clock.fastForward(240000);
+  await expect(page.getByText('You will be signed out in 60 seconds due to inactivity.',{exact:true})).toBeVisible();
+  await page.clock.fastForward(60000);
+  await expect(page.getByRole('heading',{name:'Sign in',exact:true})).toBeVisible();
+  await expect(page.getByText('You have been signed out after 5 minutes of inactivity. The exam was not submitted and no attempt was recorded. Sign in to restart the exam.',{exact:true})).toBeVisible();
+  await page.clock.fastForward(300000);
+  expect(logouts).toBe(1); expect(submissions).toBe(0);
+});
+
+test('personal invitation can leave, start again and submit with one invitation use', async ({page,browser}) => {
+  await login(page);
+  const exam = await post<{id:number}>(page,'exams/',{title:`Guest rules ${Date.now()}`,audience:'invitation',published:true,max_attempts:2,duration_minutes:0,
+    shuffle_options:false,questions:[{type:'single',description:'Guest question',options:['Safe','Unsafe'],solution:[0],points:100}]});
+  const invitation = await post<{id:string;url:string}>(page,'invitations/issue/',{exam:exam.id,key:`rules-${Date.now()}@example.com`,max_attempts:2,days:1,require_email_verification:false});
+  const context = await browser.newContext();
+  try {
+    const guest = await context.newPage();
+    await guest.goto(invitation.url);
+    await guest.getByRole('button',{name:'Start exam',exact:true}).click();
+    await expect(guest).toHaveURL(/\/attempt\//);
+    const address = guest.url();
+    await guest.getByRole('radio',{name:/Safe$/}).check();
+    await expect(guest.getByRole('status')).toHaveText('Answers saved automatically');
+    await leavePlayer(guest);
+    expect((await (await page.request.get(`/api/invitations/${invitation.id}/`)).json()).used).toBe(0);
+    await guest.getByRole('button',{name:'Start exam',exact:true}).click();
+    await expect(guest).toHaveURL(address);
+    await expect(guest.getByRole('radio',{name:/Safe$/})).not.toBeChecked();
+    await guest.getByRole('radio',{name:/Safe$/}).check();
+    await guest.getByRole('button',{name:'Finish and submit',exact:true}).click();
+    await guest.getByRole('button',{name:'Confirm submission',exact:true}).click();
+    await expect(guest.getByRole('heading',{name:'Congratulations, you passed',exact:true})).toBeVisible();
+    expect((await (await page.request.get(`/api/invitations/${invitation.id}/`)).json()).used).toBe(1);
+  } finally {await context.close();}
+});
+
+test('guest inactivity ends the invitation session and shows the sign-out line once', async ({page,browser}) => {
+  await login(page);
+  const exam = await post<{id:number}>(page,'exams/',{title:`Guest idle ${Date.now()}`,audience:'invitation',published:true,duration_minutes:0,
+    questions:[{type:'essay',description:'Guest handover',options:[],solution:[],points:10}]});
+  const invitation = await post<{id:string;url:string}>(page,'invitations/issue/',{exam:exam.id,key:`idle-${Date.now()}@example.com`,max_attempts:1,days:1,require_email_verification:false});
+  const context = await browser.newContext();
+  try {
+    const guest = await context.newPage();
+    await guest.clock.install(); await guest.goto(invitation.url);
+    await guest.getByRole('button',{name:'Start exam',exact:true}).click();
+    await expect(guest.getByRole('textbox',{name:'Your answer'})).toBeVisible();
+    const ended = guest.waitForResponse(r=>r.url().endsWith('/guest/end/') && r.request().method()==='POST');
+    await guest.clock.fastForward(300000);
+    expect((await ended).status()).toBe(200);
+    await expect(guest).toHaveURL(/\/invite$/);
+    await expect(guest.getByText('You have been signed out after 5 minutes of inactivity. The exam was not submitted and no attempt was recorded. Sign in to restart the exam.',{exact:true})).toHaveCount(1);
+    await expect(guest.getByRole('button',{name:'Start exam',exact:true})).toHaveCount(0);
+    expect((await (await page.request.get(`/api/invitations/${invitation.id}/`)).json()).used).toBe(0);
+  } finally {await context.close();}
+});
+
+
+test('Rule selection preserves the exam schedule and accepts a separate retry policy', async ({page}) => {
+  await login(page);
+  const title = `Rule selection ${Date.now()}`;
+  const opens = new Date(Date.now() + 86400000).toISOString();
+  const closes = new Date(Date.now() + 10 * 86400000).toISOString();
+  const exam = await post<{id: number}>(page, 'exams/', {
+    title, audience: 'invitation', published: true, max_attempts: 2,
+    attempt_reset_minutes: 4320, retry_interval_minutes: 15, starts_at: opens, ends_at: closes,
+    questions: [{description: 'Rule selection question', type: 'single', options: ['Safe', 'Unsafe'], solution: [0], points: 100}],
+  });
+  await navigateArea(page, 'Exams', 'Guest invitations');
+  await page.setViewportSize({width: 390, height: 844});
+  await page.getByRole('button', {name: 'Create general link', exact: true}).click();
+  let dialog = page.getByRole('dialog', {name: 'Create general link', exact: true});
+  await dialog.getByRole('combobox', {name: 'Select exam', exact: true}).selectOption(String(exam.id));
+  await expect(dialog.getByRole('combobox', {name: 'Materials', exact: true})).toHaveValue('set');
+  await expect(dialog.getByRole('checkbox', {name: "Use the exam's rules", exact: true})).toBeChecked();
+  let createdResponse = page.waitForResponse(r => r.url().includes('/api/general-invitations/') && r.request().method() === 'POST');
+  await dialog.getByRole('button', {name: 'Create general link', exact: true}).click();
+  expect((await (await createdResponse).json()).own_rules).toBe(false);
+  const success = page.getByRole('dialog', {name: 'General link created', exact: true});
+  await expect(success.getByRole('textbox', {name: 'General link', exact: true})).toHaveAttribute('readonly', '');
+  await success.getByRole('button', {name: 'Close', exact: true}).click();
+  await expect(page.getByRole('region', {name: 'General links', exact: true}).getByRole('listitem').filter({hasText: title})).toContainText('Exam rules');
+  await page.getByRole('button', {name: 'Create general link', exact: true}).click();
+  dialog = page.getByRole('dialog', {name: 'Create general link', exact: true});
+  await dialog.getByRole('combobox', {name: 'Select exam', exact: true}).selectOption(String(exam.id));
+  await dialog.getByRole('checkbox', {name: "Use the exam's rules", exact: true}).uncheck();
+  await expect(dialog.getByRole('spinbutton', {name: 'Attempts allowed', exact: true})).toHaveValue('2');
+  await expect(dialog.getByRole('spinbutton', {name: 'Wait between attempts (minutes)', exact: true})).toHaveValue('15');
+  await expect(dialog.getByRole('checkbox', {name: 'Allow retakes after a waiting period', exact: true})).toBeChecked();
+  await expect(dialog.getByRole('spinbutton', {name: 'Waiting period', exact: true})).toHaveValue('3');
+  await expect(dialog.getByRole('combobox', {name: 'Unit', exact: true})).toHaveValue('1440');
+  await dialog.getByRole('spinbutton', {name: 'Attempts allowed', exact: true}).fill('4');
+  await dialog.getByRole('spinbutton', {name: 'Waiting period', exact: true}).fill('2');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  createdResponse = page.waitForResponse(r => r.url().includes('/api/general-invitations/') && r.request().method() === 'POST');
+  await dialog.getByRole('button', {name: 'Create general link', exact: true}).click();
+  const response = await createdResponse;
+  expect(response.status()).toBe(201);
+  const own = await response.json();
+  expect(own).toMatchObject({own_rules: true, max_attempts: 4, attempt_reset_minutes: 2880, retry_interval_minutes: 15});
+  // Dates left as the exam's are not stored: the link keeps following the exam's schedule.
+  expect(own.starts_at).toBeNull();
+  expect(own.ends_at).toBeNull();
+  expect(Date.parse(own.effective_ends_at)).toBe(Date.parse(closes));
 });

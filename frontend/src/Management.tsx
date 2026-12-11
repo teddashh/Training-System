@@ -1,7 +1,10 @@
+import { invitationExam } from './invitationExam';
 import { gradePayload } from "./reportLogic";
 import OrganizationSettings from "./OrganizationSettings";
+import ResultsFolder from "./ResultsFolder";
 import { roleInfo, roleLabel, rolesFor } from "./access";
 import { formatDateTime } from "./datetime";
+import TimeDisplay from "./TimeDisplay";
 import { GradingGuide } from "./GradingGuide";
 import { QuestionContent } from "./QuestionFigure";
 import { AddToGroup, GroupFilter, GroupsView } from "./Groups";
@@ -11,6 +14,7 @@ import Readiness from "./Readiness";
 import Activity, { activityLabel, type ActivityEntry } from "./Activity";
 import { answerText, acceptedAnswerText } from "./questionTypes";
 import InvitationBatch from "./InvitationBatch";
+import GeneralInvitations from "./GeneralInvitations";
 import { PeopleImport, PersonEditor } from "./PeopleTools";
 import { countLabel, getLocale, t, useLocale } from "./i18n";
 import { useEffect, useState } from "react";
@@ -42,11 +46,14 @@ import {
 } from "./ui";
 export function Invitations({ exams }: { exams: Exam[] }) {
   const locale = useLocale();
+  const requestedExam = new URLSearchParams(window.location.search).get('exam');
+  const defaultExam = invitationExam(exams, requestedExam);
   const [batch, setBatch] = useState(false);
+  const [generalOpen, setGeneralOpen] = useState(false);
   const [search, setSearch] = useState(""),
     [query, setQuery] = useState(""),
     [state, setState] = useState(""),
-    [filterExam, setFilterExam] = useState("");
+    [filterExam, setFilterExam] = useState(requestedExam || "");
   const [page, setPage] = useState(1),
     [pages, setPages] = useState(1),
     [count, setCount] = useState(0),
@@ -64,7 +71,7 @@ export function Invitations({ exams }: { exams: Exam[] }) {
   const [rows, setRows] = useState<Invitation[]>([]),
     [open, setOpen] = useState(false),
     [exam, setExam] = useState(
-      exams.find((e) => e.can_manage)?.id.toString() || "",
+      defaultExam,
     ),
     [key, setKey] = useState(""),
     [limit, setLimit] = useState(1),
@@ -75,6 +82,7 @@ export function Invitations({ exams }: { exams: Exam[] }) {
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [copied, setCopied] = useState(false);
+  useEffect(() => { if (!open) setExam(defaultExam); }, [defaultExam, open]);
   const load = () => setRefresh((value) => value + 1);
   useEffect(() => {
     if (search === query) return;
@@ -160,13 +168,16 @@ export function Invitations({ exams }: { exams: Exam[] }) {
   }
   return (
     <>
-      <div className="page-heading">
+      <div className="page-heading invitation-heading">
         <div>
 
           <h1>{t("Guest exam invitations")}</h1>
 
         </div>
         <div className="heading-actions">
+          <button className="btn" onClick={() => { setError(""); setGeneralOpen(true); }}>
+            <Link2 size={17} />{t("Create general link")}
+          </button>
           <button className="btn" onClick={() => setBatch(true)}>
             <UsersIcon size={17} />
             {t("Create invitation batch")}
@@ -197,6 +208,8 @@ export function Invitations({ exams }: { exams: Exam[] }) {
         </div>
       </div>
       <ErrorBox message={error} />
+      <GeneralInvitations exams={exams} requestedExam={requestedExam} open={generalOpen} onClose={() => setGeneralOpen(false)}
+        refresh={refresh} onSaved={load} onError={setError} />
       <div className="report-filters invitation-filters">
         <label>
           {t("Search invitations")}
@@ -269,10 +282,11 @@ export function Invitations({ exams }: { exams: Exam[] }) {
                         {row.identity_key.replace(/^(email|account):/, "")}
                       </strong>
                     </div>
+                    {row.general && <small className="cell-note">{t("General link")}</small>}
                   </td>
                   <td>{row.exam_title}</td>
                   <td>
-                    {row.used} / {row.max_attempts}
+                    {row.general ? countLabel(row.used, '{count} attempt', '{count} attempts') : <>{row.used} / {row.max_attempts}</>}
                     <small className="cell-note">
                       {countLabel(row.remaining_new_attempts, "{count} new attempt available", "{count} new attempts available")}
                     </small>
@@ -344,6 +358,7 @@ export function Invitations({ exams }: { exams: Exam[] }) {
       {batch && (
         <InvitationBatch
           exams={exams}
+          requestedExam={requestedExam}
           onClose={() => setBatch(false)}
           onSaved={load}
         />
@@ -394,6 +409,7 @@ export function Invitations({ exams }: { exams: Exam[] }) {
           <form className="modal-form" onSubmit={issue}>
             {url ? (
               <>
+                <h2>{exams.find(item => String(item.id) === exam)?.title}</h2>
                 <div className="success-icon">
                   <Check size={28} />
                 </div>
@@ -429,6 +445,7 @@ export function Invitations({ exams }: { exams: Exam[] }) {
                 <label>
                   {t("Select exam") + " "}
                   <select
+                    aria-label={t("Select exam")}
                     required
                     value={exam}
                     onChange={(e) => setExam(e.target.value)}
@@ -711,6 +728,7 @@ export function Results({
   go: (p: string) => void;
 }) {
   const locale = useLocale();
+  const personal = user.access.results === "none";
   const [group, setGroup] = useState<number | null>(null);
   const [data, setData] = useState<ResultsPage | null>(null),
     [search, setSearch] = useState(""),
@@ -731,7 +749,7 @@ export function Results({
     }, 250);
     return () => window.clearTimeout(timer);
   }, [search, query]);
-  const params = new URLSearchParams({
+  const params = new URLSearchParams(personal ? {page: String(page), page_size: "25"} : {
     search: query,
     status,
     outcome,
@@ -739,8 +757,8 @@ export function Results({
     page: String(page),
     page_size: "25",
   });
-  if (exam) params.set("exam", exam);
-  if (group) params.set("group", String(group));
+  if (!personal && exam) params.set("exam", exam);
+  if (!personal && group) params.set("group", String(group));
   const parameters = params.toString();
   useEffect(() => {
     let alive = true;
@@ -774,6 +792,7 @@ export function Results({
           {t("Export results CSV") + " "}
         </a>}
       </div>
+      {!personal && <>
       <div className="summary-strip results-summary" aria-busy={loading}>
         <div>
           <FileCheck2 size={23} />
@@ -888,13 +907,14 @@ export function Results({
           "Totals and CSV exports cover every matching attempt. Date filters use submission time, or start time for active attempts.",
         )}
       </p>
-      <div className="results-error"><ErrorBox message={error} /></div>
-      <div className="panel table-panel results-table" aria-busy={loading}>
+      </>}
+      {(!personal || error) && <div className="results-error"><ErrorBox message={error} /></div>}
+      <div className={`panel table-panel results-table${personal ? " personal" : ""}`} aria-busy={loading}>
         <div className="table-scroll">
           <table>
             <thead>
               <tr>
-                <th>{t("Participant")}</th>
+                {!personal && <th>{t("Participant")}</th>}
                 <th>{t("Exam title")}</th>
                 <th>{t("Attempt number")}</th>
                 <th>{t("Result")}</th>
@@ -906,7 +926,7 @@ export function Results({
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id}>
-                  <td data-label={t("Participant")}>
+                  {!personal && <td data-label={t("Participant")}>
                     <div className="cell-person">
                       <div className="avatar soft">{r.person.slice(0, 1)}</div>
                       <div>
@@ -916,16 +936,20 @@ export function Results({
                         </small>
                       </div>
                     </div>
-                  </td>
+                  </td>}
                   <td data-label={t("Exam title")}>{r.exam}</td>
                   <td data-label={t("Attempt number")}>{t("Attempt {number}", { number: r.number })}</td>
                   <td data-label={t("Result")}>
+                    {personal ? <strong className={`results-score${r.passed ? " teal-text" : ""}`}>
+                      {r.score === null ? "—" : `${r.score} / 100`}
+                    </strong> : <>
                     <strong className={r.passed ? "teal-text" : ""}>
                       {r.score === null ? "—" : r.score}
                     </strong>
                     {r.score !== null && (
                       <small className="muted"> / 100</small>
                     )}
+                    </>}
                   </td>
                   <td data-label={t("Status")}>
                     <Badge
@@ -946,7 +970,7 @@ export function Results({
                         : statusLabel()[r.status]}
                     </Badge>
                   </td>
-                  <td data-label={t("Submitted at")}>{date(r.submitted_at)}</td>
+                  <td data-label={t("Submitted at")}>{r.submitted_at ? <TimeDisplay start={r.submitted_at}/> : '—'}</td>
                   <td data-label={t("Actions")}>
                     {r.can_view_results && r.status !== "in_progress" ? (
                       <button
@@ -974,12 +998,12 @@ export function Results({
           </table>
         </div>
         {!loading && !rows.length && (
-          <Empty title={t("No matching assessment records")} />
+          personal ? <p className="muted results-empty">{t("No results yet")}</p> : <Empty title={t("No matching assessment records")} />
         )}
-        <div className="table-footer">
-          <span>
+        {(!personal || (data?.pages || 1) > 1) && <div className="table-footer">
+          {!personal && <span>
             {countLabel(data?.count ?? 0, "Total {count} record", "Total {count} records")}
-          </span>
+          </span>}
           <div>
             <button
               className="btn small"
@@ -999,7 +1023,7 @@ export function Results({
               {t("Next page") + " "}
             </button>
           </div>
-        </div>
+        </div>}
       </div>
       {review && (
         <ReviewModal
@@ -1299,7 +1323,7 @@ function PeopleTable({ currentUser }: { currentUser: User }) {
     </>
   );
 }
-export function Settings({ user, go }: { user: User; go: (path: string) => void }) {
+export function Settings({ user, exams, go }: { user: User; exams: Exam[]; go: (path: string) => void }) {
   useLocale();
   const [rows, setRows] = useState<ActivityEntry[]>([]);
   const [error, setError] = useState("");
@@ -1324,6 +1348,7 @@ export function Settings({ user, go }: { user: User; go: (path: string) => void 
       <button className="btn" onClick={() => go("/manage")}>{t("Management center")}</button>
     </div>
     {user.access.system_admin && <OrganizationSettings />}
+    {user.access.system_admin && <ResultsFolder exams={exams} />}
     <section className="panel management-history" aria-labelledby="activity-heading" aria-busy={loading}>
       <div className="management-section-heading"><div><h2 id="activity-heading">{t("Activity history")}</h2><p>{t("Latest 200 entries")}</p></div>
         <div className="search-field"><Search size={16} /><input aria-label={t("Search activity")} placeholder={t("Search activity")} value={search} onChange={event => setSearch(event.target.value)} /></div>

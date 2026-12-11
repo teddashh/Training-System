@@ -1,6 +1,8 @@
 """Microsoft Graph mail transport for an Exchange-scoped application identity."""
 
 import base64
+from email import policy
+from email.errors import HeaderParseError
 from email.utils import parseaddr, parsedate_to_datetime
 from datetime import datetime, timezone
 import math
@@ -12,11 +14,66 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 from uuid import UUID
 
 from django.conf import settings
-from django.core.exceptions import ImproperlyConfigured
+from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.core.mail.backends.base import BaseEmailBackend
 from django.core.mail.message import sanitize_address
 from django.core.validators import validate_email
 import msal
+
+
+RECIPIENT_DOMAIN_REASON = "Recipient is outside the allowed domains."
+
+
+class RecipientDomainError(ValueError):
+    """The installation refused delivery; this says nothing about mailbox health."""
+
+    def __init__(self):
+        super().__init__(RECIPIENT_DOMAIN_REASON)
+
+
+def check_recipient_domains(recipients, *, address_lists=False):
+    """Check mailbox items, or address lists used by MIME recipient headers."""
+    if not settings.EMAIL_ALLOWED_DOMAINS:
+        return
+    for recipient in recipients:
+        try:
+            if not isinstance(recipient, str) or '\r' in recipient or '\n' in recipient:
+                raise ValueError()
+            header = policy.default.header_factory('To', recipient)
+            if (header.defects or not header.addresses
+                    or (not address_lists and len(header.addresses) != 1)
+                    or any(group.display_name is not None for group in header.groups)):
+                raise ValueError()
+            for address in header.addresses:
+                validate_email(address.addr_spec)
+                if address.domain.lower() not in settings.EMAIL_ALLOWED_DOMAINS:
+                    raise ValueError()
+        except (ValueError, TypeError, IndexError, HeaderParseError, ValidationError):
+            raise RecipientDomainError() from None
+
+
+def check_message_domains(messages):
+    for message in messages:
+        check_recipient_domains(message.to + message.cc + message.bcc)
+        # Graph derives its envelope from MIME, including Django header overrides.
+        for name, value in message.extra_headers.items():
+            if name.lower() in {'to', 'cc', 'bcc'}:
+                check_recipient_domains([value], address_lists=True)
+
+
+def mail_subject(subject):
+    """Mark outgoing mail only; composed subjects in the delivery log stay intact."""
+    return f"[{settings.ENVIRONMENT_LABEL}] {subject}" if settings.ENVIRONMENT_LABEL else subject
+
+
+def recipient_domain_detail():
+    """What a person is told; a labelled installation names itself, so a tester knows which site refuses."""
+    from .i18n import translate
+    domains = ", ".join(settings.EMAIL_ALLOWED_DOMAINS)
+    if settings.ENVIRONMENT_LABEL:
+        return translate("{label}: only {domains} email addresses are accepted.",
+                         label=settings.ENVIRONMENT_LABEL, domains=domains)
+    return translate("Only {domains} email addresses are accepted.", domains=domains)
 
 
 class GraphMailError(OSError):
@@ -96,6 +153,11 @@ class GraphEmailBackend(BaseEmailBackend):
         self._token = None
 
     def send_messages(self, email_messages):
+        # Preflight the entire call before even acquiring a Graph token. Policy
+        # refusals must reach the caller even when transport errors are silenced.
+        if settings.EMAIL_ALLOWED_DOMAINS:
+            email_messages = list(email_messages)
+            check_message_domains(email_messages)
         if not email_messages:
             return 0
         sent = 0
@@ -152,6 +214,9 @@ class GraphEmailBackend(BaseEmailBackend):
 class ConfiguredEmailBackend(BaseEmailBackend):
     """Resolve stored transport at send time, including scheduler jobs outside requests."""
     def send_messages(self, email_messages):
+        if settings.EMAIL_ALLOWED_DOMAINS:
+            email_messages = list(email_messages)
+            check_message_domains(email_messages)
         from django.core.mail.backends.smtp import EmailBackend
         from .runtime_settings import mail_config
         config = mail_config()

@@ -144,8 +144,12 @@ def sign_in_config():
 def mail_config():
     server = mail_server()
     if server:
-        graph = settings.EMAIL_BACKEND == 'training.mail.GraphEmailBackend'
-        backend = settings.EMAIL_BACKEND if settings.EMAIL_BACKEND != 'training.mail.ConfiguredEmailBackend' else 'django.core.mail.backends.smtp.EmailBackend'
+        backend = settings.EMAIL_BACKEND
+        if settings.EMAIL_ALLOWED_DOMAINS and backend == 'training.mail.ConfiguredEmailBackend':
+            backend = settings.EMAIL_TRANSPORT_BACKEND
+        if backend == 'training.mail.ConfiguredEmailBackend':
+            backend = 'django.core.mail.backends.smtp.EmailBackend'
+        graph = backend == 'training.mail.GraphEmailBackend'
         config = {'provider': 'graph' if graph else 'smtp', 'backend': backend,
                   'from_email': settings.DEFAULT_FROM_EMAIL,
                   'tenant_id': settings.GRAPH_MAIL_TENANT_ID, 'client_id': settings.GRAPH_MAIL_CLIENT_ID,

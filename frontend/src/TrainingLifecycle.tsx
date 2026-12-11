@@ -56,6 +56,27 @@ function DeleteDialog({ kind, target, onClose, onDeleted }: {
   </Modal>;
 }
 
+export function DeleteSession({ course, session, onDeleted }: { course: Course; session: CourseSession; onDeleted: () => void }) {
+  useLocale();
+  const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState('');
+  async function remove() {
+    setBusy(true); setError('');
+    try { await api(`courses/${course.id}/sessions/${session.id}/`, 'DELETE'); setOpen(false); onDeleted(); }
+    catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+  return <><button type="button" className="danger-text" onClick={() => { setError(''); setOpen(true); }}>{t('Delete session')}</button>
+    {open && <Modal title={t('Delete session')} onClose={() => setOpen(false)} closeDisabled={busy}>
+      <div className="modal-form"><h3>{session.title}</h3>
+        <p>{t('Delete this cancelled session? This cannot be undone.')}</p>
+        <ErrorBox message={error} /><div className="modal-footer">
+          <button type="button" className="btn" disabled={busy} onClick={() => setOpen(false)}>{t('Cancel')}</button>
+          <button type="button" className="btn danger-text" disabled={busy} onClick={() => void remove()}>{t('Delete session')}</button>
+        </div>
+      </div>
+    </Modal>}
+  </>;
+}
+
 export function CancelTraining({ course, session, onSaved }: { course: Course; session?: CourseSession; onSaved: () => void }) {
   useLocale();
   const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState('');

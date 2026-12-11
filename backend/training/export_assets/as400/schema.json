@@ -1,0 +1,400 @@
+{
+  "schema_version": "training-exam-export/1",
+  "files": {
+    "exam_catalog.csv": {
+      "table": "TRNEXAM",
+      "columns": [
+        {
+          "name": "source_system",
+          "max_bytes": 32
+        },
+        {
+          "name": "source_exam_id",
+          "max_bytes": 32
+        },
+        {
+          "name": "exam_id",
+          "max_bytes": 32
+        },
+        {
+          "name": "exam_title",
+          "max_bytes": 800
+        },
+        {
+          "name": "current_version",
+          "max_bytes": 32
+        },
+        {
+          "name": "version_state",
+          "max_bytes": 32
+        },
+        {
+          "name": "published",
+          "max_bytes": 32
+        },
+        {
+          "name": "style",
+          "max_bytes": 32
+        },
+        {
+          "name": "pass_score",
+          "max_bytes": 32
+        },
+        {
+          "name": "duration_minutes",
+          "max_bytes": 32
+        },
+        {
+          "name": "created_at_utc",
+          "max_bytes": 27
+        }
+      ],
+      "key": [
+        "source_system",
+        "source_exam_id"
+      ]
+    },
+    "training_catalog.csv": {
+      "table": "TRNCOURSE",
+      "columns": [
+        {
+          "name": "source_system",
+          "max_bytes": 32
+        },
+        {
+          "name": "source_training_id",
+          "max_bytes": 32
+        },
+        {
+          "name": "training_id",
+          "max_bytes": 32
+        },
+        {
+          "name": "training_title",
+          "max_bytes": 800
+        },
+        {
+          "name": "current_version",
+          "max_bytes": 32
+        },
+        {
+          "name": "version_state",
+          "max_bytes": 32
+        },
+        {
+          "name": "published",
+          "max_bytes": 32
+        },
+        {
+          "name": "delivery_mode",
+          "max_bytes": 32
+        },
+        {
+          "name": "created_at_utc",
+          "max_bytes": 27
+        }
+      ],
+      "key": [
+        "source_system",
+        "source_training_id"
+      ]
+    },
+    "exam_versions.csv": {
+      "table": "TRNEXVER",
+      "columns": [
+        {
+          "name": "source_system",
+          "max_bytes": 32
+        },
+        {
+          "name": "source_exam_id",
+          "max_bytes": 32
+        },
+        {
+          "name": "exam_id",
+          "max_bytes": 32
+        },
+        {
+          "name": "version",
+          "max_bytes": 32
+        },
+        {
+          "name": "version_state",
+          "max_bytes": 32
+        },
+        {
+          "name": "exam_title",
+          "max_bytes": 800
+        },
+        {
+          "name": "pass_score",
+          "max_bytes": 32
+        },
+        {
+          "name": "recorded_at_utc",
+          "max_bytes": 27
+        }
+      ],
+      "key": [
+        "source_system",
+        "source_exam_id",
+        "version"
+      ]
+    },
+    "training_versions.csv": {
+      "table": "TRNCRVER",
+      "columns": [
+        {
+          "name": "source_system",
+          "max_bytes": 32
+        },
+        {
+          "name": "source_training_id",
+          "max_bytes": 32
+        },
+        {
+          "name": "training_id",
+          "max_bytes": 32
+        },
+        {
+          "name": "version",
+          "max_bytes": 32
+        },
+        {
+          "name": "version_state",
+          "max_bytes": 32
+        },
+        {
+          "name": "training_title",
+          "max_bytes": 800
+        },
+        {
+          "name": "recorded_at_utc",
+          "max_bytes": 27
+        }
+      ],
+      "key": [
+        "source_system",
+        "source_training_id",
+        "version"
+      ]
+    },
+    "exam_training.csv": {
+      "table": "TRNLINK",
+      "columns": [
+        {
+          "name": "source_system",
+          "max_bytes": 32
+        },
+        {
+          "name": "source_exam_id",
+          "max_bytes": 32
+        },
+        {
+          "name": "exam_id",
+          "max_bytes": 32
+        },
+        {
+          "name": "source_training_id",
+          "max_bytes": 32
+        },
+        {
+          "name": "training_id",
+          "max_bytes": 32
+        },
+        {
+          "name": "linked_at_utc",
+          "max_bytes": 27
+        }
+      ],
+      "key": [
+        "source_system",
+        "source_exam_id",
+        "source_training_id"
+      ]
+    },
+    "results.csv": {
+      "table": "TRNRESULT",
+      "columns": [
+        {
+          "name": "source_system",
+          "max_bytes": 32
+        },
+        {
+          "name": "attempt_uuid",
+          "max_bytes": 36
+        },
+        {
+          "name": "source_exam_id",
+          "max_bytes": 32
+        },
+        {
+          "name": "exam_id",
+          "max_bytes": 32
+        },
+        {
+          "name": "exam_version",
+          "max_bytes": 32
+        },
+        {
+          "name": "version_state",
+          "max_bytes": 32
+        },
+        {
+          "name": "exam_title",
+          "max_bytes": 800
+        },
+        {
+          "name": "employee_id",
+          "max_bytes": 256
+        },
+        {
+          "name": "employee_email",
+          "max_bytes": 1016
+        },
+        {
+          "name": "identity_key_type",
+          "max_bytes": 32
+        },
+        {
+          "name": "identity_key",
+          "max_bytes": 1016
+        },
+        {
+          "name": "attempt_number",
+          "max_bytes": 32
+        },
+        {
+          "name": "status",
+          "max_bytes": 32
+        },
+        {
+          "name": "score",
+          "max_bytes": 32
+        },
+        {
+          "name": "passed",
+          "max_bytes": 32
+        },
+        {
+          "name": "pass_score",
+          "max_bytes": 32
+        },
+        {
+          "name": "started_at_utc",
+          "max_bytes": 27
+        },
+        {
+          "name": "submitted_at_utc",
+          "max_bytes": 27
+        },
+        {
+          "name": "graded_at_utc",
+          "max_bytes": 27
+        },
+        {
+          "name": "grading_revision",
+          "max_bytes": 32
+        },
+        {
+          "name": "reopen_count",
+          "max_bytes": 32
+        },
+        {
+          "name": "row_revision",
+          "max_bytes": 64
+        },
+        {
+          "name": "exported_at_utc",
+          "max_bytes": 27
+        }
+      ],
+      "key": [
+        "source_system",
+        "attempt_uuid"
+      ]
+    },
+    "identity_rejects.csv": {
+      "table": "TRNREJECT",
+      "columns": [
+        {
+          "name": "source_system",
+          "max_bytes": 32
+        },
+        {
+          "name": "attempt_uuid",
+          "max_bytes": 36
+        },
+        {
+          "name": "source_exam_id",
+          "max_bytes": 32
+        },
+        {
+          "name": "exam_id",
+          "max_bytes": 32
+        },
+        {
+          "name": "status",
+          "max_bytes": 32
+        },
+        {
+          "name": "source_user_id",
+          "max_bytes": 32
+        },
+        {
+          "name": "reason",
+          "max_bytes": 32
+        }
+      ],
+      "key": [
+        "source_system",
+        "attempt_uuid"
+      ]
+    },
+    "withdrawn_results.csv": {
+      "table": "TRNWITHDR",
+      "columns": [
+        {
+          "name": "source_system",
+          "max_bytes": 32
+        },
+        {
+          "name": "attempt_uuid",
+          "max_bytes": 36
+        },
+        {
+          "name": "source_exam_id",
+          "max_bytes": 32
+        },
+        {
+          "name": "exam_id",
+          "max_bytes": 32
+        },
+        {
+          "name": "status",
+          "max_bytes": 32
+        },
+        {
+          "name": "grading_revision",
+          "max_bytes": 32
+        },
+        {
+          "name": "reopen_count",
+          "max_bytes": 32
+        },
+        {
+          "name": "row_revision",
+          "max_bytes": 64
+        },
+        {
+          "name": "exported_at_utc",
+          "max_bytes": 27
+        }
+      ],
+      "key": [
+        "source_system",
+        "attempt_uuid"
+      ]
+    }
+  }
+}

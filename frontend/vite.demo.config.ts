@@ -1,3 +1,4 @@
+import {pdfjsAssets} from './pdfjsAssets';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
@@ -15,7 +16,7 @@ export default defineConfig(async () => {
     publicDir: fileURLToPath(new URL('./public/', import.meta.url)),
     base,
     resolve: { alias: brandAlias },
-    plugins: [brandHtml, react(), {
+    plugins: [brandHtml, react(), pdfjsAssets(), {
       name: 'demo-redirect',
       generateBundle() { this.emitFile({ type: 'asset', fileName: 'redirect.js', source: readFileSync(new URL('./demo/redirect.js', import.meta.url), 'utf8') }); },
     }],

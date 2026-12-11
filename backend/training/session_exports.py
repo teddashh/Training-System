@@ -16,14 +16,19 @@ from rest_framework.exceptions import ValidationError
 
 from .runtime_settings import organization
 from .access import sees_results
-from .attendance import effective, session_for_manager
+from .attendance import complete_ended_sessions, effective, session_for_manager
 from .i18n import translate as t
 from .brand import pdf_logo
 from .models import Attempt
 
 
+# Cap padding only; registered people are always included in full.
+SIGN_IN_ROW_LIMIT = 1000
+
+
 def session_export(request, course_id, session_id):
     session = session_for_manager(request.user, course_id, session_id)
+    complete_ended_sessions(session.course.enrollments.all())
     kind = request.query_params.get('kind', 'sign-in')
     if kind not in ('sign-in', 'sign-in-pdf', 'attendance'):
         raise ValidationError(t('Choose a valid export.'))
@@ -78,11 +83,11 @@ def session_export(request, course_id, session_id):
     write([t('Location'), session.location])
     if len(visible) + len(pass_only) != len(exams):
         write([t('Exam result columns are omitted where you do not have result access.')])
-    columns = ['Name', 'Employee ID', 'Department', 'Job title', 'Email', 'Registration']
     if results:
-        columns += ['Attendance', 'Source', 'Time', 'Course completed']
+        columns = ['Name', 'Employee ID', 'Department', 'Job title', 'Email', 'Registration',
+                   'Attendance', 'Source', 'Time', 'Course completed']
     else:
-        columns = ['No.'] + columns + ['Signature']
+        columns = ['No.', 'Name', 'Email', 'Department', 'Job title', 'Registration', 'Signature']
     headings = [t(col) for col in columns]
     for exam in visible:
         headings.extend([exam.title + ' — ' + t('Best score'), exam.title + ' — ' + t('Passed')])
@@ -105,8 +110,12 @@ def session_export(request, course_id, session_id):
                 result = evidence.get((exam.pk, person.pk))
                 values.append(t('Passed' if result and result['passed_any'] else 'Not passed' if result else 'Not started'))
         else:
-            values = [number] + values + ['']
+            values = [number, person.display_name or person.username, person.email, person.department,
+                      person.job_title, t('Confirmed' if row.status == 'approved' else 'Pending approval'), '']
         write(values)
+    if not results:
+        for number in range(len(rows) + 1, min(session.capacity, SIGN_IN_ROW_LIMIT) + 1):
+            write([number] + [''] * (len(columns) - 1))
     ws.sheet_properties.pageSetUpPr.fitToPage = True
     ws.page_setup.orientation = 'landscape'
     # No paperSize: Excel then prints on the printer's default (Letter in the US).
@@ -222,18 +231,21 @@ def sign_in_pdf(session, rows, date, zone):
         story = titles
     story += [paragraph(format_when(session.starts_at, session.ends_at, zone)), paragraph(session.title),
               paragraph(session.location), Spacer(1, 14)]
-    data = [[paragraph(t(label)) for label in ('No.', 'Name', 'Employee ID', 'Department', 'Signature')]]
+    data = [[paragraph(t(label)) for label in ('No.', 'Name', 'Email', 'Department', 'Signature')]]
     for number, row in enumerate(rows, 1):
         person = row.user
         data.append([paragraph(value) for value in (number, person.display_name or person.username,
-                                                   person.employee_id or '', person.department, '')])
-    for number in range(len(rows) + 1, len(rows) + 6):
-        data.append([paragraph(number), '', '', '', ''])
-    table = Table(data, colWidths=[32, 145, 82, 131, 150], repeatRows=1,
+                                                   person.email, person.department, '')])
+    for number in range(len(rows) + 1, min(session.capacity, SIGN_IN_ROW_LIMIT) + 1):
+        data.append([str(number), '', '', '', ''])
+    # 540 pt total; Email has 163 pt after padding (the example address is 154.68 pt at 10 pt).
+    table = Table(data, colWidths=[40, 102, 175, 108, 115], repeatRows=1,
                   minRowHeights=[30] + [34] * (len(data) - 1), hAlign='LEFT')
     table.setStyle(TableStyle([
         ('GRID', (0, 0), (-1, -1), .5, colors.HexColor('#777777')),
         ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#eeeeee')),
+        ('FONTNAME', (0, 0), (-1, -1), font), ('FONTSIZE', (0, 0), (-1, -1), normal.fontSize),
+        ('LEADING', (0, 0), (-1, -1), normal.leading),
         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
         ('LEFTPADDING', (0, 0), (-1, -1), 6), ('RIGHTPADDING', (0, 0), (-1, -1), 6),
         ('TOPPADDING', (0, 0), (-1, -1), 4), ('BOTTOMPADDING', (0, 0), (-1, -1), 4),

@@ -2,6 +2,7 @@ from datetime import timedelta
 
 from django.core.management.base import BaseCommand
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from training.models import (
@@ -22,6 +23,7 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         count = 0
         for pk in Attempt.objects.filter(
+            Q(reopen_count__gt=0) | Q(style="standard"),
             status="in_progress", deadline__lte=timezone.now()
         ).values_list("pk", flat=True):
             with transaction.atomic():

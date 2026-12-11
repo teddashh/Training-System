@@ -60,6 +60,39 @@ class DeploymentSettingsTests(TestCase):
         self.assertIn(TOKENS['brand-blue'], html)
 
 
+class EnvironmentLabelTests(TestCase):
+    def assert_session_label(self, value, expected):
+        with patch.dict(os.environ, {'DEBUG': 'true'}):
+            if value is None:
+                os.environ.pop('ENVIRONMENT_LABEL', None)
+            else:
+                os.environ['ENVIRONMENT_LABEL'] = value
+            config = runpy.run_path(str(Path(settings.BASE_DIR) / 'config/settings.py'))
+        self.assertEqual(config['ENVIRONMENT_LABEL'], expected)
+        client = APIClient()
+        user = User.objects.create_user('synthetic-environment-learner')
+        with override_settings(ENVIRONMENT_LABEL=config['ENVIRONMENT_LABEL']):
+            for caller in (None, user):
+                with self.subTest(signed_in=caller is not None):
+                    client.force_authenticate(caller)
+                    response = client.get('/api/auth/session/')
+                    self.assertEqual(response.status_code, 200)
+                    self.assertEqual(response.data['environment_label'], expected)
+                    self.assertIsInstance(response.data['environment_label'], str)
+
+    def test_unset_label_is_empty(self):
+        self.assert_session_label(None, '')
+
+    def test_whitespace_label_is_empty(self):
+        self.assert_session_label(' \t\n ', '')
+
+    def test_label_is_trimmed_for_anonymous_and_signed_in_callers(self):
+        self.assert_session_label(' \tTest server\n ', 'Test server')
+
+    def test_long_label_is_limited_after_trimming(self):
+        self.assert_session_label('  ' + '測' * 65 + '  ', '測' * 60)
+
+
 @override_settings(INTERFACE_LANGUAGES=['en'], LANGUAGE_CODE='en', LANGUAGES=[('en', 'English')])
 class RestrictedLanguageTests(TestCase):
     def setUp(self):

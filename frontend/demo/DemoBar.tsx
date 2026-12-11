@@ -24,12 +24,12 @@ export default function DemoBar({ state }: { state: DemoState }) {
   return <>
     <div className="demo-bar" role="region" aria-label={t('Demo')}>
       <span>{t('Demo · synthetic data')}</span>
-      <select aria-label={t('Demo view')} value={userId === null ? '' : state.data.view} onChange={event => { state.switchView(event.target.value as 'admin' | 'learner'); if (routePath().startsWith('/register')) reloadApp(); else window.location.assign(appPath('/')); }}>
+      <select aria-label={t('Demo view')} value={userId === null ? '' : state.data.view} onChange={event => { state.switchView(event.target.value as 'admin' | 'learner'); if (routePath().startsWith('/register')) reloadApp(); else window.location.assign(appPath('/my-training')); }}>
         <option value="" disabled hidden>{t('Sign in')}</option>
         <option value="admin">{t('Administrator')}</option>
         <option value="learner">{t('Learner')}</option>
       </select>
-      <button type="button" className="btn small" onClick={() => { state.reset(); try { sessionStorage.removeItem('training-registration'); } catch { /* Storage is optional. */ } window.location.assign(appPath('/')); }}>{t('Reset')}</button>
+      <button type="button" className="btn small" onClick={() => { state.reset(); try { sessionStorage.removeItem('training-registration'); } catch { /* Storage is optional. */ } window.location.assign(appPath('/my-training')); }}>{t('Reset')}</button>
     </div>
     {message && <Modal title={t('Demo')} onClose={() => setMessage('')}><p className="demo-message" role="status">{message}</p></Modal>}
   </>;

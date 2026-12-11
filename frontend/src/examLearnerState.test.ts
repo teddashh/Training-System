@@ -1,9 +1,37 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { examLearnerState, guestLearnerExam, isRetake, retryWaiting } from './examLearnerState.ts';
+import { examLearnerState, guestLearnerExam, isOpeningWait, isRetake, retryWaiting } from './examLearnerState.ts';
 import type { Exam, Guest } from './types';
 
 const now = Date.parse('2026-11-13T12:00:00Z');
+const opens = '2026-12-09T13:00:00Z';
+const beforeOpening = '2026-12-09T12:00:00Z';
+const afterOpening = '2026-12-09T14:00:00Z';
+test('no attempts means an opening wait, including a personal opening after the exam opening', () => {
+  assert.equal(isOpeningWait({attempts_used: 0, starts_at: opens, next_attempt_at: afterOpening}), true);
+});
+test('a link visitor without attempts_used waits for the opening when the times are equal', () => {
+  assert.equal(isOpeningWait({starts_at: opens, next_attempt_at: opens}), true);
+});
+test('a retry ending after the opening stays a retry', () => {
+  assert.equal(isOpeningWait({attempts_used: 1, starts_at: opens, next_attempt_at: afterOpening}), false);
+});
+test('an earlier retry before a later opening is an opening wait', () => {
+  assert.equal(isOpeningWait({attempts_used: 1, starts_at: opens, next_attempt_at: beforeOpening}), true);
+});
+test('a round ending after the opening makes the whole wait a retry', () => {
+  assert.equal(isOpeningWait({starts_at: opens, next_attempt_at: opens, next_round_at: afterOpening}), false);
+  assert.equal(isOpeningWait({attempts_used: 2, starts_at: opens, next_round_at: afterOpening}), false);
+});
+test('without starts_at only an explicit zero attempts identifies an opening wait', () => {
+  assert.equal(isOpeningWait({attempts_used: 0, next_attempt_at: opens}), true);
+  assert.equal(isOpeningWait({attempts_used: 1, next_attempt_at: opens}), false);
+  assert.equal(isOpeningWait({next_attempt_at: opens}), false);
+});
+test('an opening date alone does not invent a wait', () => {
+  assert.equal(isOpeningWait({starts_at: opens}), false);
+});
+
 const failed = { active_attempt_id: null, last_result: { passed: false }, attempts_remaining: 0,
   starts_at: null, ends_at: null, next_round_at: new Date(now + 60000).toISOString(),
   next_attempt_at: new Date(now + 60000).toISOString() } as Exam;
@@ -89,4 +117,15 @@ test('a guest round waits and renews only while the invitation has attempts left
   assert.deepEqual(examLearnerState(active, now), {state: 'active', group: 'To do'});
   assert.equal(isRetake(active, now), false);
   assert.equal(retryWaiting(active, now), false);
+});
+
+test('general link renewal remains available without a personal invitation cap', () => {
+  const next = new Date(now + 60000).toISOString();
+  const guest = {...pending, exam_id: 1, recipient: 'Learner', general: true, remaining: 0, invitation_remaining: null,
+    expires_at: null, next_round_at: next, next_attempt_at: next,
+    last_result: {id: 'failed', status: 'graded', passed: false, score: 0}} as Guest;
+  const value = guestLearnerExam(guest);
+  assert.equal(retryWaiting(value, now), true);
+  assert.equal(examLearnerState(value, now).state, 'waiting');
+  assert.equal(examLearnerState(value, now + 60000).state, 'retake');
 });

@@ -18,13 +18,6 @@ export default function ExamPolicyNotice({
           )}
         </p>
       )}
-      {!value.allow_response_review && (
-        <p className="notice exam-policy-notice">
-          {t(
-            "You can see your score, but not your answers.",
-          )}
-        </p>
-      )}
     </>
   );
 }

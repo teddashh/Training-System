@@ -1,13 +1,16 @@
+import GuestTrainingPage from './GuestTraining';
+import QuizRules from "./QuizRules";
+import { leaveAttemptAddress, installRunPageLifecycle, clearAttemptRun, runEndedEvent } from "./attemptRun";
 import { brand, signIn, applySessionSettings, type SessionSettings } from "./brand";
 import { navigationAreas, activeArea, canOpenRoute } from "./navigation";
 import AreaTabs from "./AreaTabs";
 import LazyPageBoundary from "./LazyPageBoundary";
 import { AccessContext, CurrentUserContext, roleLabel } from "./access";
 import Brand from "./Brand";
+import EnvironmentLabel, { EnvironmentLabelContext } from "./EnvironmentLabel";
 import { t, useLocale, LanguagePicker, setInterfaceLanguages } from "./i18n";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import {
-  LayoutDashboard,
   ClipboardCheck,
   Layers3,
   BarChart3,
@@ -30,6 +33,7 @@ import Registration from "./Registration";
 import { parseRegistrationReturn, completeRegistration } from "./registration";
 
 import Courses from "./Courses";
+import { learnerCoursePage } from "./courseRouting";
 import Exams from "./Exams";
 import MyTraining from "./MyTraining";
 import MyExams from "./MyExams";
@@ -43,12 +47,21 @@ import { PasswordDialog } from "./PeopleTools";
 import NewTraining from "./NewTraining";
 import TrainingPage from "./TrainingPage";
 const ReportsOverview = lazy(() => import("./ReportsOverview"));
-const Dashboard = lazy(() => import("./Dashboard"));
 const Insights = lazy(() => import("./Insights"));
 const Administration = lazy(() => import("./Administration"));
 const Email = lazy(() => import("./Email"));
 
 export default function App() {
+  const [environmentLabel, setEnvironmentLabel] = useState("");
+  return <EnvironmentLabelContext.Provider value={environmentLabel}>
+    <Application environmentLabel={environmentLabel} setEnvironmentLabel={setEnvironmentLabel} />
+  </EnvironmentLabelContext.Provider>;
+}
+
+function Application({ environmentLabel, setEnvironmentLabel }: {
+  environmentLabel: string;
+  setEnvironmentLabel: (label: string) => void;
+}) {
   useLocale();
   const [user, setUser] = useState<User | null>(null),
     [ready, setReady] = useState(false),
@@ -65,10 +78,13 @@ export default function App() {
     [profile, setProfile] = useState(false),
     [password, setPassword] = useState(false),
     [loading, setLoading] = useState(false);
+  const [idleNotice, setIdleNotice] = useState(false);
+  const [coursesReady, setCoursesReady] = useState(false);
   const [registrationResult, setRegistrationResult] = useState<{course: string; message: string} | null>(null);
   const [registrationBusy, setRegistrationBusy] = useState(false);
   const currentUrl = useRef(window.location.href);
   const go = useCallback((next: string, replace = false) => {
+    leaveAttemptAddress(next);
     if (replace) history.replaceState({}, "", appPath(next));
     else history.pushState({}, "", appPath(next));
     currentUrl.current = window.location.href;
@@ -91,7 +107,7 @@ export default function App() {
         }
       } else {
         // Email verification on the public page completes locally.
-        if (path === "/register") return;
+        if (path === "/register" || path === "/join" || path === "/invite") return;
         const raw = sessionStorage.getItem("training-registration");
         sessionStorage.removeItem("training-registration");
         const target = parseRegistrationReturn(raw);
@@ -112,14 +128,17 @@ export default function App() {
           go(`/courses?course=${target.id}${target.register ? "&action=register" : ""}`);
         } else if (target?.kind === "exam") {
           go(`/exams?exam=${target.id}`);
-        }
+        } else if (path === "/") go("/my-training", true);
       }
-    } catch { /* Storage can be disabled; the signed-in catalog remains available. */ }
+    } catch { if (user && path === "/") go("/my-training", true); }
   }, [ready,user,path,go]);
   const refresh = useCallback(() => setRefreshKey((v) => v + 1), []);
   useEffect(() => {
+    const releaseLifecycle = installRunPageLifecycle(window);
     const pop = () => {
-      if (!window.dispatchEvent(new Event("training-before-pop", {cancelable: true}))) { history.pushState({}, "", currentUrl.current); return; }
+      const target = routePath() + window.location.search + window.location.hash;
+      if (!window.dispatchEvent(new CustomEvent("training-before-pop", {cancelable: true, detail: target}))) { history.pushState({}, "", currentUrl.current); return; }
+      leaveAttemptAddress(target);
       currentUrl.current = window.location.href; setPath(routePath());
     };
     window.addEventListener("popstate", pop);
@@ -131,6 +150,7 @@ export default function App() {
     }>("auth/session/")
       .then((s) => {
         applySessionSettings(s);
+        setEnvironmentLabel(s.environment_label ?? "");
         setInterfaceLanguages(s.languages);
         setUser(s.user);
         setEntra(s.entra_enabled);
@@ -143,10 +163,10 @@ export default function App() {
       });
     void refreshSession();
     window.addEventListener('training-settings', refreshSession);
-    return () => { window.removeEventListener("popstate", pop); window.removeEventListener('training-settings', refreshSession); };
-  }, []);
+    return () => { releaseLifecycle(); window.removeEventListener("popstate", pop); window.removeEventListener('training-settings', refreshSession); };
+  }, [setEnvironmentLabel]);
   useEffect(() => {
-    if (!user || path === "/register" || path.startsWith("/attempt/") || path.startsWith("/preview/"))
+    if (!user || path === "/register" || path === "/join" || path === "/invite" || path.startsWith("/attempt/") || path.startsWith("/preview/"))
       return;
     let alive = true;
     setLoading(true);
@@ -154,6 +174,7 @@ export default function App() {
       .then(([c, e]) => {
         if (!alive) return;
         setCourses(c);
+        setCoursesReady(true);
         setExams(e);
         setError("");
       })
@@ -167,16 +188,31 @@ export default function App() {
       alive = false;
     };
   }, [user, refreshKey, path]);
-  async function signOut() {
+  async function signOut(automatic = false) {
     try {
       await api("auth/logout/", "POST", {});
       setUser(null);
       setCourses([]);
       setExams([]);
+      setCoursesReady(false);
       setProfile(false);
-      go("/");
+      go("/my-training", true);
     } catch (e) {
+      if (automatic) throw e;
       setError((e as Error).message);
+    }
+  }
+  async function idleSignOut(guest: boolean) {
+    clearAttemptRun();
+    window.dispatchEvent(new Event(runEndedEvent));
+    if (guest) {
+      await api("guest/end/", "POST", {});
+      setUser(null); setCourses([]); setExams([]); setCoursesReady(false); setProfile(false);
+      setIdleNotice(true);
+      go("/invite", true);
+    } else {
+      await signOut(true);
+      setIdleNotice(true);
     }
   }
   if (!ready) return <Spinner />;
@@ -192,30 +228,37 @@ export default function App() {
         </button>
       </div>
     );
-  if (registrationBusy) return <Spinner />;
+  if (registrationBusy || (user && path === "/")) return <Spinner />;
   if (path === "/register") return <Registration user={user} entra={entra} onLogin={setUser} />;
-  if (path === "/invite") return <GuestExam go={go} />;
+  if (path === "/join") return <GuestTrainingPage go={go} onLeave={() => {
+    setUser(null); setCourses([]); setExams([]); setCoursesReady(false); setProfile(false);
+    setError(''); setIdleNotice(false); go('/', true);
+  }}/>;
+  if (path === "/invite") return <GuestExam go={go} idleNotice={idleNotice} onStarted={() => setIdleNotice(false)} />;
   if (path.startsWith("/attempt/"))
-    return <Attempt key={path} id={path.split("/")[2]} go={go} guest={!user || new URLSearchParams(window.location.search).get("guest") === "1"} />;
+    return <Attempt key={path} id={path.split("/")[2]} go={go} onInactive={idleSignOut} guest={!user || new URLSearchParams(window.location.search).get("guest") === "1"} />;
   if (!user)
     return (
       <Login
         entra={entra}
+        idleNotice={idleNotice}
         onLogin={(u) => {
+          setIdleNotice(false);
           setUser(u);
-          go(path === "/manage" && u.access.system_admin ? "/manage" : "/");
+          go(path === "/manage" && u.access.system_admin ? "/manage" : "/my-training", true);
         }}
       />
     );
   if (path.startsWith("/preview/"))
     return <Attempt key={path} id={path.split("/")[2]} go={go} preview />;
+  const bareCourses = learnerCoursePage(user.access.courses, window.location.search);
   const nav = navigationAreas(user.access);
   // New training and training pages live under the Trainings tab and share its capability.
   const trainingRoute = /^\/authoring\/(new|[1-9]\d*)$/.test(path);
   const route = trainingRoute ? "/authoring" : path;
   const current = activeArea(user.access, route, window.location.search);
   const allowed = canOpenRoute(user.access, route);
-  const icons = {home: LayoutDashboard, learning: GraduationCap, training: Layers3, exams: ClipboardCheck, reports: BarChart3, people: Users, settings: SettingsIcon};
+  const icons = {learning: GraduationCap, training: Layers3, exams: ClipboardCheck, reports: BarChart3, people: Users, settings: SettingsIcon};
   const matches = [
     ...courses
       .filter((c) => c.title.toLowerCase().includes(query.toLowerCase()))
@@ -234,6 +277,84 @@ export default function App() {
         path: `/exams?exam=${e.id}${e.published ? "" : "&action=edit"}`,
       })),
   ].slice(0, 8);
+  const topbarControls = (
+    <>
+      <button
+        className="icon-btn mobile-toggle"
+        aria-label={t("Open navigation")}
+        onClick={() => setMobile(true)}
+      >
+        <Menu size={22} />
+      </button>
+      <div className="topbar-right">
+        <LanguagePicker />
+        <div className="global-search">
+          <Search size={17} />
+          <input
+            placeholder={t("Search")}
+            aria-label={t("Search everything")}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <kbd>⌕</kbd>
+          {query && (
+            <div className="search-results">
+              {matches.length ? (
+                matches.map((m) => (
+                  <button key={m.id} onClick={() => go(m.path)}>
+                    <span>
+                      <strong>{m.title}</strong>
+                      <small>{m.type}</small>
+                    </span>
+                    <ChevronRight size={15} />
+                  </button>
+                ))
+              ) : (
+                <p>{t("No matching courses or exams")}</p>
+              )}
+            </div>
+          )}
+        </div>
+        <span className="topbar-divider" />
+        <div className="profile-wrap">
+          <button
+            className="profile-button"
+            onClick={() => setProfile(!profile)}
+            aria-expanded={profile}
+          >
+            <div className="avatar">{user.display_name.slice(0, 1)}</div>
+            <div>
+              <strong>{user.display_name}</strong>
+              <span>
+                {roleLabel(user.role)}
+              </span>
+            </div>
+            <ChevronRight size={14} />
+          </button>
+          {profile && (
+            <div className="profile-menu">
+              <strong>{user.email || user.username}</strong>
+              <span>{user.department || t("No department assigned")}</span>
+              {signIn.password && (
+                <button
+                  onClick={() => {
+                    setProfile(false);
+                    setPassword(true);
+                  }}
+                >
+                  {t("Change password")}
+                </button>
+              )}
+              <button onClick={() => void signOut()}>
+                <LogOut size={15} />
+                {t("Sign out") + " "}
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    </>
+  );
   return (
     <AccessContext.Provider value={user.access}><CurrentUserContext.Provider value={user}>
     <div className="app-shell">
@@ -250,13 +371,14 @@ export default function App() {
       <aside className={"sidebar " + (mobile ? "open" : "")}>
         <a
           className="brand"
-          href={appPath("/")}
+          href={appPath("/my-training")}
           onClick={(e) => {
             e.preventDefault();
-            go("/");
+            go("/my-training");
           }}
         >
           <Brand />
+          <EnvironmentLabel />
           {brand.customized && <span className="organization-name">{brand.organization}</span>}
         </a>
         <nav aria-label={t("Main navigation")}>
@@ -277,81 +399,9 @@ export default function App() {
         </div>
       </aside>
       <div className="main-wrap">
-        <header className="topbar">
-          <button
-            className="icon-btn mobile-toggle"
-            aria-label={t("Open navigation")}
-            onClick={() => setMobile(true)}
-          >
-            <Menu size={22} />
-          </button>
-          <div className="topbar-right">
-            <LanguagePicker />
-            <div className="global-search">
-              <Search size={17} />
-              <input
-                placeholder={t("Search")}
-                aria-label={t("Search everything")}
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
-              <kbd>⌕</kbd>
-              {query && (
-                <div className="search-results">
-                  {matches.length ? (
-                    matches.map((m) => (
-                      <button key={m.id} onClick={() => go(m.path)}>
-                        <span>
-                          <strong>{m.title}</strong>
-                          <small>{m.type}</small>
-                        </span>
-                        <ChevronRight size={15} />
-                      </button>
-                    ))
-                  ) : (
-                    <p>{t("No matching courses or exams")}</p>
-                  )}
-                </div>
-              )}
-            </div>
-            <span className="topbar-divider" />
-            <div className="profile-wrap">
-              <button
-                className="profile-button"
-                onClick={() => setProfile(!profile)}
-                aria-expanded={profile}
-              >
-                <div className="avatar">{user.display_name.slice(0, 1)}</div>
-                <div>
-                  <strong>{user.display_name}</strong>
-                  <span>
-                    {roleLabel(user.role)}
-                  </span>
-                </div>
-                <ChevronRight size={14} />
-              </button>
-              {profile && (
-                <div className="profile-menu">
-                  <strong>{user.email || user.username}</strong>
-                  <span>{user.department || t("No department assigned")}</span>
-                  {signIn.password && (
-                    <button
-                      onClick={() => {
-                        setProfile(false);
-                        setPassword(true);
-                      }}
-                    >
-                      {t("Change password")}
-                    </button>
-                  )}
-                  <button onClick={signOut}>
-                    <LogOut size={15} />
-                    {t("Sign out") + " "}
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
+        <header className={"topbar" + (environmentLabel ? " topbar-environment" : "")}>
+          {environmentLabel ? <div className="topbar-controls">{topbarControls}</div> : topbarControls}
+          {!mobile && <EnvironmentLabel className="environment-label-topbar" />}
         </header>
         <main id="main-content" className={["/manage", "/people", "/settings", "/email"].includes(path) ? "management-surface" : undefined}>
           {current && <AreaTabs area={current} go={go}/>}
@@ -362,20 +412,12 @@ export default function App() {
             ) : !allowed ? (
               <div className="panel not-found">
                 <h1>{t("This page does not exist or is not accessible")}</h1>
-                <button className="btn primary" onClick={() => go("/")}>
-                  {t("Back to overview") + " "}
+                <button className="btn primary" onClick={() => go("/my-training")}>
+                  {t("Back to My Training") + " "}
                 </button>
               </div>
             ) : path === "/manage" ? (
               <LazyPageBoundary key={path}><Administration go={go} /></LazyPageBoundary>
-            ) : path === "/" ? (
-              <LazyPageBoundary key={path}><Dashboard
-                user={user}
-                courses={courses}
-                exams={exams}
-                go={go}
-                refreshKey={refreshKey}
-              /></LazyPageBoundary>
             ) : path === "/reports" ? (
               <LazyPageBoundary key={path}><ReportsOverview user={user} exams={exams} go={go} refreshKey={refreshKey}/></LazyPageBoundary>
             ) : path === "/my-training" ? (
@@ -383,7 +425,10 @@ export default function App() {
             ) : path === "/my-exams" ? (
               <MyExams exams={exams}/>
             ) : path === "/courses" ? (
-              <Courses registrationMessage={registrationResult?.course === new URLSearchParams(window.location.search).get('course') ? t(registrationResult.message) : undefined} key={"courses" + window.location.search} courses={courses} exams={exams} user={user} onSaved={refresh} go={go} />
+              <>
+              <Courses bare={bareCourses} loaded={coursesReady && !loading} registrationMessage={registrationResult?.course === new URLSearchParams(window.location.search).get('course') ? t(registrationResult.message) : undefined} key={"courses" + window.location.search} courses={courses} exams={exams} user={user} onSaved={refresh} go={go} />
+              {bareCourses && <MyTraining refreshKey={refreshKey} onSaved={refresh} go={go}/>}
+              </>
             ) : path === "/assignments" ? (
               <Assignments
                 key={"assignments" + window.location.search}
@@ -412,7 +457,7 @@ export default function App() {
                 go={go}
               />
             ) : path === "/invitations" ? (
-              <Invitations exams={exams} />
+              <Invitations key={window.location.search} exams={exams} />
             ) : path === "/results" ? (
               <Results
                 user={user}
@@ -426,7 +471,7 @@ export default function App() {
             ) : path === "/email" ? (
               <LazyPageBoundary key={path}><Email /></LazyPageBoundary>
             ) : (
-              <Settings user={user} go={go} />
+              <Settings user={user} exams={exams} go={go} />
             )}
             <footer className="app-footer">
               <span>
@@ -451,11 +496,10 @@ export default function App() {
               ) + " "}
             </p>
             <h3>{t("Take an assessment")}</h3>
-            <p>
-              {t(
-                "Find available exams in Exams. The timer keeps running once you start. Answers save automatically; view submitted results in Results.",
-              ) + " "}
-            </p>
+            <h4>{t("Internal training exam")}</h4>
+            <QuizRules style="internal" timed />
+            <h4>{t("Standard exam")}</h4>
+            <QuizRules style="standard" timed />
             {(user.access.courses !== "none" || user.access.invitations) && (
               <>
                 <h3>{t("Create content and invite participants")}</h3>

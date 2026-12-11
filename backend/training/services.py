@@ -3,16 +3,18 @@ import secrets
 from datetime import timedelta
 
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import F, Max, Q
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from .i18n import translate
+from .timing import NO_TIME_LIMIT, public_deadline
 from .question_rules import numeric_matches, text_matches
 from .models import (
     Attempt,
     AttemptBudget,
     AuditEvent,
+    Enrollment,
     Exam,
     Identity,
     Invitation,
@@ -28,6 +30,8 @@ def audit(actor, action, target, detail=None):
         target=str(target),
         detail=detail or {},
     )
+    from .versioning import capture_audited_change
+    capture_audited_change(actor, action, target, detail or {})
 
 
 def find_user(identifier):
@@ -99,9 +103,18 @@ def hash_token(token):
 
 
 def check_invite(invitation):
+    # A verified visitor keeps access to their sitting/results after closing,
+    # like an account holder. Entry and new starts check the window separately.
+    if invitation.general_id and invitation.general.revoked:
+        raise PermissionDenied(translate("This invitation is expired or disabled."))
+    if invitation.training_link_id:
+        from .training_links import check_training
+        check_training(invitation.training_link)
+        if not invitation.training_link.course.assessment_links.filter(exam_id=invitation.exam_id).exists():
+            raise PermissionDenied(translate("This invitation is expired or disabled."))
     if invitation.identity.user_id and not invitation.identity.user.is_active:
         raise PermissionDenied(translate("This participant account is disabled."))
-    if invitation.revoked or invitation.expires_at <= timezone.now():
+    if invitation.revoked or (not invitation.general_id and invitation.expires_at <= timezone.now()):
         raise PermissionDenied(translate("This invitation is expired or disabled."))
 
 
@@ -117,7 +130,7 @@ def invitation_from_token(token):
     return invitation
 
 
-def exam_audience_sets(user):
+def exam_audience_sets(user, *, refresh_completion=True):
     """Request-local, bounded queries; future grants are visible but cannot start."""
     from .models import CourseAssessment
     from django.db.models import Q
@@ -126,6 +139,9 @@ def exam_audience_sets(user):
     result['immediate_participation'] = set()
     if not user or not user.is_authenticated or not user.is_active:
         return result
+    if refresh_completion:
+        from .attendance import complete_ended_sessions
+        complete_ended_sessions(Enrollment.objects.filter(user=user))
     result.update({
         'assignments': set(LearningAssignment.objects.filter(user=user, cancelled_at=None, exam__isnull=False).values_list('exam_id', flat=True)),
         'groups': set(Exam.allowed_groups.through.objects.filter(traininggroup__memberships__user=user).values_list('exam_id', flat=True)),
@@ -135,14 +151,15 @@ def exam_audience_sets(user):
     links = CourseAssessment.objects.filter(
         course__enrollments__user=user, course__enrollments__status='approved', course__published=True,
     ).exclude(exam__audience='invitation').filter(Q(course__release_at=None) | Q(course__release_at__lte=now))
-    for exam_id, release, end, cancelled, attendance, mode in links.values_list(
+    for exam_id, release, end, cancelled, attendance, mode, allow_before_session_end in links.values_list(
             'exam_id', 'release', 'course__enrollments__session__ends_at', 'course__enrollments__session__cancelled',
-            'course__enrollments__attendance', 'course__delivery_mode'):
+            'course__enrollments__attendance', 'course__delivery_mode', 'allow_before_session_end'):
         # "After the session" only exists for scheduled courses; otherwise the link acts as immediate.
-        if release == 'immediate' or mode != 'scheduled':
+        if release == 'immediate' or mode != 'scheduled' or allow_before_session_end:
             result['participation'].add(exam_id)
             result['immediate_participation'].add(exam_id)
-        # Marked absent means the session was not taken; unmarked counts as attended.
+        # Same eligibility as on-site automatic completion: an active ended session,
+        # approved enrollment, and no Absent mark. Present does not open a quiz early.
         elif end is not None and cancelled is False and attendance != 'absent':
             previous = result['participation_opens'].get(exam_id)
             result['participation_opens'][exam_id] = min(previous, end) if previous else end
@@ -190,11 +207,11 @@ def in_exam_audience(exam, user, membership=None):
     return False
 
 
-def next_attempt_at(exam, last_started_at):
-    """Yaksh measures retry spacing from the previous start, not submission."""
-    if not last_started_at or not exam.retry_interval_minutes:
+def next_attempt_at(rules, last_started_at):
+    """Spacing uses the newest submitted, reopened or standard attempt start."""
+    if not last_started_at or not rules.retry_interval_minutes:
         return None
-    return last_started_at + timedelta(minutes=exam.retry_interval_minutes)
+    return last_started_at + timedelta(minutes=rules.retry_interval_minutes)
 
 
 def start_attempt(exam_id, identity, invitation=None):
@@ -209,39 +226,55 @@ def start_attempt(exam_id, identity, invitation=None):
 def _start_attempt(exam_id, identity, invitation=None):
     # Lock the exam first, including first-ever budgets. PostgreSQL serializes
     # account and guest starts, even when two workers race on an absent budget.
-    exam = Exam.objects.select_for_update().get(pk=exam_id)
+    # The exam row is the mutex of starts, reopenings and exam edits. It is taken
+    # without the key (FOR NO KEY UPDATE) everywhere: a submission updates its
+    # attempt twice in one transaction, so PostgreSQL rechecks the row's foreign
+    # keys at COMMIT with a key-share lock on the exam. A full row lock here,
+    # held while waiting for that attempt, would deadlock with the submission.
+    exam = Exam.objects.select_for_update(no_key=True).get(pk=exam_id)
     now = timezone.now()
     if not exam.published:
         raise PermissionDenied(translate("This exam is not open or has ended."))
-    if invitation:
-        invitation = Invitation.objects.select_for_update().get(pk=invitation.pk)
-        check_invite(invitation)
-        if invitation.exam_id != exam.id or invitation.identity_id != identity.id:
-            raise PermissionDenied(
-                translate("This invitation does not apply to this exam.")
-            )
     active = (
         Attempt.objects.select_for_update()
         .filter(exam=exam, identity=identity, status="in_progress")
         .first()
     )
-    # Lock waits can cross a deadline. Extensions and resumption use the same
-    # attempt lock; a granted deadline may outlive the exam's new-start window.
+    # Re-read access after waiting for a submitting attempt. Standard starts take
+    # the budget lock before locking and rechecking the invitation below.
     now = timezone.now()
-    if active and active.deadline > now:
-        return active
-    if active:
+    if invitation:
+        invitation = Invitation.objects.get(pk=invitation.pk)
+        check_invite(invitation)
+        if invitation.exam_id != exam.id or invitation.identity_id != identity.id:
+            raise PermissionDenied(
+                translate("This invitation does not apply to this exam.")
+            )
+    from .invitation_rules import invitation_rules
+    rules = invitation_rules(invitation) if invitation else exam
+    if active and (active.reopen_count or active.style == "standard"):
+        if active.deadline > now:
+            return active
         finalize(active)
-    if (exam.starts_at and now < exam.starts_at) or (
-        exam.ends_at and now >= exam.ends_at
+        active = None
+    if (rules.starts_at and now < rules.starts_at) or (
+        rules.ends_at and now >= rules.ends_at
+        and not (active and exam.style == "internal" and active.deadline > now)
     ):
         raise PermissionDenied(translate("This exam is not open or has ended."))
     if not invitation and not in_exam_audience(exam, identity.user):
         raise PermissionDenied(translate("You are not assigned to this exam."))
+    if active and exam.style == "internal":
+        if invitation and not invitation.general_id and invitation.used >= invitation.max_attempts:
+            raise PermissionDenied(translate("This invitation has no remaining attempts."))
+        return restart_sitting(active, exam, invitation, now)
     budget, _ = AttemptBudget.objects.get_or_create(exam=exam, identity=identity)
     budget = AttemptBudget.objects.select_for_update().get(pk=budget.pk)
+    if invitation and exam.style == "standard":
+        invitation = Invitation.objects.select_for_update().get(pk=invitation.pk)
+        check_invite(invitation)
     from .attempt_rounds import round_status
-    allowance = round_status(exam, budget, now)
+    allowance = round_status(exam, budget, now, rules=rules)
     if allowance['next_round_at'] and not allowance['renew_ready']:
         raise PermissionDenied({
             'code': 'round_wait',
@@ -253,15 +286,16 @@ def _start_attempt(exam_id, identity, invitation=None):
         raise PermissionDenied(
             translate("This participant has reached the exam attempt limit.")
         )
-    if invitation and invitation.used >= invitation.max_attempts:
+    if invitation and not invitation.general_id and invitation.used >= invitation.max_attempts:
         raise PermissionDenied(translate("This invitation has no remaining attempts."))
     last_started_at = (
         Attempt.objects.filter(exam=exam, identity=identity)
+        .exclude(status="in_progress", reopen_count=0, style="internal")
         .order_by("-number")
         .values_list("started_at", flat=True)
         .first()
     )
-    eligible_at = next_attempt_at(exam, last_started_at)
+    eligible_at = next_attempt_at(rules, last_started_at)
     if eligible_at and now < eligible_at:
         raise PermissionDenied(
             {
@@ -274,24 +308,30 @@ def _start_attempt(exam_id, identity, invitation=None):
             }
         )
     questions = question_snapshot(exam)
-    deadline = now + timedelta(minutes=exam.duration_minutes)
-    if exam.ends_at:
-        deadline = min(deadline, exam.ends_at)
+    deadline = start_deadline(exam, now, rules=rules)
     if allowance['renew_ready']:
         budget.round_start_used = budget.used
         budget.round_number += 1
         audit(identity.user, 'attempt.round_renewed', budget.pk,
               {'exam': exam.pk, 'round': budget.round_number, 'prior_attempts': budget.used})
-    budget.used += 1
-    budget.save(update_fields=["used", "round_start_used", "round_number"])
-    if invitation:
-        invitation.used += 1
-        invitation.save(update_fields=["used"])
+    budget.save(update_fields=["round_start_used", "round_number"])
+    if exam.style == "standard":
+        AttemptBudget.objects.filter(pk=budget.pk).update(used=F("used") + 1)
+        if invitation:
+            Invitation.objects.filter(pk=invitation.pk).update(used=F("used") + 1)
+    if active:
+        return restart_sitting(active, exam, invitation, now, snapshot=questions)
+    number = (Attempt.objects.filter(exam=exam, identity=identity)
+              .aggregate(highest=Max("number"))["highest"] or 0) + 1
+    from .versioning import capture_exam_version
     attempt = Attempt.objects.create(
         exam=exam,
+        exam_version=capture_exam_version(exam),
         identity=identity,
         invitation=invitation,
-        number=budget.used,
+        number=number,
+        style=exam.style,
+        run=secrets.token_hex(16) if exam.style == "internal" else "",
         snapshot=questions,
         pass_score=exam.pass_score,
         allow_skip=exam.allow_skip,
@@ -302,9 +342,46 @@ def _start_attempt(exam_id, identity, invitation=None):
         identity.user,
         "attempt.started",
         attempt.id,
-        {"exam": exam.id, "number": budget.used},
+        {"exam": exam.id, "number": number},
     )
     return attempt
+
+
+def restart_sitting(active, exam, invitation, now, *, snapshot=None):
+    """Reset an internal sitting; standard conversion admission/charge happened above."""
+    from .invitation_rules import invitation_rules
+    rules = invitation_rules(invitation) if invitation else exam
+    discarded = len(active.answers)
+    from .versioning import capture_exam_version
+    active.exam_version = capture_exam_version(exam)
+    active.invitation = invitation
+    active.answers = {}
+    active.snapshot = question_snapshot(exam) if snapshot is None else snapshot
+    active.pass_score = exam.pass_score
+    active.allow_skip = exam.allow_skip
+    active.unlocked_question_count = 1
+    active.answer_revision += 1
+    active.started_at = active.last_seen_at = now
+    active.last_saved_at = None
+    active.style = exam.style
+    active.run = secrets.token_hex(16) if active.style == "internal" else ""
+    if not (rules.ends_at and now >= rules.ends_at):
+        active.deadline = start_deadline(exam, now, active.extra_time_minutes, rules=rules)
+    active.save()
+    audit(active.identity.user, "attempt.restarted", active.pk,
+          {"exam": exam.pk, "number": active.number, "discarded_answers": discarded,
+           **({"style": "standard"} if active.style == "standard" else {})})
+    return active
+
+
+def start_deadline(exam, now, extra_minutes=0, *, rules=None):
+    deadline = (now + timedelta(minutes=exam.duration_minutes)
+                if exam.duration_minutes else NO_TIME_LIMIT)
+    closing = (rules or exam).ends_at
+    if closing:
+        deadline = min(deadline, closing)
+    return (deadline + timedelta(minutes=extra_minutes)
+            if deadline != NO_TIME_LIMIT else deadline)
 
 
 def question_snapshot(exam):
@@ -398,9 +475,28 @@ def grade(attempt):
         attempt.graded_at = None if pending else timezone.now()
 
 
+@transaction.atomic
 def finalize(attempt):
+    # Keep direct/service callers safe too; endpoint callers already own this
+    # lock. Only the first transition out of in_progress may charge anything.
+    if isinstance(attempt, Attempt):
+        current = Attempt.objects.select_for_update().get(pk=attempt.pk)
+        if current.status != "in_progress":
+            attempt.refresh_from_db()
+            return attempt
+        attempt.reopen_count = current.reopen_count
+        attempt.style = current.style
     if attempt.status != "in_progress":
         return attempt
+    if isinstance(attempt, Attempt) and attempt.reopen_count == 0 and attempt.style == "internal":
+        budget, _ = AttemptBudget.objects.get_or_create(
+            exam_id=attempt.exam_id, identity_id=attempt.identity_id,
+        )
+        budget = AttemptBudget.objects.select_for_update().get(pk=budget.pk)
+        AttemptBudget.objects.filter(pk=budget.pk).update(used=F("used") + 1)
+        if attempt.invitation_id:
+            Invitation.objects.select_for_update().get(pk=attempt.invitation_id)
+            Invitation.objects.filter(pk=attempt.invitation_id).update(used=F("used") + 1)
     grade(attempt)
     attempt.submitted_at = timezone.now()
     attempt.save()
@@ -412,10 +508,40 @@ def finalize(attempt):
 
 def finalize_if_expired(attempt):
     """Recheck under the caller's row lock, including after any lock wait."""
-    if attempt.status == "in_progress" and attempt.deadline <= timezone.now():
+    if (attempt.status == "in_progress" and (attempt.reopen_count > 0 or attempt.style == "standard")
+            and attempt.deadline <= timezone.now()):
         finalize(attempt)
         return True
     return False
+
+
+def run_gate(request, attempt):
+    """Caller holds the attempt lock. Unsubmitted internal runs expire without grading."""
+    from rest_framework.response import Response
+
+    if attempt.status != "in_progress" or attempt.reopen_count or attempt.style == "standard":
+        finalize_if_expired(attempt)
+        return None
+    current = request.headers.get("X-Attempt-Run")
+    matches = bool(attempt.run) and current == attempt.run
+    late = (timezone.now() - attempt.deadline).total_seconds()
+    if not matches or late >= 0:
+        if request.method == "GET":
+            return Response({"id": str(attempt.pk), "exam_id": attempt.exam_id,
+                             "title": attempt.exam.title,
+                             "status": "in_progress", "left": True,
+                             **({"code": "run_expired"} if matches and late >= 0 else {})})
+        code, detail = (
+            ("run_ended", translate("This quiz was left or started again. Start it again to continue."))
+            if not matches else
+            ("run_expired", translate("Time is up. Nothing was submitted and no attempt was used. Start again from the beginning."))
+        )
+        return Response({"code": code, "detail": detail}, status=409)
+    return None
+
+
+def public_start_attempt(attempt):
+    return {**public_attempt(attempt), "run": attempt.run if attempt.style == "internal" and not attempt.reopen_count else ""}
 
 
 def validate_answers(answers, snapshot):
@@ -525,19 +651,44 @@ def public_attempt(attempt, *, for_review=False):
         if not active
         else attempt.snapshot[: available_question_count(attempt)]
     )
+    question_results = {
+        str(q['id']): ('pending' if points is None else 'correct' if points == q['points']
+                      else 'incorrect' if points == 0 else 'partial')
+        for q in attempt.snapshot
+        for points in [question_points(q, attempt.answers.get(str(q['id'])),
+                                       attempt.manual_grades.get(str(q['id'])))]
+    } if review_available else {}
+    answers = attempt.answers if visible else {}
+    manual_grades = attempt.manual_grades if visible else {}
+    if review_available and not for_review:
+        question_results = {
+            key: result for key, result in question_results.items()
+            if result in ('incorrect', 'partial')
+        }
+        questions = [
+            {**q, "position": position}
+            for position, q in enumerate(attempt.snapshot, 1)
+            if str(q['id']) in question_results
+        ]
+        answers = {key: value for key, value in answers.items() if key in question_results}
+        manual_grades = {
+            key: value for key, value in manual_grades.items() if key in question_results
+        }
     return {
         "id": str(attempt.id),
         "exam_id": attempt.exam_id,
         "title": attempt.exam.title,
         "number": attempt.number,
+        **({"style": attempt.style} if isinstance(attempt, Attempt) else {}),
         "status": attempt.status,
-        "deadline": attempt.deadline,
+        "deadline": public_deadline(attempt.deadline),
         "extra_time_minutes": getattr(attempt, "extra_time_minutes", 0),
         "server_time": timezone.now(),
         "allow_skip": attempt.allow_skip,
         "review_available": review_available,
+        "question_results": question_results,
         "question_count": len(attempt.snapshot),
-        "answers": attempt.answers if visible else {},
+        "answers": answers,
         "answer_revision": attempt.answer_revision,
         "grading_revision": getattr(attempt, "grading_revision", 0),
         "questions": [
@@ -553,7 +704,7 @@ def public_attempt(attempt, *, for_review=False):
         "score": attempt.score if attempt.status == "graded" else None,
         "passed": attempt.passed,
         "pass_score": attempt.pass_score,
-        "manual_grades": attempt.manual_grades if visible else {},
+        "manual_grades": manual_grades,
     }
 
 

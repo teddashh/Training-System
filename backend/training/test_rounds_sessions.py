@@ -12,7 +12,13 @@ from .attempt_rounds import round_status
 from .course_sessions import save_session
 from .enrollments import can_learn, enroll
 from .models import Attempt, AttemptBudget, Course, CourseSession, Enrollment, Invitation, ScormPackage, User
-from .services import apply_manual_grades, finalize, hash_token, identity_for_user, start_attempt
+from .services import (
+    apply_manual_grades,
+    finalize,
+    hash_token,
+    identity_for_user,
+    start_attempt,
+)
 from .tests import make_exam
 
 
@@ -249,4 +255,4 @@ class ConcurrentRoundSessionTests(TransactionTestCase):
             finally:connections.close_all()
         with ThreadPoolExecutor(max_workers=4) as pool:results=list(pool.map(start,range(4)))
         self.assertEqual(len(set(results)),1)
-        budget=AttemptBudget.objects.get();self.assertEqual((budget.used,budget.round_number,budget.round_start_used),(3,2,2))
+        budget=AttemptBudget.objects.get();self.assertEqual((budget.used,budget.round_number,budget.round_start_used),(2,2,2))

@@ -58,17 +58,21 @@ def _clock(value, locale, meridiem=True):
     return f"{hour}:{value:%M}" + (" AM" if value.hour < 12 else " PM") * meridiem
 
 
-def format_when(start, end, zone, locale=None):
+def format_when(start, end, zone, locale=None, *, include_zone=True, zone_parentheses=False):
     """'Tuesday, January 12, 2027 · 9:00–10:30 AM CST' in the given zone and locale."""
     locale = locale or current_locale()
     start, end = start.astimezone(zone), end.astimezone(zone)
-    abbreviation = start.strftime("%Z")
+    abbreviation = (f" ({start:%Z})" if zone_parentheses else f" {start:%Z}") if include_zone else ""
+    end_abbreviation = (f" ({end:%Z})" if zone_parentheses else f" {end:%Z}") if include_zone else ""
+    if start.utcoffset() != end.utcoffset():
+        return (f"{_date(start, locale)} · {_clock(start, locale)}{abbreviation} – "
+                f"{_date(end, locale)} · {_clock(end, locale)}{end_abbreviation}")
     if start.date() != end.date():
         return (f"{_date(start, locale)} · {_clock(start, locale)} – "
-                f"{_date(end, locale)} · {_clock(end, locale)} {abbreviation}")
+                f"{_date(end, locale)} · {_clock(end, locale)}{abbreviation}")
     same_half = (start.hour < 12) == (end.hour < 12)
     if locale == "zh-TW":
         span = f"{_clock(start, locale)}–{_clock(end, locale, meridiem=not same_half)}"
     else:
         span = f"{_clock(start, locale, meridiem=not same_half)}–{_clock(end, locale)}"
-    return f"{_date(start, locale)} · {span} {abbreviation}"
+    return f"{_date(start, locale)} · {span}{abbreviation}"

@@ -37,8 +37,14 @@ export async function registrationActionLayout(page: Page) {
   const mobile = page.viewportSize()!.width < 768;
   await expect(bar).toHaveCSS('position', mobile ? 'fixed' : 'static');
   const last = page.locator('.registration-choices .session-card').last();
-  // The fixed bar covers the bottom edge until the page is scrolled to its end; the page reserves that room.
-  if (mobile) await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  // Sessions can scroll inside a dialog as well as the public page. Reach the end of
+  // that actual scroll container before checking its reserved space above the fixed bar.
+  if (mobile) await last.evaluate(element => {
+    for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+      if (['auto', 'scroll'].includes(getComputedStyle(parent).overflowY)) parent.scrollTop = parent.scrollHeight;
+    }
+    window.scrollTo(0, document.documentElement.scrollHeight);
+  });
   else await last.scrollIntoViewIfNeeded();
   const bounds = (await bar.boundingBox())!, session = (await last.boundingBox())!;
   if (mobile) {

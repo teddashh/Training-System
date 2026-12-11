@@ -56,6 +56,13 @@ const mailErrors = [
   'Reminder no longer applies.', 'Expired before delivery.', 'Recipient account no longer exists.',
   'Recipient account is inactive.', 'Message cannot be queued.', 'Notice no longer applies.', '', '', '', 'delivery result unknown',
 ];
+// The stored reason keeps its earlier wording; the page shows the current English for it.
+const mailErrorText: Record<string, string> = {
+  'Could not be checked; it will be tried again.': 'This email could not be checked. Sending will be tried again later.',
+  'Email configuration is incomplete.': 'Email settings are incomplete.',
+  'Expired before delivery.': 'Expired before it could be sent.',
+  'Message cannot be queued.': 'The message could not be prepared for sending.',
+};
 const subjects = [
   'Registration confirmation for the comprehensive operations workshop and scheduled maintenance orientation team',
   'Enrollment confirmation for the transit equipment safety workshop and technical preparation',
@@ -244,7 +251,7 @@ async function checkEmailLog(page: Page) {
     await expect(panel.locator('tbody tr')).toHaveCount(20);
     await expect(panel.locator('tbody td[data-label="Type"]')).toHaveText(kinds.map(([, label]) => label));
     await expect(panel.locator('tbody td[data-label="Status"]')).toHaveText(mailStatuses.map(status => mailStatusLabels[status]));
-    await expect(panel.locator('tbody td[data-label="Error"]')).toHaveText(mailErrors.map(error => error || '—'));
+    await expect(panel.locator('tbody td[data-label="Error"]')).toHaveText(mailErrors.map(error => mailErrorText[error] ?? (error || '—')));
     await expect(panel.getByRole('button', { name: 'Retry', exact: true })).toHaveCount(emailRows.filter(row => row.can_retry).length);
     await expect(panel.getByRole('button', { name: 'Cancel', exact: true })).toHaveCount(1);
     await checkWidths(page, panel, ['Time', 'Type', 'Subject', 'Status', 'Error', 'Actions'], true);

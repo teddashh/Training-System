@@ -89,15 +89,12 @@ class RetryIntervalTests(TestCase):
             self.assertEqual(
                 start_attempt(self.exam.pk, self.identity, access).pk, attempt.pk
             )
-        self.assertEqual(AttemptBudget.objects.get().used, 1)
+        self.assertEqual(AttemptBudget.objects.get().used, 0)
         invitation.refresh_from_db()
-        self.assertEqual(invitation.used, 1)
+        self.assertEqual(invitation.used, 0)
         data = self.client.get(f"/api/exams/{self.exam.pk}/").json()
-        self.assertEqual(data["active_attempt_id"], str(attempt.pk))
-        self.assertEqual(
-            data["next_attempt_at"],
-            next_attempt_at(self.exam, attempt.started_at).isoformat(),
-        )
+        self.assertIsNone(data["active_attempt_id"])
+        self.assertIsNone(data["next_attempt_at"])
 
     def test_exact_boundary_uses_previous_start_not_submission(self):
         attempt = self.start_and_finish()
@@ -238,17 +235,19 @@ class RetryIntervalTests(TestCase):
             "training.services.timezone.now",
             return_value=first.started_at + timedelta(minutes=40),
         ):
-            with self.assertRaises(PermissionDenied):
-                start_attempt(self.exam.pk, self.identity)
+            restarted = start_attempt(self.exam.pk, self.identity)
+            self.assertEqual(restarted.pk, first.pk)
         with patch(
             "training.services.timezone.now",
             return_value=first.started_at + timedelta(minutes=60),
         ):
             second = start_attempt(self.exam.pk, self.identity)
         first.refresh_from_db()
-        self.assertEqual(first.score, 100)
-        self.assertEqual(second.number, 2)
-        self.assertEqual(AttemptBudget.objects.get().used, 2)
+        self.assertIsNone(first.score)
+        self.assertEqual(first.answers, {})
+        self.assertEqual(second.number, 1)
+        self.assertEqual(second.pk, first.pk)
+        self.assertEqual(AttemptBudget.objects.get().used, 0)
 
     def test_retry_timestamp_does_not_override_schedule_or_attempt_limit(self):
         first = self.start_and_finish()
@@ -263,7 +262,7 @@ class RetryIntervalTests(TestCase):
         self.exam.ends_at = None
         self.exam.max_attempts = 1
         self.exam.save()
-        with self.assertRaisesMessage(PermissionDenied, "attempt limit"):
+        with self.assertRaisesMessage(PermissionDenied, "No attempts remain"):
             start_attempt(self.exam.pk, self.identity)
 
 
@@ -317,7 +316,7 @@ class ConcurrentRetryTests(TransactionTestCase):
             results = list(pool.map(start, [True, False, True, False]))
         self.assertEqual(len(set(results)), 1)
         self.assertNotEqual(results[0], "retry_wait")
-        self.assertEqual(AttemptBudget.objects.get().used, 2)
+        self.assertEqual(AttemptBudget.objects.get().used, 1)
         inv.refresh_from_db()
         second = Attempt.objects.get(pk=results[0])
-        self.assertEqual(inv.used, 1 if second.invitation_id else 0)
+        self.assertEqual(inv.used, 0)

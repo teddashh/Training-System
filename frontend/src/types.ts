@@ -23,20 +23,20 @@ export type User = {
 };
 export type Block = { type: "heading" | "text" | "callout"; text: string };
 export type CourseSession = {
-  id: number; title: string; revision: number; location: string; meeting_url?: string;
+  id: number; title: string; revision: number; location: string; time_zone?: string; meeting_url?: string;
   registration_opens_at: string | null; registration_closes_at: string;
   starts_at: string; ends_at: string; capacity: number;
   reserved: number; remaining: number; cancelled: boolean;
   state: 'open' | 'upcoming' | 'closed' | 'full' | 'in_progress' | 'ended' | 'cancelled';
 };
 export type Enrollment = {
-  attendance: "" | "present" | "absent";
+  attendance?: "" | "present" | "absent";
   effective_attendance: "" | "present" | "absent";
   attended_at: string | null;
   attendance_marked_at: string | null;
   id: number;
   status: "pending" | "approved" | "rejected" | "removed" | "cancelled";
-  session: Pick<CourseSession, 'id' | 'title' | 'starts_at' | 'ends_at' | 'cancelled' | 'location'> | null;
+  session: Pick<CourseSession, 'id' | 'title' | 'starts_at' | 'ends_at' | 'cancelled' | 'location' | 'time_zone'> | null;
   revision: number;
   request_note: string;
   requested_at: string | null;
@@ -46,12 +46,24 @@ export type Enrollment = {
   progress_known?: boolean;
   completed_at: string | null;
 };
-export type Assessment = Pick<Exam, "audience" | "id" | "title" | "published" | "can_manage" | "available_to_me" | "starts_at" | "ends_at" | "active_attempt_id" | "last_result" | "has_passed" | "attempts_remaining" | "next_attempt_at"> & {
+export type Assessment = Pick<Exam, "style" | "audience" | "id" | "title" | "published" | "can_manage" | "available_to_me" | "starts_at" | "ends_at" | "active_attempt_id" | "last_result" | "has_passed" | "attempts_remaining" | "next_attempt_at"> & {
+  release: 'immediate' | 'after_session' | null; gated: boolean; gateable: boolean; allow_before_session_end: boolean;
   next_round_at?: string | null; round_awaiting_grading?: boolean; attempts_used?: number;
   retry_interval_minutes?: number; server_time?: string;
   question_count: number; other_courses: number; window_state: "open" | "upcoming" | "closed";
 };
+export type MaterialTiming = 'always' | 'before' | 'after' | 'outside';
+export type MaterialState = 'open' | 'later' | 'during' | 'closed';
+export type LinkMaterials = 'set' | MaterialTiming;
+export type Material = {id: number; title: string; position: number; filename: string; size: number; url: string; download_url: string; view_url?: string; stream_url?: string; view_status_url?: string; kind?: 'file' | 'link'; access?: 'download' | 'view'; timing?: MaterialTiming; available?: boolean; state?: MaterialState; training?: string};
+export type TrainingLink = {id: string; materials?: LinkMaterials; max_attempts: number; expires_at: string; revoked: boolean; created_at: string; state: 'active' | 'expired' | 'revoked'; participants: number; url: string | null};
+export type GuestTraining = {kind: 'training'; title: string; description: string; recipient: string; expires_at: string; server_time: string; lessons: {state: MaterialState | 'none'; blocks: Block[]; interactive: boolean}; materials: Material[]; quizzes: Guest[]};
 export type Course = {
+  can_duplicate?: boolean;
+  record_id?: string;
+  current_version?: number | null;
+  content_timing?: MaterialTiming;
+  lessons_state?: MaterialState;
   assessments: Assessment[];
   venue: "online" | "onsite";
   server_time: string;
@@ -106,7 +118,11 @@ export type Question = {
   position?: number;
 };
 export type TextMatchingMode = "normalized" | "lower" | "exact";
+export type ExamStyle = "internal" | "standard";
 export type Exam = {
+  record_id?: string;
+  current_version?: number | null;
+  style?: ExamStyle;
   shuffle_questions: boolean;
   shuffle_options: boolean;
   questions_per_attempt: number | null;
@@ -156,9 +172,15 @@ export type Exam = {
   can_manage: boolean;
   can_view_results: boolean;
 };
+export type LeftAttempt = {id: string; exam_id: number; title: string; status: "in_progress"; left: true; code?: "run_expired"};
 export type Attempt = {
+  style?: ExamStyle;
+  run?: string;
+  left?: false;
+  reopen_count?: number;
   allow_skip: boolean;
   review_available: boolean;
+  question_results?: Record<string, 'correct' | 'incorrect' | 'partial' | 'pending'>;
   question_count: number;
   answer_revision: number;
   grading_revision: number;
@@ -197,6 +219,7 @@ export type Result = {
   submitted_at: string | null;
 };
 export type Invitation = {
+  general?: string | null;
   state:
     "active" | "resume_only" | "exhausted" | "revoked" | "expired" | "blocked";
   remaining_new_attempts: number;
@@ -208,7 +231,7 @@ export type Invitation = {
   identity_key: string;
   max_attempts: number;
   used: number;
-  expires_at: string;
+  expires_at: string | null;
   revoked: boolean;
   url?: string;
   require_email_verification: boolean;
@@ -232,6 +255,13 @@ export type Dashboard = {
   distribution: number[];
 };
 export type Guest = {
+  effective_attempt_limit?: number;
+  round_attempts_used?: number;
+  round_number?: number;
+  materials?: Material[];
+  training?: boolean;
+  style?: ExamStyle;
+  general?: boolean;
   starts_at: string | null;
   ends_at: string | null;
   last_result: Exam['last_result'];
@@ -251,14 +281,37 @@ export type Guest = {
   server_time: string;
   active_attempt_id: string | null;
   remaining: number;
-  invitation_remaining: number;
+  invitation_remaining: number | null;
   recipient: string;
-  expires_at: string;
+  expires_at: string | null;
 };
 export type GuestChallenge = {
   verification_required: true;
   email_hint: string;
   title: string;
+};
+export type GuestEmailEntry = {
+  kind?: "training";
+  email_required: true;
+  title: string;
+};
+export type GeneralInvitation = {
+  materials?: LinkMaterials | "none";
+  id: string;
+  exam: number;
+  exam_title: string;
+  max_attempts: number;
+  own_rules: boolean;
+  starts_at: string | null;
+  ends_at: string | null;
+  effective_ends_at: string | null;
+  attempt_reset_minutes: number;
+  retry_interval_minutes: number;
+  revoked: boolean;
+  created_at: string;
+  state: "active" | "expired" | "revoked";
+  participants: number;
+  url: string | null;
 };
 export type ResultSummary = {
   total: number;

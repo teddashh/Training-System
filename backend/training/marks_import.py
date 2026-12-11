@@ -395,7 +395,7 @@ def marks_template(request, pk):
 @api_view(["GET", "POST"])
 def marks_imports(request, pk):
     with transaction.atomic():
-        exam = get_object_or_404(Exam.objects.select_for_update(), pk=pk)
+        exam = get_object_or_404(Exam.objects.select_for_update(no_key=True), pk=pk)
         require_results(request.user, exam)
         if request.method == "GET":
             filters = MonitorFilters(data=request.query_params)
@@ -443,7 +443,7 @@ def marks_imports(request, pk):
 @api_view(["GET", "POST"])
 def marks_import_detail(request, pk, import_id):
     with transaction.atomic():
-        exam = get_object_or_404(Exam.objects.select_for_update(), pk=pk)
+        exam = get_object_or_404(Exam.objects.select_for_update(no_key=True), pk=pk)
         require_results(request.user, exam)
         record = get_object_or_404(
             MarksImport.objects.select_for_update(of=("self",)).select_related("actor"),

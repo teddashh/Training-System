@@ -1,4 +1,5 @@
 import { api } from './api';
+import { browserTimeZone } from './datetime';
 import type { Course, Enrollment } from './types';
 
 export type RegistrationReturn = {
@@ -32,7 +33,7 @@ export async function completeRegistration(courseId: number, session: number | n
   const course = await api<Course>(`courses/${courseId}/`);
   const before = course.enrollment;
   const row = await api<Enrollment>(`courses/${courseId}/enroll/`, 'POST', {
-    session, revision: before?.revision || 0,
+    session, revision: before?.revision || 0, time_zone: browserTimeZone(),
   });
   if (before && ['approved', 'pending'].includes(before.status) && before.id === row.id && before.revision === row.revision)
     return row.status === 'pending' ? 'Waiting for approval' : "You're registered";

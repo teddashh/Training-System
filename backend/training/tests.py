@@ -13,7 +13,7 @@ from django.db import connection, connections
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
-from rest_framework.test import APIClient
+from ._test_helpers import APIClient
 
 from .management.commands.import_yaksh import convert_question
 from .models import (
@@ -30,13 +30,8 @@ from .models import (
     User,
 )
 from .scorm import inspect_package
-from .services import (
-    finalize,
-    hash_token,
-    identity_for_user,
-    resolve_identity,
-    start_attempt,
-)
+from .services import finalize, hash_token, identity_for_user, resolve_identity
+from ._test_helpers import start_attempt
 
 
 def make_exam(owner, limit=2, essay=False):
@@ -115,7 +110,7 @@ class EnterpriseTests(TestCase):
         self.assertEqual(first.id, second.id)
         self.assertIsNone(self.exam.course_id)
         self.assertEqual(
-            AttemptBudget.objects.get(exam=self.exam, identity=self.identity).used, 1
+            AttemptBudget.objects.get(exam=self.exam, identity=self.identity).used, 0
         )
 
     def test_attempt_limit_and_invitation_reissue_share_budget(self):
@@ -196,7 +191,8 @@ class EnterpriseTests(TestCase):
             {"answers": {str(attempt.snapshot[0]["id"]): 1}},
             format="json",
         )
-        self.assertEqual(response.json()["score"], 0)
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()["code"], "run_expired")
 
     def test_foreign_attempt_is_not_readable(self):
         self.login(self.other)
@@ -600,7 +596,7 @@ class ConcurrentBudgetTests(TransactionTestCase):
         with ThreadPoolExecutor(max_workers=5) as pool:
             ids = list(pool.map(run, range(5)))
         self.assertEqual(len(set(ids)), 1)
-        self.assertEqual(AttemptBudget.objects.get().used, 1)
+        self.assertEqual(AttemptBudget.objects.get().used, 0)
 
 
 @override_settings(DEBUG=True)
@@ -781,7 +777,8 @@ class ExamAccessTests(TestCase):
         attempt = start_attempt(self.exam.id, self.identity)
         self.exam.audience = "invitation"
         self.exam.save()
-        self.assertEqual(start_attempt(self.exam.id, self.identity).id, attempt.id)
+        with self.assertRaises(PermissionDenied):
+            start_attempt(self.exam.id, self.identity)
         self.client.force_authenticate(self.employee)
         self.assertEqual(
             self.client.get(f"/api/attempts/{attempt.id}/").status_code, 200
@@ -829,8 +826,8 @@ class ExamAccessTests(TestCase):
         self.assertFalse(AttemptBudget.objects.exists())
         response = self.client.post("/api/guest/exam/", {})
         self.assertEqual(response.status_code, 200, response.content)
-        self.assertEqual(AttemptBudget.objects.get().used, 1)
-        self.assertEqual(Invitation.objects.get().used, 1)
+        self.assertEqual(AttemptBudget.objects.get().used, 0)
+        self.assertEqual(Invitation.objects.get().used, 0)
         self.assertEqual(
             self.client.post("/api/guest/exam/", {}).json()["id"], response.json()["id"]
         )

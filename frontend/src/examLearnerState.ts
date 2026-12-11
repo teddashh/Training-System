@@ -3,7 +3,7 @@ import type { Exam, Guest } from "./types";
 type LearnerExam = Pick<Exam, "active_attempt_id" | "last_result" | "has_passed" | "attempts_remaining" | "starts_at" | "ends_at"> & Partial<Pick<Exam, 'next_attempt_at' | 'next_round_at' | 'round_awaiting_grading'>>;
 export type ExamLearnerState = "active" | "completed" | "upcoming" | "closed" | "retake" | "ready" | "waiting" | "grading";
 
-/** Shared by course assessment rows and the personal exam groups. */
+/** Shared by course assessment rows and the personal exam list order. */
 export function examLearnerState(exam: LearnerExam, now = Date.now()): {state: ExamLearnerState; group: "To do" | "Completed" | "Closed"} {
   if (exam.active_attempt_id) return {state: "active", group: "To do"};
   if (exam.has_passed || exam.last_result?.passed === true)
@@ -30,8 +30,8 @@ export function isRetake(exam: LearnerExam, now = Date.now()) {
 
 /** A round may renew while the invitation still has its own attempts left. */
 export function guestLearnerExam(guest: Guest) {
-  return {...guest, attempts_remaining: guest.remaining, remaining: guest.invitation_remaining,
-    next_round_at: guest.invitation_remaining > 0 ? guest.next_round_at : null};
+  return {...guest, attempts_remaining: guest.remaining, remaining: guest.invitation_remaining ?? undefined,
+    next_round_at: guest.invitation_remaining == null || guest.invitation_remaining > 0 ? guest.next_round_at : null};
 }
 
 export function nextRetryAt(value: {next_attempt_at?: string | null; next_round_at?: string | null}) {
@@ -39,6 +39,12 @@ export function nextRetryAt(value: {next_attempt_at?: string | null; next_round_
   if (!next_attempt_at) return next_round_at;
   if (!next_round_at) return next_attempt_at;
   return Date.parse(next_attempt_at) >= Date.parse(next_round_at) ? next_attempt_at : next_round_at;
+}
+
+/** Explain the whole wait, including a round wait, using only this answer's opening time. */
+export function isOpeningWait(value: {attempts_used?: number; starts_at?: string | null; next_attempt_at?: string | null; next_round_at?: string | null}) {
+  const next = nextRetryAt(value);
+  return value.attempts_used === 0 || !!(next && value.starts_at && Date.parse(next) <= Date.parse(value.starts_at));
 }
 
 export function retryWaiting(value: {next_attempt_at?: string | null; next_round_at?: string | null; active_attempt_id?: string | null; attempts_remaining?: number; remaining?: number}, now: number) {

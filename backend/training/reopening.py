@@ -3,7 +3,6 @@
 from datetime import timedelta
 
 from django.db import IntegrityError, transaction
-from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
@@ -13,7 +12,8 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
 from .i18n import translate
-from .models import Attempt, AttemptReopening, Exam
+from .timing import public_deadline
+from .models import Attempt, AttemptReopening, AttemptTimeExtension, Exam
 from .monitoring import ExtensionInput, MonitorFilters, page_data
 from .services import audit, check_invite, finalize_if_expired
 from .access import require_results
@@ -30,6 +30,7 @@ def evidence(attempt):
         "title": attempt.exam.title,
         "person": attempt.identity.label,
         "status": attempt.status,
+        "style": attempt.style,
         "questions": attempt.snapshot,
         "answers": attempt.answers,
         "answer_revision": attempt.answer_revision,
@@ -41,7 +42,7 @@ def evidence(attempt):
         "submitted_at": attempt.submitted_at.isoformat()
         if attempt.submitted_at
         else None,
-        "deadline": attempt.deadline.isoformat(),
+        "deadline": public_deadline(attempt.deadline, isoformat=True),
         "last_saved_at": attempt.last_saved_at.isoformat()
         if attempt.last_saved_at
         else None,
@@ -57,7 +58,7 @@ def reopening_data(record):
         "reason": record.reason,
         "actor": record.actor.display_name or record.actor.username,
         "created_at": record.created_at,
-        "new_deadline": record.new_deadline,
+        "new_deadline": public_deadline(record.new_deadline),
         "previous_status": previous["status"],
         "previous_score": previous["score"],
         "previous_submitted_at": previous["submitted_at"],
@@ -85,7 +86,8 @@ def previous_submission(request, pk, record_id):
     attempt = get_object_or_404(Attempt.objects.select_related("exam"), pk=pk)
     require_results(request.user, attempt.exam)
     record = get_object_or_404(AttemptReopening, pk=record_id, attempt=attempt)
-    return Response(record.previous_submission)
+    return Response({**record.previous_submission,
+                     "style": record.previous_submission.get("style", attempt.style)})
 
 
 @never_cache
@@ -95,7 +97,7 @@ def reopenings(request, pk):
     # must never create two active papers for the same participant.
     with transaction.atomic():
         exam_id = get_object_or_404(Attempt.objects.only("exam_id"), pk=pk).exam_id
-        exam = get_object_or_404(Exam.objects.select_for_update(), pk=exam_id)
+        exam = get_object_or_404(Exam.objects.select_for_update(no_key=True), pk=exam_id)
         require_results(request.user, exam)
         attempt = get_object_or_404(
             Attempt.objects.select_for_update(of=("self",)).select_related(
@@ -154,11 +156,16 @@ def reopenings(request, pk):
                 },
                 status=409,
             )
-        if (
-            Attempt.objects.filter(exam=exam, identity=attempt.identity)
-            .exclude(pk=attempt.pk)
-            .filter(Q(number__gt=attempt.number) | Q(status="in_progress"))
-            .exists()
+        # A newer never-submitted row may be submitting without the exam lock.
+        # Lock it before deciding whether it can be discarded, then recheck its
+        # status. Otherwise its first submission could race this reopening.
+        others = list(Attempt.objects.select_for_update().filter(
+            exam=exam, identity=attempt.identity,
+        ).exclude(pk=attempt.pk).order_by("number"))
+        if any(
+            (other.number > attempt.number or other.status == "in_progress")
+            and not (other.status == "in_progress" and other.reopen_count == 0 and other.style == "internal")
+            for other in others
         ):
             return Response(
                 {
@@ -199,10 +206,18 @@ def reopenings(request, pk):
                 )
         except IntegrityError:
             return Response({"detail": conflict}, status=409)
+        for unused in others:
+            if unused.status != "in_progress" or unused.reopen_count or unused.style == "standard":
+                continue
+            AttemptTimeExtension.objects.filter(attempt=unused).delete()
+            audit(request.user, "attempt.discarded", unused.pk,
+                  {"exam": exam.pk, "number": unused.number})
+            unused.delete()
         attempt.status = "in_progress"
         attempt.deadline = deadline
         attempt.extra_time_minutes += values["minutes"]
         attempt.reopen_count += 1
+        attempt.run = ""
         attempt.answer_revision += 1
         attempt.grading_revision += 1
         attempt.score = attempt.passed = attempt.submitted_at = None
@@ -214,6 +229,7 @@ def reopenings(request, pk):
                 "deadline",
                 "extra_time_minutes",
                 "reopen_count",
+                "run",
                 "answer_revision",
                 "grading_revision",
                 "score",
@@ -234,7 +250,7 @@ def reopenings(request, pk):
                 "previous_status": record.previous_submission["status"],
                 "previous_score": record.previous_submission["score"],
                 "previous_submitted_at": record.previous_submission["submitted_at"],
-                "new_deadline": deadline.isoformat(),
+                "new_deadline": public_deadline(deadline, isoformat=True),
             },
         )
         return Response(reopening_data(record), status=201)

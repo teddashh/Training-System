@@ -3,7 +3,9 @@ import { Plus } from 'lucide-react';
 import { api, ApiError } from './api';
 import { t, useLocale } from './i18n';
 import { ErrorBox } from './ui';
-import { zoneName } from './datetime';
+import TimeDisplay from './TimeDisplay';
+import VenueTimeZone from './VenueTimeZone';
+import { zoneName, validTimeZone } from './datetime';
 import CourseCover, { suggestCover } from './CourseCover';
 import TrainingQuiz from './TrainingQuiz';
 import PeopleBox, { emptyNames, type PeopleNames } from './PeopleBox';
@@ -49,6 +51,7 @@ export default function NewTraining({ go }: { go: (path: string) => void }) {
   const [sessions, setSessions] = useState<SessionDraft[]>(() => { const first = newSession(); return [first, newSession(first)]; });
   const [names, setNames] = useState<Record<string, PeopleNames>>({});
   const [exam, setExam] = useState<number | null>(null);
+  const [allowBeforeSessionEnd, setAllowBeforeSessionEnd] = useState(true);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [checks, setChecks] = useState<Record<string, Check>>({}), [checking, setChecking] = useState(0);
   // A failed automatic check shows in the box's check line, apart from the errors of pressing Create.
@@ -112,7 +115,7 @@ export default function NewTraining({ go }: { go: (path: string) => void }) {
     if (Object.keys(found).length) { focusProblem(); return; }
     setBusy(true);
     try {
-      const payload = trainingPayload({ requestId, title, description, cover: cover || suggestCover(title), sessions, exam });
+      const payload = trainingPayload({ requestId, title, description, cover: cover || suggestCover(title), sessions, exam, allowBeforeSessionEnd });
       const receipt = await api<TrainingReceipt>('trainings/', 'POST', payload);
       const reports = receiptReports(receipt);
       try {
@@ -166,7 +169,10 @@ export default function NewTraining({ go }: { go: (path: string) => void }) {
               <input id={fieldId(key('ends_at'))} type="time" value={session.end} {...invalid(key('ends_at'))} onChange={e => patch(i, { end: e.target.value }, 'ends_at')} />
             </Field>
           </div>
-          {i === 0 && <p className="field-hint">{t('Times shown in {zone}', { zone })}</p>}
+          <p className="field-hint">{t('Enter dates and times in your computer time zone: {zone}.', { zone })}</p>
+          <VenueTimeZone value={session.time_zone || ''} onChange={value => patch(i, {time_zone: value}, 'time_zone')}/>
+          {session.date && session.start && session.end && <TimeDisplay start={new Date(`${session.date}T${session.start}`).toISOString()} end={new Date(`${session.date}T${session.end}`).toISOString()} venueZone={validTimeZone(session.time_zone)}/>}
+          {fieldError(key('time_zone')) && <p className="field-hint danger-text">{fieldError(key('time_zone'))}</p>}
           <div className="training-fields training-where">
             <Field id={fieldId(key('location'))} label={t('Place')} error={fieldError(key('location'))}>
               <input id={fieldId(key('location'))} value={session.location} maxLength={200} {...invalid(key('location'))} onChange={e => patch(i, { location: e.target.value }, 'location')} />
@@ -184,7 +190,7 @@ export default function NewTraining({ go }: { go: (path: string) => void }) {
       })}
       {sessions.length < MAX_SESSIONS && <button type="button" className="btn dashed training-add-session" disabled={busy} onClick={() => setSessions(current => [...current, newSession(current[0])])}><Plus size={16} />{t('Add session')}</button>}
       <div className="training-field">
-        <TrainingQuiz value={exam} disabled={busy} onChange={value => { setExam(value); clear('exam'); }} />
+        <TrainingQuiz value={exam} disabled={busy} allowBeforeSessionEnd={allowBeforeSessionEnd} onAllowChange={setAllowBeforeSessionEnd} onChange={value => { setExam(value); setAllowBeforeSessionEnd(true); clear('exam'); }} />
         {errors.exam && <span className="field-hint danger-text">{errors.exam}</span>}
       </div>
       <ErrorBox message={error} />

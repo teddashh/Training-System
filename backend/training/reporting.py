@@ -19,7 +19,7 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
 from .i18n import translate
-from .models import Attempt, Exam
+from .models import Attempt, Enrollment, Exam
 from .question_rules import text_matching_modes
 from .services import finalize_if_expired, question_points
 from .views import scoped_attempts
@@ -43,6 +43,8 @@ class ReportFilters(serializers.Serializer):
 
 
 def filtered_attempts(request, exam=None):
+    from .attendance import complete_ended_sessions
+    complete_ended_sessions(Enrollment.objects.filter(user=request.user))
     filters = ReportFilters(data=request.query_params)
     filters.is_valid(raise_exception=True)
     values = filters.validated_data
@@ -67,7 +69,8 @@ def filtered_attempts(request, exam=None):
     # Finalize before applying status/outcome/date filters: a just-expired attempt
     # must appear in the same filtered page and CSV without waiting for cron.
     for pk in (
-        qs.filter(status="in_progress", deadline__lte=timezone.now())
+        qs.filter(Q(reopen_count__gt=0) | Q(style="standard"),
+            status="in_progress", deadline__lte=timezone.now())
         .values_list("pk", flat=True)
         .iterator()
     ):
@@ -116,6 +119,7 @@ def result_row(attempt, user):
         if attempt.identity.user
         else translate("External participant"),
         "number": attempt.number,
+        "style": attempt.style,
         "status": attempt.status,
         "score": attempt.score if attempt.status == "graded" else None,
         "passed": attempt.passed,
@@ -170,7 +174,9 @@ def csv_response(columns, rows, filename):
 
 @api_view(["GET"])
 def export_results(request):
+    from .exam_exports import person_email, spreadsheet_cell
     qs, _ = filtered_attempts(request)
+    qs = qs.select_related("exam_version", "invitation").defer("exam_version__snapshot")
     return csv_response(
         [
             "Exam",
@@ -181,6 +187,10 @@ def export_results(request):
             "Passed",
             "Submitted at",
             "Department",
+            "Exam ID",
+            "Exam version",
+            "Employee ID",
+            "Employee e-mail",
         ],
         (
             [
@@ -194,6 +204,10 @@ def export_results(request):
                 a.identity.user.department
                 if a.identity.user
                 else translate("External participant"),
+                a.exam.record_id,
+                a.exam_version.number if a.exam_version_id else translate("Unknown"),
+                spreadsheet_cell(a.identity.user.employee_id if a.identity.user else ""),
+                spreadsheet_cell(person_email(a)),
             ]
             for a in qs.iterator(chunk_size=500)
         ),

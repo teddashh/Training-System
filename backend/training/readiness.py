@@ -89,6 +89,10 @@ def deployment_readiness():
             "Create and mount writable persistent media storage for the API.",
         )
     mail = mail_config()
+    if settings.EMAIL_ALLOWED_DOMAINS:
+        # Shown only where delivery is restricted; an unrestricted installation's list stays as it was.
+        add("email_allowed_domains", "Email recipient domains", True,
+            "Email is delivered only to: " + ", ".join(settings.EMAIL_ALLOWED_DOMAINS) + ".")
     if mail["provider"] == "off":
         # Off is a supported choice, not missing setup: it does not hold back readiness.
         checks.append({"key": "email", "label": "Company email configuration", "status": "off", "detail": "Email is off."})

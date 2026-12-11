@@ -21,6 +21,10 @@ services:
     environment: &backend-env
       BRAND: ${BRAND:-default}
       INTERFACE_LANGUAGES: ${INTERFACE_LANGUAGES:-}
+      ENVIRONMENT_LABEL: ${ENVIRONMENT_LABEL:-}
+      MATERIAL_ACCEL_PREFIX: /_material_media/
+      MATERIAL_UPLOAD_PART_BYTES: ${MATERIAL_UPLOAD_PART_BYTES:-16777216}
+      MATERIAL_STORAGE_RESERVE_BYTES: ${MATERIAL_STORAGE_RESERVE_BYTES:-21474836480}
       DEBUG: ${DEBUG:-false}
       DEMO_MODE: ${DEMO_MODE:-false}
       SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
@@ -61,6 +65,7 @@ services:
       EMAIL_NOTIFICATIONS_ENABLED: ${EMAIL_NOTIFICATIONS_ENABLED:-true}
       EMAIL_QUEUE_BATCH: ${EMAIL_QUEUE_BATCH:-20}
       EMAIL_DAILY_LIMIT: ${EMAIL_DAILY_LIMIT:-5000}
+      EMAIL_ALLOWED_DOMAINS: ${EMAIL_ALLOWED_DOMAINS:-}
       NOTIFICATION_TIME_ZONE: ${NOTIFICATION_TIME_ZONE:-America/New_York}
     command: [sh, -c, "python manage.py migrate --noinput && exec gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 3 --timeout 120"]
     volumes:
@@ -99,6 +104,8 @@ services:
         condition: service_healthy
     restart: unless-stopped
   web:
+    volumes:
+      - media:/app/media:ro
     build:
       context: .
       dockerfile: Dockerfile.web

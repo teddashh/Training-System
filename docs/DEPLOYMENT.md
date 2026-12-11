@@ -50,8 +50,24 @@ For HTTPS production, set `DEBUG=false` and `DEMO_MODE=false` before opening acc
 | `SETTINGS_ENCRYPTION_KEY` | Optional Fernet key for credentials stored in Settings. |
 | `BRAND` | Pack directory name; defaults to `default`. Rebuild backend and web images after changes. |
 | `INTERFACE_LANGUAGES` | Allowed languages in default-first order: `en`, `zh-TW`, `es`. Empty delegates to Settings. |
+| `ENVIRONMENT_LABEL` | Optional installation badge, e.g. `Test server`; empty by default, surrounding whitespace removed, limited to 60 characters. |
+| `MATERIAL_UPLOAD_PART_BYTES` | Video upload part limit in bytes; default `16777216` (16 MiB), minimum 1. Keep below every ingress request limit, allowing room for multipart fields. |
+| `MATERIAL_STORAGE_RESERVE_BYTES` | Free media space required after subtracting a new video's declared size; default `21474836480` (20 GiB), minimum 0. This admission check does not reserve capacity for concurrent uploads. |
+| `MATERIAL_ACCEL_PREFIX` | Direct Python default: empty, for bounded streaming from Django. Compose sets `/_material_media/` so nginx sends videos after Django authorizes the request. Must match the private location below. |
 
 Compose constructs `DATABASE_URL` and mounts media at `/app/media`. Direct Python deployments can set `DATABASE_URL`, `MEDIA_ROOT` and `LOCALE_ROOT`; those are not additional pass-through variables in the bundled Compose file.
+
+### Private video delivery
+
+The `web` service also mounts `media:/app/media:ro`; the API keeps its writable mount. Compose merges volumes by container target, so an override file that adds its own `web` volumes keeps this mount. Recreate web when applying the mount change.
+
+`deploy/nginx.conf` has an `internal` location for `/_material_media/`, with `alias /app/media/materials/;`. It is in the application server that proxies `/api/`, and a direct external request to it returns 404. Django's stream and video-download responses carry `X-Accel-Redirect` only after the normal account or verified-link checks, naming a 32-hex `.mp4` key. Keep the alias internal; never expose the media volume as a public directory. The location repeats the server's security headers because its own `add_header` directives replace inherited ones.
+
+The location sends `X-Accel-Buffering: no`. Every proxy in front must honor it and must not buffer videos to temporary files, cache private responses, strip Range requests or substitute its own range limits. An nginx host proxy honors this header by default. Any other tunnel or proxy must be checked by its operator. The supplied configuration accepts request bodies up to 205 MB; a proxy in front must allow the same.
+
+After the internal redirect nginx supplies file length, `Accept-Ranges`, and the exact `Content-Range` for a 206 (or `bytes */size` for 416). Successful 200/206 delivery preserves the upstream `Content-Type`, `Content-Disposition`, and `Cache-Control: private, no-store`; the location adds `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, and `X-Accel-Buffering`. With nginx delivery Django sends neither the file's length nor `Accept-Ranges`; nginx supplies both, avoiding duplicate `Accept-Ranges` headers, and consumes `X-Accel-Redirect`. Other Django headers, including middleware HSTS, are not automatically carried through an accelerated internal redirect; the host's HTTPS policy applies separately. `max_ranges 1` makes multiple ranges a full-file 200; one satisfiable range gets 206 and an unsatisfiable range gets nginx's native 416 error response. The outer nginx proxy consumes `X-Accel-Buffering: no` to turn buffering off and normally does not forward that control header to the browser.
+
+Videos live in the media volume under `materials/`; backups grow with the uploaded videos. Partial files live in `materials/uploads/`, with signed tokens valid for 24 hours. Starting an upload removes unlocked partial files not modified for 24 hours. There is no scheduler cleanup job: the scheduler has no media mount. Final video files have mode 0644 and their directories 0755 so nginx can read files created by API uid 10001. A 2 GB video needs 125 parts at the default 16 MiB; start and finish add two requests, within the general per-user API limit of 600/minute (6000/minute with DEBUG), shared with other API activity.
 
 ### Sign-in and e-mail
 
@@ -84,7 +100,7 @@ Leave those selector variables empty to use Settings. Name and logo remain edita
 | `EMAIL_CODE_FOR_ENTRA_USERS` | Default false: directory-linked users use Microsoft sign-in for passwordless access unless the domain exception applies. |
 | `EMAIL_CODE_DOMAINS` | Exact domains allowed for eligible learner codes and on-demand directory provisioning. Empty disables the exception. |
 | `PASSWORD_SIGN_IN` | Default true. False turns off password sign-in, password changes and the password fields for people, including the password form of the data maintenance tool. Company sign-in and e-mail codes remain: keep one of them working first. To recover access, set it to true and restart the API. |
-| `AUTH_NETWORK_LIMIT` | Default 300 requests per direct peer per ten minutes. Account limit remains 20. |
+| `AUTH_NETWORK_LIMIT` | Default 300 requests per direct peer per ten minutes; site-wide behind bundled Nginx. Each e-mail code sign-in and each link verification counts two requests (request and verify), covering about 150 people at the default. Size for the largest group signing in within ten minutes. Account limit remains 20. Separately, verified link visitors have a personal API request allowance like signed-in users. |
 
 Directory provisioning is separate from sign-in and mail. See [directory setup](#microsoft-entra-directory-provisioning) and [operator safeguards](OPERATIONS.md#directory-provisioning-operators).
 
@@ -97,7 +113,7 @@ Directory provisioning is separate from sign-in and mail. See [directory setup](
 | `EMAIL_DAILY_LIMIT` | `5000` accepted platform messages in a rolling 24 hours; 0 disables the cap. Codes and tests count but bypass it. |
 | `NOTIFICATION_TIME_ZONE` | `America/New_York`; IANA time zone for notification timestamps. |
 
-Run one `scheduler` service. Each loop expires attempts, produces reminders, delivers queued mail and checks directory scheduling, then sleeps 60 seconds. Failures in one duty do not skip later duties. Apply migrations before starting the scheduler.
+Run one `scheduler` service. Each loop expires standard sittings and reopened submissions (never-submitted internal sittings expire only through a current player within 120 seconds), produces reminders, delivers queued mail and checks directory scheduling, then sleeps 60 seconds. Failures in one duty do not skip later duties. Apply migrations before starting the scheduler.
 
 [Queue operations](OPERATIONS.md#email-notifications-and-delivery-log) cover retry, pause and ambiguous delivery. Turning e-mail Off removes code entry points and prevents new mail. It does not provide an alternate delivery channel.
 
@@ -263,3 +279,5 @@ python3 scripts/check_upstream_audit.py
 ```
 
 SQLite skips PostgreSQL locking tests. Run the backend suite against an isolated PostgreSQL test deployment before shipping changes to concurrency behavior. Browser workflows use [the Playwright configuration](../frontend/playwright.config.ts); they need running services and synthetic accounts. Do not run mutating browser tests against a live deployment.
+
+The `containers` CI job also runs the two mounted-path browser tests against a disposable production-layout stack, verifying that navigation, refreshes, exports, admin and guest links, Studio publication, and SCORM resume stay under `/training/`. Locally, install the frontend and Studio npm dependencies and Playwright Chromium, load `nginx:stable-alpine` (for example, `docker pull nginx:stable-alpine`), then run `scripts/run-subpath-e2e.sh .`; optionally set `PLAYWRIGHT_OUTPUT_DIR` to choose the results directory instead of the retained temporary work directory.

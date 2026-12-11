@@ -1,4 +1,4 @@
-import { formatDate, formatTimeRange } from "./datetime";
+import TimeDisplay from "./TimeDisplay";
 import {useEffect, useState} from 'react';
 import {Check} from 'lucide-react';
 import {api, downloadFile} from './api';
@@ -27,7 +27,7 @@ export default function SessionAttendance({course,session,onSaved,refreshKey,hea
   async function download(kind:SessionFile){setBusy(true);setError('');try{await downloadSessionFile(course.id,session.id,kind);}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
   const rows=(data?.results||[]).filter(row=>(row.person+' '+row.department+' '+(row.employee_id||'')).toLocaleLowerCase().includes(search.toLocaleLowerCase()));
   return <section className="form-section attendance">{heading&&<h3>{t('Attendance')} · {session.title}</h3>}
-    <p className="muted">{formatDate(session.starts_at, locale)} · {formatTimeRange(session.starts_at, session.ends_at, locale)}{session.location?` · ${session.location}`:''}</p>
+    <p className="muted"><TimeDisplay start={session.starts_at} end={session.ends_at} venueZone={session.time_zone}/>{session.location?` · ${session.location}`:''}</p>
     <ErrorBox message={error}/>{data?<>
       <div className="attendance-bar">
         <p role="status">{t('Present')}: {data.counts.present} · {t('Absent')}: {data.counts.absent} · {t('No record')}: {data.counts.no_record}</p>

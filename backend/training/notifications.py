@@ -4,7 +4,7 @@ from .runtime_settings import organization, from_email, mail_enabled
 import logging
 from time import monotonic, sleep
 from datetime import timedelta
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
@@ -13,7 +13,8 @@ from django.db import connection, transaction
 from django.utils import timezone
 
 from .email_layout import description_excerpt, render_email
-from .mail import GraphMailError
+from .mail import (GraphMailError, RecipientDomainError, RECIPIENT_DOMAIN_REASON,
+                   check_recipient_domains, mail_subject)
 from .models import EmailQueueState, OutboundEmail
 
 logger = logging.getLogger("training.notifications")
@@ -29,6 +30,8 @@ SAFE_GRAPH_ERRORS = {
 
 def sanitized_error(error):
     """Allowlist, never truncate arbitrary provider/exception text into the log."""
+    if isinstance(error, RecipientDomainError):
+        return RECIPIENT_DOMAIN_REASON
     if isinstance(error, GraphMailError):
         if isinstance(error.status_code, int) and 100 <= error.status_code <= 599:
             return f"Graph mail request failed (HTTP {error.status_code})."
@@ -39,19 +42,39 @@ def sanitized_error(error):
     return UNKNOWN
 
 
-def format_time(value):
-    local = value.astimezone(ZoneInfo(settings.NOTIFICATION_TIME_ZONE))
-    return local.strftime("%a, %b ") + str(local.day) + local.strftime(", %Y, ") + local.strftime("%I:%M %p %Z").lstrip("0")
+def _valid_zone(value):
+    try:
+        return ZoneInfo(value) if value else None
+    except (ZoneInfoNotFoundError, ValueError, TypeError):
+        return None
+
+
+def format_time(value, time_zone=None, venue_zone=None):
+    def display(zone):
+        local = value.astimezone(zone)
+        return local.strftime("%a, %b ") + str(local.day) + local.strftime(", %Y, ") + local.strftime("%I:%M %p").lstrip("0") + f" ({local:%Z})"
+    return parallel_times(display, value, time_zone, venue_zone)
+
+
+def parallel_times(display, start, time_zone=None, venue_zone=None, end=None):
+    # Mail cannot detect a device live: use only its saved zone, never infer it from the venue.
+    venue, recipient = _valid_zone(venue_zone), _valid_zone(time_zone)
+    primary = venue or recipient or ZoneInfo(settings.NOTIFICATION_TIME_ZONE)
+    zones = [primary]
+    if venue and recipient and any(value.astimezone(venue).utcoffset() != value.astimezone(recipient).utcoffset()
+                                  for value in (start, end or start)):
+        zones.append(recipient)
+    return '\n'.join(display(zone) for zone in zones)
 
 
 NEW_EVENTS = {
-    'You are registered': 'Check your session details below; you can switch or cancel from My Training.',
-    'Session changed': 'Check the new time and place for your session below.',
-    'Registration cancelled': 'Choose another session when you are ready.',
-    'Request received': 'Wait for the organizer to approve your seat; we will email you their decision.',
-    'Session tomorrow': 'Come to your session at the time and place below.',
-    'Your quiz is ready': 'Take your quiz online now.',
-    'Quiz reminder': 'Take your quiz online while it is still open.',
+    'You are registered': 'Your registration is confirmed. View or update your registration in My Training.',
+    'Session changed': 'Your session details have been updated. Review the revised schedule and location.',
+    'Registration cancelled': 'Your registration has been cancelled. Select another session if required.',
+    'Request received': 'Your registration request is pending approval. You will receive an email when a decision is made.',
+    'Session tomorrow': 'Your training session is scheduled for tomorrow.',
+    'Your quiz is ready': 'The exam is now available. Review the exam details before you begin.',
+    'Quiz reminder': 'Please complete the exam.',
 }
 
 
@@ -60,60 +83,65 @@ def next_step(event, target, *, session=None, note=""):
         return NEW_EVENTS[event]
     if event == "New training assigned":
         if target._meta.model_name != "course":
-            return "Open the exam when you are ready to begin."
+            return "An exam has been assigned to you. Review the exam details before you begin."
         if target.delivery_mode == "scheduled":
-            return "Choose a session to reserve your seat." + (
-                " An organizer reviews your registration." if target.requires_approval else "")
+            return "Register for a training session." + (
+                " Registration is subject to organizer approval." if target.requires_approval else "")
         if target.requires_approval:
-            return "Request enrollment; an organizer reviews it before learning begins."
-        return "Open the course to start learning."
+            return "Submit an enrollment request. Approval is required before you can access the training."
+        return "Training has been assigned to you. Open the course to begin."
     if event in {"Session registration confirmed", "Enrollment approved"}:
         if session:
-            return "Your seat is reserved. You can add the session to your calendar from My Training."
-        return "You can start learning now."
+            return "Your registration is confirmed. Session details are available in My Training."
+        return "Your enrollment has been approved. Open the course to view availability."
     if event in {"Enrollment rejected", "Enrollment removed"}:
         sentence = ("Your enrollment request was not approved." if event == "Enrollment rejected"
-                    else "Your enrollment was removed.")
-        return sentence + (" See the organizer's note below." if note
-                           else " Contact the organizer if you have questions.")
+                    else "Your enrollment has been cancelled.")
+        return sentence + (" Review the organizer's note below." if note
+                           else " Contact the organizer for further information.")
     if event == "Session cancelled":
-        return "This session was cancelled. Choose another session if one is available."
+        return "This session has been cancelled. Check available sessions to register for an alternative."
     if event == "Session rescheduled":
-        return "The session time changed. The new time is below."
-    return "Open training to view the details."
+        return "Your session has been rescheduled. Review the updated date and time."
+    return "View the training details."
 
 
-# Session mails: what and when in the subject; one lead, When/Where, one button.
+# Event keys remain stable; only recipient-facing wording changes.
 SESSION_MAIL = {
     # event: (subject prefix, lead, button, may carry the course description)
-    'You are registered': ('Registered', 'You are registered.', 'View my session', True),
-    'Session registration confirmed': ('Registered', 'You are registered.', 'View my session', True),
-    'Enrollment approved': ('Approved', 'Your seat is confirmed.', 'View my session', True),
-    'Request received': ('Requested', 'We received your request. The organizer will confirm your seat by email.',
-                         'View my session', False),
-    'Session changed': ('Changed', 'Your session changed.', 'View my session', False),
-    'Session rescheduled': ('Changed', 'Your session time changed.', 'View my session', False),
-    'Registration cancelled': ('Cancelled', 'Your registration is cancelled.', 'Choose a session', False),
-    'Session cancelled': ('Cancelled', 'This session is cancelled. Choose another one.', 'Choose a session', False),
-    'Session tomorrow': ('Tomorrow', 'Your session is tomorrow.', 'View my session', False),
+    'You are registered': ('Registration confirmed', 'Your registration is confirmed.', 'View session', True),
+    'Session registration confirmed': ('Registration confirmed', 'Your registration is confirmed.', 'View session', True),
+    'Enrollment approved': ('Registration approved', 'Your registration has been approved.', 'View session', True),
+    'Request received': ('Registration pending approval', 'Your registration request is pending approval. You will receive an email when a decision is made.',
+                         'View registration', False),
+    'Session changed': ('Session updated', 'Your session details have been updated. Review the revised schedule and location below.', 'View session', False),
+    'Session rescheduled': ('Session rescheduled', 'Your session has been rescheduled. Review the updated date and time below.', 'View session', False),
+    'Registration cancelled': ('Registration cancelled', 'Your registration has been cancelled.', 'Select a session', False),
+    'Session cancelled': ('Session cancelled', 'This session has been cancelled. Check available sessions to register for an alternative.', 'Select a session', False),
+    'Session tomorrow': ('Session reminder', 'Your training session is scheduled for tomorrow.', 'View session', False),
 }
-QUIZ_MAIL = {'Your quiz is ready': ('Quiz ready', 'Your session is over. Take the quiz.'),
-             'Quiz reminder': ('Quiz reminder', 'Your quiz is still open.')}
+QUIZ_MAIL = {'Your quiz is ready': ('Exam available', 'The exam is now available. Review the exam details before you begin.'),
+             'Quiz reminder': ('Exam reminder', 'Please complete the exam.')}
 
 
-def _local(value):
-    return value.astimezone(ZoneInfo(settings.NOTIFICATION_TIME_ZONE))
+def _local(value, time_zone=None):
+    return value.astimezone(_valid_zone(time_zone) or ZoneInfo(settings.NOTIFICATION_TIME_ZONE))
 
 
-def subject_time(value, with_date=True):
-    local = _local(value)
-    clock = local.strftime("%I:%M %p").lstrip("0")
-    return local.strftime("%a %b ") + str(local.day) + ", " + clock if with_date else clock
+def subject_time(value, with_date=True, time_zone=None, venue_zone=None):
+    # Keep each date when venue and recipient fall on different calendar days.
+    return parallel_times(lambda zone: format_time_subject(value, zone), value, time_zone, venue_zone).replace('\n', ' / ')
 
 
-def session_when(session):
+def format_time_subject(value, zone):
+    local = value.astimezone(zone)
+    return local.strftime("%a %b ") + str(local.day) + local.strftime(", %Y, ") + local.strftime("%I:%M %p").lstrip("0") + f" ({local:%Z})"
+
+
+def session_when(session, time_zone=None, *, onsite=True):
     from .i18n import format_when
-    return format_when(session.starts_at, session.ends_at, ZoneInfo(settings.NOTIFICATION_TIME_ZONE), "en")
+    return parallel_times(lambda zone: format_when(session.starts_at, session.ends_at, zone, "en", zone_parentheses=True),
+                          session.starts_at, time_zone, session.time_zone if onsite else None, session.ends_at)
 
 
 def session_where(course, session):
@@ -127,37 +155,38 @@ def one_line(value):
 
 
 def session_content(event, course, session, *, note="", approved=False, old_session=None,
-                    first=True, many_sessions=False):
+                    first=True, many_sessions=False, time_zone=None):
     prefix, lead, button_label, describes = SESSION_MAIL[event]
     title = course.title
-    if event == 'Session tomorrow' and _local(session.starts_at).date() == _local(timezone.now()).date():
+    venue_zone = session.time_zone if course.venue == 'onsite' else None
+    if event == 'Session tomorrow' and _local(session.starts_at, venue_zone or time_zone).date() == _local(timezone.now(), venue_zone or time_zone).date():
         # Produced on the day itself (a late batch or a session added at short notice).
-        prefix, lead = 'Today', 'Your session is today.'
+        prefix, lead = 'Session reminder', 'Your training session is scheduled for today.'
     if event == 'Session tomorrow':
-        subject = f"{prefix}: {title}, {subject_time(session.starts_at, with_date=False)}"
-    elif prefix == 'Changed' and (event == 'Session rescheduled' or not old_session or
+        subject = f"{prefix}: {title}, {subject_time(session.starts_at, with_date=False, time_zone=time_zone, venue_zone=venue_zone)}"
+    elif event in {'Session changed', 'Session rescheduled'} and (event == 'Session rescheduled' or not old_session or
                                   (old_session.starts_at, old_session.ends_at) != (session.starts_at, session.ends_at)):
-        subject = f"{prefix}: {title}, now {subject_time(session.starts_at)}"
+        subject = f"{prefix}: {title}, now {subject_time(session.starts_at, time_zone=time_zone, venue_zone=venue_zone)}"
     else:
-        subject = f"{prefix}: {title}, {subject_time(session.starts_at)}"
+        subject = f"{prefix}: {title}, {subject_time(session.starts_at, time_zone=time_zone, venue_zone=venue_zone)}"
     facts = []
     if many_sessions and session.title:
         facts.append(("Session", session.title))
-    when, where = session_when(session), session_where(course, session)
+    when, where = session_when(session, time_zone, onsite=course.venue == 'onsite'), session_where(course, session)
     if old_session:
         timing = (old_session.starts_at, old_session.ends_at) != (session.starts_at, session.ends_at)
         moved = session_where(course, old_session) != where
         def describe(item):
             if not timing and not moved:
                 return item.title
-            return ", ".join(([session_when(item)] if timing else []) + ([session_where(course, item)] if moved else []))
-        facts.extend([("Was", describe(old_session)), ("Now", describe(session))])
+            return ", ".join(([session_when(item, time_zone, onsite=course.venue == 'onsite')] if timing else []) + ([session_where(course, item)] if moved else []))
+        facts.extend([("Previous details", describe(old_session)), ("Updated details", describe(session))])
         if not timing:
-            facts.append(("When", when))
+            facts.append(("Date and time", when))
         if not moved:
-            facts.append(("Where", where))
+            facts.append(("Location", where))
     else:
-        facts.extend([("When", when), ("Where", where)])
+        facts.extend([("Date and time", when), ("Location", where)])
     if approved and session.meeting_url:
         facts.append(("Meeting link", session.meeting_url))
     route = f"/courses?course={course.pk}&action=register"
@@ -170,7 +199,7 @@ def session_content(event, course, session, *, note="", approved=False, old_sess
     return one_line(subject)[:500], text, html
 
 
-def quiz_content(event, exam):
+def quiz_content(event, exam, time_zone=None):
     prefix, lead = QUIZ_MAIL[event]
     facts = []
     if exam.duration_minutes > 0:
@@ -178,24 +207,26 @@ def quiz_content(event, exam):
     if exam.questions_per_attempt:
         facts.append(("Questions", str(exam.questions_per_attempt)))
     if exam.pass_score is not None:
-        facts.append(("Passing score", str(exam.pass_score)))
+        facts.append(("Passing score", f"{exam.pass_score}%"))
     if exam.ends_at:
-        facts.append(("Closes", format_time(exam.ends_at)))
-    subject = f"{prefix}: {exam.title}" + (f", closes {subject_time(exam.ends_at)}" if exam.ends_at else "")
+        facts.append(("Exam closes", format_time(exam.ends_at, time_zone)))
+        if event == "Quiz reminder":
+            lead = "Please complete the exam before the closing date."
+    subject = f"{prefix}: {exam.title}" + (f", closes {subject_time(exam.ends_at, time_zone=time_zone)}" if exam.ends_at else "")
     url = settings.APP_ORIGIN + settings.APP_BASE_PATH + f"/exams?exam={exam.pk}&action=start"
     text, html = render_email(title=exam.title, next_step=lead, facts=facts, url=url,
-                              button_label="Take the quiz", instruction_first=True)
+                              button_label="Open exam", instruction_first=True)
     return one_line(subject)[:500], text, html
 
 
 def message_content(event, target, *, actor=None, due_at=None, note="", session=None, approved=False, old_session=None,
-                    first=True, many_sessions=False):
+                    first=True, many_sessions=False, time_zone=None):
     is_course = target._meta.model_name == "course"
     if is_course and session and session.starts_at and session.ends_at and event in SESSION_MAIL:
         return session_content(event, target, session, note=note, approved=approved, old_session=old_session,
-                               first=first, many_sessions=many_sessions)
+                               first=first, many_sessions=many_sessions, time_zone=time_zone)
     if not is_course and event in QUIZ_MAIL:
-        return quiz_content(event, target)
+        return quiz_content(event, target, time_zone)
     title = target.title
     subject = (f"{organization()['title']}: {event} - {title}").replace("\r", " ").replace("\n", " ")[:500]
     is_course = target._meta.model_name == "course"
@@ -211,17 +242,19 @@ def message_content(event, target, *, actor=None, due_at=None, note="", session=
             actor_label = "Updated by"
         facts.append((actor_label, actor.display_name or actor.username))
     if due_at:
-        facts.append(("Due", format_time(due_at)))
+        facts.append(("Due", format_time(due_at, time_zone)))
     if session:
+        venue_zone = session.time_zone if is_course and target.venue == 'onsite' else None
         for label, value in (("Session", session.title), ("Starts", session.starts_at),
                              ("Ends", session.ends_at), ("Location", session.location)):
             if value:
-                facts.append((label, format_time(value) if label in {"Starts", "Ends"} else value))
+                facts.append((label, format_time(value, time_zone, venue_zone) if label in {"Starts", "Ends"} else value))
         if approved and session.meeting_url:
             facts.append(("Meeting link", session.meeting_url))
     if old_session:
-        facts.extend([('Previous session', old_session.title), ('Previous start', format_time(old_session.starts_at)),
-                      ('Previous end', format_time(old_session.ends_at)), ('Previous location', old_session.location)])
+        venue_zone = old_session.time_zone if is_course and target.venue == 'onsite' else None
+        facts.extend([('Previous session', old_session.title), ('Previous start', format_time(old_session.starts_at, time_zone, venue_zone)),
+                      ('Previous end', format_time(old_session.ends_at, time_zone, venue_zone)), ('Previous location', old_session.location)])
     if is_course:
         course_format = "Self-paced"
         if scheduled:
@@ -238,7 +271,7 @@ def message_content(event, target, *, actor=None, due_at=None, note="", session=
         if target.questions_per_attempt:
             facts.append(("Questions", str(target.questions_per_attempt)))
         if target.pass_score is not None:
-            facts.append(("Passing score", str(target.pass_score)))
+            facts.append(("Passing score", f"{target.pass_score}%"))
     # Numeric learner destinations only; no capabilities or redirect parameters.
     route = f"/courses?course={target.pk}" if is_course else f"/exams?exam={target.pk}"
     if scheduled:
@@ -247,15 +280,15 @@ def message_content(event, target, *, actor=None, due_at=None, note="", session=
         route += '&action=start'
     url = settings.APP_ORIGIN + settings.APP_BASE_PATH + route
     if scheduled and event in {"New training assigned", "Session cancelled", "Registration cancelled"}:
-        button_label = "Choose a session"
+        button_label = "Select a session"
     elif session and event in {"Session registration confirmed", "Enrollment approved", "Session rescheduled", "You are registered", "Session changed", "Session tomorrow", "Request received"}:
-        button_label = "View my session"
+        button_label = "View session"
     elif not is_course:
         button_label = "Open exam"
     else:
         button_label = "Open training"
     if event in {'Your quiz is ready', 'Quiz reminder'}:
-        button_label = 'Take the quiz'
+        button_label = 'Open exam'
     text, html = render_email(
         title=title, event=event, next_step=next_step(event, target, session=session, note=note),
         facts=facts, note=note, description=description_excerpt(target.description),
@@ -277,7 +310,7 @@ def enqueue(*, kind, user, target, event, dedupe_key, actor=None, context=None, 
             # The description travels only in the first mail a person gets for this course.
             content['first'] = SESSION_MAIL[event][3] and not OutboundEmail.objects.filter(
                 recipient_user=user, context__course_id=target.pk).exists()
-    subject, body_text, body_html = message_content(event, target, actor=actor, **content)
+    subject, body_text, body_html = message_content(event, target, actor=actor, time_zone=user.time_zone or None, **content)
     explicit_expiry = expires_at
     expires_at = expires_at or timezone.now() + timedelta(days=7)
     if content.get("session") and explicit_expiry is None:
@@ -316,7 +349,7 @@ def record_verification(kind, to_email, *, user=None, error=None):
             record_outcome(error)
             OutboundEmail.objects.create(
                 kind=kind, recipient_user=user, to_email=to_email, attempts=1,
-                status="failed" if error else "sent",
+                status="cancelled" if isinstance(error, RecipientDomainError) else "failed" if error else "sent",
                 last_error=outcome_error(error) if error else "",
                 sent_at=None if error else timezone.now(),
             )
@@ -432,6 +465,11 @@ def claim_next(budget=None):
             reason = "Message cannot be queued."
         if not reason:
             try:
+                check_recipient_domains([row.to_email])
+            except RecipientDomainError:
+                reason = RECIPIENT_DOMAIN_REASON
+        if not reason:
+            try:
                 # In a savepoint: one message that cannot be checked must not stop the ones behind it.
                 with transaction.atomic():
                     reason = stale_reason(row)
@@ -468,6 +506,8 @@ def mailbox_failure(error):
 
 
 def outcome_error(error):
+    if isinstance(error, RecipientDomainError):
+        return sanitized_error(error)
     if mailbox_failure(error):
         return sanitized_error(error)
     code = error.status_code if isinstance(error, GraphMailError) else None
@@ -478,6 +518,15 @@ def outcome_error(error):
 
 def record_outcome(error=None, *, completed_id=None):
     """Persist mailbox health for all send paths, independent of process lifetime."""
+    if isinstance(error, RecipientDomainError):
+        # Release an existing claim without creating state or changing health.
+        if completed_id:
+            with transaction.atomic():
+                state = locked(EmailQueueState.objects.filter(pk=1)).first()
+                if state and state.active_email_id == completed_id:
+                    state.active_email = None
+                    state.save(update_fields=["active_email"])
+        return
     with transaction.atomic():
         state = queue_state_locked()
         if completed_id and state.active_email_id == completed_id:
@@ -499,7 +548,7 @@ def record_outcome(error=None, *, completed_id=None):
 def send_message(row):
     if not mail_enabled():
         raise GraphMailError("Email is off.")
-    message = EmailMultiAlternatives(row.subject, row.body_text, from_email(), [row.to_email])
+    message = EmailMultiAlternatives(mail_subject(row.subject), row.body_text, from_email(), [row.to_email])
     if row.body_html:
         message.attach_alternative(row.body_html, "text/html")
     if message.send(fail_silently=False) != 1:
@@ -507,13 +556,13 @@ def send_message(row):
 
 
 def deliver(row):
-    """Claims are committed before I/O. Every unsuccessful send ends the batch."""
+    """Claims commit before I/O. Transport failures end the batch; policy refusals do not."""
     failure = None
     try:
         send_message(row)
     except Exception as error:
         failure = error
-        row.status = "queued" if mailbox_failure(error) else "failed"
+        row.status = "cancelled" if isinstance(error, RecipientDomainError) else "queued" if mailbox_failure(error) else "failed"
         row.last_error = outcome_error(error)
         logger.warning("delivery failure id=%s kind=%s", row.pk, row.kind)
     else:
@@ -522,7 +571,7 @@ def deliver(row):
         # State is always locked before mail rows, including claim/recovery paths.
         record_outcome(failure, completed_id=row.pk)
         row.save(update_fields=["status", "last_error", "sent_at"])
-    return failure is not None
+    return failure is not None and not isinstance(failure, RecipientDomainError)
 
 
 def deliver_queued():

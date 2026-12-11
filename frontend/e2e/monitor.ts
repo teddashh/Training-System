@@ -53,11 +53,16 @@ export async function monitorWorkflow(page: Page, browser: Browser) {
   try {
     await guest.clock.install();
     await guest.goto(invitation.url);
+    const starting = guest.waitForResponse(r => r.url().endsWith("/guest/exam/") && r.request().method() === "POST");
     await guest
-      .getByRole("button", { name: "Start / resume exam", exact: true })
+      .getByRole("button", { name: "Start exam", exact: true })
       .click();
     await expect(guest).toHaveURL(/\/attempt\//);
+    const {run} = await (await starting).json();
+    // Monitoring and extensions retain an open run, and charge nothing until submission.
     const attemptId = new URL(guest.url()).pathname.split("/").pop()!;
+    expect((await (await page.request.get(`/api/exams/${exam.id}/monitor/`)).json()).results.find((a: {id:string})=>a.id===attemptId)?.number).toBe(1);
+    expect((await (await guest.request.get("/api/guest/exam/")).json()).invitation_remaining).toBe(1);
     const endpoint = `**/api/attempts/${attemptId}/`;
     let patches = 0,
       submissions = 0;
@@ -231,7 +236,7 @@ export async function monitorWorkflow(page: Page, browser: Browser) {
     await expect(guest.locator(".exam-timer strong")).not.toHaveText("00:00");
     expect(submissions).toBe(0);
     const state = await (
-      await guest.request.get(`/api/attempts/${attemptId}/`)
+      await guest.request.get(`/api/attempts/${attemptId}/`, {headers:{"X-Attempt-Run":run}})
     ).json();
     expect(state.status).toBe("in_progress");
     expect(state.answer_revision).toBe(2);
@@ -245,7 +250,7 @@ export async function monitorWorkflow(page: Page, browser: Browser) {
         async () =>
           (
             await (
-              await guest.request.get(`/api/attempts/${attemptId}/`)
+              await guest.request.get(`/api/attempts/${attemptId}/`, {headers:{"X-Attempt-Run":run}})
             ).json()
           ).answer_revision,
       )
@@ -290,7 +295,7 @@ export async function monitorWorkflow(page: Page, browser: Browser) {
     await monitor.getByRole("button", { name: "Refresh", exact: true }).click();
     await expect(
       monitor.getByText(
-        /Monitor update failed. Displayed data may be out of date./,
+        /Unable to refresh. The information shown may be out of date./,
       ),
     ).toBeVisible();
     await expect(row).toBeVisible();
@@ -428,15 +433,15 @@ export async function monitorWorkflow(page: Page, browser: Browser) {
       .getByRole("button", { name: "Retry reopening request", exact: true })
       .click();
     await expect(reopening.getByRole("status")).toContainText(
-      "Submission reopened until",
+      "The submission has been reopened until",
     );
     expect(reopenIds).toHaveLength(2);
     expect(new Set(reopenIds).size).toBe(1);
     await reopening
-      .getByRole("button", { name: "View preserved submission", exact: true })
+      .getByRole("button", { name: "View original submission", exact: true })
       .click();
     let preserved = page.getByRole("dialog", {
-      name: "Preserved submission",
+      name: "Original submission",
       exact: true,
     });
     await expect(
@@ -498,10 +503,10 @@ export async function monitorWorkflow(page: Page, browser: Browser) {
       .getByRole("button", { name: "Reopen & history", exact: true })
       .click();
     await reopening
-      .getByRole("button", { name: "View preserved submission", exact: true })
+      .getByRole("button", { name: "View original submission", exact: true })
       .click();
     preserved = page.getByRole("dialog", {
-      name: "Preserved submission",
+      name: "Original submission",
       exact: true,
     });
     await expect(
@@ -515,9 +520,10 @@ export async function monitorWorkflow(page: Page, browser: Browser) {
     ).json();
     expect(reopens.count).toBe(1);
     const final = await (
-      await guest.request.get(`/api/attempts/${attemptId}/`)
+      await guest.request.get(`/api/attempts/${attemptId}/`, {headers:{"X-Attempt-Run":run}})
     ).json();
     expect(final.number).toBe(1);
+    expect((await (await guest.request.get("/api/guest/exam/")).json()).invitation_remaining).toBe(0);
     expect(final.score).toBe(100);
     expect(final.extra_time_minutes).toBe(11);
   } finally {

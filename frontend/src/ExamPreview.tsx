@@ -1,3 +1,4 @@
+import TimeDisplay from "./TimeDisplay";
 import { formatDateTime } from "./datetime";
 import { GradingGuide } from "./GradingGuide";
 import { QuestionContent } from "./QuestionFigure";
@@ -85,8 +86,8 @@ export default function ExamPreview({
         ) : (
           <>
             <h3>{exam.title}</h3>
-            {exam.starts_at && <p className="muted">{t('Opens at')}: {formatDateTime(exam.starts_at, locale)}</p>}
-            {exam.ends_at && <p className="muted">{t('Closes at')}: {formatDateTime(exam.ends_at, locale)}</p>}
+            {exam.starts_at && <p className="muted">{t('Exam opens at')}: <TimeDisplay start={exam.starts_at}/></p>}
+            {exam.ends_at && <p className="muted">{t('Exam closes at')}: <TimeDisplay start={exam.ends_at}/></p>}
             <p className="notice exam-policy-notice">
               {t(
                 "Private test. No participant attempts, results or training completion are recorded.",
@@ -139,7 +140,7 @@ export default function ExamPreview({
                         : t("Untimed test")}
                     </strong>
                     <small>
-                      {new Date(item.started_at).toLocaleString(locale)} ·{" "}
+                      {formatDateTime(item.started_at, locale)} ·{" "}
                       {item.status === "in_progress"
                         ? t("In progress")
                         : item.status === "pending_review"

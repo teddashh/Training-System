@@ -64,10 +64,10 @@ class NotificationContentTests(TestCase):
 
     def test_assignment_next_steps_and_buttons(self):
         for mode, approval, sentence, button in (
-            ("scheduled", False, "Choose a session to reserve your seat.", "Choose a session"),
-            ("scheduled", True, "Choose a session to reserve your seat. An organizer reviews your registration.", "Choose a session"),
-            ("self_paced", False, "Open the course to start learning.", "Open training"),
-            ("self_paced", True, "Request enrollment; an organizer reviews it before learning begins.", "Open training"),
+            ("scheduled", False, "Register for a training session.", "Select a session"),
+            ("scheduled", True, "Register for a training session. Registration is subject to organizer approval.", "Select a session"),
+            ("self_paced", False, "Training has been assigned to you. Open the course to begin.", "Open training"),
+            ("self_paced", True, "Submit an enrollment request. Approval is required before you can access the training.", "Open training"),
         ):
             with self.subTest(mode=mode, approval=approval):
                 self.course.delivery_mode, self.course.requires_approval = mode, approval
@@ -78,20 +78,20 @@ class NotificationContentTests(TestCase):
                 self.assertIn("By: Alex Morgan", text)
                 self.assertIn('>Assigned by</td>', html)
         _, text, html = message_content("New training assigned", self.exam)
-        self.assertIn("Open the exam when you are ready to begin.", text)
-        self.assertIn("Open the exam when you are ready to begin.", html)
+        self.assertIn("An exam has been assigned to you. Review the exam details before you begin.", text)
+        self.assertIn("An exam has been assigned to you. Review the exam details before you begin.", html)
         self.assertIn('>Open exam</a>', html)
 
     def test_event_next_steps_and_buttons(self):
         self.course.delivery_mode = "scheduled"
         for event, session, note, sentence, button in (
             # Session mails (registered, approved, cancelled, rescheduled) have their own short layout.
-            ("Enrollment approved", None, "", "You can start learning now.", "Open training"),
-            ("Enrollment rejected", None, "Review details", "Your enrollment request was not approved. See the organizer's note below.", "Open training"),
-            ("Enrollment removed", self.session, "Review details", "Your enrollment was removed. See the organizer's note below.", "Open training"),
-            ("Enrollment rejected", None, "", "Your enrollment request was not approved. Contact the organizer if you have questions.", "Open training"),
-            ("Enrollment removed", None, "", "Your enrollment was removed. Contact the organizer if you have questions.", "Open training"),
-            ("Session cancelled", None, "", "This session was cancelled. Choose another session if one is available.", "Choose a session"),
+            ("Enrollment approved", None, "", "Your enrollment has been approved. Open the course to view availability.", "Open training"),
+            ("Enrollment rejected", None, "Review details", "Your enrollment request was not approved. Review the organizer's note below.", "Open training"),
+            ("Enrollment removed", self.session, "Review details", "Your enrollment has been cancelled. Review the organizer's note below.", "Open training"),
+            ("Enrollment rejected", None, "", "Your enrollment request was not approved. Contact the organizer for further information.", "Open training"),
+            ("Enrollment removed", None, "", "Your enrollment has been cancelled. Contact the organizer for further information.", "Open training"),
+            ("Session cancelled", None, "", "This session has been cancelled. Check available sessions to register for an alternative.", "Select a session"),
         ):
             with self.subTest(event=event, session=bool(session), note=bool(note)):
                 _, text, html = message_content(event, self.course, session=session, note=note)
@@ -104,11 +104,11 @@ class NotificationContentTests(TestCase):
         session = CourseSession()
         for event, selected_session, sentence in (
             ("You are registered", None,
-             "Check your session details below; you can switch or cancel from My Training."),
+             "Your registration is confirmed. View or update your registration in My Training."),
             ("Session registration confirmed", session,
-             "Your seat is reserved. You can add the session to your calendar from My Training."),
+             "Your registration is confirmed. Session details are available in My Training."),
             ("Enrollment approved", session,
-             "Your seat is reserved. You can add the session to your calendar from My Training."),
+             "Your registration is confirmed. Session details are available in My Training."),
         ):
             with self.subTest(event=event):
                 _, text, html = message_content(event, self.course, session=selected_session)
@@ -120,8 +120,8 @@ class NotificationContentTests(TestCase):
         _, text, html = message_content("Enrollment removed", self.course, actor=self.actor,
                                        due_at=self.start, session=self.session, approved=True,
                                        note="First line\n  Second line & details")
-        lines = ["By: Alex Morgan", "Due: Fri, Nov 20, 2026, 10:30 AM EST", "Session: Morning workshop",
-                 "Starts: Fri, Nov 20, 2026, 10:30 AM EST", "Ends: Fri, Nov 20, 2026, 11:30 AM EST",
+        lines = ["By: Alex Morgan", "Due: Fri, Nov 20, 2026, 10:30 AM (EST)", "Session: Morning workshop",
+                 "Starts: Fri, Nov 20, 2026, 10:30 AM (EST)", "Ends: Fri, Nov 20, 2026, 11:30 AM (EST)",
                  "Location: Room 2", "Meeting link: " + self.session.meeting_url,
                  "Format: Self-paced", "Duration: About 45 min", "Category: Workplace skills",
                  "Note: First line\n  Second line & details",
@@ -186,12 +186,11 @@ class NotificationContentTests(TestCase):
             self.exam.questions_per_attempt = count
             with settings_snapshot(stored()), self.assertNumQueries(0):
                 _, text, html = message_content("New training assigned", self.exam)
-            for fact in ("Time limit: 20 min", "Passing score: 80"):
+            for fact in ("Time limit: 20 min", "Passing score: 80%"):
                 self.assertIn(fact, text)
                 self.assertIn(fact.split(": ")[1], html)
             self.assertIn('>Passing score</td>', html)
-            self.assertIn('>80</td>', html)
-            self.assertNotIn('80%', text + html)
+            self.assertIn('>80%</td>', html)
             self.assertNotIn('Pass mark', text + html)
             self.assertEqual("Questions: 10" in text, count is not None)
             self.assertEqual('>Questions<' in html, count is not None)
@@ -322,9 +321,9 @@ class NotificationContentTests(TestCase):
                 self.assertIn(BRAND['title'], file.read_text())
                 self.assertTrue(file.with_suffix('.txt').exists())
             subjects = '\n'.join(file.read_text().splitlines()[0] for file in Path(directory).glob('*.txt'))
-            for event in ('New training assigned', 'Enrollment rejected', 'Enrollment removed', 'Registered: ',
-                          'Approved: ', 'Requested: ', 'Changed: ', 'Cancelled: ', 'Tomorrow: ', 'Quiz ready: ',
-                          'Quiz reminder: '):
+            for event in ('New training assigned', 'Enrollment rejected', 'Enrollment removed', 'Registration confirmed: ',
+                          'Registration approved: ', 'Registration pending approval: ', 'Session updated: ', 'Registration cancelled: ', 'Session reminder: ', 'Exam available: ',
+                          'Exam reminder: '):
                 self.assertIn(event, subjects)
             send.assert_not_called()
         with override_settings(DEBUG=False), self.assertRaises(CommandError):
@@ -364,7 +363,7 @@ class NotificationEventsTests(TestCase):
         self.assertEqual((result.data['emails_queued'], result.data['people_without_email']), (1, 0))
         row = OutboundEmail.objects.get()
         self.assertIn('New training assigned', row.subject)
-        self.assertIn('Wed, Nov 11, 2026, 2:30 PM EST', row.body_text)
+        self.assertIn('Wed, Nov 11, 2026, 2:30 PM (EST)', row.body_text)
         self.assertIn('A <Manager>', row.body_text)
         self.assertIn('&lt;script&gt;', row.body_html)
         self.assertNotIn('<script>', row.body_html)
@@ -434,9 +433,9 @@ class NotificationEventsTests(TestCase):
         message = OutboundEmail.objects.get()
         # One session only: no session name, just When and Where.
         self.assertNotIn('Morning group', message.body_text)
-        self.assertIn('When:', message.body_text)
-        self.assertIn('Where:', message.body_text)
-        self.assertTrue(message.subject.startswith('Registered: '))
+        self.assertIn('Date and time:', message.body_text)
+        self.assertIn('Location:', message.body_text)
+        self.assertTrue(message.subject.startswith('Registration confirmed: '))
         enroll(self.user, self.course.pk, {'session': session.pk})
         self.assertEqual(OutboundEmail.objects.count(), 1)
         cancel_registration(self.user, self.course.pk, {'revision': row.revision})
@@ -568,7 +567,8 @@ class NotificationEventsTests(TestCase):
         self.assertNotIn('redirect', OutboundEmail.objects.latest('id').body_text)
 
     def test_timezone_dst(self):
-        self.assertEqual(format_time(datetime(2026, 7, 1, 18, 30, tzinfo=dt_timezone.utc)), 'Wed, Jul 1, 2026, 2:30 PM EDT')
+        value = format_time(datetime(2026, 7, 1, 18, 30, tzinfo=dt_timezone.utc))
+        self.assertEqual('Wed, Jul 1, 2026, 2:30 PM (EDT)', value)
 
 
 @override_settings(**TEST_SETTINGS)
@@ -1271,7 +1271,7 @@ class QueuedNoticeAuditTests(TrainingFixture, TestCase):
         notices = OutboundEmail.objects.filter(kind='session_rescheduled')
         self.assertEqual(notices.count(), 2)
         for notice in notices:
-            self.assertIn('Your session changed.', notice.body_text)
+            self.assertIn('Your session details have been updated. Review the revised schedule and location below.', notice.body_text)
             self.assertIn('Building C, Room 12', notice.body_text)
             self.assertIn('Building D', notice.body_text)
             self.assertNotIn(', now ', notice.subject)

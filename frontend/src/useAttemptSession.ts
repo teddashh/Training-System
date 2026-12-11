@@ -1,7 +1,12 @@
+import { examStyle } from "./examStyle";
+import { attemptDeadline, awakeClock, remainingSeconds } from "./attemptTiming";
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "./api";
 import { t } from "./i18n";
 import { sameAnswers } from "./attemptAnswers";
+import { attemptRunHeaders, clearAttemptRun, retainAttemptRun, runEndedEvent } from "./attemptRun";
+import { attemptExit, leftMessage } from "./attemptExit";
+import type { LeftAttempt } from "./types";
 import type { Attempt } from "./types";
 
 type Answers = Attempt["answers"];
@@ -15,6 +20,9 @@ type Actions = {
 // One writer per mounted attempt. New edits never compete with an older save;
 // the server revision also detects writes made by another browser window.
 export function useAttemptSession(id: string, preview = false) {
+  const [generation, setGeneration] = useState(0);
+  const [clock] = useState(() => awakeClock());
+  const [left, setLeft] = useState<(LeftAttempt & {message: string}) | null>(null);
   const [attempt, setAttempt] = useState<Attempt | null>(null);
   const [answers, setAnswers] = useState<Answers>({});
   const [remaining, setRemaining] = useState(0);
@@ -26,6 +34,9 @@ export function useAttemptSession(id: string, preview = false) {
   const actions = useRef<Actions | null>(null);
 
   useEffect(() => {
+    const releaseRun = preview ? () => {} : retainAttemptRun(id);
+    const headers = preview ? {} : attemptRunHeaders(id);
+    const call = <T,>(path: string, method = "GET", data?: unknown, timeoutMs?: number) => api<T>(path, method, data, timeoutMs, current?.style === "standard" ? {} : headers);
     const endpoint = `${preview ? "previews" : "attempts"}/${id}/`;
     let alive = true,
       current: Attempt | null = null,
@@ -34,6 +45,7 @@ export function useAttemptSession(id: string, preview = false) {
       blocked = false,
       submitting = false,
       loading = false;
+    let leftSitting = false;
     let deadline = 0,
       retryAt = 0,
       failures = 0,
@@ -42,6 +54,7 @@ export function useAttemptSession(id: string, preview = false) {
     let uncertain: { revision: number; answers: Answers } | null = null;
     let saving: Promise<void> | null = null,
       timer: ReturnType<typeof setTimeout> | undefined;
+    setLeft(null);
     setAttempt(null);
     setAnswers({});
     setError("");
@@ -49,20 +62,28 @@ export function useAttemptSession(id: string, preview = false) {
     setConflict(false);
     setBusy(false);
 
-    function accept(data: Attempt, requestedAt: number) {
+    function endRun(data: Pick<Attempt, "id" | "exam_id" | "title">, message: string, code?: "run_expired") {
+      leftSitting = true;
+      blocked = true; dirty = false; uncertain = null;
+      clearAttemptRun(id);
+      latest = {}; setAnswers({});
+      clearTimeout(timer);
+      setLeft({id: data.id, exam_id: data.exam_id, title: data.title, status: "in_progress", left: true, message, code});
+      setBusy(false);
+    }
+    function ended(reason: unknown) {
+      const message = reason instanceof ApiError && attemptExit(reason);
+      if (!preview && message && current && examStyle(current.style) === "internal") { endRun(current, message, reason instanceof ApiError && reason.code === "run_expired" ? "run_expired" : undefined); return true; }
+      return false;
+    }
+    function accept(data: Attempt | LeftAttempt, requestedAt: number) {
+      if (data.left) { endRun(data, attemptExit(data)!, data.code); return; }
+      if (leftSitting && data.status === "in_progress") { endRun(data, leftMessage); return; }
       // All reads and writes share one flight. A delayed heartbeat cannot
       // overwrite a newer save, and timing updates never replace local edits.
-      deadline =
-        data.deadline === null
-          ? Infinity
-          : requestedAt +
-            Date.parse(data.deadline) -
-            Date.parse(data.server_time);
-      setRemaining(
-        Number.isFinite(deadline)
-          ? Math.max(0, Math.ceil((deadline - performance.now()) / 1000))
-          : 0,
-      );
+      deadline = attemptDeadline(data.deadline, data.server_time, requestedAt);
+      clock.anchor(data.server_time, requestedAt);
+      setRemaining(remainingSeconds(deadline, performance.now()));
       current = data;
       setAttempt(data);
       if (data.status !== "in_progress") {
@@ -96,7 +117,7 @@ export function useAttemptSession(id: string, preview = false) {
         try {
           const requestedAt = performance.now();
           if (preview) {
-            const data = await api<Attempt>(endpoint, "GET", undefined, 15000);
+            const data = await call<Attempt>(endpoint, "GET", undefined, 15000);
             if (alive) {
               // A preview GET also contains answers/revision. A timing poll
               // must not silently acknowledge another tab's newer revision.
@@ -112,7 +133,7 @@ export function useAttemptSession(id: string, preview = false) {
               );
             }
           } else {
-            const timing = await api<
+            const timing = await call<
               Pick<
                 Attempt,
                 "status" | "deadline" | "server_time" | "extra_time_minutes"
@@ -123,7 +144,7 @@ export function useAttemptSession(id: string, preview = false) {
               accept({ ...current!, ...timing }, requestedAt);
             else {
               const completedAt = performance.now();
-              const data = await api<Attempt>(
+              const data = await call<Attempt>(
                 endpoint,
                 "GET",
                 undefined,
@@ -139,6 +160,7 @@ export function useAttemptSession(id: string, preview = false) {
           }
         } catch (reason) {
           if (alive) {
+            if (ended(reason)) return;
             setTimingError((reason as Error).message);
             heartbeatFailures++;
             nextHeartbeat =
@@ -165,6 +187,7 @@ export function useAttemptSession(id: string, preview = false) {
       return saving;
     }
     function fail(reason: unknown) {
+      if (ended(reason)) return;
       const failure = reason as Error;
       setError(failure.message);
       setSaveState("Save failed");
@@ -193,8 +216,9 @@ export function useAttemptSession(id: string, preview = false) {
     async function reconcile() {
       if (!uncertain) return;
       const requestedAt = performance.now();
-      const data = await api<Attempt>(endpoint, "GET", undefined, 15000);
+      const data = await call<Attempt | LeftAttempt>(endpoint, "GET", undefined, 15000);
       if (!alive) return;
+      if (data.left) { accept(data, requestedAt); return; }
       if (data.status === "in_progress" && data.answer_revision !== uncertain.revision &&
           !sameAnswers(data.answers, uncertain.answers))
         throw new ApiError(t("This attempt was updated in another window. Reload saved answers before continuing."), 409, "answer_conflict");
@@ -216,7 +240,7 @@ export function useAttemptSession(id: string, preview = false) {
       saving = (async () => {
         try {
           await reconcile();
-          if (!alive || current!.status !== "in_progress") return;
+          if (!alive || blocked || current!.status !== "in_progress") return;
           if (!dirty) {
             failures = 0;
             heartbeatFailures = 0;
@@ -232,7 +256,7 @@ export function useAttemptSession(id: string, preview = false) {
           uncertain = write;
           let result: Attempt;
           try {
-            result = await api<Attempt>(endpoint, "PATCH", {
+            result = await call<Attempt>(endpoint, "PATCH", {
               answers: snapshot,
               answer_revision: write.revision,
             }, 30000);
@@ -279,13 +303,13 @@ export function useAttemptSession(id: string, preview = false) {
       try {
         if (!alive || blocked || current.status !== "in_progress") return;
         await reconcile();
-        if (!alive || current.status !== "in_progress") return;
+        if (!alive || blocked || current.status !== "in_progress") return;
         const requestedAt = performance.now();
         const write = { revision: current.answer_revision, answers: latest };
         uncertain = write;
         let result: Attempt;
         try {
-          result = await api<Attempt>(endpoint, "POST", {
+          result = await call<Attempt>(endpoint, "POST", {
             answers: write.answers,
             answer_revision: write.revision,
           }, 30000);
@@ -324,8 +348,9 @@ export function useAttemptSession(id: string, preview = false) {
       clearTimeout(timer);
       try {
         const requestedAt = performance.now();
-        const data = await api<Attempt>(endpoint);
+        const data = await call<Attempt | LeftAttempt>(endpoint);
         if (!alive) return;
+        if (data.left) { accept(data, requestedAt); return; }
         latest = data.answers;
         uncertain = null;
         dirty = false;
@@ -340,11 +365,7 @@ export function useAttemptSession(id: string, preview = false) {
         setError("");
         setConflict(false);
         setSaveState("Saved answers loaded");
-        setRemaining(
-          Number.isFinite(deadline)
-            ? Math.max(0, Math.ceil((deadline - performance.now()) / 1000))
-            : 0,
-        );
+        setRemaining(remainingSeconds(deadline, performance.now()));
       } catch (reason) {
         if (alive) {
           setError((reason as Error).message);
@@ -386,9 +407,7 @@ export function useAttemptSession(id: string, preview = false) {
     };
     const tick = setInterval(() => {
       if (!current || current.status !== "in_progress") return;
-      const left = Number.isFinite(deadline)
-        ? Math.max(0, Math.ceil((deadline - performance.now()) / 1000))
-        : 0;
+      const left = remainingSeconds(deadline, performance.now());
       setRemaining(left);
       const due = performance.now() >= nextHeartbeat;
       const expired = Number.isFinite(deadline) && !left;
@@ -399,7 +418,7 @@ export function useAttemptSession(id: string, preview = false) {
         void syncTiming();
     }, 1000);
     const before = (event: BeforeUnloadEvent) => {
-      if (current?.status === "in_progress") {
+      if (!leftSitting && current?.status === "in_progress") {
         event.preventDefault();
         event.returnValue = "";
       }
@@ -413,20 +432,37 @@ export function useAttemptSession(id: string, preview = false) {
         void syncTiming();
       }
     };
+    const leavePage = () => {
+      if (preview || current?.style === "standard" || !headers["X-Attempt-Run"]) return;
+      leftSitting = true;
+      blocked = true;
+      dirty = false;
+      uncertain = null;
+      clearTimeout(timer);
+      // A page can be cached before its first GET finishes. accept() must also
+      // reject that late in-progress payload, even though current is still null.
+      if (current?.status === "in_progress") endRun(current, leftMessage);
+    };
+    window.addEventListener(runEndedEvent, leavePage);
     window.addEventListener("beforeunload", before);
     window.addEventListener("online", online);
     document.addEventListener("visibilitychange", visible);
     void reload();
     return () => {
       alive = false;
+      releaseRun();
+      window.removeEventListener(runEndedEvent, leavePage);
       clearTimeout(timer);
       clearInterval(tick);
       window.removeEventListener("beforeunload", before);
       window.removeEventListener("online", online);
       document.removeEventListener("visibilitychange", visible);
     };
-  }, [id, preview]);
+  }, [id, preview, generation]);
   return {
+    left,
+    restart: () => setGeneration(value => value + 1),
+    awakeNow: clock.now,
     attempt,
     answers,
     remaining,

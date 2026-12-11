@@ -65,7 +65,7 @@ def lookup(request):
         for session in course.sessions.all():
             values = session_data(session)
             if selectable_session(values) or (own and own.status in ('pending', 'approved') and own.session_id == session.pk):
-                public = {field: values[field] for field in ('id', 'title', 'starts_at', 'ends_at', 'state')}
+                public = {field: values[field] for field in ('id', 'title', 'starts_at', 'ends_at', 'state', 'time_zone')}
                 public['seats_remain'] = values['remaining'] > 0
                 # A scarcity hint only: never the capacity or how many people registered.
                 public['seats_left'] = values['remaining'] if values['remaining'] <= 5 else None

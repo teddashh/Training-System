@@ -1,3 +1,4 @@
+import { examDuration } from "./examDuration";
 import { audiencePadding, roundedPercent } from "./reportLogic";
 import { hasManagementAccess } from "./access";
 import { countLabel, attemptCount, t, useLocale } from "./i18n";
@@ -390,7 +391,7 @@ export default function ReportsOverview({user, exams, go, refreshKey}: {
                   <strong>{exam.title}</strong>
                   <span>
                     <Clock3 size={12} />
-                    {countLabel(exam.duration_minutes, "{count} minute", "{count} minutes")}
+                    {examDuration(exam.duration_minutes, t)}
                     <span className="inline-sep">·</span>
                     {t("up to")} {attemptCount(exam.max_attempts)}
                   </span>
@@ -404,12 +405,6 @@ export default function ReportsOverview({user, exams, go, refreshKey}: {
           ) : (
             <Empty title={t("No exams available yet")} />
           )}
-          <div className="panel-bottom-note">
-            <Target size={15} />
-            {" " +
-              t("Courses and exams can be planned independently or combined.") +
-              " "}
-          </div>
         </section>
       </div>
       <section className="panel score-overview">

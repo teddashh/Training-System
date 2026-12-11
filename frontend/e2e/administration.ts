@@ -1,19 +1,7 @@
 import { expect, type Page, type Browser } from '@playwright/test';
+import { csrfHeaders, login, post } from './exam-helpers';
 
 const url = (path: string) => (process.env.E2E_SUBPATH || '') + path;
-async function login(page: Page, identifier = 'admin@example.com', password = process.env.DEMO_PASSWORD || 'Demo-Training-2026!') {
-  await page.goto(url('/'));
-  await page.getByLabel('Email, username or employee ID').fill(identifier);
-  await page.getByLabel('Password', { exact: true }).fill(password);
-  await page.getByRole('button', { name: 'Sign in to workspace', exact: true }).click();
-  await expect(page.locator('header.topbar')).toBeVisible();
-}
-async function post(page: Page, path: string, body: unknown) {
-  const csrf = (await page.context().cookies()).find(c => /^(?:__Host-)?training_csrf$/.test(c.name))!.value;
-  const response = await page.request.post(url('/api/' + path), { headers: { 'X-CSRFToken': csrf }, data: body });
-  expect(response.ok(), await response.text()).toBeTruthy();
-  return response.json();
-}
 
 export async function managementWorkflow(page: Page, browser: Browser) {
   const title = `Management course ${Date.now()}`;
@@ -55,8 +43,7 @@ export async function managementWorkflow(page: Page, browser: Browser) {
   try {
     const learner = await context.newPage();
     await login(learner, username, password);
-    await learner.goto(url('/courses'));
-    await learner.locator('.course-card').filter({ hasText: title }).getByRole('button', { name: 'Request enrollment', exact: true }).click();
+    await learner.goto(url(`/courses?course=${course.id}`));
     await learner.getByRole('dialog').getByRole('button', { name: 'Request enrollment', exact: true }).click();
     await expect(learner.getByRole('dialog').getByText('Awaiting approval', { exact: true })).toBeVisible();
     await page.goto(url('/manage'));
@@ -66,8 +53,7 @@ export async function managementWorkflow(page: Page, browser: Browser) {
     await roster.getByRole('button', { name: 'Approve enrollment', exact: true }).click();
     await roster.getByRole('button', { name: 'Save decision', exact: true }).click();
     await expect(roster.getByText('Enrollment decision saved.')).toBeVisible();
-    await learner.reload();
-    await learner.locator('.course-card').filter({ hasText: title }).getByRole('button', { name: 'Continue learning', exact: true }).click();
+    await learner.goto(url(`/courses?course=${course.id}`));
     await expect(learner.getByText('Only approved participants can read this lesson.', { exact: true })).toBeVisible();
     expect((await learner.request.get(url('/api/administration/'))).status()).toBe(403);
     await learner.goto(url('/manage'));
@@ -79,7 +65,7 @@ export async function managementWorkflow(page: Page, browser: Browser) {
   } finally { await context.close(); }
 }
 
-export async function peopleManagementWorkflow(page: Page) {
+export async function peopleManagementWorkflow(page: Page, browser = page.context().browser()!) {
   const username = `management-person-${Date.now()}`;
   await post(page, 'users/', { username, display_name: username, role: 'learner' });
   await page.goto(url('/people'));
@@ -112,19 +98,23 @@ export async function peopleManagementWorkflow(page: Page) {
   await expect(page.getByRole('link', { name: 'Open data maintenance' })).toHaveAttribute('href', url('/admin/data/'));
   await expect(page.locator('.readiness-panel')).toBeVisible();
   await page.goto(url('/manage'));
+  await expect(page.getByRole('heading', { name: 'Management center', exact: true })).toBeVisible();
   for (const [locale, title] of [['zh-TW', '管理中心'], ['es', 'Centro de administración'], ['en', 'Management center']]) {
-    await page.locator('.topbar .language-picker select').selectOption(locale);
+    const languages = page.locator('.topbar .language-picker select');
+    // A server may fix the available interface languages (INTERFACE_LANGUAGES).
+    if (!await languages.locator(`option[value="${locale}"]`).count()) continue;
+    await languages.selectOption(locale);
     await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   }
-  await organizationSettingsWorkflow(page);
+  await organizationSettingsWorkflow(page, browser);
 }
 
 
-async function organizationSettingsWorkflow(page: Page) {
-  const context = await page.context().browser()!.newContext({ baseURL: new URL(page.url()).origin });
+async function organizationSettingsWorkflow(page: Page, browser: Browser) {
+  const context = await browser.newContext({ baseURL: new URL(page.url()).origin });
   const original = await (await page.request.get(url('/api/settings/'))).json();
-  const csrf = (await page.context().cookies()).find(c => /^(?:__Host-)?training_csrf$/.test(c.name))!.value;
+  const headers = await csrfHeaders(page);
   await page.setViewportSize({width: 1440, height: 900});
   try {
     await page.goto(url('/settings'));
@@ -175,7 +165,6 @@ async function organizationSettingsWorkflow(page: Page) {
     await expect(anonymous.getByRole('link', {name: 'Sign in with Google'})).toHaveCount(0);
     await expect(anonymous.locator('.login-story .brand-logo')).not.toHaveAttribute('src', /api\/organization\/logo\//);
   } finally {
-    const headers = {'X-CSRFToken': csrf};
     await page.request.put(url('/api/settings/sign_in/'), {headers, data: {provider: 'none'}});
     await page.request.delete(url('/api/settings/logo/'), {headers});
     await page.request.put(url('/api/settings/organization/'), {headers, data: {organization_name: original.organization.organization_name}});

@@ -93,6 +93,7 @@ class Command(BaseCommand):
         parser.add_argument("file")
         parser.add_argument("--owner", required=True)
         parser.add_argument("--title", required=True)
+        parser.add_argument("--style", choices=["internal", "standard"], default="internal")
 
     @transaction.atomic
     def handle(self, *args, **options):
@@ -113,7 +114,7 @@ class Command(BaseCommand):
             questions = [convert_question(row) for row in records]
         except Exception as exc:
             raise CommandError(f"Import rejected without writing data: {exc}")
-        exam = Exam.objects.create(title=options["title"], owner=owner, published=False)
+        exam = Exam.objects.create(title=options["title"], owner=owner, published=False, style=options["style"])
         for index, question in enumerate(questions):
             Question.objects.create(exam=exam, position=index, **question)
         audit(owner, "yaksh.imported", exam.id, {"questions": len(questions)})

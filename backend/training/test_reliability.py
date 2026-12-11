@@ -6,11 +6,13 @@ from django.db import connection, connections
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 from rest_framework.exceptions import Throttled
-from rest_framework.test import APIClient, APIRequestFactory
+from rest_framework.test import APIRequestFactory
+from ._test_helpers import APIClient
 
 from .auth_views import rate_limit
 from .models import Attempt, AuthRate, Course, EmailCode, ScormPackage, ScormState, User
-from .services import find_user, identity_for_user, start_attempt
+from .services import find_user, identity_for_user
+from ._test_helpers import start_attempt
 from .tests import make_exam
 
 
@@ -64,7 +66,7 @@ class AnswerReliabilityTests(TestCase):
         )
         self.assertEqual(response.json()["answer_revision"], 1)
 
-    def test_deadline_uses_last_saved_answers_even_with_stale_revision(self):
+    def test_deadline_rejects_stale_submission_without_grading(self):
         Attempt.objects.filter(pk=self.attempt.pk).update(
             answers={self.key: 1},
             answer_revision=2,
@@ -73,10 +75,12 @@ class AnswerReliabilityTests(TestCase):
         response = self.client.post(
             self.url, {"answers": {self.key: 0}, "answer_revision": 0}, format="json"
         )
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["answers"], {self.key: 1})
-        self.assertEqual(response.json()["score"], 100)
-        self.assertNotIn("solution", response.json()["questions"][0])
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()["code"], "run_expired")
+        self.attempt.refresh_from_db()
+        self.assertEqual(self.attempt.answers, {self.key: 1})
+        self.assertIsNone(self.attempt.score)
+        self.assertIsNone(self.attempt.submitted_at)
 
     def test_revision_does_not_allow_another_user_to_access_answers(self):
         other = User.objects.create_user("otherwriter")

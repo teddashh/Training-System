@@ -4,9 +4,10 @@ from unittest.mock import patch
 from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
-from rest_framework.test import APIClient
+from ._test_helpers import APIClient
 
 from .models import (
+    Attempt,
     AttemptBudget,
     AuditEvent,
     Course,
@@ -16,7 +17,8 @@ from .models import (
     Question,
     User,
 )
-from .services import finalize, identity_for_user, start_attempt
+from .services import finalize, identity_for_user
+from ._test_helpers import start_attempt
 from .tests import make_exam
 
 
@@ -224,8 +226,15 @@ class OperationsTests(TestCase):
                 {q["options"][i] for i in q["solution"]},
                 {original.options[i] for i in original.solution},
             )
+        self.assertEqual(Attempt.objects.get(pk=attempt.pk).snapshot, attempt.snapshot)
         resumed = start_attempt(self.exam.pk, identity_for_user(self.learner))
-        self.assertEqual(attempt.snapshot, resumed.snapshot)
+        self.assertEqual(attempt.pk, resumed.pk)
+        self.assertNotEqual(attempt.run, resumed.run)
+        attempt = resumed
+        for q in attempt.snapshot:
+            original = self.exam.questions.get(pk=q["id"])
+            self.assertEqual({q["options"][i] for i in q["solution"]},
+                             {original.options[i] for i in original.solution})
         attempt.answers = {str(q["id"]): q["solution"] for q in attempt.snapshot}
         finalize(attempt)
         self.assertEqual(attempt.score, 100)

@@ -1,15 +1,16 @@
+import {formatDateTime} from './datetime.ts';
 import type { Course, CourseSession, Enrollment } from './types';
 
 export type RosterInput = { text: string; people: number[]; groups: number[] };
 export type RosterRow = { input: string; outcome: string; user?: number | null; name?: string; email?: string; department?: string };
 export type RosterReport = { session?: number; counts: Record<string, number>; rows: RosterRow[]; notified?: number };
-export type TrainingReceipt = { course: number; registration_url: string | null; sessions: number[]; rosters?: RosterReport[]; roster?: RosterReport | null; quiz: unknown };
-export type SessionDraft = { key: string; date: string; start: string; end: string; location: string; capacity: string; ownLocation: boolean; ownCapacity: boolean; roster: RosterInput };
-/** `gated` false: a published quiz already open to its own audience; missing counts as gated. */
-export type QuizOption = { id: number; title: string; published: boolean; question_count: number; gated?: boolean; audience?: string };
+export type TrainingReceipt = { course: number; registration_url: string | null; sessions: number[]; rosters?: RosterReport[]; roster?: RosterReport | null; quiz: null | { id: number; published: boolean; release: 'immediate' | 'after_session'; gated: boolean; gateable: boolean; allow_before_session_end: boolean } };
+export type SessionDraft = { key: string; time_zone?: string; ownTimeZone?: boolean; date: string; start: string; end: string; location: string; capacity: string; ownLocation: boolean; ownCapacity: boolean; roster: RosterInput };
+/** Picker `gated`: could wait for a session. Linked `gated`: currently requires waiting. */
+export type QuizOption = { starts_at?: string | null; ends_at?: string | null; id: number; title: string; published: boolean; question_count: number; gated?: boolean; audience?: string };
 export type MailEvent = { kind: string; exam: number | null; scheduled_at: string | null; produced_at: string | null; state: 'scheduled' | 'disabled' | 'produced' | 'superseded'; delivery: Record<string, number> };
 export type SessionOverview = CourseSession & { counts: { registered: number; pending: number; present: number; absent: number; seats: number }; emails: MailEvent[] };
-export type QuizOverview = QuizOption & { release: 'immediate' | 'after_session'; participation: { started: number; passed: number } };
+export type QuizOverview = QuizOption & { release: 'immediate' | 'after_session'; gateable: boolean; allow_before_session_end: boolean; participation: { started: number; passed: number } };
 export type TrainingOverview = { id: number; title: string; published: boolean; release_at: string | null; reminders: boolean; registration_url: string | null; sessions: SessionOverview[]; quizzes: QuizOverview[]; people: number };
 export type EnrollmentRow = Enrollment & { user_id: number; person: string; username: string; department: string; active: boolean; reviewer?: string; quiz: 'passed' | 'not_passed' | 'not_started' | null };
 export type EnrollmentPage = { count: number; page: number; page_size: number; counts: Record<string, number>; results: EnrollmentRow[] };
@@ -30,7 +31,7 @@ export const REASONS: Record<string, string> = {
 
 export const emptyRoster = (): RosterInput => ({ text: '', people: [], groups: [] });
 export const newSession = (first?: SessionDraft): SessionDraft => ({
-  key: crypto.randomUUID(), date: '', start: '', end: '', location: first?.location || '',
+  key: crypto.randomUUID(), time_zone: first?.time_zone || '', date: '', start: '', end: '', location: first?.location || '',
   capacity: first?.capacity || '30', ownLocation: false, ownCapacity: false, roster: emptyRoster(),
 });
 export const hasPeople = (roster: RosterInput) => !!(roster.text.trim() || roster.people.length || roster.groups.length);
@@ -53,12 +54,14 @@ export function updateSession(sessions: SessionDraft[], index: number, patch: Pa
       ...session, ...patch,
       ...(i > 0 && 'location' in patch ? { ownLocation: true } : {}),
       ...(i > 0 && 'capacity' in patch ? { ownCapacity: true } : {}),
+      ...(i > 0 && 'time_zone' in patch ? { ownTimeZone: true } : {}),
     };
     if (index !== 0) return session;
     return {
       ...session,
       ...('location' in patch && !session.ownLocation ? { location: patch.location } : {}),
       ...('capacity' in patch && !session.ownCapacity ? { capacity: patch.capacity } : {}),
+      ...('time_zone' in patch && !session.ownTimeZone ? { time_zone: patch.time_zone } : {}),
     };
   });
 }
@@ -91,18 +94,19 @@ export function validateTraining(title: string, sessions: SessionDraft[], now = 
 /** Form positions of the sessions that will be created (blocks without a date are dropped). */
 export const datedIndexes = (sessions: SessionDraft[]) => sessions.flatMap((s, i) => s.date ? [i] : []);
 
-export function trainingPayload({ requestId, title, description, cover, sessions, exam }: {
-  requestId: string; title: string; description: string; cover: string; sessions: SessionDraft[]; exam: number | null;
+export function trainingPayload({ requestId, title, description, cover, sessions, exam, allowBeforeSessionEnd = true }: {
+  requestId: string; title: string; description: string; cover: string; sessions: SessionDraft[]; exam: number | null; allowBeforeSessionEnd?: boolean;
 }) {
   const dated = datedIndexes(sessions).map(i => sessions[i]);
   return {
     request_id: requestId, title: title.trim(), description: description.trim(), cover,
     sessions: dated.map(s => ({
       title: '', starts_at: instant(s.date, s.start).toISOString(), ends_at: instant(s.date, s.end).toISOString(),
-      location: s.location.trim(), capacity: +s.capacity,
+      location: s.location.trim(), time_zone: s.time_zone || '', capacity: +s.capacity,
     })),
     rosters: dated.flatMap((s, session) => hasPeople(s.roster) ? [{ session, ...s.roster, text: s.roster.text.trim() }] : []),
     ...(exam ? { exam } : {}),
+    allow_before_session_end: allowBeforeSessionEnd,
     notify: true,
   };
 }
@@ -151,7 +155,7 @@ export function sortTrainings<T extends Pick<Course, 'id' | 'sessions'> & { crea
 }
 /** "Tue 17 Nov, 9:00" in the reader's language. */
 export function shortWhen(value: string, locale: string) {
-  return new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(value));
+  return formatDateTime(value, locale, {weekday: true});
 }
 /** The next scheduled mail across all sessions. */
 export function nextMail(overview: Pick<TrainingOverview, 'sessions'>, now = Date.now()) {

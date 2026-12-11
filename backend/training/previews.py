@@ -11,6 +11,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
 from .i18n import translate
+from .timing import NO_TIME_LIMIT
 from .models import Exam, ExamPreview
 from .services import (
     apply_manual_grades,
@@ -63,7 +64,7 @@ def own_preview(request, pk):
 @api_view(["GET", "POST"])
 def exam_previews(request, pk):
     with transaction.atomic():
-        exam = get_object_or_404(Exam.objects.select_for_update(), pk=pk)
+        exam = get_object_or_404(Exam.objects.select_for_update(no_key=True), pk=pk)
         require_exam(request.user, exam)
         now = timezone.now()
         existing = ExamPreview.objects.filter(
@@ -100,7 +101,11 @@ def exam_previews(request, pk):
             )
         deadline = None
         if mode == "learner":
-            deadline = now + timedelta(minutes=exam.duration_minutes)
+            deadline = (
+                now + timedelta(minutes=exam.duration_minutes)
+                if exam.duration_minutes
+                else NO_TIME_LIMIT
+            )
             if exam.ends_at:
                 deadline = min(deadline, exam.ends_at)
         preview = ExamPreview.objects.create(

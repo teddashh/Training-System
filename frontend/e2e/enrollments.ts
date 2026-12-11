@@ -63,13 +63,7 @@ export async function enrollmentWorkflow(page: Page, browser: Browser) {
       learner.getByLabel("Email, username or employee ID"),
     ).toBeVisible();
     await post(learner, "auth/login/", { identifier: username, password });
-    await learner.goto("/courses");
-    const learnerCard = learner
-      .locator(".course-card")
-      .filter({ hasText: title });
-    await learnerCard
-      .getByRole("button", { name: "Request enrollment", exact: true })
-      .click();
+    await learner.goto(`/courses?course=${course.id}`);
     const access = learner.getByRole("dialog");
     await expect(
       access.getByText("Approval required", { exact: true }),
@@ -97,9 +91,6 @@ export async function enrollmentWorkflow(page: Page, browser: Browser) {
     ).json();
     expect(privateCourse.blocks).toEqual([]);
     await learner.reload();
-    await learnerCard
-      .getByRole("button", { name: "View enrollment", exact: true })
-      .click();
     await expect(
       access.getByText("Awaiting approval", { exact: true }),
     ).toBeVisible();
@@ -226,10 +217,7 @@ export async function enrollmentWorkflow(page: Page, browser: Browser) {
       .getByRole("button", { name: "Save decision", exact: true })
       .click();
     await expect(roster.getByText("Enrollment decision saved.")).toBeVisible();
-    await learner.reload();
-    await learnerCard
-      .getByRole("button", { name: "View enrollment", exact: true })
-      .click();
+    await learner.goto(`/courses?course=${course.id}`);
     await expect(
       access.getByText("Enrollment removed", { exact: true }),
     ).toBeVisible();

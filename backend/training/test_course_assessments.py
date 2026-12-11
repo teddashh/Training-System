@@ -9,11 +9,13 @@ from django.db.migrations.executor import MigrationExecutor
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
-from rest_framework.test import APIClient
+from rest_framework.exceptions import PermissionDenied
+from ._test_helpers import APIClient
 
 from .models import (Attempt, AuditEvent, Course, CourseAssessment, Enrollment, Exam, Identity, Invitation, LearningAssignment,
                      TrainingGroup, TrainingGroupMembership, User)
-from .services import finalize, hash_token, identity_for_user, start_attempt
+from .services import finalize, hash_token, identity_for_user
+from ._test_helpers import start_attempt
 from .tests import make_exam
 
 
@@ -112,7 +114,7 @@ class CourseAssessmentTests(TestCase):
         self.assertFalse(row['can_manage'])
         self.assertEqual(row['question_count'], 1)
         self.assertEqual(AuditEvent.objects.get(action='course.assessment_linked').detail, {'exam': self.exam.pk})
-        self.assertEqual(set(row), {'id', 'title', 'published', 'question_count', 'other_courses', 'can_manage', 'starts_at', 'ends_at', 'window_state', 'audience', 'available_to_me', 'release', 'gated'})
+        self.assertEqual(set(row), {'id', 'title', 'style', 'published', 'question_count', 'other_courses', 'can_manage', 'starts_at', 'ends_at', 'window_state', 'audience', 'available_to_me', 'release', 'gated', 'gateable', 'allow_before_session_end'})
         self.exam.refresh_from_db()
         self.assertEqual(self.exam.course_id, self.other.pk)
         self.exam.course = None
@@ -286,7 +288,10 @@ class CourseAssessmentTests(TestCase):
             with self.subTest(status=status, published=published, release=release, exam_published=exam_published, start=start, end=end):
                 Enrollment.objects.update_or_create(user=self.learner, course=self.course, defaults={'status': status})
                 Course.objects.filter(pk=self.course.pk).update(published=published, release_at=release)
-                Exam.objects.filter(pk=self.exam.pk).update(published=exam_published, starts_at=start, ends_at=end)
+                self.exam.published = exam_published
+                self.exam.starts_at = start
+                self.exam.ends_at = end
+                self.exam.save(update_fields=['published', 'starts_at', 'ends_at'])
                 response = self.client.get('/api/exams/')
                 self.assertEqual(bool(response.data), visible)
                 if visible:
@@ -314,7 +319,8 @@ class CourseAssessmentTests(TestCase):
         row.status = 'cancelled'; row.save()
         self.client.force_authenticate(self.learner)
         self.assertIn(self.client.post(f'/api/exams/{self.exam.pk}/start/', {}, format='json').status_code, (403, 404))
-        self.assertEqual(start_attempt(self.exam.pk, identity_for_user(self.learner)).pk, attempt.pk)
+        with self.assertRaises(PermissionDenied):
+            start_attempt(self.exam.pk, identity_for_user(self.learner))
         self.assertEqual(self.client.get(f'/api/attempts/{attempt.pk}/').status_code, 200)
         # Historical results are owned records and remain accessible after admission changes.
         finalize(attempt)
@@ -402,7 +408,7 @@ class CourseAssessmentTests(TestCase):
         for row in rows:
             self.assertTrue(row['has_passed'])
             self.assertEqual(row['attempts_remaining'], 1)
-            self.assertEqual(row['last_result'], {'id': str(second.pk), 'status': 'pending_review', 'score': None, 'passed': None})
+            self.assertEqual(row['last_result'], {'id': str(second.pk), 'status': 'pending_review', 'style': 'internal', 'score': None, 'passed': None})
 
         # Another person's pass must not be exposed as this person's result.
         self.client.force_authenticate(self.admin)
@@ -425,17 +431,18 @@ class CourseAssessmentTests(TestCase):
         with self.assertNumQueries(0):
             self.assertEqual([serializer.get_has_passed(exam) for exam in exams], [True, True, True])
 
-    def test_expired_attempt_offers_result_without_charging_another_start(self):
+    def test_expired_internal_attempt_offers_restart_without_charging(self):
         exam = make_exam(self.admin)
         attempt = start_attempt(exam.pk, identity_for_user(self.learner))
         Attempt.objects.filter(pk=attempt.pk).update(deadline=timezone.now() - timedelta(seconds=1))
         self.client.force_authenticate(self.learner)
         summary = self.client.get(f'/api/exams/{exam.pk}/').data
         self.assertIsNone(summary['active_attempt_id'])
-        self.assertEqual(summary['last_result']['id'], str(attempt.pk))
-        self.assertIsNone(summary['last_result']['score'])
+        self.assertIsNone(summary['last_result'])
         response = self.client.get(f'/api/attempts/{attempt.pk}/')
-        self.assertEqual(response.data['status'], 'graded')
+        self.assertTrue(response.data['left'])
+        self.assertEqual(response.data['code'], 'run_expired')
+        self.assertIsNone(Attempt.objects.get(pk=attempt.pk).submitted_at)
         self.assertEqual(exam.attempt_set.count(), 1)
 
     def test_exam_list_query_bound_including_rounds_and_audiences(self):

@@ -21,14 +21,16 @@ class SchedulerIntegrationTests(SimpleTestCase):
         class StopLoop(Exception):
             pass
 
-        for failed in ('call_command', 'produce_reminders', 'deliver_queued', 'scheduled_sync'):
+        for failed in ('call_command', 'complete_ended_sessions', 'produce_reminders', 'deliver_queued', 'scheduled_sync', 'deliver_passed_results'):
             with self.subTest(failed=failed):
                 with patch('training.management.commands.run_scheduler.call_command') as expire, \
+                     patch('training.management.commands.run_scheduler.complete_ended_sessions') as complete, \
                      patch('training.management.commands.run_scheduler.deliver_queued') as deliver, \
                      patch('training.management.commands.run_scheduler.produce_reminders') as reminders, \
                      patch('training.management.commands.run_scheduler.scheduled_sync') as directory, \
+                     patch('training.management.commands.run_scheduler.deliver_passed_results') as results, \
                      patch('training.management.commands.run_scheduler.time.sleep', side_effect=[None, StopLoop]):
-                    duties = dict(call_command=expire, produce_reminders=reminders, deliver_queued=deliver, scheduled_sync=directory)
+                    duties = dict(call_command=expire, complete_ended_sessions=complete, produce_reminders=reminders, deliver_queued=deliver, scheduled_sync=directory, deliver_passed_results=results)
                     duties[failed].side_effect = RuntimeError('private provider response')
                     with self.assertLogs('training.notifications', level='WARNING') as logs:
                         with self.assertRaises(StopLoop):
@@ -43,11 +45,13 @@ class SchedulerIntegrationTests(SimpleTestCase):
     def test_successful_tick_calls_each_duty_once_in_order(self):
         calls = []
         with patch('training.management.commands.run_scheduler.call_command', side_effect=lambda name: calls.append(name)), \
+             patch('training.management.commands.run_scheduler.complete_ended_sessions', side_effect=lambda: calls.append('completion')), \
              patch('training.management.commands.run_scheduler.produce_reminders', side_effect=lambda: calls.append('reminders')), \
              patch('training.management.commands.run_scheduler.deliver_queued', side_effect=lambda: calls.append('email')), \
-             patch('training.management.commands.run_scheduler.scheduled_sync', side_effect=lambda: calls.append('directory')):
+             patch('training.management.commands.run_scheduler.scheduled_sync', side_effect=lambda: calls.append('directory')), \
+             patch('training.management.commands.run_scheduler.deliver_passed_results', side_effect=lambda: calls.append('results')):
             scheduler_tick()
-        self.assertEqual(calls, ['expire_attempts', 'reminders', 'email', 'directory'])
+        self.assertEqual(calls, ['expire_attempts', 'completion', 'reminders', 'email', 'directory', 'results'])
 
 
 @override_settings(**TEST_SETTINGS)

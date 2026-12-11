@@ -98,7 +98,11 @@ export async function trainingHomeWorkflow(page: Page) {
 
   await page.goto(home);
   const registration = page.getByRole('region', { name: 'Registration link', exact: true });
-  await registration.getByRole('button', { name: 'Create link', exact: true }).click();
+  for (const width of [390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+  await registration.getByRole('button', { name: 'Create registration link', exact: true }).click();
   const open = registration.getByRole('link', { name: 'Open page', exact: true });
   await expect(open).toBeVisible();
   const overview = await (await page.request.get(url(`/api/courses/${course.id}/training/`))).json();

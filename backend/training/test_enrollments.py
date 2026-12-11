@@ -259,7 +259,7 @@ class EnrollmentTests(TestCase):
         response = self.participant.post(
             self.root + "complete/", HTTP_ACCEPT_LANGUAGE="es"
         )
-        self.assertIn("aprobación", str(response.data))
+        self.assertIn("aprobada", str(response.data))
 
     def test_attendance_filter_precedes_pagination_and_combines_with_search(self):
         from django.utils import timezone

@@ -1,5 +1,6 @@
 import { createRouter, notAvailable } from './router.ts';
 import type { DemoState } from './state.ts';
+import { fileNameFrom } from '../src/fileName.ts';
 
 export const unavailableEvent = 'training-demo-unavailable';
 /** Kept independent of React so Request objects, bodies and pass-through can be tested without a server. */
@@ -15,7 +16,7 @@ export function demoFetch(original: typeof fetch, route: ReturnType<typeof creat
       else if (request.headers.get('Content-Type')?.includes('multipart/form-data')) body = Object.fromEntries(await request.formData());
     }
     // downloadFile receives a localized normal API error, never a fake successful download.
-    return route(request.method, url.pathname.slice(prefix.length), url.searchParams, body);
+    return route(request.method, url.pathname.slice(prefix.length), url.searchParams, body, request.headers);
   };
 }
 export function blockedLink(link: Pick<HTMLAnchorElement, 'href' | 'hasAttribute'>, location: string, apiPrefix: string, studioPrefix: string) {
@@ -28,8 +29,22 @@ export function installApi(state: DemoState, { appPath, t }: { appPath: (path: s
   window.fetch = demoFetch(window.fetch.bind(window), route, window.location.href, prefix);
   const unavailable = () => window.dispatchEvent(new CustomEvent(unavailableEvent, { detail: t(notAvailable) }));
   const blocked = (link: HTMLAnchorElement) => blockedLink(link, window.location.href, prefix, appPath('/studio/'));
+  const nativeClick=HTMLAnchorElement.prototype.click;
+  async function downloadMaterial(href:string) {
+    try {
+      const response=await window.fetch(href);if(!response.ok)throw new Error('unavailable');
+      const blobUrl=URL.createObjectURL(await response.blob()),anchor=document.createElement('a');
+      anchor.href=blobUrl;anchor.download=fileNameFrom(response.headers.get('Content-Disposition'),'material.pdf');nativeClick.call(anchor);
+      setTimeout(()=>URL.revokeObjectURL(blobUrl),60000);
+    }catch{unavailable();}
+  }
   const intercept = (event: MouseEvent) => {
     const link = event.target instanceof Element ? event.target.closest('a') : null;
+    if(link){const target=new URL(link.href,window.location.href);
+      if(target.origin===window.location.origin&&target.pathname.startsWith(prefix)&&/\/materials\/\d+\/download\/$/.test(target.pathname)){
+        event.preventDefault();event.stopImmediatePropagation();void downloadMaterial(link.href);return;
+      }
+    }
     if (link && blocked(link)) { event.preventDefault(); event.stopImmediatePropagation(); unavailable(); }
   };
   document.addEventListener('click', intercept, true);

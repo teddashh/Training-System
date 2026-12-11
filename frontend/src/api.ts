@@ -16,6 +16,16 @@ export async function request(input: string, init: RequestInit): Promise<Respons
 export const unreachable = (reason: unknown) =>
   new Error(t('The server could not be reached. Check your connection and try again.'), { cause: reason });
 
+/** The readable sentence(s) in a DRF error body; empty when no message is available. */
+export function apiErrorMessage(body: unknown): string {
+  if (!body || typeof body !== 'object') return '';
+  if ('detail' in body && typeof body.detail === 'string') return body.detail;
+  if (Array.isArray(body)) return body.join('; ');
+  return Object.entries(body)
+    .map(([key, value]) => `${key}: ${Array.isArray(value) ? value.join('; ') : JSON.stringify(value)}`)
+    .join('; ');
+}
+
 /** Download an authenticated, localized attachment using the server's file name. */
 export async function downloadFile(path: string, fallback: string) {
   const response = await request(appPath('/api/' + path), {
@@ -51,6 +61,7 @@ export async function api<T>(
   method = "GET",
   data?: unknown,
   timeoutMs?: number,
+  extraHeaders?: Record<string, string>,
 ): Promise<T> {
   const csrf =
     document.cookie
@@ -63,6 +74,7 @@ export async function api<T>(
     credentials: "same-origin",
     ...(timeoutMs ? { signal: AbortSignal.timeout(timeoutMs) } : {}),
     headers: {
+      ...extraHeaders,
       "Accept-Language": getLocale() === "zh-TW" ? "zh-hant" : getLocale(),
       ...(!form && data !== undefined
         ? { "Content-Type": "application/json" }
@@ -74,21 +86,11 @@ export async function api<T>(
   // A cut-off answer must not pass for an empty one: a save would count as done with nothing to show for it.
   const body = await readBody(response, unreachable);
   if (!response.ok) {
-    const message =
-      typeof body.detail === "string"
-        ? body.detail
-        : Array.isArray(body)
-          ? body.join("; ")
-          : Object.entries(body)
-              .map(
-                ([k, v]) =>
-                  `${k}: ${Array.isArray(v) ? v.join("; ") : JSON.stringify(v)}`,
-              )
-              .join("; ");
+    const message = apiErrorMessage(body);
     throw new ApiError(
       message || t("The operation could not be completed. Please try again."),
       response.status,
-      body.code,
+      body?.code,
       Number(response.headers.get("Retry-After")) || undefined,
       body,
     );

@@ -1,3 +1,4 @@
+import { browserTimeZone } from './datetime';
 import { formatDateTime } from "./datetime";
 import CourseIntro from "./CourseIntro";
 import { useEffect, useState } from "react";
@@ -69,7 +70,7 @@ function ApprovalEnrollment({course:initial,onClose,onSaved,onReady}:{course:Cou
     setError("");
     try {
       await api(`courses/${course.id}/enroll/`, "POST", {
-        note,
+        note, time_zone: browserTimeZone(),
         revision: row?.revision || 0,
       });
       setCourse(await api<Course>(`courses/${course.id}/`));
@@ -372,7 +373,7 @@ export function EnrollmentManager({
                         <article className="enrollment-row" key={row.id}>
                           <div className="enrollment-person">
                             <strong>{row.person}</strong>
-                            {row.session&&<span>{row.session.title}{row.session.location?` · ${row.session.location}`:''} · {formatDateTime(row.session.starts_at, getLocale())}</span>}
+                            {row.session&&<span>{row.session.title}{row.session.location?` · ${row.session.location}`:''} · {formatDateTime(row.session.starts_at, getLocale(), {venueZone: row.session.time_zone})}</span>}
                             <span className="muted">
                               {row.username}
                               {row.department ? ` · ${row.department}` : ""}

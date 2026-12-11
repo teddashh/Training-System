@@ -6,17 +6,17 @@ const learner: Access = {courses:'none',exams:'none',results:'none',assign:false
 const scheduler: Access = {...learner,courses:'own',exams:'own'};
 const admin: Access = {...learner,courses:'all',exams:'all',results:'all',assign:true,invitations:true,system_admin:true,people:true};
 test('learner, scheduler and administrator area contracts',()=>{
- assert.deepEqual(navigationAreas(learner).map(a=>a.label),['Home','My Training']);
- assert.deepEqual(navigationAreas(scheduler).map(a=>a.label),['Home','My Training','Training','Exams']);
- assert.equal(navigationAreas(admin).length,7);
- assert.deepEqual(navigationAreas(learner)[1].tabs.map(t=>t.label),['Training','Exams','Results']);
- assert.deepEqual(navigationAreas(learner)[1].tabs.map(t=>t.path),['/my-training','/my-exams','/results']);
- assert.deepEqual(navigationAreas(admin)[1].tabs.map(t=>t.path),['/my-training','/my-exams']);
- assert.deepEqual(navigationAreas({...learner,results:'own'})[1].tabs.map(t=>t.label),['Training','Exams']);
- assert.equal(navigationAreas(scheduler)[2].tabs.length,1);
- assert.deepEqual(navigationAreas({...learner,courses:'own',assign:true}).map(a=>a.id),['home','learning','training']);
+ assert.deepEqual(navigationAreas(learner).map(a=>a.label),['My Training']);
+ assert.deepEqual(navigationAreas(scheduler).map(a=>a.label),['My Training','Training','Exams','Reports']);
+ assert.equal(navigationAreas(admin).length,6);
+ assert.deepEqual(navigationAreas(learner)[0].tabs.map(t=>t.label),['Training','Exams','Results']);
+ assert.deepEqual(navigationAreas(learner)[0].tabs.map(t=>t.path),['/my-training','/my-exams','/results']);
+ assert.deepEqual(navigationAreas(admin)[0].tabs.map(t=>t.path),['/my-training','/my-exams']);
+ assert.deepEqual(navigationAreas({...learner,results:'own'})[0].tabs.map(t=>t.label),['Training','Exams']);
+ assert.equal(navigationAreas(scheduler)[1].tabs.length,1);
+ assert.deepEqual(navigationAreas({...learner,courses:'own',assign:true}).map(a=>a.id),['learning','training','reports']);
  assert.deepEqual(navigationAreas({...learner,exams:'all',results:'all',assign:true,invitations:true}).find(a=>a.id==='training')?.tabs.map(t=>t.path),['/assignments']);
- assert.equal(navigationAreas({...admin,system_admin:false}).length,5);
+ assert.equal(navigationAreas({...admin,system_admin:false}).length,4);
 });
 test('course routes remain open and highlight Training for every role',()=>{
  for(const access of [learner,scheduler,admin]){
@@ -48,10 +48,13 @@ test('deep links preserve access and identify their area',()=>{
  assert.equal(activeArea(admin,'/results')?.id,'reports');
  for(const path of ['/assignments','/results','/exams'])assert.equal(canOpenRoute(learner,path),true);
  assert.equal(canOpenRoute(scheduler,'/reports'),true);
- assert.equal(activeArea(scheduler,'/reports')?.id,'home');
- assert.equal(activeArea(scheduler,'/results','?from=reports')?.id,'home');
+ assert.equal(activeArea(scheduler,'/reports')?.id,'reports');
+ assert.equal(activeArea(scheduler,'/results','?from=reports')?.id,'reports');
  assert.equal(activeArea(admin,'/results','?from=reports')?.id,'reports');
- assert.equal(navigationAreas(scheduler).find(a=>a.id==='reports'),undefined);
+ assert.deepEqual(navigationAreas(scheduler).find(a=>a.id==='reports')?.tabs.map(t=>t.path),['/reports']);
+ assert.equal(activeArea(scheduler,'/results','?from=reports')?.activePath,'/reports');
+ assert.ok(navigationAreas(admin).every(a=>String(a.id)!=='home'));
+ for (const access of [{...learner,assign:true}, {...learner,people:true}, {...learner,invitations:true}]) assert.equal(navigationAreas(access).find(a=>a.id==='reports')?.tabs[0].path,'/reports');
  assert.equal(navigationAreas(admin).find(a=>a.id==='reports')?.tabs[0].path,'/reports');
  for(const path of ['/reports','/authoring','/insights','/question-bank','/manage','/people','/settings','/email'])assert.equal(canOpenRoute(learner,path),false);
 });

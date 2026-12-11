@@ -5,6 +5,7 @@ from datetime import timedelta
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
+from django.db.models import F
 from django.utils import timezone
 
 from training.models import (
@@ -179,6 +180,7 @@ class Command(BaseCommand):
         ):
             exam = Exam.objects.create(
                 title=title,
+                style="internal",
                 description="Read each scenario and select the answer that best follows company working practices.",
                 owner=admin,
                 duration_minutes=30,
@@ -230,8 +232,6 @@ class Command(BaseCommand):
             budget, _ = AttemptBudget.objects.get_or_create(
                 exam=exam, identity=identity
             )
-            budget.used += 1
-            budget.save()
             snapshot = list(
                 exam.questions.values(
                     "id", "description", "type", "options", "solution", "points"
@@ -242,8 +242,10 @@ class Command(BaseCommand):
             )
             attempt = Attempt.objects.create(
                 exam=exam,
+                style=exam.style,
                 identity=identity,
-                number=budget.used,
+                number=(Attempt.objects.filter(exam=exam, identity=identity)
+                        .order_by("-number").values_list("number", flat=True).first() or 0) + 1,
                 snapshot=snapshot,
                 pass_score=70,
                 deadline=when + timedelta(minutes=30),
@@ -266,6 +268,8 @@ class Command(BaseCommand):
             )
             grade(attempt)
             attempt.save()
+            # Every synthetic row above is a submission (including pending review).
+            AttemptBudget.objects.filter(pk=budget.pk).update(used=F("used") + 1)
             Attempt.objects.filter(pk=attempt.pk).update(started_at=when)
         for index, person in enumerate([admin] + people):
             for offset in range(2):

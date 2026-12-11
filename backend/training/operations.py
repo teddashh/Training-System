@@ -71,6 +71,8 @@ def assignment_rows(queryset):
     users = {a.user_id for a in assignments}
     courses = {a.course_id for a in assignments if a.course_id}
     exams = {a.exam_id for a in assignments if a.exam_id}
+    from .attendance import complete_ended_sessions
+    complete_ended_sessions(Enrollment.objects.filter(user_id__in=users, course_id__in=courses))
     enrollments = {
         (e.user_id, e.course_id): e
         for e in Enrollment.objects.filter(user_id__in=users, course_id__in=courses)

@@ -15,7 +15,9 @@ export type ActivityEntry = {
 const labels: Record<string, string> = {
   "course.created": "Created a course",
   "course.updated": "Updated a course",
+  "course.duplicated": "Duplicated a course",
   "exam.created": "Created an exam",
+  "exam.duplicated": "Duplicated an exam",
   "exam.import": "Imported an exam bundle",
   "question_figure.upload": "Uploaded a question figure",
   "exam.updated": "Updated an exam",

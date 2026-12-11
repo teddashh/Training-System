@@ -22,6 +22,7 @@ from .i18n import translate
 from .models import AuthRate, EmailCode, User
 from .services import audit, find_user, identity_for_user
 from .notifications import record_verification
+from .mail import mail_subject
 from . import directory
 
 
@@ -83,6 +84,7 @@ def session(request):
         {
             "user": user_data(request.user) if request.user.is_authenticated else None,
             "languages": allowed_languages(),
+            "environment_label": settings.ENVIRONMENT_LABEL,
             "organization": organization(),
             "sign_in": {
                 **{p: sign_in_config()["configured"] and sign_in_config()["provider"] == p for p in ("entra", "google")},
@@ -159,7 +161,7 @@ def email_request(request):
         )
         try:
             send_mail(
-                translate("{organization} sign-in code", organization=verification_brand(), locale="en"),
+                mail_subject(translate("{organization} sign-in code", organization=verification_brand(), locale="en")),
                 verification_heading() + "Your verification code: "
                 + code
                 + "\n"

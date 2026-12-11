@@ -33,13 +33,21 @@ def deletion_preview(user, model, pk):
 
 @transaction.atomic
 def delete_training(user, model, pk, data):
+    from .versioning import capture_course_version, check_exam_link_courses, lock_exam_link_courses
+    linked_course_ids = lock_exam_link_courses(pk) if model is Exam else set()
     target = managed(user, model, pk, lock=True)
+    if model is Exam:
+        check_exam_link_courses(target, linked_course_ids)
     class Confirmation(serializers.Serializer):
         confirm_title = serializers.CharField(max_length=200, trim_whitespace=False)
     form = Confirmation(data=data)
     form.is_valid(raise_exception=True)
     if form.validated_data['confirm_title'] != target.title:
         raise ValidationError(translate('Enter the exact title to confirm deletion.'))
+    if model is Course:
+        # Deletion lock order: course -> exams -> links -> invitations.
+        list(Exam.objects.select_for_update(no_key=True, of=('self',)).filter(
+            assessment_links__course=target).order_by('pk'))
     kind = 'course' if model is Course else 'exam'
     detail = deletion_preview(user, model, pk)
     if model is Exam and target.attempt_set.exists():
@@ -58,6 +66,8 @@ def delete_training(user, model, pk, data):
         target.marksimport_set.all().delete()
     target.delete()
     audit(user, f'{kind}.deleted', pk, detail)
+    for course_id in sorted(linked_course_ids):
+        capture_course_version(course_id, user)
 
 
 @transaction.atomic
@@ -77,7 +87,9 @@ def cancel_training(user, pk, data):
     expected = [{'id': session.pk, 'revision': session.revision} for session in sessions]
     if sorted(form.validated_data['sessions'], key=lambda s: s['id']) != sorted(expected, key=lambda s: s['id']):
         raise EnrollmentConflict()
-    for session in sessions:
-        save_session(user, course.pk, {'cancelled': True, 'revision': session.revision}, session.pk)
-    audit(user, 'course.training_cancelled', course.pk, {'sessions': [s.pk for s in sessions]})
+    from .versioning import capture_batch
+    with capture_batch():
+        for session in sessions:
+            save_session(user, course.pk, {'cancelled': True, 'revision': session.revision}, session.pk)
+        audit(user, 'course.training_cancelled', course.pk, {'sessions': [s.pk for s in sessions]})
     return {'cancelled': len(sessions)}

@@ -61,7 +61,7 @@ def render_email(*, title, next_step, event="", facts=(), note="", description="
     if facts:
         rows = []
         for label, value in facts:
-            value_html = escape(value)
+            value_html = escape(value).replace('\n', '<br>')
             if label == "Meeting link":
                 value_html = (f'<a style="color:{primary};word-break:break-word" href="'
                               + escape(value, quote=True) + '">' + value_html + '</a>')
@@ -96,7 +96,7 @@ def render_email(*, title, next_step, event="", facts=(), note="", description="
             f'color:{surface};font-size:16px;font-weight:600;line-height:1.5;text-decoration:none">'
             + escape(button_label) + '</a></td></tr></table>'
             f'<p style="margin:16px 0 8px;font-size:12px;line-height:1.5;color:{muted_text}">'
-            'If the button does not work, copy this link into your browser:</p>'
+            'Alternatively, open the following link in your browser:</p>'
             f'<p style="margin:0;font-size:12px;line-height:1.5;color:{muted_text};word-break:break-word">'
             + escape(url) + '</p>')
 

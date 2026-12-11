@@ -1,3 +1,4 @@
+import { formatDateTime } from "./datetime";
 import { appPath } from "./paths";
 import { useEffect, useState } from "react";
 import { Download, Upload } from "lucide-react";
@@ -81,7 +82,7 @@ export default function MarksImport({
   const [changePage, setChangePage] = useState(1);
   const [version, setVersion] = useState(0);
   const [uncertain, setUncertain] = useState(false);
-  const date = (value: string) => new Date(value).toLocaleString(locale);
+  const date = (value: string) => formatDateTime(value, locale);
   const importStatus = (value: string) =>
     ({
       preview: t("Preview ready"),

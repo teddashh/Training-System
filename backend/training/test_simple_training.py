@@ -18,7 +18,7 @@ from django.utils import timezone
 from openpyxl import Workbook, load_workbook
 from pypdf import PdfReader
 from rest_framework.exceptions import PermissionDenied
-from rest_framework.test import APIClient
+from ._test_helpers import APIClient
 
 from .course_sessions import save_session
 from .models import (Attempt, AttemptBudget, AuditEvent, Course, CourseAssessment, CourseSession, Enrollment,
@@ -26,7 +26,8 @@ from .models import (Attempt, AttemptBudget, AuditEvent, Course, CourseAssessmen
                      TrainingGroupMembership, TrainingRequest, User)
 from .reminders import produce_reminders
 from .roster_import import forget_answers, heading, import_roster
-from .services import finalize, identity_for_user, start_attempt
+from .services import finalize, identity_for_user
+from ._test_helpers import start_attempt
 from .tests import make_exam
 
 
@@ -62,12 +63,13 @@ class TrainingFixture:
         return Enrollment.objects.create(**{'course': self.course, 'session': self.session, 'user': person or self.user,
             'status': 'approved', 'requested_at': self.now - timedelta(days=1), **extra})
 
-    def quiz(self, **extra):
+    def quiz(self, *, allow_before_session_end=False, **extra):
         exam = make_exam(self.owner)
         for field, value in {'audience': 'course', **extra}.items():
             setattr(exam, field, value)
         exam.save()
-        CourseAssessment.objects.create(course=self.course, exam=exam, release='after_session')
+        CourseAssessment.objects.create(course=self.course, exam=exam, release='after_session',
+                                        allow_before_session_end=allow_before_session_end)
         return exam
 
     def training_payload(self, **extra):
@@ -81,6 +83,201 @@ class TrainingFixture:
         self.session.starts_at = self.now - timedelta(hours=hours + 1)
         self.session.ends_at = self.now - timedelta(hours=hours)
         self.session.save()
+
+
+@override_settings(DEBUG=True)
+class EarlyQuizTests(TrainingFixture, TestCase):
+    def create_with_quiz(self, **extra):
+        exam = make_exam(self.owner)
+        exam.audience = 'course'
+        exam.save()
+        response = self.client.post('/api/trainings/', self.training_payload(
+            exam=exam.pk, rosters=[{'session': 0, 'people': [self.user.pk]}], notify=False, **extra), format='json')
+        self.assertEqual(response.status_code, 201, response.data)
+        return exam, response.data
+
+    def test_default_allows_api_start_before_and_during_session(self):
+        exam, receipt = self.create_with_quiz()
+        self.client.force_authenticate(self.user)
+        # Use the learner's actual start API before inspecting the new payload fields:
+        # this is the regression that fails against the former start rule.
+        response = self.client.post(f'/api/exams/{exam.pk}/start/', {}, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertTrue(receipt['quiz']['allow_before_session_end'])
+        self.assertTrue(receipt['quiz']['gateable'])
+        self.assertFalse(receipt['quiz']['gated'])
+        course = self.client.get(f'/api/courses/{receipt["course"]}/').data
+        self.assertFalse(course['assessments'][0]['gated'])
+        self.assertEqual(course['assessments'][0]['window_state'], 'open')
+        listed = self.client.get('/api/exams/').data
+        self.assertEqual([item['id'] for item in listed], [exam.pk])
+        self.assertTrue(listed[0]['available_to_me'])
+        self.assertIsNone(listed[0]['starts_at'])
+        self.assertIsNone(listed[0]['next_attempt_at'])
+        session = CourseSession.objects.get(pk=receipt['sessions'][0])
+        # A different enrolled learner starts a fresh attempt while the session runs.
+        person = self.person('during-session')
+        Enrollment.objects.create(course_id=receipt['course'], session=session, user=person, status='approved')
+        self.client.force_authenticate(person)
+        with patch('django.utils.timezone.now', return_value=session.starts_at + timedelta(minutes=5)):
+            response = self.client.post(f'/api/exams/{exam.pk}/start/', {}, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+
+    def test_false_retains_per_person_end_and_absent_rule(self):
+        exam, receipt = self.create_with_quiz(allow_before_session_end=False)
+        self.assertEqual({key: receipt['quiz'][key] for key in ('release', 'gateable', 'gated', 'allow_before_session_end')},
+                         {'release': 'after_session', 'gateable': True, 'gated': True, 'allow_before_session_end': False})
+        session = CourseSession.objects.get(pk=receipt['sessions'][0])
+        second = CourseSession.objects.get(pk=receipt['sessions'][1])
+        later = self.person('later-session')
+        absent = self.person('absent-session')
+        Enrollment.objects.create(course_id=receipt['course'], session=second, user=later)
+        Enrollment.objects.create(course_id=receipt['course'], session=session, user=absent, attendance='absent')
+        self.client.force_authenticate(self.user)
+        self.assertEqual(self.client.post(f'/api/exams/{exam.pk}/start/', {}, format='json').status_code, 403)
+        self.assertTrue(self.client.get(f'/api/courses/{receipt["course"]}/').data['assessments'][0]['gated'])
+        with patch('django.utils.timezone.now', return_value=session.ends_at):
+            self.assertEqual(self.client.post(f'/api/exams/{exam.pk}/start/', {}, format='json').status_code, 200)
+            for person in (later, absent):
+                self.client.force_authenticate(person)
+                self.assertIn(self.client.post(f'/api/exams/{exam.pk}/start/', {}, format='json').status_code, (403, 404))
+        self.client.force_authenticate(later)
+        with patch('django.utils.timezone.now', return_value=second.ends_at):
+            self.assertEqual(self.client.post(f'/api/exams/{exam.pk}/start/', {}, format='json').status_code, 200)
+        self.client.force_authenticate(absent)
+        with patch('django.utils.timezone.now', return_value=second.ends_at):
+            self.assertEqual(self.client.post(f'/api/exams/{exam.pk}/start/', {}, format='json').status_code, 404)
+
+    def test_patch_toggles_new_starts_but_preserves_running_attempt_and_answers(self):
+        exam, receipt = self.create_with_quiz()
+        root = f'/api/courses/{receipt["course"]}/'
+        self.client.force_authenticate(self.user)
+        started = self.client.post(f'/api/exams/{exam.pk}/start/', {}, format='json')
+        self.assertEqual(started.status_code, 200, started.data)
+        attempt_id = started.data['id']
+        other = self.person('toggle-learner')
+        Enrollment.objects.create(course_id=receipt['course'], session_id=receipt['sessions'][0], user=other)
+        for allow in (False, True):
+            self.client.force_authenticate(self.owner)
+            response = self.client.patch(root + 'assessments/',
+                {'exam': exam.pk, 'allow_before_session_end': allow}, format='json')
+            self.assertEqual(response.status_code, 200, response.data)
+            row = response.data['linked'][0]
+            self.assertEqual((row['gateable'], row['gated'], row['allow_before_session_end']), (True, not allow, allow))
+            self.assertEqual(AuditEvent.objects.filter(action='course.assessment_release').latest('pk').detail,
+                {'exam': exam.pk, 'release': 'after_session', 'allow_before_session_end': allow})
+            self.assertEqual(self.client.get(root + 'training/').data['quizzes'][0]['gated'], not allow)
+            self.client.force_authenticate(other)
+            self.assertEqual(self.client.post(f'/api/exams/{exam.pk}/start/', {}, format='json').status_code,
+                             200 if allow else 403)
+            self.client.force_authenticate(self.user)
+            state = self.client.get(f'/api/attempts/{attempt_id}/')
+            self.assertEqual(state.status_code, 200, state.data)
+            self.assertEqual(state.data['status'], 'in_progress')
+            answer = {str(exam.questions.get().pk): [0]}
+            saved = self.client.patch(f'/api/attempts/{attempt_id}/', {'answers': answer}, format='json')
+            self.assertEqual(saved.status_code, 200, saved.data)
+            self.assertEqual(saved.data['answers'], answer)
+        self.client.force_authenticate(self.owner)
+        count = AuditEvent.objects.filter(action='course.assessment_release').count()
+        self.assertEqual(self.client.patch(root + 'assessments/', {'exam': exam.pk}, format='json').status_code, 400)
+        self.client.patch(root + 'assessments/', {'exam': exam.pk, 'allow_before_session_end': True}, format='json')
+        self.assertEqual(AuditEvent.objects.filter(action='course.assessment_release').count(), count)
+
+    @override_settings(EMAIL_NOTIFICATIONS_ENABLED=True)
+    def test_early_quiz_preserves_ready_and_reminder_mail_rules(self):
+        exam, receipt = self.create_with_quiz()
+        session = CourseSession.objects.get(pk=receipt['sessions'][0])
+        waiting, failed = self.person('waiting-mail'), self.person('failed-mail')
+        for person in (waiting, failed):
+            Enrollment.objects.create(course_id=receipt['course'], session=session, user=person)
+        # One passes and one fails before the session; ready mail skips both histories.
+        for person, choice in ((self.user, 1), (failed, 0)):
+            self.client.force_authenticate(person)
+            response = self.client.post(f'/api/exams/{exam.pk}/start/', {}, format='json')
+            self.assertEqual(response.status_code, 200, response.data)
+            submitted = self.client.post(f'/api/attempts/{response.data["id"]}/',
+                {'answers': {str(exam.questions.get().pk): [choice]}}, format='json')
+            self.assertEqual(submitted.status_code, 200, submitted.data)
+        with patch('django.utils.timezone.now', return_value=session.ends_at):
+            produce_reminders()
+        self.assertEqual(list(OutboundEmail.objects.filter(kind='quiz_ready').values_list('recipient_user_id', flat=True)),
+                         [waiting.pk])
+        with patch('django.utils.timezone.now', return_value=session.ends_at + timedelta(hours=71)):
+            produce_reminders()
+        self.assertFalse(OutboundEmail.objects.filter(kind='quiz_reminder').exists())
+        with patch('django.utils.timezone.now', return_value=session.ends_at + timedelta(hours=72)):
+            produce_reminders()
+        self.assertCountEqual(OutboundEmail.objects.filter(kind='quiz_reminder').values_list('recipient_user_id', flat=True),
+                              [waiting.pk, failed.pk])
+        self.assertFalse(OutboundEmail.objects.filter(recipient_user=self.user).exists())
+
+    def test_early_access_still_requires_release_audience_window_and_budget(self):
+        exam, receipt = self.create_with_quiz()
+        self.client.force_authenticate(self.user)
+        course = Course.objects.get(pk=receipt['course'])
+        enrollment = course.enrollments.get(user=self.user)
+        for model, key, blocked, restored in (
+            (course, 'published', False, True),
+            (course, 'release_at', self.now + timedelta(days=1), course.release_at),
+            (exam, 'published', False, True),
+            (enrollment, 'status', 'pending', 'approved'),
+            (exam, 'starts_at', self.now + timedelta(days=1), None),
+            (exam, 'ends_at', self.now - timedelta(seconds=1), None),
+        ):
+            with self.subTest(field=key):
+                setattr(model, key, blocked); model.save()
+                self.assertIn(self.client.post(f'/api/exams/{exam.pk}/start/', {}, format='json').status_code, (403, 404))
+                setattr(model, key, restored); model.save()
+        AttemptBudget.objects.get_or_create(exam=exam, identity=identity_for_user(self.user))
+        AttemptBudget.objects.filter(exam=exam).update(used=exam.max_attempts)
+        self.assertEqual(self.client.post(f'/api/exams/{exam.pk}/start/', {}, format='json').status_code, 403)
+
+    def test_stored_false_simulates_existing_row_and_option_does_not_affect_other_modes(self):
+        from .assessments import gated, gateable
+        from .services import exam_audience_sets
+        exam = self.quiz(allow_before_session_end=False)
+        self.seat(attendance='absent')
+        link = CourseAssessment.objects.get(exam=exam)
+        self.assertTrue(gated(link))
+        self.assertNotIn(exam.pk, exam_audience_sets(self.user)['participation'])
+        for release, mode in (('immediate', 'scheduled'), ('after_session', 'self_paced')):
+            self.course.delivery_mode = mode; self.course.save()
+            for allow in (False, True):
+                link.release, link.allow_before_session_end = release, allow; link.save()
+                self.assertFalse(gateable(link, self.course))
+                self.assertFalse(gated(link, self.course))
+                self.assertIn(exam.pk, exam_audience_sets(self.user)['participation'])
+
+    def test_attach_preserves_omitted_option_and_audits_explicit_change(self):
+        from .assessments import attach_quiz
+        exam = self.quiz(allow_before_session_end=False)
+        attach_quiz(self.owner, self.course, exam)
+        self.assertFalse(CourseAssessment.objects.get(exam=exam).allow_before_session_end)
+        data = {'exam': exam.pk, 'allow_before_session_end': True}
+        response = self.client.post(self.root + 'assessments/', data, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertTrue(CourseAssessment.objects.get(exam=exam).allow_before_session_end)
+        self.assertEqual(AuditEvent.objects.get(action='course.assessment_release').detail,
+                         {'exam': exam.pk, 'release': 'after_session', 'allow_before_session_end': True})
+        new_exam = make_exam(self.owner)
+        self.assertTrue(attach_quiz(self.owner, self.course, new_exam).allow_before_session_end)
+        other_exam = make_exam(self.owner)
+        self.assertFalse(attach_quiz(self.owner, self.course, other_exam, allow_before_session_end=False).allow_before_session_end)
+
+    def test_audience_option_adds_no_queries_and_early_grant_ignores_attendance(self):
+        from .services import exam_audience_sets
+        self.seat(attendance='absent')
+        exam = self.quiz(allow_before_session_end=True)
+        with self.assertNumQueries(4):
+            membership = exam_audience_sets(self.user, refresh_completion=False)
+        self.assertIn(exam.pk, membership['participation'])
+        self.assertIn(exam.pk, membership['immediate_participation'])
+        self.assertNotIn(exam.pk, membership['participation_opens'])
+        CourseAssessment.objects.filter(exam=exam).update(allow_before_session_end=False)
+        with self.assertNumQueries(4):
+            membership = exam_audience_sets(self.user, refresh_completion=False)
+        self.assertNotIn(exam.pk, membership['participation'])
 
 
 @override_settings(DEBUG=True)
@@ -273,8 +470,8 @@ class SimpleTrainingTests(TrainingFixture, TestCase):
         moved = OutboundEmail.objects.filter(kind='session_changed').first()
         # Two open sessions: the name is shown, and the old and new times are one line each.
         self.assertIn('\n\nSession: Morning\n\n', moved.body_text)
-        self.assertIn('\n\nWas: ', moved.body_text); self.assertIn('\n\nNow: ', moved.body_text)
-        self.assertTrue(moved.subject.startswith('Changed: Synthetic safety training, now '))
+        self.assertIn('\n\nPrevious details: ', moved.body_text); self.assertIn('\n\nUpdated details: ', moved.body_text)
+        self.assertTrue(moved.subject.startswith('Session updated: Synthetic safety training, now '))
 
     def test_resolution_order_headers_ambiguity_and_groups(self):
         other = self.person('blair', employee_id='E101')
@@ -438,9 +635,10 @@ class SimpleTrainingTests(TrainingFixture, TestCase):
         with patch('django.utils.timezone.now', return_value=self.session.ends_at):
             attempt = start_attempt(exam.pk, identity_for_user(self.user))
         self.session.cancelled = True; self.session.save()
-        # Existing attempts retain their resume rule even when a course grant is revoked.
+        # Restarting a never-submitted paper checks the course grant again.
         with patch('django.utils.timezone.now', return_value=self.session.ends_at + timedelta(seconds=1)):
-            self.assertEqual(start_attempt(exam.pk, identity_for_user(self.user)).pk, attempt.pk)
+            with self.assertRaises(PermissionDenied):
+                start_attempt(exam.pk, identity_for_user(self.user))
         Attempt.objects.filter(pk=attempt.pk).update(status='graded', passed=False)
         with self.assertRaises(PermissionDenied): start_attempt(exam.pk, identity_for_user(self.user))
 
@@ -578,7 +776,7 @@ class SimpleTrainingTests(TrainingFixture, TestCase):
         self.assertEqual(ReminderBatch.objects.count(), 1)
         message = OutboundEmail.objects.get(); self.assertEqual(message.expires_at, self.session.starts_at)
         self.assertEqual(message.recipient_user_id, self.user.pk)
-        self.assertEqual(message.body_html.count('>View my session</a>'), 1)
+        self.assertEqual(message.body_html.count('>View session</a>'), 1)
         with self.assertNumQueries(4): produce_reminders()
 
     def test_reminders_cancelled_rescheduled_and_no_old_flood(self):
@@ -648,8 +846,17 @@ class SimpleTrainingTests(TrainingFixture, TestCase):
         self.course.reminders = True; self.course.save()
         with self.assertNumQueries(4): produce_reminders()
         from .management.commands.run_scheduler import scheduler_tick
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
         with patch('training.management.commands.run_scheduler.call_command'), patch('training.management.commands.run_scheduler.deliver_queued'), \
-             patch('training.management.commands.run_scheduler.scheduled_sync'), self.assertNumQueries(4): scheduler_tick()
+             patch('training.management.commands.run_scheduler.scheduled_sync'), \
+             patch('training.management.commands.run_scheduler.deliver_passed_results'), self.assertNumQueries(5), \
+             CaptureQueriesContext(connection) as queries:
+            scheduler_tick()
+        completion_queries = [q['sql'].lstrip() for q in queries
+                              if '"training_enrollment"' in q['sql']]
+        self.assertEqual(len(completion_queries), 1)
+        self.assertTrue(completion_queries[0].startswith('SELECT'))
 
     def test_session_seen_while_recent_can_send_quiz_when_it_opens_later(self):
         self.course.reminders = True; self.course.save(); self.ended(); self.seat()
@@ -697,7 +904,8 @@ class SimpleTrainingTests(TrainingFixture, TestCase):
         self.assertEqual(list(OutboundEmail.objects.values_list('kind', flat=True)), ['quiz_reminder'])
 
     def test_pdf_multilingual_escaped_names_pagination_and_blank_rows(self):
-        self.user.display_name = 'Alex <b>Rivera</b>'; self.user.save(); self.seat()
+        self.user.display_name = 'Alex <b>Rivera</b>'; self.user.employee_id = 'E-ZQ7731'; self.user.save(); self.seat()
+        self.session.capacity = 40; self.session.save()
         self.seat(self.person('ines', display_name='Inés Muñoz'))
         self.seat(self.person('lin', display_name='林小明'))
         for index in range(24): self.seat(self.person(f'print{index}', display_name=f'Print {index:02}'))
@@ -706,15 +914,48 @@ class SimpleTrainingTests(TrainingFixture, TestCase):
         self.assertEqual(response['Content-Type'], 'application/pdf')
         reader = PdfReader(io.BytesIO(response.content)); self.assertGreater(len(reader.pages), 1)
         text = '\n'.join(page.extract_text() for page in reader.pages)
-        for expected in ('Alex <b>Rivera</b>', 'Inés Muñoz', '林小明', 'Building C, Room 12', 'E100'):
+        for expected in ('Alex <b>Rivera</b>', 'Inés Muñoz', '林小明', 'Building C, Room 12', self.user.email):
             self.assertIn(expected, text)
+        self.assertNotIn('E-ZQ7731', text)
+        self.assertNotIn('Employee ID', text)
         for index, page in enumerate(reader.pages, 1):
             self.assertIn(f'Page {index} of {len(reader.pages)}', page.extract_text())
             self.assertIn('Signature', page.extract_text())
             self.assertEqual(float(page.mediabox.width), 612)
-        self.assertIn('32', text)  # 27 people and five numbered walk-in rows.
+        self.assertIn('\n40\n', text)  # 27 people and 13 numbered walk-in rows.
         self.client.force_authenticate(self.other)
         self.assertEqual(self.client.get(self.root + f'sessions/{self.session.pk}/export/?kind=sign-in-pdf').status_code, 403)
+
+    def test_pdf_email_and_department_wrap_within_540_point_table(self):
+        from reportlab.pdfbase import pdfmetrics
+        from reportlab.platypus import Table
+
+        address = 'firstname.lastname@memos.test'
+        long_address = 'firstname.lastname.extra.long@memos.test'
+        department = 'ManufacturingOperationsEngineering'
+        self.user.email = long_address; self.user.department = department; self.user.save(); self.seat()
+        self.session.capacity = 2; self.session.save()
+        with patch('reportlab.platypus.Table', wraps=Table) as tables:
+            response = self.client.get(self.root + f'sessions/{self.session.pk}/export/', {'kind': 'sign-in-pdf'})
+        self.assertEqual(response.status_code, 200)
+        data = tables.call_args.args[0]
+        widths = tables.call_args.kwargs['colWidths']
+        self.assertEqual(sum(widths), 540)
+        self.assertGreaterEqual(widths[-1], 115)
+        self.assertEqual(data[2], ['2', '', '', '', ''])
+        self.assertEqual(tables.call_args.kwargs['minRowHeights'][1:], [34, 34])
+        email, team = data[1][2:4]
+        self.assertLessEqual(pdfmetrics.stringWidth('10000', email.style.fontName, email.style.fontSize), widths[0]-12)
+        for value in (address, 'x' + address):  # The specified example has 29 characters; also check 30.
+            self.assertLessEqual(pdfmetrics.stringWidth(value, email.style.fontName, email.style.fontSize), widths[2]-12)
+        for paragraph, width in ((email,widths[2]),(team,widths[3])):
+            paragraph.wrap(width-12,1000)
+            self.assertGreater(paragraph.height,paragraph.style.leading)
+            self.assertTrue(all(extra_space >= 0 for extra_space,words in paragraph.blPara.lines))
+        text = ''.join(page.extract_text() for page in PdfReader(io.BytesIO(response.content)).pages)
+        compact = ''.join(text.split())
+        self.assertIn(long_address, compact)
+        self.assertIn(department, compact)
 
 
 @override_settings(DEBUG=True, EMAIL_CODE_DOMAINS=['example.com'],
@@ -1022,9 +1263,10 @@ class SimpleTrainingRoundTwoTests(TrainingFixture, TestCase):
         row.attendance = 'present'; row.save()
         self.assertEqual(access(), (True,) * 5)
         attempt = start_attempt(exam.pk, identity_for_user(self.user))
-        # An attempt already running keeps the resume rule even after a later absent mark.
+        # Restarting checks attendance again, even when an unsubmitted row exists.
         row.attendance = 'absent'; row.save()
-        self.assertEqual(start_attempt(exam.pk, identity_for_user(self.user)).pk, attempt.pk)
+        with self.assertRaises(PermissionDenied):
+            start_attempt(exam.pk, identity_for_user(self.user))
 
     def test_absent_only_affects_after_session_release(self):
         row = self.seat(attendance='absent'); exam = self.quiz(); self.ended()
@@ -1055,11 +1297,11 @@ class SimpleTrainingRoundTwoTests(TrainingFixture, TestCase):
         self.second.cancelled = True; self.second.save()
         self.roster()
         mail = OutboundEmail.objects.get(kind='registered')
-        self.assertRegex(mail.subject, r'^Registered: Synthetic safety training, \w{3} \w{3} \d{1,2}, \d{1,2}:\d{2} [AP]M$')
+        self.assertRegex(mail.subject, r'^Registration confirmed: Synthetic safety training, .+ \([A-Z]+\)$')
         text = mail.body_text
-        self.assertTrue(text.startswith(BRAND['title'] + '\n\nYou are registered.\n\nSynthetic safety training\n\nWhen: '))
-        self.assertRegex(text, r'\nWhen: \w+day, \w+ \d{1,2}, \d{4} · \d{1,2}:\d{2}( [AP]M)?–\d{1,2}:\d{2} [AP]M E[SD]T\n')
-        self.assertIn('\n\nWhere: Building C, Room 12\n\n', text)
+        self.assertTrue(text.startswith(BRAND['title'] + '\n\nYour registration is confirmed.\n\nSynthetic safety training\n\nDate and time: '))
+        self.assertRegex(text, r'\nDate and time: \w+day, \w+ \d{1,2}, \d{4} · \d{1,2}:\d{2}( [AP]M)?–\d{1,2}:\d{2} [AP]M \([A-Z]+\)\n')
+        self.assertIn('\n\nLocation: Building C, Room 12\n\n', text)
         for label in ('By:', 'Due:', 'Format:', 'Duration:', 'Category:', 'Session:', 'Starts:', 'Ends:'):
             self.assertNotIn(label, text)
         about = text.split('About this training: ')[1].split('\n\n')[0]
@@ -1079,7 +1321,7 @@ class SimpleTrainingRoundTwoTests(TrainingFixture, TestCase):
         session_changed(row, self.owner, moved)
         text = OutboundEmail.objects.get().body_text
         self.assertIn('\n\nSession: Afternoon\n\n', text)
-        self.assertIn('\n\nWas: Hall A\n\nNow: Building C, Room 12\n\nWhen: ', text)
+        self.assertIn('\n\nPrevious details: Hall A\n\nUpdated details: Building C, Room 12\n\nDate and time: ', text)
         self.session.cancelled = True; self.session.save(); row.revision += 1; row.save()
         session_changed(row, self.owner, moved)
         self.assertNotIn('Session:', OutboundEmail.objects.latest('pk').body_text)
@@ -1089,30 +1331,39 @@ class SimpleTrainingRoundTwoTests(TrainingFixture, TestCase):
         save_session(self.owner, self.course.pk, {'revision': 0, 'starts_at': (self.session.starts_at + timedelta(hours=1)).isoformat(),
                      'ends_at': (self.session.ends_at + timedelta(hours=1)).isoformat()}, self.session.pk)
         mail = OutboundEmail.objects.get(kind='session_rescheduled')
-        self.assertTrue(mail.subject.startswith('Changed: Synthetic safety training, now '))
-        self.assertIn('\n\nWas: ', mail.body_text); self.assertIn('\n\nWhere: Building C, Room 12', mail.body_text)
+        self.assertTrue(mail.subject.startswith('Session rescheduled: Synthetic safety training, now '))
+        self.assertIn('\n\nPrevious details: ', mail.body_text); self.assertIn('\n\nLocation: Building C, Room 12', mail.body_text)
         self.assertNotIn('Updated by', mail.body_html)
         self.session.refresh_from_db()
-        self.session.starts_at = self.now + timedelta(hours=23); self.session.ends_at = self.now + timedelta(hours=24); self.session.save()
-        produce_reminders()
+        # Noon where reminders are written: 23 hours later is always the next local day, whenever the suite runs.
+        from zoneinfo import ZoneInfo
+        from django.conf import settings
+        noon = self.now.astimezone(ZoneInfo(settings.NOTIFICATION_TIME_ZONE)).replace(
+            hour=12, minute=0, second=0, microsecond=0).astimezone(dt_timezone.utc)
+        with patch('django.utils.timezone.now', return_value=noon):
+            self.session.starts_at = noon + timedelta(hours=23); self.session.ends_at = noon + timedelta(hours=24); self.session.save()
+            produce_reminders()
         mail = OutboundEmail.objects.get(kind='session_tomorrow')
-        self.assertRegex(mail.subject, r'^Tomorrow: Synthetic safety training, \d{1,2}:\d{2} [AP]M$')
+        self.assertRegex(mail.subject, r'^Session reminder: Synthetic safety training, .+ \([A-Z]+\)$')
 
     def test_quiz_mails_have_quiz_facts_and_no_description(self):
         from .notifications import message_content
         exam = Exam(pk=5, title='Synthetic quiz', description='Long synthetic description', duration_minutes=15,
                     questions_per_attempt=8, pass_score=70, ends_at=self.now + timedelta(days=9))
-        for event, lead in (('Your quiz is ready', 'Your session is over. Take the quiz.'),
-                            ('Quiz reminder', 'Your quiz is still open.')):
+        for event, lead in (('Your quiz is ready', 'The exam is now available. Review the exam details before you begin.'),
+                            ('Quiz reminder', 'Please complete the exam before the closing date.')):
             subject, text, html = message_content(event, exam)
             self.assertTrue(text.startswith(f"{BRAND['title']}" + f'\n\n{lead}\n\nSynthetic quiz\n\nTime limit: 15 min\n\n'
-                                            'Questions: 8\n\nPassing score: 70\n\nCloses: '))
+                                            'Questions: 8\n\nPassing score: 70%\n\nExam closes: '))
             self.assertNotIn('Long synthetic description', text + html)
+            self.assertNotIn('session has ended', text + html)
             self.assertIn(', closes ', subject)
-            self.assertIn('>Take the quiz</a>', html)
+            self.assertIn('>Open exam</a>', html)
         exam.ends_at = None
         subject, text, _ = message_content('Quiz reminder', exam)
-        self.assertNotIn('Closes', text); self.assertEqual(subject, 'Quiz reminder: Synthetic quiz')
+        self.assertNotIn('Exam closes', text); self.assertNotIn('closing date', text)
+        self.assertIn('Please complete the exam.', text)
+        self.assertEqual(subject, 'Exam reminder: Synthetic quiz')
 
     def test_session_mail_escapes_user_text(self):
         from .notifications import message_content
@@ -1127,6 +1378,7 @@ class SimpleTrainingRoundTwoTests(TrainingFixture, TestCase):
     def test_sign_in_sheet_header_logo_date_and_file_names(self):
         self.course.title = 'Forklift refresher'; self.course.save()
         self.session.title = 'Session 1'
+        self.session.capacity = 16
         self.session.starts_at = timezone.datetime(2027, 1, 12, 15, 0, tzinfo=dt_timezone.utc)
         self.session.ends_at = timezone.datetime(2027, 1, 12, 16, 30, tzinfo=dt_timezone.utc); self.session.save()
         for index in range(11): self.seat(self.person(f'sheet{index}', display_name=f'Sheet {index:02}'))
@@ -1137,7 +1389,7 @@ class SimpleTrainingRoundTwoTests(TrainingFixture, TestCase):
         first = reader.pages[0].extract_text()
         self.assertLess(first.index('Sign-in sheet'), first.index('Forklift refresher'))
         self.assertIn('Tuesday, January 12, 2027 · 9:00–10:30 AM CST', first)
-        self.assertEqual(len(reader.pages), 1)  # 34 pt rows: 11 people and 5 walk-in rows fit on one Letter page.
+        self.assertEqual(len(reader.pages), 1)  # 34 pt rows: all 16 seats fit on one Letter page.
         images = list(reader.pages[0].images)
         if '<image' in (BRAND_PATH / 'logo-horizontal.svg').read_text():
             self.assertEqual(len(images), 1)
@@ -1318,6 +1570,8 @@ class ReviewFindingsTests(TrainingFixture, TestCase):
         response = self.roster()
         self.assertEqual((response.data['counts'], response.data['notified']), ({'moved': 1}, 1))
         self.assertEqual(list(OutboundEmail.objects.values_list('kind', flat=True)), ['quiz_ready'])
+        row = Enrollment.objects.get(user=self.user, course=self.course)
+        self.assertEqual((row.progress, row.completed_at), (100, self.session.ends_at))
 
     def test_added_to_an_ended_session_without_a_quiz_gets_no_mail(self):
         self.ended()
@@ -1366,10 +1620,10 @@ class ReviewFindingsTests(TrainingFixture, TestCase):
         with override_settings(NOTIFICATION_TIME_ZONE='America/New_York'), \
              patch('django.utils.timezone.now', return_value=morning):
             subject, text, _ = session_content('Session tomorrow', self.course, self.session)
-            self.assertTrue(subject.startswith('Today: '), subject); self.assertIn('Your session is today.', text)
+            self.assertTrue(subject.startswith('Session reminder: '), subject); self.assertIn('Your training session is scheduled for today.', text)
             self.session.starts_at += timedelta(days=1); self.session.ends_at += timedelta(days=1)
             subject, text, _ = session_content('Session tomorrow', self.course, self.session)
-            self.assertTrue(subject.startswith('Tomorrow: '), subject); self.assertIn('Your session is tomorrow.', text)
+            self.assertTrue(subject.startswith('Session reminder: '), subject); self.assertIn('Your training session is scheduled for tomorrow.', text)
 
     # F. "After the session" must be true or the interface must know
     def test_link_options_and_overview_say_whether_the_quiz_is_gated(self):
@@ -1386,7 +1640,7 @@ class ReviewFindingsTests(TrainingFixture, TestCase):
         self.assertEqual(options, {course_only.pk: True, everybody.pk: False})
         response = self.client.post('/api/trainings/', self.training_payload(exam=draft.pk), format='json')
         self.assertEqual(response.status_code, 201, response.data)
-        self.assertEqual((response.data['quiz']['release'], response.data['quiz']['gated']), ('after_session', True))
+        self.assertEqual((response.data['quiz']['release'], response.data['quiz']['gated']), ('after_session', False))
 
     def test_after_session_needs_scheduled_sessions_and_otherwise_acts_immediate(self):
         from .assessments import attach_quiz
@@ -1534,10 +1788,10 @@ class SceneCoverCommandTests(TestCase):
 class SimpleTrainingMigrationTests(TransactionTestCase):
     def test_one_leaf_existing_rows_and_previous_release_inserts(self):
         before = [('training', '0026_exam_course_audience')]
-        after = [('training', '0028_system_settings')]
+        after = [('training', '0029_course_assessment_allow_before_session_end')]
         executor = MigrationExecutor(connection)
         latest = executor.loader.graph.leaf_nodes()
-        self.assertEqual(executor.loader.graph.leaf_nodes('training'), after)
+        self.assertEqual(executor.loader.graph.leaf_nodes('training'), [('training', '0039_results_folders')])
         try:
             executor.migrate(before)
             old = executor.loader.project_state(before).apps
@@ -1551,6 +1805,7 @@ class SimpleTrainingMigrationTests(TransactionTestCase):
             CourseNew = current.get_model('training', 'Course'); LinkNew = current.get_model('training', 'CourseAssessment')
             self.assertFalse(CourseNew.objects.get(pk=course.pk).reminders)
             self.assertEqual(LinkNew.objects.get(pk=link.pk).release, 'immediate')
+            self.assertFalse(LinkNew.objects.get(pk=link.pk).allow_before_session_end)
             rollback_course = CourseOld.objects.create(title='Rollback insertion', owner_id=owner.pk)
             rollback_link = LinkOld.objects.create(course_id=rollback_course.pk, exam_id=exam.pk)
             now = timezone.now()
@@ -1559,6 +1814,9 @@ class SimpleTrainingMigrationTests(TransactionTestCase):
             self.assertIsNone(current.get_model('training', 'CourseSession').objects.get(pk=session.pk).reminders_seen_at)
             self.assertFalse(CourseNew.objects.get(pk=rollback_course.pk).reminders)
             self.assertEqual(LinkNew.objects.get(pk=rollback_link.pk).release, 'immediate')
+            self.assertFalse(LinkNew.objects.get(pk=rollback_link.pk).allow_before_session_end)
+            new_course = CourseNew.objects.create(title='New insertion', owner_id=owner.pk)
+            self.assertTrue(LinkNew.objects.create(course_id=new_course.pk, exam_id=exam.pk).allow_before_session_end)
             self.assertFalse(current.get_model('training', 'OutboundEmail').objects.exists())
             self.assertFalse(current.get_model('training', 'SystemSettings').objects.exists())
             self.assertIsNone(current.get_model('training', 'User').objects.get(pk=owner.pk).google_subject)

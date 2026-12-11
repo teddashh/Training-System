@@ -17,6 +17,7 @@ from rest_framework.response import Response
 
 from .email_layout import render_email
 from .i18n import translate
+from .mail import RecipientDomainError
 from .models import EmailQueueState, OutboundEmail, User
 from .notifications import accepted_last_day, logger, outcome_error, record_outcome, send_message
 from .services import audit
@@ -132,7 +133,8 @@ def test_email(request):
         send_message(row)
     except Exception as error:
         failure = error
-        row.status, row.last_error = "failed", outcome_error(error)
+        row.status = "cancelled" if isinstance(error, RecipientDomainError) else "failed"
+        row.last_error = outcome_error(error)
         logger.warning("delivery failure id=%s kind=%s", row.pk, row.kind)
     else:
         row.status, row.sent_at = "sent", timezone.now()

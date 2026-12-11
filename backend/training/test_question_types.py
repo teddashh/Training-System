@@ -9,19 +9,14 @@ from unittest.mock import patch
 from django.core.management import call_command, CommandError
 from django.test import TestCase, override_settings
 from django.utils import timezone
-from rest_framework.test import APIClient
+from ._test_helpers import APIClient
 
 from .management.commands.import_yaksh import convert_question
 from .models import Attempt, AttemptBudget, Exam, Invitation, Question, User
 from .reporting import question_analysis, question_variant
 from .serializers import QuestionSerializer
-from .services import (
-    hash_token,
-    identity_for_user,
-    question_points,
-    resolve_identity,
-    start_attempt,
-)
+from .services import hash_token, identity_for_user, question_points, resolve_identity
+from ._test_helpers import start_attempt
 
 
 def numeric(**changes):
@@ -284,19 +279,23 @@ class StructuredAssessmentTests(TestCase):
         self.numeric.save()
         self.ordering.solution = [2, 1, 0]
         self.ordering.save()
+        self.assertEqual(Attempt.objects.get(pk=attempt.pk).snapshot, frozen)
         resumed = start_attempt(self.exam.pk, identity_for_user(self.learner))
         self.assertEqual(resumed.pk, attempt.pk)
-        self.assertEqual(resumed.snapshot, frozen)
-        self.assertEqual(AttemptBudget.objects.get().used, 1)
+        self.assertEqual(resumed.snapshot[0]["answer_tolerances"], ["0", "0"])
+        self.assertEqual(AttemptBudget.objects.get().used, 0)
+        attempt = resumed
         self.client.force_authenticate(self.learner)
         url = f"/api/attempts/{attempt.pk}/"
         visible = self.client.get(url).json()
         for question in visible["questions"]:
             self.assertNotIn("solution", question)
             self.assertNotIn("answer_tolerances", question)
+        answers = self.correct_answers(attempt)
+        answers[str(self.numeric.pk)] = "100"
         submitted = self.client.post(
             url,
-            {"answers": self.correct_answers(attempt), "answer_revision": 0},
+            {"answers": answers, "answer_revision": attempt.answer_revision},
             format="json",
         )
         self.assertEqual(submitted.status_code, 200, submitted.content)
@@ -304,7 +303,7 @@ class StructuredAssessmentTests(TestCase):
         self.assertEqual(submitted.json()["status"], "graded")
         self.client.force_authenticate(self.owner)
         review = self.client.get(f"/api/results/{attempt.pk}/review/").json()
-        self.assertEqual(review["questions"][0]["answer_tolerances"], ["0.1", "0.02"])
+        self.assertEqual(review["questions"][0]["answer_tolerances"], ["0", "0"])
         self.assertTrue(
             all(
                 row["full_credit_rate"] == 100

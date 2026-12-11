@@ -32,7 +32,7 @@ export async function learningViewport(page: Page) {
 }
 
 export function attemptRecoveryTests(test: typeof import('@playwright/test').test) {
-  async function setup(page: Page, mode: 'stall' | 'committed' | 'committed-502' | 'heartbeat' | 'normal') {
+  async function setup(page: Page, mode: 'stall' | 'committed' | 'committed-502' | 'heartbeat' | 'normal', reopened = false) {
     await page.clock.install();
     await page.addInitScript(() => {
       AbortSignal.timeout = (milliseconds: number) => {
@@ -45,20 +45,30 @@ export function attemptRecoveryTests(test: typeof import('@playwright/test').tes
     const attempt = {
       id: 'recovery', exam_id: 1, title: mode === 'heartbeat' ? 'Recovery exam with a long title that wraps on a phone 1794648844994' : 'Recovery exam', number: 1, status: 'in_progress',
       deadline: new Date(now + 3600000).toISOString(), server_time: new Date(now).toISOString(),
-      extra_time_minutes: mode === 'heartbeat' ? 10 : 0, answers: {} as Record<string, string>, answer_revision: 0,
+      extra_time_minutes: mode === 'heartbeat' ? 10 : 0, answers: (reopened ? {'1':'Preserved reopened answer'} : {}) as Record<string, string>, answer_revision: reopened ? 3 : 0, reopen_count: reopened ? 1 : 0,
       grading_revision: 0, allow_skip: true, question_count: 2, review_available: false,
       questions: [1, 2].map(id => ({ id, type: 'essay', description: `Question ${id}`, options: [], points: 1 })),
       score: null, passed: null, pass_score: 70, manual_grades: {},
     };
+    const run = reopened ? '' : 'a'.repeat(32);
+    let started = false;
     let patches = 0;
     await page.route('**/api/**', async route => {
       const request = route.request(), path = new URL(request.url()).pathname;
       if (path.endsWith('/auth/session/')) return route.fulfill({ json: { user: null } });
+      if (path.endsWith('/guest/exam/') && request.method() === 'POST') {
+        started = true; if (!reopened) {attempt.answers = {}; attempt.answer_revision++;}
+        return route.fulfill({json: {...attempt, run}});
+      }
       if (path.endsWith('/heartbeat/')) {
+        expect(request.headers()['x-attempt-run']).toBe(run || undefined);
         if (mode === 'heartbeat') return route.abort('failed');
         return route.fulfill({ json: { status: attempt.status, deadline: attempt.deadline, server_time: attempt.server_time, extra_time_minutes: 0 } });
       }
       if (path.endsWith('/attempts/recovery/')) {
+        if (!reopened && (!started || request.headers()['x-attempt-run'] !== run)) return route.fulfill({json: {
+          id: attempt.id, exam_id: attempt.exam_id, title: attempt.title, status:'in_progress', left:true,
+        }});
         if (request.method() !== 'GET') {
           const body = request.postDataJSON();
           expect(body.answer_revision).toBe(attempt.answer_revision);
@@ -80,9 +90,69 @@ export function attemptRecoveryTests(test: typeof import('@playwright/test').tes
       return route.fulfill({ json: {} });
     });
     await page.goto((process.env.E2E_SUBPATH || '') + '/attempt/recovery');
+    if (!reopened) {
+      await expect(page.getByRole('heading', {name:'You left before submitting'})).toBeVisible();
+      await page.getByRole('button', {name:'Start again', exact:true}).click();
+    }
     await expect(page.getByRole('textbox', { name: 'Your answer' })).toBeVisible();
     return { attempt, patches: () => patches };
   }
+  for (const code of ['run_ended','run_expired']) test(`${code} stops saving and offers one restart path`,async ({page})=>{
+    await setup(page,'normal');
+    const sentence = code === 'run_ended' ? 'This exam session is no longer active. Restart the exam to continue.' : 'The exam was not submitted and no attempt was recorded. Restart the exam to continue.';
+    let writes = 0;
+    await page.route('**/api/attempts/recovery/',async route=>{
+      if (route.request().method()==='PATCH') {writes++; return route.fulfill({status:409,json:{code,detail:sentence}});}
+      return route.fallback();
+    });
+    await page.getByRole('textbox',{name:'Your answer'}).fill('Stale draft');
+    await page.clock.runFor(700);
+    await expect(page.getByRole('heading',{name:code === 'run_expired' ? 'Time is up' : 'You left before submitting',exact:true})).toBeVisible();
+    await expect(page.getByText(sentence,{exact:true})).toBeVisible();
+    await page.clock.runFor(60000);
+    expect(writes).toBe(1);
+    await expect(page.getByRole('button',{name:'Start again',exact:true})).toBeVisible();
+    await expect(page.getByRole('button',{name:'Reload saved answers',exact:true})).toHaveCount(0);
+  });
+  test('cached pages discard the run, including an in-flight first read', async ({page}) => {
+    await setup(page, 'normal');
+    const restore = () => page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted:true})));
+    await restore();
+    await expect(page.getByRole('heading', {name:'You left before submitting',exact:true})).toBeVisible();
+    let release = () => {}, received = () => {};
+    const held = new Promise<void>(resolve => {release = resolve;});
+    const reading = new Promise<void>(resolve => {received = resolve;});
+    await page.route('**/api/attempts/recovery/', async route => {
+      if (route.request().method() === 'GET') {received(); await held;}
+      return route.fallback();
+    });
+    try {
+      await page.getByRole('button', {name:'Start again',exact:true}).click();
+      await reading;
+      await restore();
+      release();
+      await expect(page.getByRole('heading', {name:'You left before submitting',exact:true})).toBeVisible();
+      await expect(page.getByRole('textbox', {name:'Your answer'})).toHaveCount(0);
+    } finally {release();}
+  });
+  test('reopened submissions retain answers on reload and retain answer-conflict recovery',async ({page})=>{
+    await setup(page,'normal',true);
+    const answer = page.getByRole('textbox',{name:'Your answer'});
+    await expect(answer).toHaveValue('Preserved reopened answer');
+    page.once('dialog',dialog=>dialog.accept());
+    await page.reload();
+    await expect(answer).toHaveValue('Preserved reopened answer');
+    await page.route('**/api/attempts/recovery/',async route=>{
+      if (route.request().method()==='PATCH') return route.fulfill({status:409,json:{code:'answer_conflict',detail:'Your answers were changed in another window. Reload your saved answers to continue.'}});
+      return route.fallback();
+    });
+    await answer.fill('Conflicting local draft');
+    await page.clock.runFor(700);
+    await expect(page.getByRole('button',{name:'Reload saved answers',exact:true})).toBeVisible();
+    await expect(page.getByRole('heading',{name:'You left before submitting',exact:true})).toHaveCount(0);
+    await page.getByRole('button',{name:'Reload saved answers',exact:true}).click();
+    await expect(answer).toHaveValue('Preserved reopened answer');
+  });
   async function answerBoth(page: Page) {
     await page.getByRole('textbox', { name: 'Your answer' }).fill('first');
     await page.clock.runFor(700);
@@ -382,8 +452,9 @@ export function examMessageTests(test: typeof import('@playwright/test').test) {
     }
     await page.route(startEndpoint, failedStart);
     await page.goto((process.env.E2E_SUBPATH || '') + '/exams?exam=42&action=start');
-    const dialog = page.getByRole('dialog', { name: 'Ready to start?' });
-    await dialog.getByRole('button', { name: 'Start / resume attempt' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Exam instructions' });
+    for (const sentence of ['If you exit the exam or the time limit expires, you must restart the exam.', 'After 5 minutes of inactivity, you will be signed out and must restart the exam.', 'Only submitted exams count toward your attempt limit.']) await expect(dialog.getByText(sentence,{exact:true})).toBeVisible();
+    await dialog.getByRole('button', { name: 'Start exam' }).click();
     const alert = dialog.locator('.modal-form > .error');
     await expect(alert).toHaveText(startMessage);
     expect(await alert.evaluate(el => el.nextElementSibling?.classList.contains('modal-footer'))).toBe(true);
@@ -416,28 +487,34 @@ export function examMessageTests(test: typeof import('@playwright/test').test) {
       await route.fulfill({ json: exam });
     });
     await page.goto((process.env.E2E_SUBPATH || '') + '/exams?exam=42&action=start');
-    const dialog = page.getByRole('dialog', { name: 'Ready to start?' });
-    const start = dialog.getByRole('button', { name: 'Start / resume attempt' });
+    const dialog = page.getByRole('dialog', { name: 'Exam instructions' });
+    const start = dialog.getByRole('button', { name: 'Start exam' });
     const card = dialog.locator('.exam-budget-info'), notice = dialog.locator('.retry-availability');
     const refresh = dialog.locator('button.text-btn');
     await expect(refresh).toHaveText('Checking availability…');
-    await expect(card).toContainText('1 new attempt remaining');
+    await expect(card).toContainText('1 attempt remaining');
     await expect(notice).toContainText(/Retry in \d+ sec/);
     await expect(start).toBeDisabled();
-    const place = await start.boundingBox(), size = await notice.boundingBox();
+    // Longer policy text may make the modal scroll. Compare content positions so an
+    // automatic scroll to the Refresh button is not mistaken for a layout shift.
+    const startPosition = async () => {
+      const box = (await start.boundingBox())!;
+      return {...box, y: box.y + await dialog.evaluate(node => node.scrollTop)};
+    };
+    const place = await startPosition(), size = await notice.boundingBox();
     // No reserved blank area: the next row follows the card.
     expect((await refresh.boundingBox())!.y - (await card.boundingBox())!.y - (await card.boundingBox())!.height).toBeLessThan(40);
     answer();
     await expect(refresh).toHaveText('Refresh availability');
-    expect(await start.boundingBox()).toEqual(place);
+    expect(await startPosition()).toEqual(place);
 
     // The wait ends: the notice keeps its lines, the button becomes usable where it is.
     await page.clock.runFor(61000);
     await expect(notice).toContainText('Ready');
-    await expect(notice).toContainText('Next attempt available at');
+    await expect(notice).toContainText('You may try again at');
     await expect(start).toBeEnabled();
     expect((await notice.boundingBox())!.height).toBe(size!.height);
-    expect(await start.boundingBox()).toEqual(place);
+    expect(await startPosition()).toEqual(place);
     expect(await notice.evaluate(el => getComputedStyle(el).overflowY === 'visible' && el.scrollHeight <= el.clientHeight)).toBe(true);
 
     // A refresh keeps the card on screen while its answer is on the way.
@@ -446,9 +523,9 @@ export function examMessageTests(test: typeof import('@playwright/test').test) {
     await expect(refresh).toHaveText('Checking availability…');
     await expect(card).toBeVisible();
     await expect(start).toBeDisabled();
-    expect(await start.boundingBox()).toEqual(place);
+    expect(await startPosition()).toEqual(place);
     answer();
     await expect(start).toBeEnabled();
-    expect(await start.boundingBox()).toEqual(place);
+    expect(await startPosition()).toEqual(place);
   });
 }

@@ -10,7 +10,7 @@ from django.core.management import call_command
 from django.db import connection, connections, transaction
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
-from rest_framework.test import APIClient
+from ._test_helpers import APIClient
 
 from .marks_import import COLUMNS, MAX_BYTES
 from .models import (
@@ -32,8 +32,8 @@ from .services import (
     hash_token,
     identity_for_user,
     resolve_identity,
-    start_attempt,
 )
+from ._test_helpers import start_attempt
 from .tests import make_exam
 
 
@@ -361,7 +361,7 @@ class MarksImportTests(TestCase):
         self.assertIn("20", str(response.data))
         self.client.credentials(HTTP_ACCEPT_LANGUAGE="es")
         response = self.preview([mark_row(self.attempt, self.essay, points=999)])
-        self.assertIn("La nota", response.data["errors"][0]["message"])
+        self.assertIn("Los puntos", response.data["errors"][0]["message"])
         job = MarksImport.objects.first()
         self.assertEqual(self.apply({"id": str(job.pk)}).status_code, 200)
         self.exam.allow_response_review = False

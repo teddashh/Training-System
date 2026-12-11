@@ -17,16 +17,19 @@ from rest_framework.response import Response
 import json
 
 from .access import has_courses, manages_course
-from .assessments import attach_quiz, gated
+from .assessments import attach_quiz, gateable, gated
 from .course_sessions import session_data
 from .covers import cover_ids, scene_for
 from .i18n import translate
 from .models import Attempt, Course, CourseSession, Exam, OutboundEmail, TrainingRequest, User
 from .roster_import import PeopleInput, Resolution, apply_roster, check_people, import_roster, resolve
 from .services import audit
+from .time_zones import validate_time_zone
+from .versioning import capture_batch, flush_versions
 
 
 class TrainingSessionInput(serializers.Serializer):
+    time_zone = serializers.CharField(max_length=64, allow_blank=True, default='', validators=[validate_time_zone])
     title = serializers.CharField(max_length=100, allow_blank=True, default='')
     starts_at = serializers.DateTimeField()
     ends_at = serializers.DateTimeField()
@@ -47,6 +50,7 @@ class TrainingInput(serializers.Serializer):
     sessions = TrainingSessionInput(many=True, min_length=1, max_length=10)
     rosters = TrainingRosterInput(many=True, required=False, default=list, max_length=10)
     exam = serializers.IntegerField(min_value=1, required=False, allow_null=True)
+    allow_before_session_end = serializers.BooleanField(default=True)
     notify = serializers.BooleanField(default=True)
 
 
@@ -105,7 +109,7 @@ def create_training(request):
             resolved.append(resolve(roster, state))
         except ValidationError as exc:
             raise ValidationError(flatten_errors(exc.detail, f'rosters[{index}]')) from None
-    with transaction.atomic():
+    with transaction.atomic(), capture_batch():
         # An owner lock serializes absent request receipts, including concurrent retries.
         User.objects.select_for_update(no_key=True).get(pk=request.user.pk)
         previous = TrainingRequest.objects.filter(owner=request.user, request_id=request_id).first()
@@ -131,14 +135,18 @@ def create_training(request):
             audit(request.user, 'course.session_created', session.pk, {'course': course.pk})
         quiz = None
         if values.get('exam'):
-            exam = Exam.objects.select_for_update().filter(pk=values['exam']).first()
+            exam = Exam.objects.select_for_update(no_key=True).filter(pk=values['exam']).first()
             if exam is None:
                 raise ValidationError({'exam': translate('Choose a valid quiz.')})
             try:
-                link = attach_quiz(request.user, course, exam, release='after_session', publish=True)
+                link = attach_quiz(request.user, course, exam, release='after_session', publish=True,
+                                   allow_before_session_end=values['allow_before_session_end'])
             except ValidationError as exc:
                 raise ValidationError({'exam': exc.detail}) from None
-            quiz = {'id': exam.pk, 'published': exam.published, 'release': link.release, 'gated': gated(link, course)}
+            quiz = {'id': exam.pk, 'published': exam.published, 'release': link.release, 'gated': gated(link, course),
+                    'gateable': gateable(link, course), 'allow_before_session_end': link.allow_before_session_end}
+        # Definition is now complete; new enrollments bind this one final version.
+        flush_versions()
         reports = [apply_roster(request.user, course, sessions[roster['session']], entries, notify=values['notify'])
                    for roster, entries in zip(rosters, resolved)]
         payload = {'course': course.pk, 'registration_url': registration_path(course),
@@ -193,6 +201,8 @@ def training_overview(request, course_id):
     now = timezone.now()
     if not manages_course(request.user, course):
         raise PermissionDenied()
+    from .attendance import complete_ended_sessions
+    complete_ended_sessions(course.enrollments.all(), now)
     links = list(course.assessment_links.select_related('exam').annotate(question_count=Count('exam__questions')).order_by('created_at', 'id'))
     participants = course.enrollments.filter(status='approved').values('user_id')
     participation = {item['exam_id']: {'started': item['started'], 'passed': item['passed']}
@@ -203,7 +213,9 @@ def training_overview(request, course_id):
     quizzes = []
     for link in links:
         item = {'id': link.exam_id, 'title': link.exam.title, 'published': link.exam.published,
-                'release': link.release, 'question_count': link.question_count, 'gated': gated(link, course)}
+                'starts_at': link.exam.starts_at, 'ends_at': link.exam.ends_at,
+                'release': link.release, 'question_count': link.question_count, 'gated': gated(link, course),
+                'gateable': gateable(link, course), 'allow_before_session_end': link.allow_before_session_end}
         item['participation'] = participation.get(link.exam_id, {'started': 0, 'passed': 0})
         quizzes.append(item)
     sessions = []

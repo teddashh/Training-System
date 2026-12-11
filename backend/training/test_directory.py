@@ -20,6 +20,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from . import directory
+from .i18n import translate
 from .models import AuditEvent, DirectorySyncState, EmailCode, User
 from .services import identity_for_user
 
@@ -424,7 +425,7 @@ class DirectoryAPITests(TestCase):
             with patch('training.directory_views.sync_directory', side_effect=directory.DirectoryError(code)):
                 response = self.client.post('/api/directory/run/', {}, format='json')
             self.assertEqual(response.status_code, status)
-            self.assertEqual(response.data, {'code': code, 'detail': directory.ERRORS[code]})
+            self.assertEqual(response.data, {'code': code, 'detail': translate(directory.ERRORS[code], locale='en')})
         with override_settings(GRAPH_DIRECTORY_CLIENT_SECRET='', GRAPH_MAIL_CLIENT_SECRET=''):
             self.assertFalse(self.client.get('/api/directory/status/').data['configured'])
 

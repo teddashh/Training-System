@@ -5,7 +5,7 @@ import horizontalLogo from '@brand/logo-horizontal.svg';
 export const brand = { ...data, logo, horizontalLogo, customized: false, uploadedLogo: false };
 
 export type Organization = { name: string; title: string; logo_url: string | null };
-export type SessionSettings = { organization?: Organization; sign_in?: { entra: boolean; google: boolean; password?: boolean }; email_enabled?: boolean };
+export type SessionSettings = { organization?: Organization; sign_in?: { entra: boolean; google: boolean; password?: boolean }; email_enabled?: boolean; environment_label?: string };
 export const signIn = { entra: false, google: false, email: true, password: true };
 export function applySessionSettings(session: SessionSettings) {
   if (session.organization) {

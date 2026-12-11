@@ -3,7 +3,7 @@ import {MoreHorizontal} from 'lucide-react';
 import {t} from './i18n';
 
 /** One small menu for the less frequent actions of a row or a page. It opens towards the side with room and
- *  closes on a choice, an outside press, Escape or when focus leaves it. */
+ *  closes on a choice, an outside press, Escape or when focus moves to something outside it. */
 export default function ActionMenu({title, label, children}: {title: string; label?: string; children: ReactNode}) {
   const menu = useRef<HTMLDetailsElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -65,7 +65,11 @@ export default function ActionMenu({title, label, children}: {title: string; lab
     if (box?.open) { panel.current?.showPopover?.(); position(); }
     else hide();
   }} onBlur={event => {
-    if (!event.currentTarget.contains(event.relatedTarget)) close();
+    // Safari (iPhone, iPad, Mac) does not focus a button or a link that is pressed: the menu button just loses focus,
+    // with no new target, before the press becomes a click. Closing then would lose the choice, and an outside press
+    // already closes the menu above. Close only when focus really moved elsewhere.
+    const next = event.relatedTarget;
+    if (next && !event.currentTarget.contains(next)) close();
   }}>
     <summary className={label ? 'btn' : 'icon-btn'} aria-label={label ? undefined : t('More actions for {title}', {title})}>{label || <MoreHorizontal size={18}/>}</summary>
     <div ref={panel} popover="manual" className="course-more-panel" onClick={event => {

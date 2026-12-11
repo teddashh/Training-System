@@ -1,5 +1,8 @@
+import RetryPolicy from './RetryPolicy';
+import { useExamPreflight } from "./useExamPreflight";
+import QuizRules from "./QuizRules";
 import ActionMenu from "./ActionMenu";
-import { formatDateTime } from "./datetime";
+import TimeDisplay from "./TimeDisplay";
 import { useRef, useState } from "react";
 import type { Assessment, Course } from "./types";
 import { t, useLocale } from "./i18n";
@@ -9,9 +12,14 @@ import { appPath } from "./paths";
 import { examLearnerState } from "./examLearnerState";
 import { RetryNotice, useRetryStatus, type RetryInfo } from './RetryAvailability';
 
+function AssessmentRules({exam}: {exam: Assessment}) {
+  const {shown} = useExamPreflight(exam.id);
+  return <><QuizRules style={shown?.style ?? exam.style} timed={!!shown && (shown.duration_minutes > 0 || !!shown.ends_at)} />{shown && <RetryPolicy value={shown}/>}</>;
+}
+
 export function AssessmentWindow({exam, now = Date.now()}: {exam: Pick<Assessment, "starts_at" | "ends_at">; now?: number}) {
   const locale = useLocale();
-  if (exam.starts_at && Date.parse(exam.starts_at) > now) return <p className="muted">{t("Opens {time}", {time: formatDateTime(exam.starts_at, locale, {zone: true})})}</p>;
+  if (exam.starts_at && Date.parse(exam.starts_at) > now) return <p className="muted">{t("Exam opens at")}<TimeDisplay start={exam.starts_at}/></p>;
   if (exam.ends_at && Date.parse(exam.ends_at) <= now) return <p className="muted">{t("Assessment closed")}</p>;
   return null;
 }
@@ -161,6 +169,7 @@ export default function AssessmentBlock({course, onNavigate, variant = "full", o
         </div>}
         <AssessmentWindow exam={exam}/>
       </>}
+      {!manager && exam.available_to_me && <AssessmentRules exam={exam} />}
       {exam.available_to_me && <RetryNotice value={exam}/>}
       {!manager && exam.available_to_me && <div className="heading-actions assessment-learner-actions"><ExamLearnerActions exam={exam} showWindow={!manager} secondary={variant !== "compact"}/></div>}
     </div>)}

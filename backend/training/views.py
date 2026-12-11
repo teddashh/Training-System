@@ -18,6 +18,9 @@ from .runtime_settings import verification_brand, verification_heading, from_ema
 from .access import (AdminOnly, has_courses, has_exams, manages_course, manages_exam,
                      people_access, require_exam, require_results, role_access, scope, scope_q, system_admin)
 from .course_sessions import course_queryset
+from .general_invitations import (
+    check_general, general_info, mailbox_limit, pending_general, personal_for_general,
+)
 
 from .i18n import translate
 from .enrollments import (
@@ -33,6 +36,7 @@ from .models import (
     Course,
     Enrollment,
     Exam,
+    GeneralInvitation,
     GuestEmailChallenge,
     Invitation,
     Question,
@@ -51,9 +55,10 @@ from .services import (
     hash_token,
     identity_for_user,
     in_exam_audience,
-    invitation_from_token,
     next_attempt_at,
     public_attempt,
+    public_start_attempt,
+    run_gate,
     resolve_identity,
     start_attempt,
     record_answers,
@@ -112,6 +117,25 @@ class Courses(viewsets.ModelViewSet):
     serializer_class = CourseSerializer
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
 
+    @action(detail=True, methods=['post'])
+    def duplicate(self, request, pk=None):
+        from .duplication import copied_files, duplicate_course, file_failure
+        # Keep cleanup outside atomic: commit/serialization failures also remove files.
+        try:
+            with copied_files() as paths, transaction.atomic():
+                get_object_or_404(Course.objects.select_for_update(), pk=pk)
+                source = self.get_object()
+                if not manages_course(request.user, source) or not has_courses(request.user):
+                    raise PermissionDenied()
+                exams = {exam.pk: exam for exam in Exam.objects.select_for_update(no_key=True, of=('self',)).filter(
+                    assessment_links__course=source).order_by('pk')}
+                if any(not manages_exam(request.user, exam) or not has_exams(request.user) for exam in exams.values()):
+                    raise PermissionDenied(translate('You must be able to edit every linked exam to duplicate this course.'))
+                course, copied = duplicate_course(source, exams, request.user, paths)
+                return Response({**self.get_serializer(course).data, 'copied_exams': copied}, status=201)
+        except OSError:
+            raise file_failure()
+
     @action(detail=True, methods=['get'], url_path='deletion-preview')
     def deletion_preview(self, request, pk=None):
         from .lifecycle import deletion_preview
@@ -139,7 +163,8 @@ class Courses(viewsets.ModelViewSet):
         return super().update(request, *args, **kwargs)
 
     def get_queryset(self):
-        qs = course_queryset(self.request.user).order_by("-created_at")
+        # Roster reads refresh the whole authorized course once, inside roster().
+        qs = course_queryset(self.request.user, refresh_completion=self.action not in ('enrollments', 'duplicate')).order_by("-created_at")
         visible = Q(published=True) & (Q(release_at__isnull=True) | Q(release_at__lte=timezone.now()))
         if scope(self.request.user, 'courses') == 'all':
             return qs
@@ -157,6 +182,7 @@ class Courses(viewsets.ModelViewSet):
         rows = course_queryset(request.user).filter(published=True).filter(Q(pk__in=mine) | Q(pk__in=assigned)).order_by('title')
         return Response(self.get_serializer(rows, many=True).data)
 
+    @transaction.atomic
     def perform_create(self, serializer):
         if not has_courses(self.request.user):
             raise PermissionDenied()
@@ -166,8 +192,11 @@ class Courses(viewsets.ModelViewSet):
     def perform_update(self, serializer):
         if not manages_course(self.request.user, serializer.instance):
             raise PermissionDenied()
+        changed = [key for key, value in serializer.validated_data.items()
+                   if getattr(serializer.instance, key) != value]
         serializer.save()
-        audit(self.request.user, "course.updated", serializer.instance.id)
+        audit(self.request.user, "course.updated", serializer.instance.id, {'fields': changed})
+        serializer.instance.__dict__.pop('current_version_number', None)
 
     @action(detail=True, methods=['get', 'post', 'patch'], url_path='assessments')
     @transaction.atomic
@@ -181,35 +210,43 @@ class Courses(viewsets.ModelViewSet):
                 exam = serializers.IntegerField(min_value=1)
                 attach = serializers.BooleanField(default=True)
                 release = serializers.ChoiceField(choices=['immediate', 'after_session'], required=False)
+                allow_before_session_end = serializers.BooleanField(required=False)
                 publish = serializers.BooleanField(default=False)
             form = LinkInput(data=request.data)
             if request.method == 'PATCH':
-                form.fields['release'].required = True
                 form.fields.pop('attach')
                 form.fields.pop('publish')
             form.is_valid(raise_exception=True)
+            if request.method == 'PATCH' and not any(key in form.validated_data for key in ('release', 'allow_before_session_end')):
+                raise ValidationError({'release': [form.fields['release'].error_messages['required']]})
             from .assessments import require_release
             require_release(course, form.validated_data.get('release'))
-            exam = get_object_or_404(Exam.objects.select_for_update(), pk=form.validated_data['exam'])
+            exam = get_object_or_404(Exam.objects.select_for_update(no_key=True), pk=form.validated_data['exam'])
             attach = form.validated_data.get('attach', True)
             from .models import CourseAssessment
             if request.method == 'PATCH':
                 link = get_object_or_404(CourseAssessment, course=course, exam=exam)
-                if link.release != form.validated_data['release']:
-                    link.release = form.validated_data['release']
-                    link.save(update_fields=['release'])
-                    audit(request.user, 'course.assessment_release', course.pk, {'exam': exam.pk, 'release': link.release})
+                changed = []
+                for field in ('release', 'allow_before_session_end'):
+                    if field in form.validated_data and getattr(link, field) != form.validated_data[field]:
+                        setattr(link, field, form.validated_data[field])
+                        changed.append(field)
+                if changed:
+                    link.save(update_fields=changed)
+                    audit(request.user, 'course.assessment_release', course.pk,
+                          {'exam': exam.pk, 'release': link.release, 'allow_before_session_end': link.allow_before_session_end})
             elif attach:
                 from .assessments import attach_quiz
                 attach_quiz(request.user, course, exam, release=form.validated_data.get('release'),
-                            publish=form.validated_data.get('publish', False))
+                            publish=form.validated_data.get('publish', False),
+                            allow_before_session_end=form.validated_data.get('allow_before_session_end'))
             elif request.method == 'POST':
                 deleted, _ = CourseAssessment.objects.filter(course=course, exam=exam).delete()
                 if deleted:
                     audit(request.user, 'course.assessment_detached', course.pk, {'exam': exam.pk})
         from .assessments import exam_queryset, option
         from .services import exam_audience_sets
-        membership = exam_audience_sets(request.user)
+        membership = exam_audience_sets(request.user, refresh_completion=False)
         linked, available = [], []
         for exam in exam_queryset(request.user).order_by('title', 'id'):
             linked_here = any(link.course_id == course.pk for link in exam.assessment_links.all())
@@ -243,10 +280,13 @@ class Courses(viewsets.ModelViewSet):
             return Response(visible_sessions(request.user, course))
         return Response(save_session(request.user, course.pk, request.data), status=201)
 
-    @action(detail=True, methods=['patch'], url_path=r'sessions/(?P<session_id>\d+)')
+    @action(detail=True, methods=['patch', 'delete'], url_path=r'sessions/(?P<session_id>\d+)')
     def session_detail(self, request, pk=None, session_id=None):
-        from .course_sessions import save_session
+        from .course_sessions import delete_session, save_session
         self.get_object()
+        if request.method == 'DELETE':
+            delete_session(request.user, pk, session_id)
+            return Response(status=204)
         return Response(save_session(request.user, pk, request.data, session_id))
 
     @action(detail=True, methods=['post'], url_path='cancel-registration')
@@ -269,7 +309,8 @@ class Courses(viewsets.ModelViewSet):
     def content(self, request, pk=None):
         course = self.get_object()
         check_learning_access(request.user, course)
-        if course.blocks and not course.packages.exists():
+        from .material_timing import lessons_state
+        if lessons_state(course, request.user) == 'open' and course.blocks and not course.packages.exists():
             from .attendance import record_content_access
             record_content_access(request.user, course)
         return Response(self.get_serializer(course).data)
@@ -292,6 +333,9 @@ class Courses(viewsets.ModelViewSet):
         self.get_object()
         course = get_object_or_404(Course.objects.select_for_update(), pk=pk)
         check_learning_access(request.user, course)
+        from .material_timing import lessons_state
+        if lessons_state(course, request.user) != 'open':
+            raise PermissionDenied(translate('Lessons are not available now.'))
         if course.packages.exists() or not course.blocks:
             raise ValidationError(
                 translate(
@@ -310,6 +354,17 @@ class Exams(viewsets.ModelViewSet):
     serializer_class = ExamSerializer
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
 
+    @action(detail=True, methods=['post'])
+    @transaction.atomic
+    def duplicate(self, request, pk=None):
+        from .duplication import duplicate_exam
+        get_object_or_404(Exam.objects.select_for_update(no_key=True), pk=pk)
+        source = self.get_object()
+        require_exam(request.user, source)
+        if not has_exams(request.user):
+            raise PermissionDenied()
+        return Response(self.get_serializer(duplicate_exam(source, request.user)).data, status=201)
+
     @action(detail=True, methods=['get'], url_path='deletion-preview')
     def deletion_preview(self, request, pk=None):
         from .lifecycle import deletion_preview
@@ -323,7 +378,16 @@ class Exams(viewsets.ModelViewSet):
     @transaction.atomic
     def update(self, request, *args, **kwargs):
         # Validate the linked course against a fresh row, serialized with course-side linking.
-        get_object_or_404(Exam.objects.select_for_update(), pk=kwargs['pk'])
+        from .versioning import check_exam_link_courses, lock_exam_link_courses
+        changing_links = 'courses' in request.data or 'course' in request.data
+        if changing_links:
+            requested = request.data.get('courses', [])
+            requested = list(requested) if isinstance(requested, (list, tuple)) else []
+            requested.append(request.data.get('course'))
+            locked_ids = lock_exam_link_courses(kwargs['pk'], requested)
+        exam = get_object_or_404(Exam.objects.select_for_update(no_key=True), pk=kwargs['pk'])
+        if changing_links:
+            check_exam_link_courses(exam, locked_ids)
         return super().update(request, *args, **kwargs)
 
     def get_serializer_context(self):
@@ -334,7 +398,7 @@ class Exams(viewsets.ModelViewSet):
     def audience_sets(self):
         from .services import exam_audience_sets
         if not hasattr(self, '_audience_sets'):
-            self._audience_sets = exam_audience_sets(self.request.user)
+            self._audience_sets = exam_audience_sets(self.request.user, refresh_completion=self.action != 'duplicate')
         return self._audience_sets
 
     def get_queryset(self):
@@ -359,11 +423,11 @@ class Exams(viewsets.ModelViewSet):
                 raise PermissionDenied()
             qs = Exam.objects.annotate(question_count=Count('questions')).exclude(audience='invitation').filter(
                 Q(published=True) | (Q(owner=request.user, published=False, question_count__gt=0) if has_exams(request.user) else Q(pk__in=[])))
-            # gated: linking it "after the session" keeps everybody out until their session (drafts become course-only).
+            # Picker capability: these quizzes would wait if early access is turned off (drafts become course-only).
             # The organizer's own quizzes come first: in a long company list those are the ones they are looking for.
             qs = qs.annotate(other=Case(When(owner=request.user, then=Value(0)), default=Value(1), output_field=IntegerField()))
             return Response([{**row, 'gated': row['audience'] == 'course' or (not row['published'] and row['audience'] == 'all')}
-                             for row in qs.order_by('other', 'title', 'id').values('id', 'title', 'published', 'audience', 'question_count')])
+                             for row in qs.order_by('other', 'title', 'id').values('id', 'title', 'published', 'audience', 'question_count', 'starts_at', 'ends_at')])
         if not has_exams(request.user):
             raise PermissionDenied()
         qs = Course.objects.all()
@@ -385,21 +449,34 @@ class Exams(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         if not has_exams(self.request.user):
             raise PermissionDenied()
+        from .versioning import capture_exam_link_versions, lock_exam_link_courses
+        requested = [course.pk for course in serializer.validated_data.get('courses', [])]
+        if serializer.validated_data.get('course'):
+            requested.append(serializer.validated_data['course'].pk)
+        lock_exam_link_courses(None, requested)
         exam = serializer.save(owner=self.request.user)
         audit(self.request.user, "exam.created", exam.id)
+        capture_exam_link_versions(exam, self.request.user)
 
     @transaction.atomic
     def perform_update(self, serializer):
-        exam = Exam.objects.select_for_update().get(pk=serializer.instance.pk)
+        exam = Exam.objects.select_for_update(no_key=True).get(pk=serializer.instance.pk)
         require_exam(self.request.user, exam)
-        serializer.save()
-        audit(self.request.user, "exam.updated", exam.id)
+        previous_style = exam.style
+        exam = serializer.save()
+        detail = getattr(exam, "_deadline_change_detail", None)
+        if previous_style != exam.style:
+            detail = {**(detail or {}), "style": exam.style, "old_style": previous_style}
+        audit(self.request.user, "exam.updated", exam.id, detail)
+        exam.__dict__.pop('current_version_number', None)
+        from .versioning import capture_exam_link_versions
+        capture_exam_link_versions(exam, self.request.user)
 
     @action(detail=True, methods=["post"])
     def start(self, request, pk=None):
         exam = self.get_object()
         return Response(
-            public_attempt(start_attempt(exam.id, identity_for_user(request.user))),
+            public_start_attempt(start_attempt(exam.id, identity_for_user(request.user))),
             headers={"Cache-Control": "no-store"},
         )
 
@@ -421,7 +498,7 @@ class Exams(viewsets.ModelViewSet):
         if not 1 <= limit <= 100:
             raise ValidationError(translate("Attempts must be between 1 and 100."))
         with transaction.atomic():
-            Exam.objects.select_for_update().get(pk=exam.pk)
+            Exam.objects.select_for_update(no_key=True).get(pk=exam.pk)
             identity = resolve_identity(request.data.get("key", ""))
             budget, _ = AttemptBudget.objects.get_or_create(
                 exam=exam, identity=identity
@@ -462,22 +539,28 @@ def session_invite(request):
 @api_view(["POST"])
 @permission_classes([AllowAny])
 def guest_exchange(request):
-    inv = invitation_from_token(request.data.get("token", ""))
-    request.session.cycle_key()
-    for key in (
-        "guest_invitation",
-        "guest_pending_invitation",
-        "guest_verified_invitation",
-        "guest_challenge",
-    ):
-        request.session.pop(key, None)
+    from .training_links import clear_guest
+    clear_guest(request)
+    token_hash = hash_token(str(request.data.get("token", "")))
+    inv = Invitation.objects.select_related("exam", "identity").filter(token_hash=token_hash).first()
+    link = None
+    if inv:
+        check_invite(inv)
+    else:
+        link = GeneralInvitation.objects.select_related("exam").filter(token_hash=token_hash).first()
+        if not link:
+            raise PermissionDenied(translate("This invitation link is invalid."))
+        check_general(link)
+    if link:
+        request.session["guest_pending_general"] = str(link.pk)
+        return Response(general_info(link))
     if inv.require_email_verification:
         if not mail_enabled():
             raise ValidationError(translate("Email is off."))
         request.session["guest_pending_invitation"] = str(inv.id)
         return Response(verification_info(inv))
     request.session["guest_invitation"] = str(inv.id)
-    return Response(guest_info(inv))
+    return Response(guest_info(inv, request))
 
 
 def verification_info(inv):
@@ -488,6 +571,7 @@ def verification_info(inv):
         "verification_required": True,
         "email_hint": local[:1] + "***@" + domain,
         "title": inv.exam.title,
+        "style": inv.exam.style,
     }
 
 
@@ -502,27 +586,20 @@ def pending_invite(request):
     return inv
 
 
-@csrf_protect
-@api_view(["POST"])
-@permission_classes([AllowAny])
-def guest_email_request(request):
-    if not mail_enabled():
-        raise ValidationError(translate("Email is off."))
+def make_guest_challenge(request, email, **binding):
+    """Both guest paths use the same expiring, session-bound challenge and mail."""
     from .notifications import record_verification
+    from .mail import RecipientDomainError, mail_subject, recipient_domain_detail
     from django.conf import settings
     from django.core.mail import send_mail
 
-    from .auth_views import rate_limit
-
-    inv = pending_invite(request)
-    rate_limit(request, "guest:" + str(inv.pk))
     old = request.session.pop("guest_challenge", None)
     if old:
-        GuestEmailChallenge.objects.filter(pk=old, invitation=inv).delete()
-    # Remove expired rows without exposing codes or mailboxes in logs.
+        GuestEmailChallenge.objects.filter(pk=old, **binding).delete()
     GuestEmailChallenge.objects.filter(expires_at__lt=timezone.now()).delete()
     challenge = GuestEmailChallenge(
-        invitation=inv, expires_at=timezone.now() + timedelta(minutes=10)
+        **binding, email=email if "general" in binding or "training_link" in binding else "",
+        expires_at=timezone.now() + timedelta(minutes=10),
     )
     code = f"{secrets.randbelow(1000000):06d}"
     challenge.digest = hash_token(settings.SECRET_KEY + str(challenge.pk) + code)
@@ -530,34 +607,84 @@ def guest_email_request(request):
     request.session["guest_challenge"] = str(challenge.pk)
     try:
         send_mail(
-            translate("{organization} exam verification", organization=verification_brand(), locale="en"),
+            mail_subject(translate("{organization} training verification", organization=verification_brand(), locale="en")
+            if 'training_link' in binding else
+            translate("{organization} exam verification", organization=verification_brand(), locale="en")),
             verification_heading() + "Your verification code: "
-            + code
-            + "\n"
-            + "Valid for 10 minutes.",
-            from_email(),
-            [inv.verification_email],
+            + code + "\n" + "Valid for 10 minutes.",
+            from_email(), [email],
         )
     except Exception as error:
         challenge.delete()
         request.session.pop("guest_challenge", None)
-        record_verification("guest_verification", inv.verification_email, error=error)
-        return Response(
-            {
-                "detail": translate(
-                    "Email delivery failed. Please try again or contact the organizer."
-                )
-            },
-            status=503,
-        )
-    record_verification("guest_verification", inv.verification_email)
-    return Response(
-        {
-            "detail": translate(
-                "A verification code has been sent to the invited recipient."
-            )
-        }
-    )
+        record_verification("guest_verification", email, error=error)
+        if isinstance(error, RecipientDomainError):
+            raise PermissionDenied(recipient_domain_detail())
+        return False
+    record_verification("guest_verification", email)
+    return True
+
+
+def check_guest_code(request, **binding):
+    """Caller owns the transaction; failed entries must commit their counter."""
+    from django.conf import settings
+
+    challenge = GuestEmailChallenge.objects.select_for_update().filter(
+        pk=request.session.get("guest_challenge"), **binding,
+    ).first()
+    if not challenge or challenge.expires_at <= timezone.now() or challenge.failures >= 5:
+        return None
+    digest = hash_token(settings.SECRET_KEY + str(challenge.pk) + str(request.data.get("code", "")))
+    if secrets.compare_digest(challenge.digest, digest):
+        return challenge
+    challenge.failures += 1
+    challenge.save(update_fields=["failures"])
+    return None
+
+
+@csrf_protect
+@api_view(["POST"])
+@permission_classes([AllowAny])
+def guest_email_request(request):
+    if not mail_enabled():
+        raise ValidationError(translate("Email is off."))
+    from django.core.exceptions import ValidationError as InvalidEmail
+    from django.core.validators import validate_email
+    from .auth_views import rate_limit
+
+    training = bool(request.session.get('guest_pending_training'))
+    general = bool(request.session.get("guest_pending_general"))
+    if general or training:
+        from .training_links import pending_training
+        link = pending_training(request) if training else pending_general(request)
+        binding = {'training_link' if training else 'general': link}
+        email = str(request.data.get("email", "")).strip().casefold()
+        try:
+            if len(email) > 254:
+                raise InvalidEmail("")
+            validate_email(email)
+        except InvalidEmail:
+            raise ValidationError(translate("Invalid email format."))
+        # A restricted installation says so as soon as the address is entered: no code is made, nothing is logged.
+        from .mail import RecipientDomainError, check_recipient_domains, recipient_domain_detail
+        try:
+            check_recipient_domains([email])
+        except RecipientDomainError:
+            raise ValidationError(recipient_domain_detail())
+        rate_limit(request, f"general:{link.pk}:{email}")
+        mailbox_limit(email)
+        sent = make_guest_challenge(request, email, **binding)
+    else:
+        inv = pending_invite(request)
+        rate_limit(request, "guest:" + str(inv.pk))
+        sent = make_guest_challenge(request, inv.verification_email, invitation=inv)
+    if not sent:
+        return Response({"detail": translate(
+            "Email delivery failed. Please try again or contact the organizer."
+        )}, status=503)
+    return Response({"detail": translate(
+        "A verification code has been sent to {email}.", email=email,
+    ) if general or training else translate("A verification code has been sent to the invited recipient.")})
 
 
 @csrf_protect
@@ -566,77 +693,95 @@ def guest_email_request(request):
 def guest_email_verify(request):
     if not mail_enabled():
         raise ValidationError(translate("Email is off."))
-    from django.conf import settings
-
     from .auth_views import rate_limit
 
-    inv = pending_invite(request)
-    rate_limit(request, "guest:" + str(inv.pk))
-    challenge_id = request.session.get("guest_challenge")
-    valid = False
+    training = bool(request.session.get('guest_pending_training'))
+    general = bool(request.session.get("guest_pending_general"))
+    if general or training:
+        from .training_links import pending_training
+        link = pending_training(request) if training else pending_general(request)
+        binding = {'training_link' if training else 'general': link}
+        email = GuestEmailChallenge.objects.filter(
+            pk=request.session.get("guest_challenge"), **binding,
+        ).values_list("email", flat=True).first() or ""
+        rate_limit(request, f"general:{link.pk}:{email}")
+    else:
+        inv = pending_invite(request)
+        rate_limit(request, "guest:" + str(inv.pk))
     with transaction.atomic():
-        challenge = (
-            GuestEmailChallenge.objects.select_for_update()
-            .filter(pk=challenge_id, invitation=inv)
-            .first()
-        )
-        if (
-            challenge
-            and challenge.expires_at > timezone.now()
-            and challenge.failures < 5
-        ):
-            digest = hash_token(
-                settings.SECRET_KEY
-                + str(challenge.pk)
-                + str(request.data.get("code", ""))
-            )
-            if secrets.compare_digest(challenge.digest, digest):
-                valid = True
-                challenge.delete()
-            else:
-                challenge.failures += 1
-                challenge.save(update_fields=["failures"])
-    if not valid:
-        raise ValidationError(
-            translate("The code is invalid, already used or expired.")
-        )
+        if training:
+            from .training_links import locked_training, visitor_for_training
+            link = locked_training(link.pk, require_mail=True)
+            challenge = check_guest_code(request, training_link=link)
+            if challenge:
+                visitor = visitor_for_training(link, challenge.email)
+        elif general:
+            # Same first lock as start_attempt. Revoke needs general -> invitations
+            # and never acquires an exam lock, so it cannot reverse this order.
+            Exam.objects.select_for_update(no_key=True).get(pk=link.exam_id)
+            link = GeneralInvitation.objects.select_for_update().get(pk=link.pk)
+            check_general(link)
+            challenge = check_guest_code(request, general=link)
+            if challenge:
+                inv = personal_for_general(link, challenge.email)
+                check_invite(inv)
+        else:
+            challenge = check_guest_code(request, invitation=inv)
+        if challenge:
+            challenge.delete()
+    if not challenge:
+        raise ValidationError(translate("The code is invalid, already used or expired."))
     request.session.cycle_key()
     request.session.pop("guest_pending_invitation", None)
+    request.session.pop("guest_pending_general", None)
     request.session.pop("guest_challenge", None)
+    request.session.pop('guest_pending_training', None)
+    if training:
+        from .training_links import training_payload
+        request.session['guest_training_visitor'] = visitor.pk
+        return Response(training_payload(request, visitor))
     request.session["guest_invitation"] = str(inv.pk)
     request.session["guest_verified_invitation"] = str(inv.pk)
     audit(None, "invitation.email_verified", inv.pk)
-    return Response(guest_info(inv))
+    return Response(guest_info(inv, request))
 
 
-def guest_info(inv):
+def guest_info(inv, request=None, *, include_materials=True):
+    from .guest_materials import guest_rows
+    from .invitation_rules import invitation_rules
+    rules = invitation_rules(inv)
     budget = AttemptBudget.objects.filter(exam=inv.exam, identity=inv.identity).first()
     from .attempt_rounds import round_status
-    # The secret link identifies one pre-bound recipient; typing another email
-    # never creates a new identity or budget. The link itself is a credential.
     now = timezone.now()
     attempts = list(Attempt.objects.filter(exam=inv.exam, identity=inv.identity).only(
-        'id', 'number', 'status', 'deadline', 'started_at', 'graded_at', 'score', 'passed',
+        'id', 'number', 'status', 'reopen_count', 'style', 'deadline', 'started_at', 'graded_at', 'score', 'passed',
     ).order_by('number'))
-    allowance = round_status(inv.exam, budget, now, history=attempts)
+    allowance = round_status(inv.exam, budget, now, history=attempts, rules=rules)
     remaining = allowance['attempts_remaining']
-    last_started_at = attempts[-1].started_at if attempts else None
-    active = next((a for a in reversed(attempts) if a.status == 'in_progress' and a.deadline > now), None)
-    results = [a for a in attempts if a.status != 'in_progress' or a.deadline <= now]
+    submitted = [a for a in attempts if a.status != 'in_progress' or a.reopen_count or a.style == 'standard']
+    last_started_at = submitted[-1].started_at if submitted else None
+    active = next((a for a in reversed(attempts) if a.status == 'in_progress' and (a.reopen_count > 0 or a.style == 'standard') and a.deadline > now), None)
+    results = [a for a in submitted if a.status != 'in_progress' or a.deadline <= now]
     last = results[-1] if results else None
-    eligible = next_attempt_at(inv.exam, last_started_at)
+    eligible = next_attempt_at(rules, last_started_at)
     if allowance['next_round_at']:
         eligible = max(eligible, allowance['next_round_at']) if eligible else allowance['next_round_at']
-    invitation_remaining = max(0, inv.max_attempts - inv.used)
+    if inv.general_id and rules.starts_at:
+        eligible = max(eligible, rules.starts_at) if eligible else rules.starts_at
+    invitation_remaining = None if inv.general_id else max(0, inv.max_attempts - inv.used)
     return {
         "exam_id": inv.exam_id,
         "title": inv.exam.title,
+        "style": inv.exam.style,
         "description": inv.exam.description,
         "duration_minutes": inv.exam.duration_minutes,
-        "starts_at": inv.exam.starts_at,
-        "ends_at": inv.exam.ends_at,
-        "retry_interval_minutes": inv.exam.retry_interval_minutes,
-        "attempt_reset_minutes": inv.exam.attempt_reset_minutes,
+        "starts_at": rules.starts_at,
+        "ends_at": rules.ends_at,
+        "retry_interval_minutes": rules.retry_interval_minutes,
+        "attempt_reset_minutes": rules.attempt_reset_minutes,
+        "effective_attempt_limit": allowance['effective_attempt_limit'],
+        "round_attempts_used": allowance['round_attempts_used'],
+        "round_number": allowance['round_number'],
         "next_round_at": allowance['next_round_at'],
         "round_awaiting_grading": allowance['round_awaiting_grading'],
         "allow_skip": inv.exam.allow_skip,
@@ -644,14 +789,19 @@ def guest_info(inv):
         "next_attempt_at": eligible,
         "server_time": now,
         "active_attempt_id": str(active.pk) if active else None,
-        "last_result": {'id': str(last.pk), 'status': last.status,
+        "last_result": {'id': str(last.pk), 'status': last.status, 'style': last.style,
                         'score': last.score if last.status == 'graded' else None,
                         'passed': last.passed if last.status == 'graded' else None} if last else None,
         "has_passed": any(a.status == 'graded' and a.passed is True for a in attempts),
-        "remaining": min(remaining, invitation_remaining),
+        "remaining": remaining if inv.general_id else min(remaining, invitation_remaining),
         "invitation_remaining": invitation_remaining,
         "recipient": inv.identity.label,
-        "expires_at": inv.expires_at,
+        "general": bool(inv.general_id),
+        "materials": guest_rows(request, inv) if include_materials else [],
+        "training": bool(inv.training_link_id and request is not None and
+                         request.session.get('guest_training_visitor') and
+                         inv.training_link.visitors.filter(pk=request.session['guest_training_visitor'], identity=inv.identity).exists()),
+        "expires_at": rules.ends_at if inv.general_id else inv.expires_at,
     }
 
 
@@ -660,12 +810,24 @@ def guest_info(inv):
 @api_view(["GET", "POST"])
 @permission_classes([AllowAny])
 def guest_exam(request):
+    if (request.method == "GET" and request.session.get("guest_pending_general")
+            and not request.session.get("guest_invitation")):
+        return Response(general_info(pending_general(request)))
     if request.method == "GET" and request.session.get("guest_pending_invitation"):
         return Response(verification_info(pending_invite(request)))
     inv = session_invite(request)
     if request.method == "GET":
-        return Response(guest_info(inv))
-    return Response(public_attempt(start_attempt(inv.exam_id, inv.identity, inv)))
+        return Response(guest_info(inv, request))
+    return Response(public_start_attempt(start_attempt(inv.exam_id, inv.identity, inv)))
+
+
+@never_cache
+@csrf_protect
+@api_view(["POST"])
+@permission_classes([AllowAny])
+def guest_end(request):
+    request.session.flush()
+    return Response({"ok": True})
 
 
 def accessible_attempt(request, attempt):
@@ -691,8 +853,9 @@ def attempt_detail(request, pk):
             pk=pk,
         )
         accessible_attempt(request, attempt)
-        if attempt.status == "in_progress" and attempt.deadline <= timezone.now():
-            finalize(attempt)
+        blocked = run_gate(request, attempt)
+        if blocked is not None:
+            return blocked
         if request.method != "GET" and attempt.status == "in_progress":
             revision = request.data.get("answer_revision")
             if attempt.reopen_count and revision is None:
@@ -815,6 +978,8 @@ def dashboard(request):
         attempts = attempts.filter(identity__user__department=department)
         enrollments = enrollments.filter(user__department=department)
         people = people.filter(department=department)
+    from .attendance import complete_ended_sessions
+    complete_ended_sessions(enrollments)
     graded = attempts.filter(status="graded")
     count = graded.count()
     completed = enrollments.filter(progress=100).count()

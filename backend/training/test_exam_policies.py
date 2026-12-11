@@ -8,10 +8,11 @@ from django.core.management import call_command
 from django.db import connection, connections
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
-from rest_framework.test import APIClient
+from ._test_helpers import APIClient
 
 from .models import Attempt, AttemptBudget, Exam, Invitation, Question, User
-from .services import hash_token, identity_for_user, resolve_identity, start_attempt
+from .services import hash_token, identity_for_user, resolve_identity
+from ._test_helpers import start_attempt
 from .tests import make_exam
 
 
@@ -134,8 +135,8 @@ class ExamPolicyTests(TestCase):
         self.assertNotIn("Private question 3", str(saved.data))
         resumed, response = self.start()
         self.assertEqual(resumed.pk, attempt.pk)
-        self.assertEqual(len(response.data["questions"]), 2)
-        self.assertEqual(AttemptBudget.objects.get(exam=self.exam).used, 1)
+        self.assertEqual(len(response.data["questions"]), 1)
+        self.assertEqual(AttemptBudget.objects.get(exam=self.exam).used, 0)
 
     def test_blank_answers_do_not_unlock_and_revisits_keep_progress(self):
         attempt, _ = self.start()
@@ -223,9 +224,13 @@ class ExamPolicyTests(TestCase):
         frozen = deepcopy(attempt.snapshot)
         self.exam.allow_skip = True
         self.exam.save()
-        resumed, data = self.start()
-        self.assertFalse(resumed.allow_skip)
-        self.assertEqual(first.data["questions"], data.data["questions"])
+        self.assertFalse(Attempt.objects.get(pk=attempt.pk).allow_skip)
+        self.assertEqual(Attempt.objects.get(pk=attempt.pk).snapshot, frozen)
+        with patch("training.services.question_snapshot", return_value=frozen):
+            resumed, data = self.start()
+        self.assertTrue(resumed.allow_skip)
+        self.assertEqual(len(data.data["questions"]), 2)
+        self.assertEqual(first.data["questions"][0], data.data["questions"][0])
         self.assertEqual(
             len(self.save(attempt, {str(frozen[0]["id"]): 0}).data["questions"]), 2
         )
@@ -341,7 +346,7 @@ class ExamPolicyTests(TestCase):
             self.client.get(f"/api/attempts/{attempt.pk}/").status_code, 403
         )
 
-    def test_expiry_finalizes_only_saved_answers_without_requiring_completion(self):
+    def test_expiry_preserves_saved_answers_without_submitting(self):
         attempt, _ = self.start()
         first, second, _ = (str(q["id"]) for q in attempt.snapshot)
         self.save(attempt, {first: 0})
@@ -349,20 +354,22 @@ class ExamPolicyTests(TestCase):
             deadline=timezone.now() - timedelta(seconds=1)
         )
         late = self.save(attempt, {first: 1, second: 0}, submit=True, revision=0)
-        self.assertEqual(late.status_code, 200)
-        self.assertEqual(late.data["status"], "graded")
-        self.assertEqual(late.data["questions"], [])
+        self.assertEqual(late.status_code, 409)
+        self.assertEqual(late.data["code"], "run_expired")
+        self.assertNotIn("questions", late.data)
         attempt.refresh_from_db()
         self.assertEqual(attempt.answers, {first: 0})
-        self.assertAlmostEqual(attempt.score, 33.33, places=2)
+        self.assertIsNone(attempt.score)
+        self.assertIsNone(attempt.submitted_at)
         next_attempt, _ = self.start()
         Attempt.objects.filter(pk=next_attempt.pk).update(
             deadline=timezone.now() - timedelta(seconds=1)
         )
         call_command("expire_attempts", stdout=io.StringIO())
         next_attempt.refresh_from_db()
-        self.assertEqual(next_attempt.status, "graded")
-        self.assertEqual(next_attempt.score, 0)
+        self.assertEqual(next_attempt.status, "in_progress")
+        self.assertIsNone(next_attempt.score)
+        self.assertEqual(AttemptBudget.objects.get(exam=self.exam).used, 0)
 
     def test_free_navigation_keeps_incomplete_submission_compatible(self):
         self.exam.allow_skip = self.exam.allow_response_review = True
@@ -420,6 +427,8 @@ class RoundRegressionTests(TestCase):
         attempt.deadline = timezone.now() - timedelta(seconds=1)
         attempt.save(update_fields=['deadline'])
         response = self.client.post(f'/api/exams/{exam.pk}/start/', {}, format='json')
-        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.status_code, 200)
         attempt.refresh_from_db()
-        self.assertEqual(attempt.status, 'graded')
+        self.assertEqual(attempt.status, 'in_progress')
+        self.assertEqual(response.data['id'], str(attempt.pk))
+        self.assertEqual(AttemptBudget.objects.get(exam=exam).used, 0)

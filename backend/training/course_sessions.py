@@ -8,6 +8,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from .models import Course, CourseSession, Enrollment
 from .i18n import translate
 from .access import views_meeting
+from .time_zones import validate_time_zone
 
 
 def released(course, now=None):
@@ -38,7 +39,7 @@ def session_data(session, now=None, user=None):
         state = 'open'
     return {
         'id': session.pk, 'title': session.title, 'revision': session.revision,
-        'location': session.location,
+        'location': session.location, 'time_zone': session.time_zone if session.course.venue == 'onsite' else '',
         **({'meeting_url': session.meeting_url} if user and views_meeting(user, session) else {}),
         'registration_opens_at': session.registration_opens_at,
         'registration_closes_at': close, 'starts_at': session.starts_at,
@@ -50,11 +51,12 @@ def session_data(session, now=None, user=None):
 
 class SessionInput(serializers.ModelSerializer):
     revision = serializers.IntegerField(min_value=0, required=False, default=0)
+    time_zone = serializers.CharField(max_length=64, allow_blank=True, required=False, validators=[validate_time_zone])
 
     class Meta:
         model = CourseSession
         fields = ['title', 'registration_opens_at', 'registration_closes_at',
-                  'starts_at', 'ends_at', 'capacity', 'cancelled', 'revision', 'location', 'meeting_url']
+                  'starts_at', 'ends_at', 'capacity', 'cancelled', 'revision', 'location', 'meeting_url', 'time_zone']
 
     def validate_meeting_url(self, value):
         from .materials import https_url
@@ -67,6 +69,7 @@ class SessionInput(serializers.ModelSerializer):
             raise ValidationError(translate('Location is required for on-site sessions.'))
         if course.venue == 'online':
             data['location'] = ''
+            data['time_zone'] = ''
         start, end = value('starts_at'), value('ends_at')
         opens, closes = value('registration_opens_at'), value('registration_closes_at') or start
         if not start or not end or start >= end or (closes and closes > start) or (opens and opens >= closes):
@@ -85,18 +88,21 @@ def save_session(user, course_id, data, session_id=None):
     from .services import audit
     course = get_object_or_404(Course.objects.select_for_update(), pk=course_id)
     if not can_manage_course(user, course):raise PermissionDenied()
-    cancellation_only = bool(session_id and data.get('cancelled') is True and set(data) <= {'cancelled', 'revision'})
-    if not course.published and not cancellation_only:
+    if not session_id and not course.published:
         raise ValidationError(translate('Publish this course before scheduling sessions or assigning training.'))
-    if course.delivery_mode != 'scheduled':
+    if not session_id and course.delivery_mode != 'scheduled':
         raise ValidationError(translate('Save the course as Scheduled sessions first.'))
     session = get_object_or_404(CourseSession, pk=session_id, course=course) if session_id else None
-    previous = (session.starts_at, session.ends_at, session.cancelled, session.location, session.title) if session else None
+    now = timezone.now()
+    previous = (session.starts_at, session.ends_at, session.cancelled, session.location, session.title, session.time_zone) if session else None
     form = SessionInput(instance=session, data=data, partial=bool(session), context={'course': course})
     form.is_valid(raise_exception=True)
     revision = form.validated_data.pop('revision', 0)
     if session and revision != session.revision:raise EnrollmentConflict()
     session = form.save(course=course, revision=revision+1)
+    if previous and (session.ends_at != previous[1] or session.cancelled != previous[2]):
+        from .attendance import reconcile_session_completion
+        reconcile_session_completion(session.enrollments.all())
     if previous and session.ends_at != previous[1] and session.ends_at > timezone.now() and session.reminders_seen_at:
         # A real reschedule into the future: quiz mails may follow the new end. Editing the
         # end of a finished session (still in the past) keeps the earlier observation and sends nothing.
@@ -107,9 +113,10 @@ def save_session(user, course_id, data, session_id=None):
         cancelled = session.cancelled and not previous[2]
         rescheduled = not session.cancelled and previous[:2] != (session.starts_at, session.ends_at)
         from .notifications import enqueue, session_where
-        before = CourseSession(title=previous[4], starts_at=previous[0], ends_at=previous[1], location=previous[3])
+        before = CourseSession(title=previous[4], starts_at=previous[0], ends_at=previous[1], location=previous[3], time_zone=previous[5])
         moved = not session.cancelled and session_where(course, before) != session_where(course, session)
-        if cancelled or rescheduled or moved:
+        past_correction = previous[1] <= now and session.ends_at <= now
+        if cancelled or ((rescheduled or moved) and not past_correction):
             before = None if cancelled else before
             for row in session.enrollments.filter(status__in=("approved", "pending")).select_related("user"):
                 enqueue(
@@ -120,6 +127,39 @@ def save_session(user, course_id, data, session_id=None):
                     context={"session_id": session.pk, "course_id": course.pk, "enrollment_id": row.pk},
                 )
     return session_data(session, user=user)
+
+
+@transaction.atomic
+def delete_session(user, course_id, session_id):
+    from django.db.models import Case, F, Q, Value, When
+    from .enrollments import can_manage_course
+    from .models import OutboundEmail
+    from .services import audit
+
+    course = get_object_or_404(Course.objects.select_for_update(), pk=course_id)
+    if not can_manage_course(user, course):
+        raise PermissionDenied()
+    session = get_object_or_404(CourseSession, pk=session_id, course=course)
+    if not session.cancelled:
+        raise ValidationError(translate('Cancel the session before deleting it.'))
+    rows = session.enrollments.all()
+    if rows.filter(~Q(attendance='') | Q(attended_at__isnull=False) | Q(completed_at__isnull=False) | Q(progress__gt=0)).exists():
+        raise ValidationError(translate('This session has attendance records and cannot be deleted.'))
+    notices = OutboundEmail.objects.filter(context__session_id=session.pk)
+    for mail in notices.filter(kind='session_cancelled', status__in=('queued', 'failed')):
+        # Rendered cancellation notices need no enrollment re-check by valid_queued_notice after detachment.
+        mail.context.pop('enrollment_id', None)
+        mail.save(update_fields=['context'])
+    notices.filter(status='queued').exclude(kind='session_cancelled').update(
+        status='cancelled', last_error='Session deleted before delivery.')
+    detached = rows.update(
+        status=Case(When(status__in=('approved', 'pending'), then=Value('cancelled')), default=F('status')),
+        session=None, revision=F('revision') + 1,
+    )
+    detail = {'session_id': session.pk, 'title': session.title, 'starts_at': session.starts_at.isoformat(),
+              'detached_registrations': detached}
+    session.delete()
+    audit(user, 'course.session_deleted', course.pk, detail)
 
 
 def check_seat(course, session_id, row=None, admission=True):
@@ -153,12 +193,16 @@ def cancel_registration(user, course_id, data):
     return enrollment_data(row)
 
 
-def course_queryset(user):
+def course_queryset(user, *, refresh_completion=True):
     """Bounded queries for sessions, seat counts, packages and personal admission."""
     from django.db.models import Count, Prefetch, Q
     from .models import ScormPackage
     from .assessments import exam_queryset
-    return Course.objects.annotate(
+    from .attendance import complete_ended_sessions
+    from .versioning import annotate_current_version
+    if refresh_completion:
+        complete_ended_sessions(Enrollment.objects.filter(user=user))
+    return annotate_current_version(Course.objects.all()).annotate(
         approved_count=Count('enrollments', filter=Q(enrollments__status='approved')),
     ).prefetch_related(
         Prefetch('assessments', queryset=exam_queryset(user), to_attr='linked_assessments'),

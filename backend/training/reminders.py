@@ -9,7 +9,7 @@ from django.utils import timezone
 from .course_sessions import released
 from .models import Attempt, AttemptBudget, Course, CourseSession, Exam, ReminderBatch
 from .notifications import enqueue
-from .services import audit, in_exam_audience, next_attempt_at
+from .services import audit, exam_audience_sets, in_exam_audience, next_attempt_at
 
 KINDS = {'session_tomorrow': 'Session tomorrow', 'quiz_ready': 'Your quiz is ready', 'quiz_reminder': 'Quiz reminder'}
 
@@ -63,9 +63,10 @@ def quiz_eligible(row, exam, kind, now):
         return False
     if (exam.starts_at and exam.starts_at > now) or (exam.ends_at and exam.ends_at <= now):
         return False
-    if not in_exam_audience(exam, row.user):
+    # The scheduler refreshes completion before this duty. Eligibility itself is read-only.
+    if not in_exam_audience(exam, row.user, exam_audience_sets(row.user, refresh_completion=False)):
         return False
-    history = list(Attempt.objects.filter(exam=exam, identity__user=row.user).order_by('number'))
+    history = list(Attempt.objects.filter(exam=exam, identity__user=row.user).exclude(status='in_progress', reopen_count=0, style='internal').order_by('number'))
     if kind == 'quiz_ready':
         return not history
     if any(a.passed for a in history):
@@ -148,7 +149,7 @@ def produce_reminders():
                 session.course = course
                 if not course.reminders or not released(course) or session.cancelled:
                     continue
-                exam = Exam.objects.select_for_update().get(pk=candidate.quiz_id) if kind != 'session_tomorrow' else None
+                exam = Exam.objects.select_for_update(no_key=True).get(pk=candidate.quiz_id) if kind != 'session_tomorrow' else None
                 link = course.assessment_links.filter(exam=exam, release='after_session').first() if exam else None
                 if exam and (not link or course.delivery_mode != 'scheduled'
                              or not session.reminders_seen_at or session.reminders_seen_at > session.ends_at + WINDOW or not exam.published

@@ -15,3 +15,15 @@ test('a personal course card calls a course started only for measured progress b
   for (const [course, status, action] of cases)
     assert.deepEqual(courseProgressLabels(course), { status, action }, JSON.stringify(course));
 });
+
+test('only an explicit absence after the own session ends prevents completion', async () => {
+  const { endedAbsent } = await import('./courseProgress.ts');
+  const row = {enrollment: {attendance: 'absent', session: {ends_at: new Date(2000).toISOString()}}} as import('./types').Course;
+  assert.equal(endedAbsent(row, 1999), false);
+  assert.equal(endedAbsent(row, 2000), true);
+  row.enrollment!.attendance = '';
+  assert.equal(endedAbsent(row, 3000), false);
+  delete row.enrollment!.attendance;
+  assert.equal(endedAbsent(row, 3000), false);
+  assert.equal(endedAbsent({enrollment: null}, 3000), false);
+});

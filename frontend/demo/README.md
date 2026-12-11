@@ -2,7 +2,7 @@
 
 The real frontend with synthetic people and an in-browser API. No backend or credentials are needed.
 Uses the default brand only. State persists for this tab; Reset starts over. The language choice stays, as in the product.
-Administrator is the initial view; use the bar to switch to Taylor Lin's learner view. Switching opens that person's home page.
+Administrator is the initial view; use the bar to switch to Taylor Lin's learner view. Switching opens that person's My Training page.
 Sign out to see the sign-in page. Any username and password work; known demo users select that person.
 On the public registration page, use the bar to sign in as Administrator or Learner.
 
