@@ -46,6 +46,8 @@ Set the organization name and upload a logo in Settings. Choose English, Traditi
 
 Choose Microsoft Entra ID, Google Workspace, or local accounts with passwords and e-mail codes. Codes require working e-mail. Choose SMTP server, Microsoft 365 mailbox or Off for e-mail.
 
+Switch optional features on or off under **Options** in Settings: video materials, Duplicate, AS/400 result files, what participants see during and after an exam, and the sign-in sheet layout. See [site options](docs/OPERATIONS.md#site-options).
+
 Server-configured values show **Set by the server**. Use `BRAND` packs to change colors at build time; see [the brand guide](DESIGN.md#brand-packs).
 
 ![Organization settings](docs/screenshots/settings.png)
