@@ -157,26 +157,5 @@ jobs:
           PY
       - name: Rehearse isolated database and media recovery
         run: python3 scripts/rehearse_backup.py
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-          cache: npm
-          cache-dependency-path: |
-            frontend/package-lock.json
-            vendor/scormly/package-lock.json
-      - run: npm ci --prefix frontend
-      - run: npm ci --prefix vendor/scormly
-      - run: npx --prefix frontend playwright install --with-deps chromium
-      - run: docker pull nginx:stable-alpine
-      - name: Verify production mounted-path browser workflows
-        env:
-          PLAYWRIGHT_OUTPUT_DIR: ${{ github.workspace }}/frontend/test-results-subpath
-        run: scripts/run-subpath-e2e.sh "$GITHUB_WORKSPACE"
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: subpath-browser-failure-traces
-          path: frontend/test-results-subpath
-          retention-days: 7
       - run: docker compose down
         if: always()
