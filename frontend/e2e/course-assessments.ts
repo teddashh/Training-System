@@ -33,6 +33,7 @@ export async function courseAssessmentsWorkflow(page: Page, browser: Browser) {
   await expect(newQuiz).toHaveCount(0);
   const courseQuiz = sourceEditor.locator('.assessment-link').filter({hasText: quizTitle});
   await expect(courseQuiz.getByText('Draft', {exact: true})).toBeVisible();
+  await expect(courseQuiz.getByRole('link', {name: 'Preview exam', exact: true, includeHidden: true})).toHaveCount(1);
   await courseQuiz.getByRole('button', {name: 'Publish quiz', exact: true}).click();
   const publishDialog = page.getByRole('dialog', {name: 'Publish quiz', exact: true});
   await expect(publishDialog.locator('form')).toHaveCount(0);
@@ -55,6 +56,9 @@ export async function courseAssessmentsWorkflow(page: Page, browser: Browser) {
   await expect(publishDialog).toHaveCount(0);
   await expect(sourceEditor).toBeVisible();
   await expect(courseQuiz.getByText('Published', {exact: true})).toBeVisible();
+  await expect(courseQuiz.getByRole('link', {name: 'Preview exam', exact: true, includeHidden: true})).toHaveCount(1);
+  await expect(courseQuiz.getByRole('link', {name: 'Preview exam', exact: true})).toBeVisible();
+  await expect(courseQuiz.getByRole('link', {name: 'Open', exact: true, includeHidden: true})).toHaveCount(0);
   const sourceOptions = await (await page.request.get(url(`/api/courses/${online.id}/assessments/`))).json();
   const exam = sourceOptions.linked.find((row: {title: string}) => row.title === quizTitle);
   expect(exam.audience).toBe('course');

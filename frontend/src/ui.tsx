@@ -205,11 +205,9 @@ export function Empty({
 }
 export function SectionTitle({
   title,
-  subtitle,
   action,
 }: {
   title: string;
-  subtitle?: string;
   action?: ReactNode;
 }) {
   useLocale();
@@ -217,7 +215,6 @@ export function SectionTitle({
     <div className="section-title">
       <div>
         <h2>{title}</h2>
-        {subtitle && <p>{subtitle}</p>}
       </div>
       {action}
     </div>
@@ -248,3 +245,17 @@ export const statusLabel = (): Record<string, string> => ({
   pending_review: t("Awaiting manual review"),
   graded: t("Graded"),
 });
+
+export function Pagination({ page, total, pageSize = 50, loading, onPage, countText, label }: {
+  page: number; total: number; pageSize?: number; loading: boolean; onPage: (page: number) => void;
+  countText: string; label?: string;
+}) {
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  return <div className="toolbar people-pagination" aria-label={label}>
+    <span aria-live="polite">{t(countText, { page, pages })}</span>
+    {pages > 1 && <>
+      <button type="button" className="btn" disabled={loading || page <= 1} onClick={() => onPage(page - 1)}>{t('Previous')}</button>
+      <button type="button" className="btn" disabled={loading || page >= pages} onClick={() => onPage(page + 1)}>{t('Next')}</button>
+    </>}
+  </div>;
+}

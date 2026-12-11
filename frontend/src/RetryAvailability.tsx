@@ -1,6 +1,6 @@
 import { isOpeningWait, nextRetryAt, retryWaiting } from "./examLearnerState";
 import TimeDisplay from "./TimeDisplay";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { t, useLocale } from "./i18n";
 import { arrival } from "./serverClock";
 
@@ -23,10 +23,6 @@ export type RetryInfo = {
   expires_at?: string | null;
 };
 
-export function useRetryAvailability(value?: RetryInfo | null) {
-  return useRetryStatus(value).waiting;
-}
-
 export function useRetryStatus(value?: RetryInfo | null) {
   const [, tick] = useState(0);
   // Advance the server's clock with monotonic elapsed time, counted from the arrival of the answer and not
@@ -48,10 +44,20 @@ export function useRetryStatus(value?: RetryInfo | null) {
   return { waiting, now, next, seconds: waiting ? Math.ceil((Date.parse(next!) - now) / 1000) : 0 };
 }
 
+export type RetryStatus = ReturnType<typeof useRetryStatus>;
+
+export function RetryCountdown({ value, children }: { value: RetryInfo; children: (status: RetryStatus) => ReactNode }) {
+  return children(useRetryStatus(value));
+}
+
 // The single-exam invitation page keeps its opening card beside Start, even with a schedule above it.
 export function RetryNotice({ value, showOpening = false }: { value: RetryInfo; showOpening?: boolean }) {
-  const locale = useLocale();
-  const { waiting, next, seconds, now } = useRetryStatus(value);
+  return <RetryCountdown value={value}>{status => <RetryMessage value={value} status={status} showOpening={showOpening}/>}</RetryCountdown>;
+}
+
+export function RetryMessage({ value, status, showOpening = false }: { value: RetryInfo; status: RetryStatus; showOpening?: boolean }) {
+  useLocale();
+  const { waiting, next, seconds, now } = status;
   // The wait this notice counted down. When it ends the notice keeps its lines, with "Ready" in place of
   // the countdown, so nothing below it moves; it goes when the answer no longer offers that attempt.
   const [counted, setCounted] = useState<string | null>(null);

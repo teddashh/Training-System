@@ -384,3 +384,38 @@ test('390 px wraps a long folder and both dialogs fit', async ({ page }) => {
   await dialog(page).getByLabel('Folder', { exact: true }).fill(longFolder);
   await noOverflow(page);
 });
+
+
+test('hidden Results folder polling resumes within its original deadline', async ({page}) => {
+  const exam = await examFor(page);
+  const reads = await answered(page, () => settings({rules: [rule(exam)]}));
+  await openSettings(page);
+  await expect(panel(page)).toContainText('No export yet.');
+  const first = await loaded(page, reads);
+  const visibility = (hidden: boolean) => page.evaluate(value => {
+    Object.defineProperty(document, 'hidden', {configurable: true, value});
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, hidden);
+  try {
+    await visibility(true);
+    await page.clock.runFor(30_000);
+    expect(reads).toHaveLength(first);
+    await visibility(false);
+    await expect.poll(() => reads.length).toBe(first + 1);
+    await page.waitForLoadState('networkidle');
+    await page.clock.runFor(10_000);
+    await expect.poll(() => reads.length).toBe(first + 2);
+    await page.waitForLoadState('networkidle');
+    await visibility(true);
+    await page.clock.runFor(90_000);
+    expect(reads).toHaveLength(first + 2);
+    await visibility(false);
+    await page.clock.runFor(30_000);
+    expect(reads).toHaveLength(first + 2);
+  } finally {
+    await page.evaluate(() => {
+      Reflect.deleteProperty(document, 'hidden');
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+  }
+});

@@ -1,3 +1,4 @@
+import ChoiceOptions from "./ChoiceOptions";
 import { ExamWindowFields, AttemptRuleFields } from './ExamRuleFields';
 import ExamSchedule from './ExamSchedule';
 import { options } from "./options";
@@ -18,7 +19,7 @@ import { GroupPicker } from "./Groups";
 import { PeoplePicker } from "./PeopleDirectory";
 import ExamBudget from "./ExamBudget";
 import { useExamPreflight } from "./useExamPreflight";
-import { RetryNotice, useRetryStatus } from "./RetryAvailability";
+import { RetryCountdown, RetryMessage, useRetryStatus } from "./RetryAvailability";
 import { countLabel, t, useLocale } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -44,7 +45,7 @@ import RecordHistory, { RecordIdentity } from './RecordHistory';
 import CurrentRecordEditor from './CurrentRecordEditor';
 
 type ExamEditorProps = {
-  exam: Exam | null;
+  id: number | null;
   initialCourseId?: number;
   courses: Course[];
   onSaved: (published?: boolean) => void;
@@ -53,11 +54,11 @@ type ExamEditorProps = {
 
 export function ExamEditor(props: ExamEditorProps) {
   useLocale();
-  return props.exam?.id
-    ? <CurrentRecordEditor<Exam> key={props.exam.id} resource="exams" id={props.exam.id} title={t('Edit exam')} onClose={props.onClose}>
+  return props.id !== null
+    ? <CurrentRecordEditor<Exam> key={props.id} resource="exams" id={props.id} title={t('Edit exam')} onClose={props.onClose}>
         {exam => <ExamEditorForm {...props} exam={exam} />}
       </CurrentRecordEditor>
-    : <ExamEditorForm {...props} />;
+    : <ExamEditorForm {...props} exam={null} />;
 }
 
 function ExamEditorForm({
@@ -66,7 +67,7 @@ function ExamEditorForm({
   courses,
   onSaved,
   onClose,
-}: ExamEditorProps) {
+}: Omit<ExamEditorProps, "id"> & { exam: Exam | null }) {
   useLocale();
   const [linkOptions, setLinkOptions] = useState<Pick<Course, "id" | "title" | "published">[]>(courses.filter(c => c.can_manage));
   useEffect(() => { api<typeof linkOptions>("exams/link-options/").then(setLinkOptions).catch(e => setError(e.message)); }, []);
@@ -485,57 +486,8 @@ function ExamEditorForm({
             />
             <QuestionFigureEditor question={q} onChange={values => patch(i, values)}
               onBusyChange={delta => setUploads(current => current + delta)} />
-            {["single", "multiple"].includes(q.type) && (
-              <>
-                <p className="field-hint">{t("Select the correct answers")}</p>
-                {q.options.map((option, j) => (
-                  <div className="option-editor" key={j}>
-                    <input
-                      aria-label={t("Question {v0} option {v1} is correct", {
-                        v0: i + 1,
-                        v1: j + 1,
-                      })}
-                      type={q.type === "single" ? "radio" : "checkbox"}
-                      name={"solution-" + i}
-                      checked={q.solution?.includes(j) || false}
-                      onChange={() =>
-                        patch(i, {
-                          solution:
-                            q.type === "single"
-                              ? [j]
-                              : q.solution?.includes(j)
-                                ? q.solution.filter((s) => s !== j)
-                                : [...(q.solution || []), j],
-                        })
-                      }
-                    />
-                    <input
-                      required
-                      aria-label={t("Question {v0} option {v1}", {
-                        v0: i + 1,
-                        v1: j + 1,
-                      })}
-                      value={option}
-                      onChange={(e) =>
-                        patch(i, {
-                          options: q.options.map((v, n) =>
-                            n === j ? e.target.value : v,
-                          ),
-                        })
-                      }
-                      placeholder={t("Option {v0}", { v0: j + 1 })}
-                    />
-                  </div>
-                ))}
-                <button
-                  type="button"
-                  className="text-btn"
-                  onClick={() => patch(i, { options: [...q.options, ""] })}
-                >
-                  <Plus size={14} />
-                  {t("Add option") + " "}
-                </button>
-              </>
+            {(q.type === "single" || q.type === "multiple") && (
+              <ChoiceOptions question={q} questionIndex={i} onChange={values => patch(i, values)} />
             )}
             {q.type === "short" && (
               <TextAnswerFields
@@ -748,7 +700,7 @@ export default function Exams({
         <div className={manage ? "exam-list exam-manage-list" : "exam-list"}>
           {matchingExams
             .map((exam) => (
-              <article className="exam-card" key={exam.id}>
+              <RetryCountdown value={exam} key={exam.id}>{status => <article className="exam-card">
                 <div className="exam-main">
                   <div className="exam-title"><h2>{exam.title}</h2>
                     {!exam.published && <Badge tone="neutral">{t('Draft')}</Badge>}
@@ -757,10 +709,10 @@ export default function Exams({
                   {exam.can_manage && exam.record_id && <p className="muted"><RecordIdentity record={exam} /></p>}
                   <div className="exam-details">{countLabel(exam.question_count, '{count} question', '{count} questions')}</div>
                   {manage ? <><ExamSchedule exam={exam}/>{exam.published && exam.ends_at && Date.parse(exam.ends_at) <= Date.now() && <p className="muted">{t('Assessment closed')}</p>}</> : exam.published && <AssessmentWindow exam={exam}/>}
-                  {!manage && exam.available_to_me && <RetryNotice value={exam}/>}
+                  {!manage && exam.available_to_me && <RetryMessage value={exam} status={status}/>}
                 </div>
                 <div className="exam-actions">
-                  {!manage && exam.available_to_me && <ExamLearnerActions exam={exam} personal showWindow={false}/>}
+                  {!manage && exam.available_to_me && <ExamLearnerActions exam={exam} status={status} personal showWindow={false}/>}
                   {exam.can_manage && <button className="btn" aria-label={t("Edit ") + exam.title} onClick={() => setEditing(exam)}>{t('Edit')}</button>}
                   {(exam.can_manage || (canExport && exam.can_view_results)) && <>
                     <ActionMenu title={exam.title}>
@@ -782,7 +734,7 @@ export default function Exams({
                     </ActionMenu>
                   </>}
                 </div>
-              </article>
+              </article>}</RetryCountdown>
             ))}
         </div>
       ) : (
@@ -790,7 +742,7 @@ export default function Exams({
       )}
       {editing !== undefined && (
         <ExamEditor
-          exam={editing}
+          id={editing?.id ?? null}
           initialCourseId={courses.find(c => c.can_manage && c.id === Number(new URLSearchParams(window.location.search).get("course")))?.id}
           courses={courses}
           onSaved={() => onSaved()}

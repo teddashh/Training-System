@@ -1628,11 +1628,6 @@ form > label {
   width: 60px;
   padding: 7px;
 }
-.option-editor {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
 .field-hint {
   font-size: var(--font-caption);
   color: var(--text-muted);
@@ -3273,18 +3268,18 @@ form > label {
   display: grid;
   gap: 14px;
 }
-.bank-option {
+.choice-option {
   display: flex;
   align-items: center;
   gap: 12px;
 }
-.bank-option input[type="radio"],
-.bank-option input[type="checkbox"] {
+.choice-option input[type="radio"],
+.choice-option input[type="checkbox"] {
   flex: 0 0 auto;
   width: 18px;
   height: 18px;
 }
-.bank-option input:not([type="radio"]):not([type="checkbox"]) {
+.choice-option input:not([type="radio"]):not([type="checkbox"]) {
   flex: 1;
   min-width: 0;
 }
@@ -4508,7 +4503,6 @@ input:focus, select:focus, textarea:focus { border-color: var(--focus); box-shad
   .session-card-actions { grid-column: 2; }
 }
 
-.dashboard-main.personal-overview, .dashboard-bottom.personal-overview { grid-template-columns: minmax(0, 1fr); }
 .publish-audience { min-width: 0; border: 0; padding: 0; }
 .publish-audience legend { font-size: var(--font-body); font-weight: 600; margin-bottom: 8px; }
 .publish-option + .publish-option { margin-top: 16px; }

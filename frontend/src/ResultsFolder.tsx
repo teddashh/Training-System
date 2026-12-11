@@ -55,23 +55,32 @@ export default function ResultsFolder({ exams }: { exams: Exam[] }) {
     let timer: ReturnType<typeof setTimeout>;
     function schedule() {
       const remaining = watch!.until - Date.now();
-      if (!active || remaining <= 0) return;
-      timer = setTimeout(async () => {
-        schedule();
-        if (inFlight) return;
-        inFlight = true;
-        try {
-          const value = await api<FolderSettings>('results-folder/');
-          if (!active) return;
-          setData(value);
-        } catch {
-          // An unavailable or refused GET removes every trace of this section.
-          if (active) setData(null);
-        } finally { inFlight = false; }
-      }, Math.min(10_000, remaining));
+      if (!active || document.hidden || remaining <= 0) return;
+      timer = setTimeout(load, Math.min(10_000, remaining));
     }
+    async function load() {
+      schedule();
+      if (!active || document.hidden || inFlight) return;
+      inFlight = true;
+      try {
+        const value = await api<FolderSettings>('results-folder/');
+        if (active) setData(value);
+      } catch {
+        // An unavailable or refused GET removes every trace of this section.
+        if (active) setData(null);
+      } finally { inFlight = false; }
+    }
+    function visibility() {
+      clearTimeout(timer);
+      if (!document.hidden && Date.now() < watch!.until) void load();
+    }
+    document.addEventListener('visibilitychange', visibility);
     schedule();
-    return () => { active = false; clearTimeout(timer); };
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', visibility);
+    };
   }, [visible, pending, watch]);
 
   function changed() {

@@ -19,14 +19,3 @@ export const roleInfo = {
 };
 export const roleLabel = (role: User["role"]) => t(roleInfo[role]?.label || "Learner");
 export const rolesFor = (current?: User["role"]) => (Object.keys(roleInfo) as User["role"][]).filter(key => !roleInfo[key].legacy || key === current);
-export function routeAllowed(access: Access, capability?: keyof Access) {
-  if (!capability) return true;
-  const value = access?.[capability];
-  return value === true || value === "all" || value === "own";
-}
-
-// Use the same capability test as navigation, without depending on role names.
-export function hasManagementAccess(access: Access) {
-  return (['courses', 'exams', 'results', 'assign', 'people', 'invitations', 'system_admin'] as const)
-    .some(capability => routeAllowed(access, capability));
-}

@@ -1,3 +1,4 @@
+import { Pagination } from "./ui";
 import {formatDateTime} from "./datetime";
 import { useEffect, useState } from 'react';
 import { api } from './api';
@@ -31,13 +32,8 @@ export function usePeoplePage(path: string, params: Record<string, string | numb
 export function PeoplePagination({ page, total, pageSize = 50, loading, onPage }: {
   page: number; total: number; pageSize?: number; loading: boolean; onPage: (page: number) => void;
 }) {
-  return <div className="toolbar people-pagination" aria-label={t('People pages')}>
-    <span aria-live="polite">{t(countLabel(total, 'Page {page} of {pages} · {count} person', 'Page {page} of {pages} · {count} people'), { page, pages: Math.max(1, Math.ceil(total / pageSize)) })}</span>
-    {total > pageSize && <>
-      <button type="button" className="btn" disabled={loading || page <= 1} onClick={() => onPage(page - 1)}>{t('Previous')}</button>
-      <button type="button" className="btn" disabled={loading || page * pageSize >= total} onClick={() => onPage(page + 1)}>{t('Next')}</button>
-    </>}
-  </div>;
+  return <Pagination page={page} total={total} pageSize={pageSize} loading={loading} onPage={onPage} label={t('People pages')}
+    countText={countLabel(total, 'Page {page} of {pages} · {count} person', 'Page {page} of {pages} · {count} people')} />;
 }
 
 export type PeopleFilters = { search?: string; department?: string; status?: string; signed_in?: string };

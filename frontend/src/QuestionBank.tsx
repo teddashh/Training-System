@@ -1,3 +1,4 @@
+import ChoiceOptions from "./ChoiceOptions";
 import { GradingGuideEditor } from "./GradingGuide";
 import QuestionFigureEditor from "./QuestionFigureEditor";
 import QuestionFigure, { QuestionContent, questionPayload } from "./QuestionFigure";
@@ -353,67 +354,7 @@ function BankEditor({
         <QuestionFigureEditor question={draft} onChange={patch}
           onBusyChange={delta => setUploads(current => current + delta)} />
         {(draft.type === "single" || draft.type === "multiple") && (
-          <>
-            <p className="notice">
-              {t("Select the correct answer or answers.")}
-            </p>
-            {draft.options.map((option, i) => (
-              <div className="bank-option" key={i}>
-                <input
-                  aria-label={t("Correct option {number}", { number: i + 1 })}
-                  type={draft.type === "single" ? "radio" : "checkbox"}
-                  name="correct-answer"
-                  checked={draft.solution?.includes(i) || false}
-                  onChange={(e) =>
-                    patch({
-                      solution:
-                        draft.type === "single"
-                          ? [i]
-                          : e.target.checked
-                            ? [...(draft.solution || []), i]
-                            : draft.solution?.filter((v) => v !== i),
-                    })
-                  }
-                />
-                <input
-                  required
-                  maxLength={4000}
-                  aria-label={t("Option {number}", { number: i + 1 })}
-                  value={option}
-                  onChange={(e) =>
-                    patch({
-                      options: draft.options.map((v, index) =>
-                        index === i ? e.target.value : v,
-                      ),
-                    })
-                  }
-                />
-                <button
-                  type="button"
-                  className="text-btn"
-                  disabled={draft.options.length <= 2}
-                  onClick={() =>
-                    patch({
-                      options: draft.options.filter((_, j) => j !== i),
-                      solution: (draft.solution || [])
-                        .filter((v) => v !== i)
-                        .map((v) => (Number(v) > i ? Number(v) - 1 : v)),
-                    })
-                  }
-                >
-                  {t("Remove")}
-                </button>
-              </div>
-            ))}
-            <button
-              type="button"
-              className="btn"
-              disabled={draft.options.length >= 20}
-              onClick={() => patch({ options: [...draft.options, ""] })}
-            >
-              {t("Add option")}
-            </button>
-          </>
+          <ChoiceOptions question={draft} onChange={patch} />
         )}
         {draft.type === "short" && (
           <TextAnswerFields question={draft} onChange={patch} />

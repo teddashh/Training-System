@@ -1,5 +1,5 @@
 import {test, expect, type Page} from '@playwright/test';
-import type {Access, Course, CourseSession, User} from '../src/types';
+import type {Access, Assessment, Course, CourseSession, User} from '../src/types';
 import {navigateArea, registrationActionLayout} from './navigation';
 const url = (path: string) => (process.env.E2E_SUBPATH || '') + path;
 const learner: Access = {courses:'none',exams:'none',results:'none',assign:false,invitations:false,system_admin:false,people:false,scorm_upload:false,scorm_source:false};
@@ -470,4 +470,52 @@ for (const attendance of ['', 'absent'] as const) test(`My Training refreshes on
   if(attendance==='absent') await expect(card.getByRole('button',{name:'Choose another session',exact:true})).toBeVisible();
   await page.clock.runFor(60000);
   expect(reads-before).toBe(1);
+});
+
+
+test('repeated course quizzes share pending rules and reload them on a new page', async ({page}) => {
+  await mockShell(page, learner);
+  const assessment: Assessment = {
+    id: 920, title: 'Synthetic shared rules quiz', published: true, can_manage: false, available_to_me: true,
+    audience: 'course', style: 'standard', starts_at: null, ends_at: null, active_attempt_id: null,
+    last_result: null, has_passed: false, attempts_remaining: 2, next_attempt_at: null,
+    release: 'immediate', gated: false, gateable: false, allow_before_session_end: true,
+    question_count: 1, other_courses: 3, window_state: 'open',
+  };
+  const rows = Array.from({length: 4}, (_, index) => ({
+    ...managedCourse(921 + index, [], false), assessments: [assessment],
+  }));
+  let courseReads = 0, ruleReads = 0;
+  let release = () => {};
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/courses/mine/', route => {
+    courseReads++;
+    return route.fulfill({json: rows});
+  });
+  await page.route('**/api/exams/920/', async route => {
+    ruleReads++;
+    await pending;
+    return route.fulfill({json: {...assessment, duration_minutes: 30, effective_attempt_limit: 2,
+      retry_interval_minutes: 0, attempt_reset_minutes: 0}});
+  });
+  try {
+    await page.goto(url('/my-training'));
+    await expect(page.locator('.assessment-summary')).toHaveCount(rows.length);
+    await expect.poll(() => ruleReads).toBeGreaterThan(0);
+    release();
+    await expect(page.locator('.quiz-retry-policy')).toHaveCount(rows.length);
+    await page.waitForLoadState('networkidle');
+    // StrictMode and session confirmation may mount the page more than once.
+    expect(ruleReads).toBeLessThanOrEqual(courseReads);
+    const previousRules = ruleReads, previousCourses = courseReads;
+    await page.locator('.area-tabs').getByRole('link', {name: 'Exams', exact: true}).click();
+    await expect(page.getByRole('heading', {name: 'My Exams', exact: true})).toBeVisible();
+    await page.locator('.area-tabs').getByRole('link', {name: 'Training', exact: true}).click();
+    await expect(page.locator('.quiz-retry-policy')).toHaveCount(rows.length);
+    await page.waitForLoadState('networkidle');
+    expect(ruleReads).toBeGreaterThan(previousRules);
+    expect(ruleReads - previousRules).toBeLessThanOrEqual(courseReads - previousCourses);
+  } finally {
+    release();
+  }
 });
