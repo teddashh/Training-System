@@ -111,9 +111,6 @@ MATERIAL_ACCEL_PREFIX = os.getenv("MATERIAL_ACCEL_PREFIX", "")
 if MATERIAL_ACCEL_PREFIX and not re.fullmatch(r"/(?:[A-Za-z0-9_-]+/)+", MATERIAL_ACCEL_PREFIX):
     raise ImproperlyConfigured("MATERIAL_ACCEL_PREFIX must be empty or an absolute internal path ending in /.")
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
-EXAM_EXPORT_SOURCE_SYSTEM = os.getenv("EXAM_EXPORT_SOURCE_SYSTEM", "training-system")
-if not re.fullmatch(r"[a-z0-9][a-z0-9_.-]{0,31}", EXAM_EXPORT_SOURCE_SYSTEM):
-    raise ImproperlyConfigured("EXAM_EXPORT_SOURCE_SYSTEM must be 1-32 lowercase ASCII letters, digits, dots, underscores or hyphens, beginning with a letter or digit.")
 CSRF_TRUSTED_ORIGINS = [APP_ORIGIN]
 SESSION_COOKIE_NAME = "training_session" if DEBUG else "__Host-training_session"
 CSRF_COOKIE_NAME = "training_csrf" if DEBUG else "__Host-training_csrf"

@@ -11,7 +11,8 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from . import results_folder_writer as writer
-from .exam_exports import PASSED_COLUMNS, collect_exam_passed_summary, csv_bytes
+from .csv_exports import csv_bytes
+from .exam_exports import PASSED_COLUMNS, collect_exam_passed_summary
 from .i18n import translate
 from .models import PassedResultFolder, ResultsFolderAccount
 from .runtime_settings import decrypt, option
@@ -88,7 +89,7 @@ def _process_rule(rule_id):
             if not rows:
                 return True
             count = len(rows)
-            body = csv_bytes(PASSED_COLUMNS, rows)
+            body = csv_bytes(PASSED_COLUMNS, ([row[column] for column in PASSED_COLUMNS] for row in rows), spreadsheet=False)
             digest = hashlib.sha256(body).hexdigest()
             if digest == rule.content_hash:
                 if rule.error or rule.failures or rule.retry_at:

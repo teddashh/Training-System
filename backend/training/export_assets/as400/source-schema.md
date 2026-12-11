@@ -43,12 +43,12 @@ boolean, nullable `release_at` timestamptz, `delivery_mode` varchar(16),
 `venue` varchar(10), `content_timing` varchar(8), `reminders` boolean,
 `owner_id` bigint FK, `blocks` jsonb and `created_at` timestamptz.
 Its nullable unique `registration_key` varchar(64) is a capability and is excluded.
-The export contains only the explicit catalog metadata listed in `schema.json`.
+The passed-only CSV does not export course metadata.
 
 `training_courseassessment`: `id` bigint PK, `course_id` and `exam_id` bigint FKs,
 `created_at` timestamptz, nullable `created_by_id` bigint FK, `release` varchar(16)
-and `allow_before_session_end` boolean. `(course_id, exam_id)` is unique. The
-export's mapping is current association metadata, not a historical enrollment join.
+and `allow_before_session_end` boolean. `(course_id, exam_id)` is unique.
+Course associations are not included in the passed-only CSV.
 
 ## Definition history
 
@@ -61,8 +61,8 @@ Both tables also contain `created_at` timestamptz (recording time), nullable
 `actor_id` bigint FK → training_user, `snapshot` jsonb, `content_hash` varchar(64)
 and `baseline` boolean. Audited application definition writes append a new version
 when the canonical content hash changes. Read endpoints do not create history.
-Snapshots are internal and can contain protected content; exports select only
-title, pass threshold and version metadata. Baselines capture what was observed
+Snapshots are internal and can contain protected content; the passed-only CSV
+contains no snapshots or version metadata. Baselines capture what was observed
 when tracking began, not a reconstruction of earlier revisions. The migration
 does not attach old attempts or enrollments to today's baseline.
 
@@ -94,22 +94,22 @@ New attempts bind a definition version at start. Regrade/reopen preserves the
 UUID and bound version; retakes have separate UUIDs. Historical null version
 means unknown and must stay null. A submission time alone is insufficient:
 `status=in_progress` after reopening is no longer a final submitted result.
-The ZIP therefore exports submitted statuses `graded` / `pending_review` and a
-separate withdrawal feed for reopened in-progress attempts.
+The passed-only CSV includes only submitted `graded` attempts with `passed=True`.
+It contains no withdrawal feed.
 
 `training_identity` has UUID PK and nullable one-to-one `user_id` protected FK to
 `training_user`. The export reads employee IDs only through that FK. Identity
 capability keys and invitation identifiers are excluded. `training_user.employee_id`
 is nullable unique varchar(64), not a numeric field; leading zeros matter.
 `training_user.email` is varchar(254). The employee ID has priority; a missing ID
-uses the stored account email as an explicitly tagged fallback, leaving the ID
+uses the stored account email as a fallback, leaving the ID
 blank. For an identity without an account, only the attempt's matching invitation
 can supply `training_invitation.verification_email` (varchar(254)). That assigned
 or verified address is a matching candidate, not evidence of employment. Labels,
 private identity keys and verification challenge records are never parsed.
-Missing both keys or malformed employee IDs go to the rejection file. The machine
-columns `identity_key_type` and `identity_key` are export values, not new columns
-on the source identity table.
+Missing both keys, malformed employee IDs or conflicting identities stop the
+download. There is no rejection file. The seven exported columns are documented
+in the [CSV contract](../../../../docs/integrations/as400/README.md).
 
 `training_enrollment.course_version_id` is a nullable protected FK to
 `training_courseversion`. It records the definition bound to a newly created

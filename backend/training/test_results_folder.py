@@ -24,7 +24,8 @@ from smbprotocol.header import SMB2HeaderResponse
 from smbprotocol.open import CreateOptions, FilePipePrinterAccessMask
 
 from . import results_folder as folders, results_folder_writer as writer
-from .exam_exports import PASSED_COLUMNS, csv_bytes
+from .csv_exports import csv_bytes
+from .exam_exports import PASSED_COLUMNS
 from .management.commands.run_scheduler import scheduler_tick
 from .models import (Attempt, AuditEvent, Exam, Identity, PassedResultFolder,
                      ResultsFolderAccount, SystemSettings, User)
@@ -839,7 +840,7 @@ class RealSMBTests(TestCase):
         # A real write refusal is intentionally surfaced only as a code/sentence.
         self.assertEqual(client.post(BASE + 'test/', dict(folder=folder), format='json').status_code, 200)
         exam_id = 1000000 + uuid.uuid4().int % 100000000
-        body = csv_bytes(PASSED_COLUMNS, [])
+        body = csv_bytes(PASSED_COLUMNS, [], spreadsheet=False)
         name, secondary = writer.write(folder, account, password, exam_id, body)
         self.assertFalse(secondary)
         self.assertEqual(name, f'exam-{exam_id}-passed-as400.csv')

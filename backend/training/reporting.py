@@ -2,9 +2,7 @@
 
 from .access import sees_results
 
-import csv
 import hashlib
-import io
 import json
 from datetime import timedelta
 
@@ -18,6 +16,8 @@ from rest_framework import serializers
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
+from .csv_exports import csv_bytes
+from .exam_exports import REPORT_COLUMNS, person_email
 from .i18n import translate
 from .models import Attempt, Enrollment, Exam
 from .question_rules import text_matching_modes
@@ -151,22 +151,10 @@ def results(request):
     )
 
 
-def safe_csv(value):
-    text = str(value) if value is not None else ""
-    unsafe = text.startswith(("\t", "\r", "\n")) or text.lstrip(" \t\r\n").startswith(
-        ("=", "+", "-", "@")
-    )
-    return "'" + text if unsafe else text
-
-
 def csv_response(columns, rows, filename):
-    output = io.StringIO()
-    writer = csv.writer(output)
-    writer.writerow([translate(col) for col in columns])
-    for row in rows:
-        writer.writerow([safe_csv(value) for value in row])
     response = HttpResponse(
-        "\ufeff" + output.getvalue(), content_type="text/csv; charset=utf-8"
+        csv_bytes([translate(column) for column in columns], rows, quote_all=False),
+        content_type="text/csv; charset=utf-8",
     )
     response["Content-Disposition"] = f'attachment; filename="{filename}"'
     return response
@@ -174,24 +162,10 @@ def csv_response(columns, rows, filename):
 
 @api_view(["GET"])
 def export_results(request):
-    from .exam_exports import person_email, spreadsheet_cell
     qs, _ = filtered_attempts(request)
     qs = qs.select_related("exam_version", "invitation").defer("exam_version__snapshot")
     return csv_response(
-        [
-            "Exam",
-            "Participant",
-            "Attempts",
-            "Status",
-            "Score",
-            "Passed",
-            "Submitted at",
-            "Department",
-            "Exam ID",
-            "Exam version",
-            "Employee ID",
-            "Employee e-mail",
-        ],
+        REPORT_COLUMNS,
         (
             [
                 a.exam.title,
@@ -206,8 +180,8 @@ def export_results(request):
                 else translate("External participant"),
                 a.exam.record_id,
                 a.exam_version.number if a.exam_version_id else translate("Unknown"),
-                spreadsheet_cell(a.identity.user.employee_id if a.identity.user else ""),
-                spreadsheet_cell(person_email(a)),
+                a.identity.user.employee_id if a.identity.user else "",
+                person_email(a),
             ]
             for a in qs.iterator(chunk_size=500)
         ),

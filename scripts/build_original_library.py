@@ -76,7 +76,7 @@ def paragraph(text, identifier):
     return block('paragraph', {'html': '<p>' + html.escape(text) + '</p>'}, identifier)
 
 
-def project(item, cover):
+def project(item):
     lessons = []
     for i, topic in enumerate(item['topics']):
         prefix = f't{i}'
@@ -144,7 +144,7 @@ def build(output, collection="original", source=None, references=None):
     for n, item in enumerate(items):
         cover = covers[(n*17) % len(covers)]['id']
         item['description'] = 'Practice ' + ', '.join(t['title'].lower() for t in item['topics'][:3]) + (' and related skills.' if len(item['topics']) > 3 else '.')
-        course = project(item, cover)
+        course = project(item)
         assets = {'assets/cover.svg': (ROOT/'frontend/public/covers'/f'{cover}.svg').read_bytes()}
         source_files = {'project.json': json.dumps(course, ensure_ascii=False), **assets, 'NOTICE.txt': notice}
         stem = slug(item['title'])

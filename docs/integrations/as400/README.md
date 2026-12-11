@@ -52,10 +52,9 @@ No absent row or zero-row file authorizes deleting a prior HR record. Target
 library/table, employee mapping, duplicate handling and correction policy belong
 to the receiving integration. No production target schema has been identified.
 
-## Source reference and retired format
+## Source reference
 
 [Source PostgreSQL schema](../../../backend/training/export_assets/as400/source-schema.md)
-remains a useful application reference. Files under
-`backend/training/export_assets/as400/` describe the **retired ZIP format** and are
-retained only as historical references. They are no longer bundled or served by
-this endpoint; their schemas/import scripts do not describe this seven-column CSV.
+describes the application tables behind this CSV. The retired ZIP schemas,
+validators and import scripts have been removed. The seven-column contract above
+is the supported AS/400 export format.

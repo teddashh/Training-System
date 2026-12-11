@@ -9,6 +9,7 @@ from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
+from urllib.error import HTTPError
 
 from django.conf import settings
 from django.core import mail
@@ -639,7 +640,7 @@ class EmailWorkerTests(TestCase):
         self.queued()
         waiting = self.queued()
         # A synchronous send can finish between the batch count and the next claim.
-        with patch('training.notifications.send_message', side_effect=lambda row:
+        with patch('training.notifications.send_message', side_effect=lambda row, transport:
                    record_verification('guest_verification', 'guest@example.test')) as send:
             self.assertEqual(deliver_queued(), 1)
             self.assertEqual(send.call_count, 1)
@@ -675,6 +676,62 @@ class EmailWorkerTests(TestCase):
         self.queued()
         deliver_queued()
         self.assertEqual(len(mail.outbox), 1)
+
+    @override_settings(EMAIL_BACKEND='training.mail.ConfiguredEmailBackend', EMAIL_SERVER=True,
+                       EMAIL_TRANSPORT_BACKEND='training.mail.GraphEmailBackend',
+                       EMAIL_ALLOWED_DOMAINS=['example.test'],
+                       GRAPH_MAIL_TENANT_ID='11111111-1111-1111-1111-111111111111',
+                       GRAPH_MAIL_CLIENT_ID='22222222-2222-2222-2222-222222222222',
+                       GRAPH_MAIL_CLIENT_SECRET='synthetic-secret', GRAPH_MAIL_SENDER=TEST_SETTINGS['DEFAULT_FROM_EMAIL'])
+    def test_graph_queue_reuses_token_only_within_delivery_pass(self):
+        rows = [self.queued() for _ in range(3)]
+        with patch('training.mail.msal.ConfidentialClientApplication') as client, patch('training.mail.build_opener') as opener:
+            client.return_value.acquire_token_for_client.return_value = {'access_token': 'synthetic-token'}
+            opener.return_value.open.return_value.__enter__.return_value.status = 202
+            self.assertEqual(deliver_queued(), 3)
+            self.assertEqual(client.return_value.acquire_token_for_client.call_count, 1)
+            self.assertEqual(opener.return_value.open.call_count, 3)
+            for row in rows:
+                row.refresh_from_db()
+                self.assertEqual((row.status, row.attempts, row.last_error), ('sent', 1, ''))
+                self.assertIsNotNone(row.sent_at)
+            self.queued()
+            self.assertEqual(deliver_queued(), 1)
+            self.assertEqual(client.return_value.acquire_token_for_client.call_count, 2)
+        state = EmailQueueState.objects.get()
+        self.assertEqual(state.accepted_total, 4)
+        self.assertIsNone(state.active_email_id)
+
+    @override_settings(EMAIL_BACKEND='training.mail.ConfiguredEmailBackend', EMAIL_SERVER=True,
+                       EMAIL_TRANSPORT_BACKEND='training.mail.GraphEmailBackend',
+                       EMAIL_ALLOWED_DOMAINS=['example.test'],
+                       GRAPH_MAIL_TENANT_ID='11111111-1111-1111-1111-111111111111',
+                       GRAPH_MAIL_CLIENT_ID='22222222-2222-2222-2222-222222222222',
+                       GRAPH_MAIL_CLIENT_SECRET='synthetic-secret', GRAPH_MAIL_SENDER=TEST_SETTINGS['DEFAULT_FROM_EMAIL'])
+    def test_graph_queue_preserves_mixed_outcomes_and_stops_on_failure(self):
+        sent = self.queued()
+        refused = self.queued(to_email='learner@outside.test')
+        failed, waiting = self.queued(), self.queued()
+        with patch('training.mail.msal.ConfidentialClientApplication') as client, patch('training.mail.build_opener') as opener:
+            client.return_value.acquire_token_for_client.return_value = {'access_token': 'synthetic-token'}
+            accepted = opener.return_value.open.return_value
+            accepted.__enter__.return_value.status = 202
+            opener.return_value.open.side_effect = [accepted, HTTPError('https://graph.microsoft.com', 400, '', {}, None)]
+            self.assertEqual(deliver_queued(), 2)
+            self.assertEqual(client.return_value.acquire_token_for_client.call_count, 1)
+            self.assertEqual(opener.return_value.open.call_count, 2)
+        for row in (sent, refused, failed, waiting):
+            row.refresh_from_db()
+        self.assertEqual([(row.status, row.attempts) for row in (sent, refused, failed, waiting)],
+                         [('sent', 1), ('cancelled', 0), ('failed', 1), ('queued', 0)])
+        self.assertEqual(refused.last_error, 'Recipient is outside the allowed domains.')
+        self.assertEqual(failed.last_error, f'{UNKNOWN} (HTTP 400).')
+        self.assertIsNotNone(sent.sent_at)
+        self.assertTrue(all(row.sent_at is None for row in (refused, failed, waiting)))
+        state = EmailQueueState.objects.get()
+        self.assertEqual((state.accepted_total, state.consecutive_failures), (1, 1))
+        self.assertIsNone(state.active_email_id)
+        self.assertGreater(state.paused_until, timezone.now())
 
     def test_429_pauses_whole_queue_including_new_rows_without_failure(self):
         first, second = self.queued(), self.queued()
@@ -1074,7 +1131,8 @@ class ConcurrentEmailTests(TransactionTestCase):
         self.assertEqual(OutboundEmail.objects.filter(status='sending', attempts=1).count(), 1)
         row = OutboundEmail.objects.get(status='sending')
         with patch('training.notifications.send_message', side_effect=GraphMailError('ignored', status_code=429)):
-            deliver(row)
+            with mail.get_connection() as transport:
+                deliver(row, transport)
         def paused_claim():
             try: return claim_next()
             finally: connections.close_all()

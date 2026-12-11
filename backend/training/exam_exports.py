@@ -3,8 +3,6 @@
 The spreadsheet report is deliberately distinct from the invariant IBM i format.
 Neither export calls reporting helpers that finalize attempts or attendance.
 """
-import csv
-import io
 import unicodedata
 from datetime import timezone as datetime_timezone
 
@@ -21,6 +19,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.views import APIView
 
 from .access import has_results, scope_q
+from .csv_exports import csv_bytes
 from .i18n import translate
 from .models import Attempt, Exam
 from .runtime_settings import option
@@ -99,40 +98,6 @@ class ExportFilters(serializers.Serializer):
 
 def utc(value):
     return value.astimezone(datetime_timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z") if value else ""
-
-
-def text(value):
-    if value is None:
-        return ""
-    if isinstance(value, bool):
-        return "1" if value else "0"
-    return str(value)
-
-
-def spreadsheet_cell(value):
-    value = str(value) if value is not None else ""
-    probe = value
-    while probe and (probe[0].isspace() or unicodedata.category(probe[0]) in ("Cc", "Cf")):
-        probe = probe[1:]
-    if (value and unicodedata.category(value[0]) in ("Cc", "Cf")) or probe.startswith(("=", "+", "-", "@")):
-        return "'" + value
-    return value
-
-
-def machine_cell(value):
-    # CPYFRMIMPF receives exactly one physical record per CSV row. Identifiers
-    # are validated separately; display text controls become spaces explicitly.
-    return "".join(" " if unicodedata.category(char) == "Cc" else char for char in text(value))
-
-
-def csv_bytes(columns, rows, *, spreadsheet=False):
-    output = io.StringIO(newline="")
-    writer = csv.writer(output, lineterminator="\r\n", quoting=csv.QUOTE_ALL)
-    writer.writerow([translate(column) for column in columns] if spreadsheet else columns)
-    transform = spreadsheet_cell if spreadsheet else machine_cell
-    for row in rows:
-        writer.writerow([transform(row.get(key)) for key in columns])
-    return ("\ufeff" if spreadsheet else "").encode("utf-8") + output.getvalue().encode("utf-8")
 
 
 def person_email(attempt):
@@ -225,7 +190,12 @@ class ExamExports(APIView):
             else:
                 report = collect_export(request.user, values.get("exam"))
         ibmi = values["format"] == "ibmi"
-        body = csv_bytes(PASSED_COLUMNS, report) if ibmi else csv_bytes(REPORT_COLUMNS, report, spreadsheet=True)
+        columns = PASSED_COLUMNS if ibmi else REPORT_COLUMNS
+        body = csv_bytes(
+            columns if ibmi else [translate(column) for column in columns],
+            ([row[column] for column in columns] for row in report),
+            spreadsheet=not ibmi,
+        )
         filename = f"exam-{values['exam']}" if values.get("exam") else "all-exams"
         if ibmi:
             filename += "-passed-as400"

@@ -162,6 +162,7 @@ class GraphEmailBackend(BaseEmailBackend):
             return 0
         sent = 0
         with self._lock:
+            new_connection = self._token is None
             try:
                 self.open()
                 for message in email_messages:
@@ -207,29 +208,33 @@ class GraphEmailBackend(BaseEmailBackend):
                 if not self.fail_silently:
                     raise
             finally:
-                self.close()
+                if new_connection:
+                    self.close()
         return sent
 
 
 class ConfiguredEmailBackend(BaseEmailBackend):
     """Resolve stored transport at send time, including scheduler jobs outside requests."""
-    def send_messages(self, email_messages):
-        if settings.EMAIL_ALLOWED_DOMAINS:
-            email_messages = list(email_messages)
-            check_message_domains(email_messages)
+    def __init__(self, fail_silently=False, **kwargs):
+        super().__init__(fail_silently=fail_silently, **kwargs)
+        self._backend = None
+
+    def open(self):
+        if self._backend is not None:
+            return False
+        from django.core.mail import get_connection
         from django.core.mail.backends.smtp import EmailBackend
         from .runtime_settings import mail_config
         config = mail_config()
         if config['server']:
-            from django.core.mail import get_connection
-            return get_connection(config['backend'], fail_silently=self.fail_silently).send_messages(email_messages)
-        if config['provider'] == 'off':
-            return 0
-        if not config['configured']:
+            backend = get_connection(config['backend'], fail_silently=self.fail_silently)
+        elif config['provider'] == 'off':
+            return False
+        elif not config['configured']:
             if self.fail_silently:
-                return 0
+                return False
             raise ImproperlyConfigured("Email configuration is incomplete.")
-        if config['provider'] == 'graph':
+        elif config['provider'] == 'graph':
             backend = GraphEmailBackend(fail_silently=self.fail_silently,
                 tenant_id=config['tenant_id'], client_id=config['client_id'],
                 client_secret=config['client_secret'], sender=config['from_email'])
@@ -238,4 +243,30 @@ class ConfiguredEmailBackend(BaseEmailBackend):
                 username=config.get('username', ''), password=config.get('password', ''),
                 use_tls=config['security'] == 'starttls', use_ssl=config['security'] == 'ssl',
                 timeout=settings.EMAIL_TIMEOUT)
-        return backend.send_messages(email_messages)
+        try:
+            backend.open()
+        except Exception:
+            backend.close()
+            if self.fail_silently:
+                return False
+            raise
+        self._backend = backend
+        return True
+
+    def close(self):
+        backend, self._backend = self._backend, None
+        if backend is not None:
+            backend.close()
+
+    def send_messages(self, email_messages):
+        if settings.EMAIL_ALLOWED_DOMAINS:
+            email_messages = list(email_messages)
+            check_message_domains(email_messages)
+        if not email_messages:
+            return 0
+        new_connection = self.open()
+        try:
+            return self._backend.send_messages(email_messages) if self._backend is not None else 0
+        finally:
+            if new_connection:
+                self.close()

@@ -23,7 +23,7 @@ from rest_framework.response import Response
 from .i18n import translate
 from .models import Attempt, Exam, MarksImport
 from .monitoring import MonitorFilters, page_data
-from .reporting import safe_csv
+from .csv_exports import csv_bytes
 from .services import audit, grade, question_points
 from .access import require_results
 
@@ -353,36 +353,28 @@ def marks_template(request, pk):
                 "Narrow the template filters to at most 500 question rows and 100 attempts."
             )
         )
-    output = io.StringIO(newline="")
-    writer = csv.writer(output)
-    # Stable machine-readable headers; descriptive UI text is localized.
-    writer.writerow(COLUMNS)
+    rows = []
     for attempt in attempts:
         for q in attempt.snapshot:
             key = str(q["id"])
             mark = attempt.manual_grades.get(key)
-            writer.writerow(
-                [
-                    safe_csv(v)
-                    for v in [
-                        attempt.pk,
-                        attempt.identity.label,
-                        attempt.number,
-                        q["id"],
-                        q["description"],
-                        q["points"],
-                        question_points(q, attempt.answers.get(key), mark),
-                        (mark or {}).get("feedback", ""),
-                        attempt.answer_revision,
-                        attempt.grading_revision,
-                        "",
-                        "",
-                        "",
-                    ]
-                ]
-            )
-    content = "\ufeff" + output.getvalue()
-    if len(content.encode("utf-8")) > MAX_BYTES:
+            rows.append([
+                attempt.pk,
+                attempt.identity.label,
+                attempt.number,
+                q["id"],
+                q["description"],
+                q["points"],
+                question_points(q, attempt.answers.get(key), mark),
+                (mark or {}).get("feedback", ""),
+                attempt.answer_revision,
+                attempt.grading_revision,
+                "",
+                "",
+                "",
+            ])
+    content = csv_bytes(COLUMNS, rows, quote_all=False)
+    if len(content) > MAX_BYTES:
         raise ValidationError(
             translate("Narrow the template filters to keep the CSV within 256 KiB.")
         )

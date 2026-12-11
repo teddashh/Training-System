@@ -235,7 +235,11 @@ class MailPolicyFlowTests(TestCase):
         before = self.health()
         with override_settings(EMAIL_ALLOWED_DOMAINS=[]):
             row = claim_next()
-        self.assertFalse(deliver(row))
+        transport = mail.get_connection()
+        try:
+            self.assertFalse(deliver(row, transport))
+        finally:
+            transport.close()
         self.assertEqual(self.health(), before)
         self.assert_cancelled('assignment')
 

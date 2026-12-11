@@ -7,6 +7,7 @@ from .brand import BRAND
 from datetime import timedelta
 
 from django.conf import settings
+from django.core.mail import get_connection
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -129,8 +130,9 @@ def test_email(request):
                                    footer=BRAND["email_footer"])[1],
         )
     failure = None
+    transport = get_connection(fail_silently=False)
     try:
-        send_message(row)
+        send_message(row, transport)
     except Exception as error:
         failure = error
         row.status = "cancelled" if isinstance(error, RecipientDomainError) else "failed"
@@ -138,6 +140,8 @@ def test_email(request):
         logger.warning("delivery failure id=%s kind=%s", row.pk, row.kind)
     else:
         row.status, row.sent_at = "sent", timezone.now()
+    finally:
+        transport.close()
     with transaction.atomic():
         record_outcome(failure)
         row.save(update_fields=["status", "last_error", "sent_at"])

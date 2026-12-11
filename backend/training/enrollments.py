@@ -11,6 +11,7 @@ from rest_framework.response import Response
 from .i18n import translate
 from .models import Attempt, Course, Enrollment, User
 from .services import audit
+from .time_zones import validate_time_zone
 
 
 from .access import manages_course as can_manage_course
@@ -95,15 +96,7 @@ class RequestInput(serializers.Serializer):
     note = serializers.CharField(
         max_length=1000, allow_blank=True, required=False, default=""
     )
-    time_zone = serializers.CharField(max_length=64, required=False)
-
-    def validate_time_zone(self, value):
-        from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
-        try:
-            ZoneInfo(value)
-        except (ValueError, ZoneInfoNotFoundError):
-            raise ValidationError(translate('Choose a valid time zone.')) from None
-        return value
+    time_zone = serializers.CharField(max_length=64, required=False, validators=[validate_time_zone])
 
 
 class ReviewInput(serializers.Serializer):

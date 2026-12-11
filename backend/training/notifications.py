@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
-from django.core.mail import EmailMultiAlternatives
+from django.core.mail import EmailMultiAlternatives, get_connection
 from django.db import connection, transaction
 from django.utils import timezone
 
@@ -128,7 +128,7 @@ def _local(value, time_zone=None):
     return value.astimezone(_valid_zone(time_zone) or ZoneInfo(settings.NOTIFICATION_TIME_ZONE))
 
 
-def subject_time(value, with_date=True, time_zone=None, venue_zone=None):
+def subject_time(value, time_zone=None, venue_zone=None):
     # Keep each date when venue and recipient fall on different calendar days.
     return parallel_times(lambda zone: format_time_subject(value, zone), value, time_zone, venue_zone).replace('\n', ' / ')
 
@@ -163,7 +163,7 @@ def session_content(event, course, session, *, note="", approved=False, old_sess
         # Produced on the day itself (a late batch or a session added at short notice).
         prefix, lead = 'Session reminder', 'Your training session is scheduled for today.'
     if event == 'Session tomorrow':
-        subject = f"{prefix}: {title}, {subject_time(session.starts_at, with_date=False, time_zone=time_zone, venue_zone=venue_zone)}"
+        subject = f"{prefix}: {title}, {subject_time(session.starts_at, time_zone=time_zone, venue_zone=venue_zone)}"
     elif event in {'Session changed', 'Session rescheduled'} and (event == 'Session rescheduled' or not old_session or
                                   (old_session.starts_at, old_session.ends_at) != (session.starts_at, session.ends_at)):
         subject = f"{prefix}: {title}, now {subject_time(session.starts_at, time_zone=time_zone, venue_zone=venue_zone)}"
@@ -545,21 +545,23 @@ def record_outcome(error=None, *, completed_id=None):
         state.save()
 
 
-def send_message(row):
+def send_message(row, transport):
     if not mail_enabled():
         raise GraphMailError("Email is off.")
-    message = EmailMultiAlternatives(mail_subject(row.subject), row.body_text, from_email(), [row.to_email])
+    check_recipient_domains([row.to_email])
+    transport.open()
+    message = EmailMultiAlternatives(mail_subject(row.subject), row.body_text, from_email(), [row.to_email], connection=transport)
     if row.body_html:
         message.attach_alternative(row.body_html, "text/html")
     if message.send(fail_silently=False) != 1:
         raise GraphMailError(UNKNOWN)
 
 
-def deliver(row):
+def deliver(row, transport):
     """Claims commit before I/O. Transport failures end the batch; policy refusals do not."""
     failure = None
     try:
-        send_message(row)
+        send_message(row, transport)
     except Exception as error:
         failure = error
         row.status = "cancelled" if isinstance(error, RecipientDomainError) else "queued" if mailbox_failure(error) else "failed"
@@ -584,18 +586,22 @@ def deliver_queued():
     )
     budget = daily_budget()
     count = 0
-    while count < settings.EMAIL_QUEUE_BATCH and monotonic() - started < 30:
-        if not mail_enabled():
-            break
-        row = claim_next(budget)
-        if row is None:
-            break
-        if row.status != "sending":
-            continue
-        count += 1
-        if deliver(row):
-            break
-        sleep(0.2)
+    transport = get_connection(fail_silently=False)
+    try:
+        while count < settings.EMAIL_QUEUE_BATCH and monotonic() - started < 30:
+            if not mail_enabled():
+                break
+            row = claim_next(budget)
+            if row is None:
+                break
+            if row.status != "sending":
+                continue
+            count += 1
+            if deliver(row, transport):
+                break
+            sleep(0.2)
+    finally:
+        transport.close()
     return count
 
 

@@ -11,7 +11,6 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
 from .i18n import translate
-from .timing import NO_TIME_LIMIT
 from .models import Exam, ExamPreview
 from .services import (
     apply_manual_grades,
@@ -20,6 +19,7 @@ from .services import (
     public_attempt,
     question_snapshot,
     record_answers,
+    start_deadline,
 )
 from .access import require_exam
 
@@ -99,15 +99,6 @@ def exam_previews(request, pk):
                     "You have 20 saved previews for this exam. Delete a preview before starting another."
                 )
             )
-        deadline = None
-        if mode == "learner":
-            deadline = (
-                now + timedelta(minutes=exam.duration_minutes)
-                if exam.duration_minutes
-                else NO_TIME_LIMIT
-            )
-            if exam.ends_at:
-                deadline = min(deadline, exam.ends_at)
         preview = ExamPreview.objects.create(
             exam=exam,
             owner=request.user,
@@ -115,7 +106,7 @@ def exam_previews(request, pk):
             snapshot=question_snapshot(exam),
             pass_score=exam.pass_score,
             allow_skip=exam.allow_skip,
-            deadline=deadline,
+            deadline=start_deadline(exam, now) if mode == "learner" else None,
             expires_at=now + timedelta(days=7),
         )
         audit(

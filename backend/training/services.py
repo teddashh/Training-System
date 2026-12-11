@@ -119,18 +119,6 @@ def check_invite(invitation):
         raise PermissionDenied(translate("This invitation is expired or disabled."))
 
 
-def invitation_from_token(token):
-    invitation = (
-        Invitation.objects.select_related("exam", "identity")
-        .filter(token_hash=hash_token(str(token)))
-        .first()
-    )
-    if not invitation:
-        raise PermissionDenied(translate("This invitation link is invalid."))
-    check_invite(invitation)
-    return invitation
-
-
 def exam_audience_sets(user, *, refresh_completion=True):
     """Request-local, bounded queries; future grants are visible but cannot start."""
     from .models import CourseAssessment
