@@ -1,5 +1,5 @@
 """Assessment listing and safe course-side summaries; no question content."""
-from django.db.models import Count, Prefetch
+from django.db.models import Count, F, Prefetch
 from django.utils import timezone
 from .access import manages_exam
 from .models import Attempt, AttemptBudget, CourseAssessment, Exam
@@ -13,7 +13,7 @@ def exam_queryset(user):
         Prefetch('attemptbudget_set', queryset=AttemptBudget.objects.filter(identity__user=user), to_attr='user_budgets'),
         Prefetch('attempt_set', queryset=Attempt.objects.filter(identity__user=user).only(
             'id', 'exam_id', 'identity_id', 'number', 'status', 'reopen_count', 'style', 'deadline', 'started_at', 'graded_at', 'score', 'passed',
-        ).order_by('number'), to_attr='user_attempts'),
+        ).annotate(quiz_ends_at=F('exam__ends_at')).order_by('number'), to_attr='user_attempts'),
     )
 
 

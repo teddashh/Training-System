@@ -241,6 +241,9 @@ def _start_attempt(exam_id, identity, invitation=None):
         .filter(exam=exam, identity=identity, status="in_progress")
         .first()
     )
+    if active:
+        active.exam = exam
+        active.identity = identity
     # Re-read access after waiting for a submitting attempt. Standard starts take
     # the budget lock before locking and rechecking the invitation below.
     now = timezone.now()
@@ -269,8 +272,7 @@ def _start_attempt(exam_id, identity, invitation=None):
         if invitation and not invitation.general_id and invitation.used >= invitation.max_attempts:
             raise PermissionDenied(translate("This invitation has no remaining attempts."))
         return restart_sitting(active, exam, invitation, now)
-    budget, _ = AttemptBudget.objects.get_or_create(exam=exam, identity=identity)
-    budget = AttemptBudget.objects.select_for_update().get(pk=budget.pk)
+    budget, _ = AttemptBudget.objects.select_for_update().get_or_create(exam=exam, identity=identity)
     if invitation and exam.style == "standard":
         invitation = Invitation.objects.select_for_update().get(pk=invitation.pk)
         check_invite(invitation)

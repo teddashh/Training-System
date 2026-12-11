@@ -90,7 +90,7 @@ def session_for_manager(user, course_id, session_id, lock=False):
 def attendance_data(session):
     from .enrollments import enrollment_data
     complete_ended_sessions(session.course.enrollments.all())
-    rows = session.enrollments.filter(status='approved').select_related('user', 'session').order_by('user__display_name', 'user__username', 'pk')
+    rows = session.enrollments.filter(status='approved').select_related('user', 'session', 'course').order_by('user__display_name', 'user__username', 'pk')
     counts = {'present': 0, 'absent': 0, 'no_record': 0}
     result = []
     for row in rows:

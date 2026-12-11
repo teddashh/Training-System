@@ -30,6 +30,12 @@ def phase(course, identity=None, *, user=None, timings=None, now=None):
         return 'before'
     if identity is None and user is None:
         return 'before'
+    # course_queryset(user) loads linked_assessments with that same person's attempts.
+    if identity is None and hasattr(course, 'linked_assessments'):
+        return phase_from_attempts(
+            (attempt for exam in course.linked_assessments for attempt in exam.user_attempts),
+            now or timezone.now(),
+        )
     # Joining on user avoids an identity lookup and never creates an identity.
     who = {'identity': identity} if identity is not None else {'identity__user': user}
     attempts = Attempt.objects.filter(

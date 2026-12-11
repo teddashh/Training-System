@@ -410,11 +410,15 @@ class Exams(viewsets.ModelViewSet):
 
     def get_queryset(self):
         from .assessments import exam_queryset
-        qs = exam_queryset(self.request.user).order_by('-created_at')
-        # Only management responses can serialize questions/answers.
-        if has_exams(self.request.user):
-            qs = qs.prefetch_related('allowed_users', 'allowed_groups', Prefetch(
-                'questions', queryset=Question.objects.select_related('figure').defer('figure__data')))
+        if self.action == 'start':
+            qs = Exam.objects.all()
+        else:
+            qs = exam_queryset(self.request.user)
+            # Only management responses can serialize questions/answers.
+            if has_exams(self.request.user):
+                qs = qs.prefetch_related('allowed_users', 'allowed_groups', Prefetch(
+                    'questions', queryset=Question.objects.select_related('figure').defer('figure__data')))
+        qs = qs.order_by('-created_at')
         if scope(self.request.user, 'exams') == 'all':
             return qs
         membership = self.audience_sets()
