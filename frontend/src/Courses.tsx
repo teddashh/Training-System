@@ -1,7 +1,7 @@
 import { browserTimeZone } from './datetime';
 import {timingOptions, showTiming, lessonsMessage} from './materialSettings';
 import TimeDisplay from "./TimeDisplay";
-import { formatDateTime, zoneName } from "./datetime";
+import { formatDateTime, zoneName, toLocalDateTime } from "./datetime";
 import { arrival } from "./serverClock";
 import AssessmentBlock from "./AssessmentBlock";
 import { useAccess } from "./access";
@@ -9,7 +9,7 @@ import DocumentImport, { type DocumentPages } from "./DocumentImport";
 import CourseCover, { DEFAULT_COVER, CourseArtwork } from "./CourseCover";
 import CourseMaterials from './CourseMaterials';
 import CourseAssessments from "./CourseAssessments";
-import {SessionEnrollment,RegistrationLink,localDate} from './CourseSessions';
+import {SessionEnrollment,RegistrationShare} from './CourseSessions';
 import { appPath } from "./paths";
 import { countLabel, getLocale, t, useLocale } from "./i18n";
 import { useEffect, useRef, useState } from "react";
@@ -73,7 +73,7 @@ function CourseEditorForm({
   const [document, setDocument] = useState<DocumentPages | null>(null);
   const [deliveryMode,setDeliveryMode]=useState<Course['delivery_mode']>(course?.delivery_mode||'self_paced');
   const [venue,setVenue]=useState<Course['venue']>(course?.venue||'online');
-  const [release,setRelease]=useState(localDate(course?.release_at));
+  const [release,setRelease]=useState(course?.release_at ? toLocalDateTime(course.release_at) : '');
   const [title, setTitle] = useState(course?.title || ""),
     [cover, setCover] = useState(course?.cover || DEFAULT_COVER),
     [description, setDescription] = useState(course?.description || ""),
@@ -281,7 +281,7 @@ function CourseEditorForm({
         </label>}
         <details className="course-options">
           <summary>{t("More options")}</summary>
-          {course?.published && course.delivery_mode !== 'scheduled' && deliveryMode !== 'scheduled' && <RegistrationLink course={course} />}
+          {course?.published && course.delivery_mode !== 'scheduled' && deliveryMode !== 'scheduled' && <RegistrationShare course={course} />}
           {course?.published && <label>{t('Release time')}<input type="datetime-local" value={release} onChange={e=>setRelease(e.target.value)}/><span className="field-hint">{t("Enter dates and times in your computer time zone: {zone}.", {zone:zoneName(getLocale())})}</span>{release && <TimeDisplay start={new Date(release).toISOString()}/>}<span className="field-hint">{t('Leave blank to release immediately.')}</span></label>}
           <div className="form-grid">
             <label>{t("Course category")}<input value={category} onChange={e => setCategory(e.target.value)} maxLength={50} /></label>
@@ -604,6 +604,10 @@ export default function Courses({
     if (from === "assignments") go("/assignments", true);
     else if (bare || from === "my-training") go("/my-training", true);
   }
+  function openEnrollments(course: Course, replace = false) {
+    if (opensTrainingPage(course)) go(`/authoring/${course.id}?tab=people${replace ? '&status=pending' : ''}`, replace);
+    else setRoster(course);
+  }
   const openedLink = useRef(false);
   useEffect(()=>{
     if(!viewing?.enrollment?.session || viewing.can_manage)return;
@@ -634,10 +638,7 @@ export default function Courses({
         if (opensTrainingPage(target)) go(`/authoring/${target.id}?settings=1`, true);
         else setEditing(target);
       }
-      else if (target.can_manage && action === "enrollments") {
-        if (opensTrainingPage(target)) go(`/authoring/${target.id}?tab=people&status=pending`, true);
-        else setRoster(target);
-      }
+      else if (target.can_manage && action === "enrollments") openEnrollments(target, true);
       else if (!action && target.published) void open(target);
     }
   }, [courses, manage, go, loaded]);
@@ -774,7 +775,7 @@ export default function Courses({
             onOpen={() => opensTrainingPage(course) ? go(`/authoring/${course.id}`) : setEditing(course)}
             onDuplicated={copy => { onSaved(); if (opensTrainingPage(copy)) go(`/authoring/${copy.id}?settings=1`); else setEditing(copy); }}
             onSaved={onSaved} onSettings={() => opensTrainingPage(course) ? go(`/authoring/${course.id}?settings=1`) : setEditing(course)}
-            onEnrollments={() => opensTrainingPage(course) ? go(`/authoring/${course.id}?tab=people`) : setRoster(course)}
+            onEnrollments={() => openEnrollments(course)}
             onUpload={() => { setError(""); setUploading(course); }} />)}
         </div> : <div className="course-grid">
           {filtered.map(c => (
@@ -828,7 +829,7 @@ export default function Courses({
                   </button>
                   {c.can_manage && (
                     <div>
-                      <button className="icon-btn" title={t("Manage enrollments")} aria-label={t("Manage enrollments for {v0}", { v0: c.title })} onClick={() => setRoster(c)}><Users size={16} /></button>
+                      <button className="icon-btn" title={t("Manage enrollments")} aria-label={t("Manage enrollments for {v0}", { v0: c.title })} onClick={() => openEnrollments(c)}><Users size={16} /></button>
                       {user.access.scorm_source && c.package?.has_source && (
                         <a
                           className="icon-btn"

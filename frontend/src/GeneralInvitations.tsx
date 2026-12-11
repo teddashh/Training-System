@@ -178,7 +178,7 @@ export default function GeneralInvitations({ exams, requestedExam, open, onClose
         <p>{t('This link stops working immediately for everyone who entered through it, including active attempts. Saved answers and attempt usage are retained.')}</p>
         <ErrorBox message={error} />
         <div className="modal-footer">
-          <button type="button" className="btn" disabled={busy} onClick={() => setRevoking(null)}>{t('Keep invitation')}</button>
+          <button type="button" className="btn" disabled={busy} onClick={() => setRevoking(null)}>{t('Cancel')}</button>
           <button type="button" className="btn primary" disabled={busy||loading} onClick={() => void revoke()}>{t('Disable')}</button>
         </div>
       </div>

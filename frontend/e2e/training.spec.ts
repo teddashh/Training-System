@@ -817,8 +817,9 @@ test("SCORM upload, isolated execution, commit and resume persist end to end", a
   page,
 }) => {
   await login(page);
+  const title = "SCORM browser integration " + Date.now();
   const course = await post<{ id: number }>(page, "courses/", {
-    title: "SCORM browser integration " + Date.now(),
+    title,
     published: true,
     blocks: [],
   });
@@ -835,20 +836,21 @@ test("SCORM upload, isolated execution, commit and resume persist end to end", a
     `<!doctype html><html><body><h1>SCORM test lesson</h1><p id="resume"></p><button id="finish">Complete lesson</button><button id="bookmark">Buffer bookmark</button><script>const api=parent.API;api.LMSInitialize('');if(api.LMSSetValue(undefined,'0')!=='false'||api.LMSGetValue(undefined)!=='')throw Error('Invalid SCORM keys must not crash the course');document.getElementById('resume').textContent=api.LMSGetValue('cmi.suspend_data');document.getElementById('finish').onclick=()=>{api.LMSSetValue('cmi.suspend_data','bookmark-saved');api.LMSSetValue('cmi.core.lesson_status','completed');api.LMSCommit('')};document.getElementById('bookmark').onclick=()=>api.LMSSetValue('cmi.suspend_data','buffered-until-close');</script></body></html>`,
   );
   const bytes = await zip.generateAsync({ type: "nodebuffer" });
-  const csrf = (await page.context().cookies()).find(
-    (c) => c.name === "training_csrf",
-  )!.value;
-  const upload = await page.request.post(`/api/courses/${course.id}/upload/`, {
-    headers: { "X-CSRFToken": csrf },
-    multipart: {
-      file: { name: "course.zip", mimeType: "application/zip", buffer: bytes },
-    },
-  });
-  expect(upload.ok()).toBeTruthy();
+  await page.goto(url('/authoring'));
+  const management = page.locator('.training-row').filter({ has: page.getByRole('link', { name: title, exact: true }) });
+  for (const label of ['Upload SCORM', 'Replace content']) {
+    await management.locator('summary').click();
+    await expect(management.getByRole('button', { name: label === 'Upload SCORM' ? 'Replace content' : 'Upload SCORM', exact: true })).toHaveCount(0);
+    await management.getByRole('button', { name: label, exact: true }).click();
+    const upload = page.waitForResponse(response => new URL(response.url()).pathname === url(`/api/courses/${course.id}/upload/`) && response.request().method() === 'POST');
+    await page.getByRole('dialog', { name: 'Upload SCORM content', exact: true }).locator('input[type="file"]').setInputFiles({ name: 'course.zip', mimeType: 'application/zip', buffer: bytes });
+    expect((await upload).ok()).toBeTruthy();
+    await expect(page.getByRole('dialog', { name: 'Upload SCORM content', exact: true })).toHaveCount(0);
+  }
   await page.goto("/courses");
   const card = page
     .locator("article")
-    .filter({ hasText: "SCORM browser integration" })
+    .filter({ hasText: title })
     .first();
   await card
     .getByRole("button", { name: "Start learning", exact: true })
@@ -1807,6 +1809,9 @@ test("general invitation verifies each email, gives separate attempts and disabl
   await generalRow.getByRole("button", { name: "Disable", exact: true }).click();
   const confirmation = page.getByRole("dialog", { name: "Disable general link?", exact: true });
   await expect(confirmation).toContainText("Disabling this link revokes access immediately, including exams in progress. Existing records are retained.");
+  await confirmation.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(generalRow.getByText("Active", { exact: true })).toBeVisible();
+  await generalRow.getByRole("button", { name: "Disable", exact: true }).click();
   await confirmation.getByRole("button", { name: "Disable", exact: true }).click();
   await expect(confirmation).toHaveCount(0);
   await expect(generalRow.getByText("Disabled", { exact: true })).toBeVisible();

@@ -52,7 +52,8 @@ export async function trainingHomeWorkflow(page: Page) {
   await expect(page.getByText('No sessions available.', { exact: true })).toBeVisible();
   await navigateArea(page, 'Training');
   await rowMenu(page, course.title);
-  await row.getByRole('button', { name: `Edit ${course.title} content`, exact: true }).click();
+  await expect(row.getByRole('button', { name: `Edit ${course.title} content`, exact: true })).toHaveCount(0);
+  await row.getByRole('button', { name: 'Course settings', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(home + '\\?settings=1$'));
   await expect(settings.getByLabel('Block 1 content', { exact: true })).toHaveValue('A synthetic workshop lesson.');
   await settings.getByRole('button', { name: 'Close', exact: true }).click();
@@ -86,6 +87,11 @@ export async function trainingHomeWorkflow(page: Page) {
   await page.goto(home + '?settings=1');
   await settings.getByRole('button', { name: 'Publish course', exact: true }).click();
   await expect(settings).toHaveCount(0);
+  await page.goto(url('/courses'));
+  await page.getByRole('button', { name: `Manage enrollments for ${course.title}`, exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(home + '\\?tab=people$'));
+  await expect(people).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('dialog', { name: 'Manage enrollments', exact: true })).toHaveCount(0);
   await navigateArea(page, 'Training');
   await rowMenu(page, course.title);
   await expect(row.getByRole('link', { name: 'Registration page', exact: true })).toHaveCount(0);
@@ -117,18 +123,25 @@ export async function trainingHomeWorkflow(page: Page) {
   await expect(popup.getByRole('heading', { name: course.title, exact: true })).toBeVisible();
   await popup.close();
   await registration.getByLabel('More actions for Registration link', { exact: true }).click();
-  page.once('dialog', async dialog => {
-    expect(dialog.message()).toBe('Create a new registration link? The old link will stop working immediately.');
-    await dialog.accept();
-  });
-  const rotation = page.waitForResponse(r => new URL(r.url()).pathname === url(`/api/courses/${course.id}/registration-link/`) && r.request().method() === 'POST');
   await registration.getByRole('button', { name: 'Create new link', exact: true }).click();
+  const confirmation = page.getByRole('dialog', { name: 'Create new link', exact: true });
+  await expect(confirmation).toContainText('The old registration link will stop working immediately.');
+  await confirmation.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(open).toHaveAttribute('href', link);
+  await registration.getByLabel('More actions for Registration link', { exact: true }).click();
+  await registration.getByRole('button', { name: 'Create new link', exact: true }).click();
+  const rotation = page.waitForResponse(r => new URL(r.url()).pathname === url(`/api/courses/${course.id}/registration-link/`) && r.request().method() === 'POST');
+  await confirmation.getByRole('button', { name: 'Create new link', exact: true }).click();
   const rotated = await rotation;
   expect(rotated.ok()).toBeTruthy();
   expect(rotated.request().postDataJSON()).toEqual({ rotate: true });
   const nextLink = new URL((await rotated.json()).url, page.url()).href;
   expect(nextLink).not.toBe(link);
   await expect(open).toHaveAttribute('href', nextLink);
+  const oldLookup = await page.request.post(url('/api/registration/lookup/'), { headers, data: { key: new URL(link).hash.slice(1) } });
+  expect(oldLookup.status()).toBe(404);
+  const newLookup = await page.request.post(url('/api/registration/lookup/'), { headers, data: { key: new URL(nextLink).hash.slice(1) } });
+  expect(newLookup.ok()).toBeTruthy();
   await expect(registration.getByRole('button', { name: 'Copy link', exact: true })).toHaveClass(/primary/);
   for (const width of [390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });

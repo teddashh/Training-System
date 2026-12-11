@@ -351,6 +351,14 @@ test('training visitor verifies starts returns to results and loses a disabled l
     const card=guest.locator('section').filter({has:guest.getByRole('heading',{name:f.exam.title,exact:true})});
     await expect(card.getByText(/Last result: Passed/)).toBeVisible();
     await dialog.getByRole('button',{name:'Disable',exact:true}).click();
+    const confirmation=page.getByRole('dialog',{name:'Disable link?',exact:true});
+    await expect(confirmation).toContainText('Disabling this link revokes access immediately, including exams in progress. Existing records are retained.');
+    await confirmation.getByRole('button',{name:'Cancel',exact:true}).click();
+    await guest.reload();await expect(guest.getByRole('heading',{name:f.course.title,exact:true})).toBeVisible();
+    await dialog.getByRole('button',{name:'Disable',exact:true}).click();
+    await confirmation.getByRole('button',{name:'Disable',exact:true}).click();
+    await expect(confirmation).toHaveCount(0);
+    await expect(dialog.getByText('Disabled',{exact:true})).toBeVisible();
     await guest.reload();await expect(guest.getByRole('alert')).toBeVisible();
     await expect(guest.getByRole('heading',{name:f.course.title,exact:true})).toHaveCount(0);
   }finally{await context.close();}

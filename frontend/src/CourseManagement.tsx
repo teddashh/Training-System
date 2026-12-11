@@ -10,7 +10,7 @@ import ActionMenu from "./ActionMenu";
 import DuplicateTraining from "./DuplicateTraining";
 import { CancelTraining, DeleteTraining } from "./TrainingLifecycle";
 import TimeDisplay from "./TimeDisplay";
-import { nextSession, shortWhen } from "./simpleTraining";
+import { nextSession } from "./simpleTraining";
 import type { Course } from "./types";
 import RecordHistory, { RecordIdentity } from './RecordHistory';
 
@@ -26,7 +26,7 @@ export default function CourseManagement({ course, onOpen, onSettings, onEnrollm
   onUpload: () => void;
   onDuplicated: (copy: Course) => void;
 }) {
-  const locale = useLocale();
+  useLocale();
   const access = useAccess();
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   const [history, setHistory] = useState(false);
@@ -54,16 +54,14 @@ export default function CourseManagement({ course, onOpen, onSettings, onEnrollm
     </div>
     <ActionMenu title={course.title}>
       {course.can_manage && <button type="button" onClick={() => setHistory(true)}>{t('Version history')}</button>}
-      {native ? <button type="button" onClick={onSettings} aria-label={t("Edit {title} content", { title: course.title })}><Pencil size={16} />{t("Edit content")}</button>
-        : editable ? <a href={appPath(`/studio/?course=${course.id}#/app`)} aria-label={t("Edit {title} content", { title: course.title })}><Pencil size={16} />{t(hasContent ? "Edit content" : "Add content")}</a>
-        : course.venue !== "onsite" && access.scorm_upload ? <button type="button" onClick={onUpload}><Upload size={16} />{t("Replace content")}</button> : null}
+      {!native && editable && <a href={appPath(`/studio/?course=${course.id}#/app`)} aria-label={t("Edit {title} content", { title: course.title })}><Pencil size={16} />{t(hasContent ? "Edit content" : "Add content")}</a>}
       {course.venue !== "onsite" && <a href={appPath(`/courses?course=${course.id}&action=preview`)}><Eye size={16} />{t("Preview content")}</a>}
       {!course.published && <button type="button" disabled={busy || !publishable} title={!publishable ? t("Add content before publishing") : undefined} onClick={() => void publish()}><Send size={16} />{t(course.release_at && Date.parse(course.release_at) > Date.now() ? "Schedule release" : "Publish course")}</button>}
       <button type="button" onClick={onSettings}><Settings size={16} />{t("Course settings")}</button>
       {!opensTrainingPage(course) && course.published && access.assign && <a href={appPath(`/assignments?action=assign&course=${course.id}&report=1`)}><UserPlus size={16} />{t("Assign training")}</a>}
       <button type="button" disabled={!opensTrainingPage(course) && !course.published} onClick={onEnrollments}><Users size={16} />{t("People")}</button>
       {native && access.scorm_upload && <a href={appPath(`/studio/?course=${course.id}#/app`)}><Pencil size={16} />{t("Open in Studio")}</a>}
-      {course.venue !== "onsite" && access.scorm_upload && <button type="button" onClick={onUpload}><Upload size={16} />{t("Upload SCORM")}</button>}
+      {course.venue !== "onsite" && access.scorm_upload && <button type="button" onClick={onUpload}><Upload size={16} />{t(hasContent ? "Replace content" : "Upload SCORM")}</button>}
       {access.scorm_source && course.package?.has_source && <a href={appPath(`/api/courses/${course.id}/source/`)}><Download size={16} />{t("Content backup")}</a>}
       {course.can_duplicate && <DuplicateTraining<Course> kind="course" target={course} onDuplicated={onDuplicated} />}
       <CancelTraining course={course} onSaved={onSaved} />

@@ -1,6 +1,5 @@
 import TimeDisplay from "./TimeDisplay";
 import ExamSchedule from './ExamSchedule';
-import TrainingLinks from './TrainingLinks';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Settings, Search } from 'lucide-react';
 import { api, ApiError } from './api';
@@ -10,7 +9,7 @@ import { countLabel, t, useLocale } from './i18n';
 import { Badge, ErrorBox, Modal, Spinner } from './ui';
 import { coverUrl } from './CourseCover';
 import { CourseEditor } from './Courses';
-import { SessionEditor } from './CourseSessions';
+import { RegistrationShare, SessionEditor } from './CourseSessions';
 import { SessionCard } from './CourseIntro';
 import SessionAttendance, { downloadSessionFile, type SessionFile } from './SessionAttendance';
 import { PublishQuiz } from './AssessmentBlock';
@@ -117,41 +116,6 @@ export default function TrainingPage({ id, go, onSaved }: { id: number; go: (pat
       else void refresh();
     }} />}
   </div>;
-}
-
-function RegistrationShare({ overview, course, onChanged }: { overview: TrainingOverview; course: Course; onChanged: () => void }) {
-  useLocale();
-  const [copied, setCopied] = useState(false), [fallback, setFallback] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState('');
-  const [newLink, setNewLink] = useState<string | null>(null);
-  const rawLink = newLink || overview.registration_url;
-  const link = rawLink && new URL(rawLink, window.location.origin).href;
-  async function copy() {
-    if (!link) return;
-    setCopied(false);
-    try { await navigator.clipboard.writeText(link); setCopied(true); setFallback(false); }
-    catch { setFallback(true); }
-  }
-  async function create(rotate = false) {
-    if (rotate && !window.confirm(t('Create a new registration link? The old link will stop working immediately.'))) return;
-    setBusy(true); setError('');
-    try { const result = await api<{ url: string }>(`courses/${overview.id}/registration-link/`, 'POST', { rotate }); setNewLink(result.url); setCopied(false); setFallback(false); onChanged(); }
-    catch (e) { setError((e as Error).message); }
-    finally { setBusy(false); }
-  }
-  return <section className="training-section" aria-label={t('Registration link')}>
-    <div className="heading-actions training-share">
-      {link ? <button type="button" className="btn primary" disabled={busy} onClick={() => void copy()}>{t(copied ? 'Copied' : 'Copy link')}</button>
-        : <button type="button" className="btn primary" disabled={busy} onClick={() => void create()}>{t('Create registration link')}</button>}
-      {link && <><a className="btn" href={link} target="_blank" rel="noopener noreferrer">{t('Open page')}</a>
-        <ActionMenu title={t('Registration link')}>
-          <button type="button" disabled={busy} onClick={() => void create(true)}>{t('Create new link')}</button>
-        </ActionMenu></>}
-      {link && <p className="muted" title={link}>{link}</p>}
-      <div className="training-share-guest"><TrainingLinks courseId={course.id} hasQuiz={!!course.assessments?.length}/></div>
-    </div>
-    {fallback && link && <div className="registration-share"><label>{t('Registration link')}<input readOnly value={link} onFocus={e => e.target.select()} /></label></div>}
-    <ErrorBox message={error} />
-  </section>;
 }
 
 function sessionFacts(session: SessionOverview) {
@@ -271,7 +235,7 @@ function Emails({ overview, onChanged }: { overview: TrainingOverview; onChanged
 
 function Overview(props: { overview: TrainingOverview; course: Course; onChanged: () => void }) {
   return <>
-    <RegistrationShare course={props.course} overview={props.overview} onChanged={props.onChanged} />
+    <RegistrationShare course={props.course} registrationUrl={props.overview.registration_url} onChanged={props.onChanged} />
     <Sessions {...props} />
     <Quiz {...props} />
     <Emails overview={props.overview} onChanged={props.onChanged} />

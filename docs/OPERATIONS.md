@@ -62,7 +62,7 @@ The account menu's **Change password** requires the current local password. New 
 
 ## Create and publish a course
 
-Open **Training → Trainings → More → Create course**. Choose interactive content to open **Training Content Studio**, a text lesson, or **PDF / PowerPoint** text import. An administrator can also use the course menu's **Upload SCORM** for a ZIP package.
+Open **Training → Trainings → More → Create course**. Choose interactive content to open **Training Content Studio**, a text lesson, or **PDF / PowerPoint** text import. An administrator can also use the course menu's **Upload SCORM** for a ZIP package; once the course has content the item reads **Replace content**.
 
 Document import accepts PDF/PPTX text, not slide layouts, images, animation or OCR. Limits are 20 MB, 50 pages, 20,000 characters per page and 500,000 overall. Review the extracted text before creating lessons. Import does not publish the course.
 

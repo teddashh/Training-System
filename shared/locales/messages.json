@@ -16618,5 +16618,15 @@
     "en": "Participants see their answers and whether each was correct. Correct answers are not shown.",
     "zh-TW": "學員可查看自己的作答內容及各題對錯，不顯示正確答案。",
     "es": "Los participantes ven sus respuestas y si cada una fue correcta. No se muestran las respuestas correctas."
+  },
+  "Disable link?": {
+    "en": "Disable link?",
+    "zh-TW": "停用連結？",
+    "es": "¿Desactivar el enlace?"
+  },
+  "The old registration link will stop working immediately.": {
+    "en": "The old registration link will stop working immediately.",
+    "zh-TW": "原報名連結將立即失效。",
+    "es": "El enlace de inscripción anterior dejará de funcionar de inmediato."
   }
 }
