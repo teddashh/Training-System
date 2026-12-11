@@ -31,6 +31,7 @@ import type { Attempt as Data, Exam, Guest } from "./types";
 import { Spinner, ErrorBox, Modal, Badge } from "./ui";
 import { questionTypes, answerText, answerProvided } from "./questionTypes";
 import ExamPolicyNotice from "./ExamPolicyNotice";
+import { options } from "./options";
 import OrderingAnswer from "./OrderingAnswer";
 import { ReviewModal } from "./Management";
 import { RetryNotice, useRetryStatus } from "./RetryAvailability";
@@ -364,6 +365,7 @@ export default function Attempt({
       )}
     </aside>
   );
+  const reviewHeading = t(options.review_all_questions ? "Your responses and feedback (all questions)" : "Your responses and feedback");
   if (attempt.status !== "in_progress")
     return (
       <div className={"result-celebration" + (!preview && !attempt.passed ? " result-celebration--retry" : "")}>
@@ -402,12 +404,17 @@ export default function Attempt({
                   : t("Review the course and prepare for your next attempt."),
               })}
         </p>
+        {options.review_notice && !attempt.review_available && (
+          <p className="notice exam-policy-notice">
+            {t("You can see your score, but not your answers.")}
+          </p>
+        )}
         {attempt.review_available && attempt.questions.length > 0 && (
           <section
             className="response-review"
-            aria-label={t("Your responses and feedback")}
+            aria-label={reviewHeading}
           >
-            <h2>{t("Your responses and feedback")}</h2>
+            <h2>{reviewHeading}</h2>
             {attempt.questions.map((question, i) => {
               const answer = attempt.answers[String(question.id)];
               const grade = attempt.manual_grades[String(question.id)];
@@ -585,6 +592,9 @@ export default function Attempt({
               </button>
             ))}
           </div>
+          {options.answer_legend && (
+            <p><span className="tiny-dot blue" />{t("Answered") + " "}<span className="tiny-dot neutral" />{t("Unanswered") + " "}</p>
+          )}
           <div className="attempt-note">
             <ShieldCheck size={19} />
             <span>
@@ -600,7 +610,7 @@ export default function Attempt({
           <div className="question-paper-meta">
             <span>
               {t("Question")} {String(index + 1).padStart(2, "0")}
-              {" · " + countLabel(q.points, "{count} point", "{count} points")}
+              {options.question_points && " · " + countLabel(q.points, "{count} point", "{count} points")}
             </span>
             <Badge tone="neutral">
               {questionTypes().find(([value]) => value === q.type)?.[1]}

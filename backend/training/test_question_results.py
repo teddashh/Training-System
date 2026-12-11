@@ -1,4 +1,4 @@
-"""Participant reviews expose only incorrect responses from the frozen paper."""
+"""Participant reviews follow site options without exposing the answer key."""
 import json
 from datetime import timedelta
 from unittest.mock import patch
@@ -6,7 +6,7 @@ from unittest.mock import patch
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
-from ._test_helpers import APIClient
+from ._test_helpers import APIClient, set_options
 from .models import Attempt, Exam, Invitation, Question, User
 from .services import (
     apply_manual_grades, finalize, hash_token, identity_for_user, public_attempt,
@@ -17,6 +17,7 @@ from .services import (
 @override_settings(DEBUG=True)
 class QuestionResultsTests(TestCase):
     def setUp(self):
+        set_options(review_all_questions=False)
         self.owner = User.objects.create_user('feedback-owner', role='admin')
         self.user = User.objects.create_user('feedback-learner')
         self.exam = Exam.objects.create(
@@ -148,24 +149,60 @@ class QuestionResultsTests(TestCase):
 
     def test_manager_grading_retains_full_paper_answers_results_and_grades(self):
         finalize(self.attempt)
-        for allow_review in (True, False):
-            with self.subTest(allow_review=allow_review):
-                self.exam.allow_response_review = allow_review
-                self.exam.save()
-                self.client.force_authenticate(self.owner)
-                response = self.client.get(f'/api/results/{self.attempt.pk}/review/')
-                self.assertEqual(response.status_code, 200)
-                result = response.json()
-                self.assertEqual(result['questions'], self.attempt.snapshot)
-                self.assertEqual(result['answers'], self.attempt.answers)
-                self.assertEqual(result['manual_grades'], self.attempt.manual_grades)
-                self.assertEqual(result['question_results'], {
-                    self.correct: 'correct', self.incorrect: 'incorrect',
-                    self.partial: 'partial', self.written: 'pending',
-                })
+        for review_all in (False, True):
+            set_options(review_all_questions=review_all)
+            for allow_review in (True, False):
+                with self.subTest(review_all=review_all, allow_review=allow_review):
+                    self.exam.allow_response_review = allow_review
+                    self.exam.save()
+                    self.client.force_authenticate(self.owner)
+                    response = self.client.get(f'/api/results/{self.attempt.pk}/review/')
+                    self.assertEqual(response.status_code, 200)
+                    result = response.json()
+                    self.assertEqual(result['questions'], self.attempt.snapshot)
+                    self.assertEqual(result['answers'], self.attempt.answers)
+                    self.assertEqual(result['manual_grades'], self.attempt.manual_grades)
+                    self.assertEqual(result['question_results'], {
+                        self.correct: 'correct', self.incorrect: 'incorrect',
+                        self.partial: 'partial', self.written: 'pending',
+                    })
 
     def test_all_correct_leaves_review_available_with_empty_lists(self):
         self.attempt.answers.update({self.incorrect: 'secret answer', self.partial: [0, 1]})
         self.attempt.manual_grades = {self.written: {'points': 10, 'feedback': 'Complete'}}
         finalize(self.attempt)
         self.assert_filtered(self.client.get(self.url).json(), {})
+
+    def test_complete_review_includes_correct_partial_incorrect_and_pending_responses(self):
+        set_options(review_all_questions=True)
+        finalize(self.attempt)
+        for guest in (False, True):
+            with self.subTest(guest=guest):
+                if guest:
+                    self.client.force_authenticate(None)
+                    invitation = Invitation.objects.create(
+                        exam=self.exam, identity=self.attempt.identity, created_by=self.owner,
+                        token_hash=hash_token('complete-feedback'),
+                        expires_at=timezone.now() + timedelta(days=1),
+                    )
+                    session = self.client.session
+                    session['guest_invitation'] = str(invitation.pk)
+                    session.save()
+                response = self.client.get(self.url)
+                self.assertEqual(response.status_code, 200)
+                result = response.json()
+                self.assertTrue(result['review_available'])
+                self.assertEqual(result['question_count'], 4)
+                self.assertEqual([str(q['id']) for q in result['questions']],
+                                 [self.correct, self.incorrect, self.partial, self.written])
+                self.assertEqual([q['position'] for q in result['questions']], [1, 2, 3, 4])
+                self.assertEqual(result['answers'], self.attempt.answers)
+                self.assertEqual(result['manual_grades'], self.attempt.manual_grades)
+                self.assertEqual(result['question_results'], {
+                    self.correct: 'correct', self.incorrect: 'incorrect',
+                    self.partial: 'partial', self.written: 'pending',
+                })
+                for question in result['questions']:
+                    self.assertFalse({'solution', 'grading_guide', 'answer_tolerances', 'answer_matching'} & question.keys())
+                for secret in ('secret answer', 'private guide'):
+                    self.assertNotIn(secret, json.dumps(result))

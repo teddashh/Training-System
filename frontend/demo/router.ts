@@ -966,13 +966,14 @@ export function createRouter(state: DemoState, options: {
     return error(method === 'GET' ? notAvailable : notSaved);
   };
   function publicAttempt(attempt: DemoAttempt, forReview = false) {
+    const d = state.data;
     const active = attempt.status === 'in_progress';
     const reviewAvailable = !active && (forReview || !!state.data.exams.find(exam => exam.id === attempt.exam_id)?.allow_response_review);
     const results: NonNullable<Attempt['question_results']> = {};
     if (reviewAvailable) for (const q of attempt.questions) {
       const points = attempt.manual_grades[String(q.id)]?.points ?? questionPoints(q, attempt.answers[String(q.id)]);
       const result = points === null ? 'pending' : points === q.points ? 'correct' : points === 0 ? 'incorrect' : 'partial';
-      if (forReview || result === 'incorrect' || result === 'partial') results[String(q.id)] = result;
+      if (forReview || d.options.review_all_questions || result === 'incorrect' || result === 'partial') results[String(q.id)] = result;
     }
     const visible = (key: string) => active || forReview || key in results;
     const questions = attempt.questions.flatMap((q, index) => {

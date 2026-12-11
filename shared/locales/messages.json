@@ -16603,5 +16603,20 @@
     "en": "Empty rows up to the session capacity",
     "zh-TW": "依場次人數上限補足空白列",
     "es": "Filas vacías hasta completar el cupo de la sesión"
+  },
+  "Your responses and feedback (all questions)": {
+    "en": "Your responses and feedback",
+    "zh-TW": "您的作答與回饋",
+    "es": "Sus respuestas y comentarios"
+  },
+  "Show answers after submission": {
+    "en": "Show answers after submission",
+    "zh-TW": "提交後顯示作答內容",
+    "es": "Mostrar las respuestas después del envío"
+  },
+  "Participants see their answers and whether each was correct. Correct answers are not shown.": {
+    "en": "Participants see their answers and whether each was correct. Correct answers are not shown.",
+    "zh-TW": "學員可查看自己的作答內容及各題對錯，不顯示正確答案。",
+    "es": "Los participantes ven sus respuestas y si cada una fue correcta. No se muestran las respuestas correctas."
   }
 }

@@ -1,5 +1,6 @@
 import { ExamWindowFields, AttemptRuleFields } from './ExamRuleFields';
 import ExamSchedule from './ExamSchedule';
+import { options } from "./options";
 import { examStyle } from "./examStyle";
 import QuizRules from "./QuizRules";
 import { setAttemptRun } from "./attemptRun";
@@ -90,13 +91,13 @@ function ExamEditorForm({
   const [renew, setRenew] = useState(!!exam?.attempt_reset_minutes);
   const [renewUnit, setRenewUnit] = useState(!exam?.attempt_reset_minutes || exam.attempt_reset_minutes % 1440 === 0 ? 1440 : exam.attempt_reset_minutes % 60 === 0 ? 60 : 1);
   const [renewValue, setRenewValue] = useState(exam?.attempt_reset_minutes ? exam.attempt_reset_minutes / renewUnit : 1);
-  const [options, setOptions] = useState<{
+  const [audienceOptions, setAudienceOptions] = useState<{
     departments: string[];
     people: Pick<User, "id" | "display_name" | "username" | "department">[];
   }>({ departments: [], people: [] });
   useEffect(() => {
-    api<typeof options>("exams/audience-options/?page_size=1")
-      .then(setOptions)
+    api<typeof audienceOptions>("exams/audience-options/?page_size=1")
+      .then(setAudienceOptions)
       .catch((e) => setError(e.message));
   }, []);
   const [uploads, setUploads] = useState(0);
@@ -294,9 +295,11 @@ function ExamEditorForm({
               checked={allowReview}
               onChange={(event) => setAllowReview(event.target.checked)}
             />
-            {t("Allow response review")}
+            {t(options.review_all_questions ? "Show answers after submission" : "Allow response review")}
           </label>
-          {allowReview && <p className="field-hint">{t("Shows each response and whether it is correct, without revealing the answer key.")}</p>}
+          {allowReview && <p className="field-hint">{t(options.review_all_questions
+            ? "Participants see their answers and whether each was correct. Correct answers are not shown."
+            : "Shows each response and whether it is correct, without revealing the answer key.")}</p>}
           {!allowReview && <p className="field-hint">
             {t(
               "Hides responses from learners; scores and instructor access remain.",
@@ -343,7 +346,7 @@ function ExamEditorForm({
         {audience === "departments" && (
           <fieldset className="audience-options">
             <legend>{t("Selected departments")}</legend>
-            {[...new Set([...options.departments, ...departments])].map(
+            {[...new Set([...audienceOptions.departments, ...departments])].map(
               (name) => (
                 <label className="checkbox" key={name}>
                   <input
@@ -361,7 +364,7 @@ function ExamEditorForm({
                 </label>
               ),
             )}
-            {!options.departments.length && !departments.length && (
+            {!audienceOptions.departments.length && !departments.length && (
               <p>
                 {t("Assign departments to people before using this audience.")}
               </p>

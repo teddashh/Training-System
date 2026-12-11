@@ -8,6 +8,7 @@ from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from .i18n import translate
+from .runtime_settings import option
 from .timing import NO_TIME_LIMIT, public_deadline
 from .question_rules import numeric_matches, text_matches
 from .models import (
@@ -661,10 +662,11 @@ def public_attempt(attempt, *, for_review=False):
     answers = attempt.answers if visible else {}
     manual_grades = attempt.manual_grades if visible else {}
     if review_available and not for_review:
-        question_results = {
-            key: result for key, result in question_results.items()
-            if result in ('incorrect', 'partial')
-        }
+        if not option('review_all_questions'):
+            question_results = {
+                key: result for key, result in question_results.items()
+                if result in ('incorrect', 'partial')
+            }
         questions = [
             {**q, "position": position}
             for position, q in enumerate(attempt.snapshot, 1)

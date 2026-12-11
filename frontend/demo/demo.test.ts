@@ -281,6 +281,7 @@ test('admin roster dry run, add, approve, remove and attendance keep overview co
 });
 test('demo participant review filters every response field and preserves staff inspection', async () => {
   const {state, call} = setup();
+  state.data.options.review_all_questions = false;
   state.switchView('learner');
   const started = await call<Attempt>('exams/3/start/', 'POST');
   const attempt = state.data.attempts.find(row => row.id === started.id)!;
@@ -299,6 +300,18 @@ test('demo participant review filters every response field and preserves staff i
     'Pending written response', '"solution"', '"grading_guide"', '"answer_matching"', '"answer_tolerances"']) {
     assert.ok(!JSON.stringify(result).includes(hidden), hidden);
   }
+  state.data.options.review_all_questions = true;
+  const complete = await call<Attempt>(`attempts/${attempt.id}/`);
+  assert.equal(complete.review_available, true);
+  assert.equal(complete.question_count, 7);
+  assert.deepEqual(complete.questions.map(q => [q.id, q.position]), [[1, 1], [2, 2], [3, 3], [4, 4], [5, 5], [6, 6], [7, 7]]);
+  assert.deepEqual(complete.answers, answers);
+  assert.deepEqual(complete.manual_grades, attempt.manual_grades);
+  assert.deepEqual(complete.question_results, {'1': 'correct', '2': 'partial', '3': 'incorrect', '4': 'correct', '5': 'correct', '6': 'correct', '7': 'pending'});
+  for (const field of ['solution', 'grading_guide', 'answer_matching', 'answer_tolerances']) {
+    assert.ok(complete.questions.every(question => !(field in question)), field);
+  }
+  state.data.options.review_all_questions = false;
   for (const points of [10, 20]) {
     attempt.manual_grades['7'] = {points, feedback: 'Written feedback'};
     scoreAttempt(attempt);
@@ -307,15 +320,19 @@ test('demo participant review filters every response field and preserves staff i
     assert.equal(graded.manual_grades['7']?.feedback, points === 10 ? 'Written feedback' : undefined);
   }
   state.data.exams[2].allow_response_review = false;
-  const hidden = await call<Attempt>(`attempts/${attempt.id}/`);
-  assert.equal(hidden.review_available, false);
-  assert.deepEqual([hidden.questions, hidden.answers, hidden.manual_grades, hidden.question_results], [[], {}, {}, {}]);
-  state.switchView('admin');
-  const inspected = await call<Attempt>(`results/${attempt.id}/review/`);
-  assert.deepEqual(inspected.questions, attempt.questions);
-  assert.deepEqual(inspected.answers, answers);
-  assert.deepEqual(inspected.manual_grades, attempt.manual_grades);
-  assert.deepEqual(inspected.question_results, {'1': 'correct', '2': 'partial', '3': 'incorrect', '4': 'correct', '5': 'correct', '6': 'correct', '7': 'correct'});
+  for (const reviewAll of [false, true]) {
+    state.data.options.review_all_questions = reviewAll;
+    state.switchView('learner');
+    const hidden = await call<Attempt>(`attempts/${attempt.id}/`);
+    assert.equal(hidden.review_available, false);
+    assert.deepEqual([hidden.questions, hidden.answers, hidden.manual_grades, hidden.question_results], [[], {}, {}, {}]);
+    state.switchView('admin');
+    const inspected = await call<Attempt>(`results/${attempt.id}/review/`);
+    assert.deepEqual(inspected.questions, attempt.questions);
+    assert.deepEqual(inspected.answers, answers);
+    assert.deepEqual(inspected.manual_grades, attempt.manual_grades);
+    assert.deepEqual(inspected.question_results, {'1': 'correct', '2': 'partial', '3': 'incorrect', '4': 'correct', '5': 'correct', '6': 'correct', '7': 'correct'});
+  }
   const preview = await call<Attempt>('previews/demo-preview/review/');
   assert.deepEqual(preview.questions, state.data.attempts[0].questions);
 });
