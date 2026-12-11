@@ -14,7 +14,7 @@ import { courseProgressLabels, endedAbsent } from "./courseProgress";
 import { myTrainingTier, orderMyTraining } from "./myTrainingOrder";
 
 export default function MyTraining({refreshKey, onSaved, go}: {refreshKey: number; onSaved: () => void; go: (path: string) => void}) {
-  const locale = useLocale();
+  useLocale();
   const [courses, setCourses] = useState<Course[]>([]), [loading, setLoading] = useState(true), [error, setError] = useState("");
   const [session, setSession] = useState<Course | null>(null);
   useEffect(() => {

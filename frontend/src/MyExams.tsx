@@ -9,7 +9,7 @@ import { RetryCountdown, RetryMessage } from "./RetryAvailability";
 import RetryPolicy from "./RetryPolicy";
 
 export default function MyExams({exams}: {exams: Exam[]}) {
-  const locale = useLocale();
+  useLocale();
   const available = orderMyExams(exams.filter(e => e.available_to_me), Date.now());
   return <>
     <div className="page-heading"><h1>{t("My Exams")}</h1></div>

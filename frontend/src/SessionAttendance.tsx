@@ -19,7 +19,7 @@ type Attendance={results:Row[];counts:{present:number;absent:number;no_record:nu
 export default function SessionAttendance({course,session,onSaved,refreshKey,heading=true}:{course:Course;session:CourseSession;onSaved:()=>void;refreshKey:number;
   /** False inside a dialog that already names the session (the sign-in sheet is on its card there). */
   heading?:boolean}) {
-  const locale=useLocale();
+  useLocale();
   const [data,setData]=useState<Attendance|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[search,setSearch]=useState(''),[page,setPage]=useState(1),[retry,setRetry]=useState(0);
   const base=`courses/${course.id}/sessions/${session.id}/`;
   useEffect(()=>{let active=true;setData(null);setPage(1);setError('');void api<Attendance>(base+'attendance/').then(result=>{if(active)setData(result);}).catch(e=>{if(active)setError(e.message);});return()=>{active=false;};},[base,refreshKey,retry]);

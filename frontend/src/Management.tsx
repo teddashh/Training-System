@@ -39,7 +39,6 @@ import {
   ErrorBox,
   Empty,
   Spinner,
-  date,
   statusLabel,
 } from "./ui";
 export function Invitations({ exams }: { exams: Exam[] }) {

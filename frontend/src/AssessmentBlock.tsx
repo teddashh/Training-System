@@ -11,7 +11,7 @@ import { examLearnerState } from "./examLearnerState";
 import { RetryCountdown, RetryMessage, type RetryInfo, type RetryStatus } from './RetryAvailability';
 
 export function AssessmentWindow({exam, now = Date.now()}: {exam: Pick<Assessment, "starts_at" | "ends_at">; now?: number}) {
-  const locale = useLocale();
+  useLocale();
   if (exam.starts_at && Date.parse(exam.starts_at) > now) return <p className="muted">{t("Exam opens at")}<TimeDisplay start={exam.starts_at}/></p>;
   if (exam.ends_at && Date.parse(exam.ends_at) <= now) return <p className="muted">{t("Assessment closed")}</p>;
   return null;

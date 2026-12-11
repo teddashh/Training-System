@@ -14,7 +14,6 @@ import { appPath } from "./paths";
 import { countLabel, getLocale, t, useLocale } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import {
-  BookOpen,
   Plus,
   Search,
   Clock3,
@@ -27,7 +26,6 @@ import {
   ArrowDown,
   CheckCircle2,
   FileText,
-  Play,
   Download,
 } from "lucide-react";
 import type { Course, Block, User, Exam } from "./types";

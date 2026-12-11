@@ -1,14 +1,13 @@
 import RetryPolicy from './RetryPolicy';
 import { examStyle } from "./examStyle";
 import TimeDisplay from "./TimeDisplay";
-import { formatDateTime } from "./datetime";
 import { countLabel, t, useLocale } from "./i18n";
 import type { Exam } from "./types";
 import { RetryNotice } from "./RetryAvailability";
 import ExamPolicyNotice from "./ExamPolicyNotice";
 
 export default function ExamBudget({ exam }: { exam: Exam }) {
-  const locale = useLocale();
+  useLocale();
   return (
     <div className="exam-budget-info">
       <strong>
