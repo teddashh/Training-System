@@ -16,6 +16,7 @@ from django.db import close_old_connections, connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TestCase, override_settings
 from django.utils import timezone
+from ._test_helpers import set_options
 from openpyxl import load_workbook
 from pypdf import PdfReader
 from rest_framework.exceptions import ValidationError
@@ -387,6 +388,41 @@ class OnsiteTests(TestCase):
         self.assertEqual(ws['A7'].border.left.style,'thin');self.assertGreaterEqual(ws.row_dimensions[7].height,36)
         self.assertGreaterEqual(ws.column_dimensions['G'].width,30)
         self.assertEqual(response['Cache-Control'],'private, no-store')
+
+    def test_signin_option_combinations_in_excel_and_pdf(self):
+        self.session.capacity = 3
+        self.session.save()
+        for email in (True, False):
+            for padding in (True, False):
+                with self.subTest(email=email, padding=padding):
+                    set_options(sign_in_sheet_email=email, sign_in_sheet_rows=padding)
+                    heading = 'Email' if email else 'Employee ID'
+                    value = self.learner.email if email else self.learner.employee_id
+                    total = 3 if padding else 1
+                    ws = self.workbook()[0].active
+                    columns = ['No.', 'Name', heading, 'Department', 'Job title']
+                    if not email:
+                        columns.append('Email')
+                    self.assertEqual([cell.value for cell in ws[6]], columns + ['Registration', 'Signature'])
+                    self.assertEqual(ws['C7'].value, value)
+                    self.assertEqual(ws.column_dimensions['C'].width, 30 if email else 22)
+                    self.assertTrue(ws['C7'].alignment.wrap_text)
+                    self.assertEqual(ws.max_row, 6 + total)
+                    self.assertEqual([ws.cell(i, 1).value for i in range(7, ws.max_row + 1)], list(range(1, total + 1)))
+                    response = self.client.get(self.session_base + 'export/', {'kind': 'sign-in-pdf'})
+                    self.assertEqual(response.status_code, 200)
+                    text = '\n'.join(page.extract_text() for page in PdfReader(io.BytesIO(response.content)).pages)
+                    self.assertIn(f'No.\nName\n{heading}\nDepartment\nSignature', text)
+                    self.assertIn(value, text)
+                    self.assertNotIn(self.learner.employee_id if email else self.learner.email, text)
+                    table = text.split('Signature\n', 1)[1]
+                    self.assertEqual([int(line) for line in table.splitlines() if line.isdecimal()], list(range(1, total + 1)))
+                    attendance = self.workbook('attendance')[0].active
+                    self.assertEqual([cell.value for cell in attendance[6]], ['Name', 'Employee ID', 'Department', 'Job title', 'Email',
+                                     'Registration', 'Attendance', 'Source', 'Time', 'Course completed'])
+                    self.assertEqual(attendance.max_row, 7)
+                    self.assertEqual(attendance['B7'].value, self.learner.employee_id)
+                    self.assertEqual(attendance['E7'].value, self.learner.email)
 
     def test_signin_capacity_overflow_and_padding_limit_in_both_formats(self):
         for name,status in (('Alpha Person','pending'),('Beta Person','approved')):

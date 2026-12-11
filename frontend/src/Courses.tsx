@@ -36,6 +36,7 @@ import { Modal, Badge, Empty, ErrorBox } from "./ui";
 import { EnrollmentAccess, EnrollmentManager, enrollmentLabel } from "./Enrollments";
 import CourseManagement, { opensTrainingPage } from "./CourseManagement";
 import ActionMenu from "./ActionMenu";
+import { options } from "./options";
 import DuplicateTraining from "./DuplicateTraining";
 import { sortTrainings } from "./simpleTraining";
 import CurrentRecordEditor from './CurrentRecordEditor';
@@ -859,7 +860,7 @@ export default function Courses({
                       >
                         <Pencil size={16} />
                       </button>
-                      {c.can_duplicate && <ActionMenu title={c.title}>
+                      {options.duplicate && c.can_duplicate && <ActionMenu title={c.title}>
                         <DuplicateTraining<Course> kind="course" target={c} onDuplicated={copy => { onSaved(); setEditing(copy); }} />
                       </ActionMenu>}
                     </div>

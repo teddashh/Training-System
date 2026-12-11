@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { options } from './options';
 import { api } from './api';
 import { t, useLocale } from './i18n';
 import { ErrorBox, Modal } from './ui';
@@ -17,6 +18,7 @@ export default function DuplicateTraining<T extends { id: number }>({ kind, targ
     } catch (e) { setError((e as Error).message); }
     finally { setBusy(false); }
   }
+  if (!options.duplicate) return null;
   return <><button type="button" onClick={() => { setError(''); setOpen(true); }}>{t('Duplicate')}</button>
     {open && <Modal title={t('Duplicate')} onClose={() => setOpen(false)} closeDisabled={busy}>
       <div className="modal-form">

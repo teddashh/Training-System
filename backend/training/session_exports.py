@@ -14,7 +14,7 @@ from openpyxl.styles import Alignment, Border, Font, Side
 from openpyxl.utils import get_column_letter
 from rest_framework.exceptions import ValidationError
 
-from .runtime_settings import organization
+from .runtime_settings import organization, option
 from .access import sees_results
 from .attendance import complete_ended_sessions, effective, session_for_manager
 from .i18n import translate as t
@@ -33,6 +33,8 @@ def session_export(request, course_id, session_id):
     if kind not in ('sign-in', 'sign-in-pdf', 'attendance'):
         raise ValidationError(t('Choose a valid export.'))
     results = kind == 'attendance'
+    by_email = option('sign_in_sheet_email')
+    padded_rows = min(session.capacity, SIGN_IN_ROW_LIMIT) if option('sign_in_sheet_rows') else 0
     if results and timezone.now() < session.starts_at:
         raise ValidationError(t('Attendance results are available from the session start.'))
     try:
@@ -48,7 +50,7 @@ def session_export(request, course_id, session_id):
     rows = sorted(session.enrollments.filter(status__in=('approved', 'pending')).select_related('user'),
                   key=lambda row: ((row.user.display_name or row.user.username).casefold(), row.pk))
     if kind == 'sign-in-pdf':
-        return sign_in_pdf(session, rows, date, zone)
+        return sign_in_pdf(session, rows, zone, by_email, padded_rows)
     evidence = {}
     if visible:
         for item in Attempt.objects.filter(exam__in=visible, identity__user_id__in=[row.user_id for row in rows],
@@ -86,8 +88,10 @@ def session_export(request, course_id, session_id):
     if results:
         columns = ['Name', 'Employee ID', 'Department', 'Job title', 'Email', 'Registration',
                    'Attendance', 'Source', 'Time', 'Course completed']
-    else:
+    elif by_email:
         columns = ['No.', 'Name', 'Email', 'Department', 'Job title', 'Registration', 'Signature']
+    else:
+        columns = ['No.', 'Name', 'Employee ID', 'Department', 'Job title', 'Email', 'Registration', 'Signature']
     headings = [t(col) for col in columns]
     for exam in visible:
         headings.extend([exam.title + ' — ' + t('Best score'), exam.title + ' — ' + t('Passed')])
@@ -96,9 +100,10 @@ def session_export(request, course_id, session_id):
     header = write(headings)
     for number, row in enumerate(rows, 1):
         person = row.user
-        values = [person.display_name or person.username, person.employee_id or '', person.department,
-                  person.job_title, person.email, t('Confirmed' if row.status == 'approved' else 'Pending approval')]
+        name = person.display_name or person.username
+        registration = t('Confirmed' if row.status == 'approved' else 'Pending approval')
         if results:
+            values = [name, person.employee_id or '', person.department, person.job_title, person.email, registration]
             source = 'Marked by organizer' if row.attendance else 'Opened content during the session' if row.attended_at else ''
             values += [t({'present': 'Present', 'absent': 'Absent', '': 'No record'}[effective(row)]), t(source),
                        date(row.attendance_marked_at if row.attendance else row.attended_at),
@@ -109,12 +114,14 @@ def session_export(request, course_id, session_id):
             for exam in pass_only:
                 result = evidence.get((exam.pk, person.pk))
                 values.append(t('Passed' if result and result['passed_any'] else 'Not passed' if result else 'Not started'))
+        elif by_email:
+            values = [number, name, person.email, person.department, person.job_title, registration, '']
         else:
-            values = [number, person.display_name or person.username, person.email, person.department,
-                      person.job_title, t('Confirmed' if row.status == 'approved' else 'Pending approval'), '']
+            values = [number, name, person.employee_id or '', person.department, person.job_title, person.email,
+                      registration, '']
         write(values)
     if not results:
-        for number in range(len(rows) + 1, min(session.capacity, SIGN_IN_ROW_LIMIT) + 1):
+        for number in range(len(rows) + 1, padded_rows + 1):
             write([number] + [''] * (len(columns) - 1))
     ws.sheet_properties.pageSetUpPr.fitToPage = True
     ws.page_setup.orientation = 'landscape'
@@ -174,7 +181,7 @@ import threading
 _FONT_LOCK = threading.Lock()
 
 
-def sign_in_pdf(session, rows, date, zone):
+def sign_in_pdf(session, rows, zone, by_email, padded_rows):
     from html import escape
     from pathlib import Path
     from reportlab.lib import colors
@@ -231,15 +238,17 @@ def sign_in_pdf(session, rows, date, zone):
         story = titles
     story += [paragraph(format_when(session.starts_at, session.ends_at, zone)), paragraph(session.title),
               paragraph(session.location), Spacer(1, 14)]
-    data = [[paragraph(t(label)) for label in ('No.', 'Name', 'Email', 'Department', 'Signature')]]
+    # Each set of widths fills the 540 pt between the margins.
+    heading, field, widths = (('Email', 'email', [40, 102, 175, 108, 115]) if by_email
+                              else ('Employee ID', 'employee_id', [32, 145, 82, 131, 150]))
+    data = [[paragraph(t(label)) for label in ('No.', 'Name', heading, 'Department', 'Signature')]]
     for number, row in enumerate(rows, 1):
         person = row.user
         data.append([paragraph(value) for value in (number, person.display_name or person.username,
-                                                   person.email, person.department, '')])
-    for number in range(len(rows) + 1, min(session.capacity, SIGN_IN_ROW_LIMIT) + 1):
+                                                   getattr(person, field), person.department, '')])
+    for number in range(len(rows) + 1, padded_rows + 1):
         data.append([str(number), '', '', '', ''])
-    # 540 pt total; Email has 163 pt after padding (the example address is 154.68 pt at 10 pt).
-    table = Table(data, colWidths=[40, 102, 175, 108, 115], repeatRows=1,
+    table = Table(data, colWidths=widths, repeatRows=1,
                   minRowHeights=[30] + [34] * (len(data) - 1), hAlign='LEFT')
     table.setStyle(TableStyle([
         ('GRID', (0, 0), (-1, -1), .5, colors.HexColor('#777777')),

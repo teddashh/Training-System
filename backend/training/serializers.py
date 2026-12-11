@@ -10,6 +10,7 @@ from .i18n import translate
 from .enrollments import can_learn, enrollment_data, user_enrollment
 from .models import BankQuestion, Course, Exam, Invitation, Question, QuestionFigure, User
 from .question_rules import NUMBER_ERROR, TEXT_MATCHING_MODES, parse_number
+from .runtime_settings import option
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -126,7 +127,7 @@ class CourseSerializer(serializers.ModelSerializer):
         exams = getattr(obj, 'linked_assessments', None)
         if exams is None:
             exams = obj.assessments.all()
-        return manages_course(user, obj) and all(manages_exam(user, exam) for exam in exams)
+        return option('duplicate') and manages_course(user, obj) and all(manages_exam(user, exam) for exam in exams)
 
     record_id = serializers.ReadOnlyField()
     current_version = serializers.ReadOnlyField()

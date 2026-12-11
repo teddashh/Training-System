@@ -10,11 +10,11 @@ from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.cache import never_cache
 from rest_framework import viewsets
 from rest_framework.decorators import action, api_view, permission_classes
-from rest_framework.exceptions import PermissionDenied, ValidationError
-from rest_framework.permissions import AllowAny
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
-from .runtime_settings import verification_brand, verification_heading, from_email, mail_enabled
+from .runtime_settings import verification_brand, verification_heading, from_email, mail_enabled, option
 from .access import (AdminOnly, has_courses, has_exams, manages_course, manages_exam,
                      people_access, require_exam, require_results, role_access, scope, scope_q, system_admin)
 from .course_sessions import course_queryset
@@ -68,6 +68,13 @@ from .services import (
 
 
 
+class DuplicateEnabled(IsAuthenticated):
+    def has_permission(self, request, view):
+        if not option('duplicate'):
+            raise NotFound()
+        return super().has_permission(request, view)
+
+
 class Users(viewsets.ModelViewSet):
     permission_classes = [AdminOnly]
     queryset = User.objects.all().order_by("id")
@@ -117,7 +124,7 @@ class Courses(viewsets.ModelViewSet):
     serializer_class = CourseSerializer
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
 
-    @action(detail=True, methods=['post'])
+    @action(detail=True, methods=['post'], permission_classes=[DuplicateEnabled])
     def duplicate(self, request, pk=None):
         from .duplication import copied_files, duplicate_course, file_failure
         # Keep cleanup outside atomic: commit/serialization failures also remove files.
@@ -354,7 +361,7 @@ class Exams(viewsets.ModelViewSet):
     serializer_class = ExamSerializer
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
 
-    @action(detail=True, methods=['post'])
+    @action(detail=True, methods=['post'], permission_classes=[DuplicateEnabled])
     @transaction.atomic
     def duplicate(self, request, pk=None):
         from .duplication import duplicate_exam

@@ -10,7 +10,7 @@ from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from . import models as m
-from ._test_helpers import APIClient
+from ._test_helpers import APIClient, set_options
 from .services import audit, identity_for_user
 from .versioning import capture_course_version, capture_exam_version
 
@@ -59,6 +59,23 @@ class DuplicateTests(TestCase):
 
     def post(self, kind, source):
         return self.client.post(f'/api/{kind}/{source.pk}/duplicate/', {}, format='json')
+
+    def test_duplicate_option_controls_both_routes(self):
+        for enabled in (False, True):
+            set_options(duplicate=enabled)
+            self.client.force_authenticate(self.actor)
+            self.assertIs(self.client.get(f'/api/courses/{self.course.pk}/').data['can_duplicate'], enabled)
+            for actor in (self.actor, self.owner, self.person, None):
+                self.client.force_authenticate(actor)
+                for kind, source in (('courses', self.course), ('exams', self.exam)):
+                    with self.subTest(enabled=enabled, actor=actor, kind=kind):
+                        response = self.post(kind, source)
+                        if not enabled:
+                            self.assertEqual(response.status_code, 404)
+                        elif actor in (self.actor, self.owner):
+                            self.assertEqual(response.status_code, 201)
+                        else:
+                            self.assertIn(response.status_code, (403, 404))
 
     def disk(self):
         return {str(p.relative_to(self.root)): p.read_bytes() for p in self.root.rglob('*') if p.is_file()}
