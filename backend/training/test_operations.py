@@ -150,13 +150,17 @@ class OperationsTests(TestCase):
         self.assertEqual(self.assign().status_code, 400)
 
     def test_completion_export_scopes_and_escapes_spreadsheet_formulas(self):
-        self.learner.display_name = "=SUM(1,2)"
-        self.learner.save()
         self.assign()
-        result = self.client.get("/api/assignments/export/")
-        self.assertEqual(result.status_code, 200)
-        self.assertIn("'=SUM(1,2)", result.content.decode())
-        self.assertIn("overdue", result.content.decode())
+        for name in ("=SUM(1,2)", "\u200b=SUM(1,2)"):
+            self.learner.display_name = name
+            self.learner.save()
+            result = self.client.get("/api/assignments/export/")
+            self.assertEqual(result.status_code, 200)
+            content = result.content.decode()
+            self.assertTrue(content.startswith("\ufeffperson,username,"))
+            self.assertIn("'" + name, content)
+            self.assertNotIn('"' + name, content)
+            self.assertIn("overdue", content)
 
     def test_question_bank_is_private_and_copies_do_not_change(self):
         payload = {
