@@ -10,6 +10,7 @@ import { reloadTarget, reloadApp } from './reload.ts';
 import { demoFetch, blockedLink } from './api.ts';
 import { examLearnerState } from '../src/examLearnerState.ts';
 import { orderMyExams } from '../src/myExamsOrder.ts';
+import { optionDefaults, optionKeys, type OptionValues } from '../src/options.ts';
 import type { Attempt, Course, CourseSession, Dashboard, Exam, GeneralInvitation, Question, ResultsPage } from '../src/types.ts';
 import type { EnrollmentPage, TrainingOverview } from '../src/simpleTraining.ts';
 
@@ -1025,14 +1026,24 @@ test('exam duplication follows demo exam creation while course duplication stays
   state.switchView('learner');
   assert.equal(route('POST',`exams/${source.id}/duplicate/`).status,403);
 });
-test('a site option changed in Settings reaches the session and survives a reload', async () => {
-  const { call, storage, now, route } = setup();
-  assert.equal((await call<{ options: Record<string, boolean> }>('auth/session/')).options.answer_legend, false);
+test('the demo keeps only known site options that are switches, and refuses other settings', async () => {
+  const { call, route } = setup();
   const saved = await call<{ options: Record<string, boolean> }>('settings/options/', 'PUT', { answer_legend: true, unknown: true, duplicate: 'no' });
   assert.equal(saved.options.answer_legend, true);
   assert.equal(saved.options.duplicate, true);
   assert.ok(!('unknown' in saved.options));
-  assert.equal((await call<{ options: Record<string, boolean> }>('auth/session/')).options.answer_legend, true);
-  assert.equal(createState(storage, now).data.options.answer_legend, true);
   assert.equal(route('PUT', 'settings/organization/', undefined, { name: 'Other' }).status, 400);
+});
+test('all nine demo switches save partial changes without replacing other option values', async () => {
+  const { call, storage, now } = setup();
+  const expected = optionDefaults();
+  assert.deepEqual((await call<{ options: OptionValues }>('settings/')).options, expected);
+  for (const key of optionKeys) {
+    expected[key] = !expected[key];
+    const saved = await call<{ options: OptionValues }>('settings/options/', 'PUT', { [key]: expected[key] });
+    assert.deepEqual(saved.options, expected);
+    assert.deepEqual((await call<{ options: OptionValues }>('auth/session/')).options, expected);
+  }
+  const restored = createRouter(createState(storage, now));
+  assert.deepEqual((await restored('GET', 'settings/').json()).options, expected);
 });

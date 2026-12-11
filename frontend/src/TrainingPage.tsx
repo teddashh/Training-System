@@ -230,7 +230,7 @@ function Quiz({ overview, course, onChanged }: { overview: TrainingOverview; cou
         <ExamSchedule exam={quiz}/>
         <span className="muted">{t(quiz.release === 'after_session' && gated(quiz) ? 'Also waits until the participant’s session ends.' : 'Does not require the training session to end.')}</span>
         {full?.can_manage && <a className="text-btn" href={appPath(`/exams?exam=${quiz.id}&action=edit`)}>{t('Edit quiz')}</a>}
-        {quiz.gateable && <label className="checkbox-label training-switch"><input type="checkbox" checked={choice?.exam === quiz.id ? choice.allow : quiz.allow_before_session_end} disabled={busy} onChange={e => void allowEarly(quiz.id, e.target.checked)} />{t('Allow learners to take the quiz before the session is completed')}</label>}
+        {quiz.gateable && <label className="checkbox-label setting-switch"><input type="checkbox" checked={choice?.exam === quiz.id ? choice.allow : quiz.allow_before_session_end} disabled={busy} onChange={e => void allowEarly(quiz.id, e.target.checked)} />{t('Allow learners to take the quiz before the session is completed')}</label>}
         {quiz.published && (quiz.participation.passed > 0 || overview.sessions.some(session => Date.parse(session.ends_at) <= Date.now())) &&
           <span className="muted">{t('{passed} of {people} passed', { passed: quiz.participation.passed, people: overview.people })}</span>}
         {!quiz.published && <div className="heading-actions"><Badge tone="amber">{t('Draft: participants cannot take it')}</Badge>
@@ -255,7 +255,7 @@ function Emails({ overview, onChanged }: { overview: TrainingOverview; onChanged
     catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   return <section className="training-section">
-    <label className="checkbox-label training-switch"><input type="checkbox" role="switch" checked={overview.reminders} disabled={busy} onChange={e => void toggle(e.target.checked)} />{t('E-mail reminders')}</label>
+    <label className="checkbox-label setting-switch"><input type="checkbox" role="switch" checked={overview.reminders} disabled={busy} onChange={e => void toggle(e.target.checked)} />{t('E-mail reminders')}</label>
     <p className="muted">{next ? t('Next: {what} · {when}', { what: t(MAIL_KINDS[next.kind] || next.kind), when: shortWhen(next.scheduled_at!, locale) }) : t('Nothing scheduled')}</p>
     <ErrorBox message={error} />
     {events.length > 0 && <details className="course-options">

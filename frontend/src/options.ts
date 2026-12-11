@@ -10,6 +10,10 @@ function isOptionKey(key: string): key is OptionKey {
 
 export const optionKeys = Object.keys(definitions).filter(isOptionKey);
 export const optionDefinitions = definitions;
+export const optionGroups = [...new Set(optionKeys.map(key => definitions[key].group))].map(label => ({
+  label,
+  keys: optionKeys.filter(key => definitions[key].group === label),
+}));
 
 export function optionDefaults(): OptionValues {
   const values: Partial<OptionValues> = {};

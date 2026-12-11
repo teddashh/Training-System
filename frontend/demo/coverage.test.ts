@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import ts from 'typescript';
 import { matchRoute } from './router.ts';
+import { optionDefinitions, optionGroups } from '../src/options.ts';
 
 const src = fileURLToPath(new URL('../src/', import.meta.url));
 const files = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter(f => /\.tsx?$/.test(f) && !/\.(test|d)\.ts$/.test(f)).map(f => src + f);
@@ -76,6 +77,15 @@ test('general link manager paths support reading, creation and disabling', () =>
   assert.equal(matchRoute('general-invitations/')?.read, true);
   assert.equal(matchRoute('general-invitations/')?.write, true);
   assert.equal(matchRoute('general-invitations/demo-general-link/revoke/')?.write, true);
+});
+test('site options have demo routes and translated labels for every interface language', () => {
+  assert.equal(matchRoute('settings/')?.read, true);
+  assert.equal(matchRoute('settings/options/')?.write, true);
+  const messages: Record<string, Record<string, string>> = JSON.parse(readFileSync(new URL('../../shared/locales/messages.json', import.meta.url), 'utf8'));
+  const labels = ['Options', ...optionGroups.map(group => group.label), ...Object.values(optionDefinitions).map(option => option.label)];
+  for (const label of labels) {
+    for (const language of ['en', 'zh-TW', 'es']) assert.ok(messages[label]?.[language], `${language}: ${label}`);
+  }
 });
 test('every demo t() literal has three translations, with no shared/demo overlap', () => {
   const shared = JSON.parse(readFileSync(new URL('../../shared/locales/messages.json', import.meta.url), 'utf8'));

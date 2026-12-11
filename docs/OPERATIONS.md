@@ -12,6 +12,22 @@ Choose at least one interface language: English, Traditional Chinese or Spanish.
 
 Save before choosing **Send test email to me**. The test uses your own account address. Server-controlled sections show **Set by the server**. Ask the deployment operator to change those values. See [provider setup and environment rules](DEPLOYMENT.md#configure-environment-variables).
 
+### Site options
+
+A system administrator changes these switches under **Options** on the Settings page (`/settings`). Each change is saved at once and applies to everyone.
+
+| Label | Default | Effect |
+| --- | --- | --- |
+| Video materials | On | On: managers may upload video materials. Off: video upload is hidden and video files are refused. Earlier videos still play. |
+| Duplicate for courses and exams | On | On: courses and exams offer Duplicate. Off: the action is hidden and duplicate routes return 404. |
+| AS/400 result files | Off | On: Passed only for AS/400 and Results folder are available. Off: both are hidden, folder routes return 404, the download format is refused, and nothing is written to a shared folder. |
+| Result review lists every question | Off | On: review lists every question with the participant's answer and its result. Off: review lists only incorrectly answered questions. |
+| Points beside question numbers | On | On: points appear beside each question number during an exam. Off: points are hidden. |
+| Legend for answered and unanswered questions | Off | On: an answered and unanswered legend appears under the question numbers. Off: the legend is hidden. |
+| Notice when answers cannot be reviewed | Off | On: participants are told when an exam does not allow answer review. Off: no notice appears. |
+| E-mail address in place of employee ID | On | On: sign-in sheets print e-mail addresses. Off: they print employee IDs. |
+| Empty rows up to the session capacity | On | On: sign-in sheets end with numbered empty rows up to the session capacity. Off: they list only registered people. |
+
 ## Choose roles
 
 Only **Super administrator** manages system settings, people, groups, directory sync, mail and audit/readiness. Django data maintenance also requires `is_staff` and Django model permissions. A platform role does not grant those flags.

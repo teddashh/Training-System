@@ -16548,5 +16548,60 @@
     "en": "Folder",
     "zh-TW": "資料夾",
     "es": "Carpeta"
+  },
+  "Options": {
+    "en": "Options",
+    "zh-TW": "選項",
+    "es": "Opciones"
+  },
+  "Sign-in sheets": {
+    "en": "Sign-in sheets",
+    "zh-TW": "簽到表",
+    "es": "Hojas de asistencia"
+  },
+  "Video materials": {
+    "en": "Video materials",
+    "zh-TW": "影片教材",
+    "es": "Materiales de vídeo"
+  },
+  "Duplicate for courses and exams": {
+    "en": "Duplicate for courses and exams",
+    "zh-TW": "複製課程與考試",
+    "es": "Duplicación de cursos y exámenes"
+  },
+  "AS/400 result files": {
+    "en": "AS/400 result files",
+    "zh-TW": "AS/400 成績檔案",
+    "es": "Archivos de resultados para AS/400"
+  },
+  "Result review lists every question": {
+    "en": "Result review lists every question",
+    "zh-TW": "成績檢視列出所有試題",
+    "es": "Revisión de resultados con todas las preguntas"
+  },
+  "Points beside question numbers": {
+    "en": "Points beside question numbers",
+    "zh-TW": "題號旁顯示配分",
+    "es": "Puntuación junto a los números de pregunta"
+  },
+  "Legend for answered and unanswered questions": {
+    "en": "Legend for answered and unanswered questions",
+    "zh-TW": "已作答與未作答試題圖例",
+    "es": "Leyenda de preguntas respondidas y sin responder"
+  },
+  "Notice when answers cannot be reviewed": {
+    "en": "Notice when answers cannot be reviewed",
+    "zh-TW": "無法檢視作答內容時顯示通知",
+    "es": "Aviso cuando no se permite revisar las respuestas"
+  },
+  "E-mail address in place of employee ID": {
+    "en": "E-mail address in place of employee ID",
+    "zh-TW": "以電子郵件地址取代員工編號",
+    "es": "Correo electrónico en lugar del número de empleado"
+  },
+  "Empty rows up to the session capacity": {
+    "en": "Empty rows up to the session capacity",
+    "zh-TW": "依場次人數上限補足空白列",
+    "es": "Filas vacías hasta completar el cupo de la sesión"
   }
 }

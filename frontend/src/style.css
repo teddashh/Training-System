@@ -5313,9 +5313,9 @@ input:focus, select:focus, textarea:focus { border-color: var(--focus); box-shad
 @media (min-width: 769px) { .training-section .session-list > .session-card > .session-card-actions:not(:has(> .action-menu)) { padding-right: 40px; } }
 .training-quiz-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .training-quiz-row .heading-actions { flex-wrap: wrap; }
-.training-switch { display: flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 600; cursor: pointer; }
+.setting-switch { display: flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 600; cursor: pointer; }
 /* In the new-training form the option is a sentence to read, not a field caption. */
-.training-quiz > .training-switch { color: var(--ink); font-size: var(--font-body); }
+.training-quiz > .setting-switch { color: var(--ink); font-size: var(--font-body); }
 .training-mail-list { list-style: none; margin: 0; padding: 0; }
 .training-mail-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding: 8px 0; border-bottom: 1px solid var(--stroke-subtle); overflow-wrap: anywhere; }
 .training-mail-list li > span:nth-child(2) { flex: 1 1 200px; min-width: 0; }
@@ -5437,6 +5437,11 @@ input:focus, select:focus, textarea:focus { border-color: var(--focus); box-shad
 .settings-section .management-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .settings-body { display: grid; justify-items: start; gap: 8px; padding: 20px 24px; }
 .settings-state span { overflow-wrap: anywhere; min-width: 0; }
+.site-options .settings-body { grid-template-columns: minmax(0, 1fr); justify-items: stretch; gap: 16px; }
+.site-options .error { margin: 0; }
+.site-option-group { min-width: 0; }
+.site-option-group h3 { margin: 0 0 8px; }
+.site-option-group .setting-switch > span { min-width: 0; overflow-wrap: anywhere; }
 .results-folder .settings-body { grid-template-columns: minmax(0, 1fr); }
 .results-folder .settings-body > *, .results-folder-rule > * { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 .results-folder-rule { display: grid; gap: 8px; width: 100%; border-top: 1px solid var(--stroke-subtle); padding-top: 16px; }
