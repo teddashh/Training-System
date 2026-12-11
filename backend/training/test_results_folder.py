@@ -30,6 +30,7 @@ from .models import (Attempt, AuditEvent, Exam, Identity, PassedResultFolder,
                      ResultsFolderAccount, SystemSettings, User)
 from .i18n import translate
 from .runtime_settings import decrypt
+from ._test_helpers import set_options
 
 FOLDER = r'\\files.example.test\Share\Records'
 ACCOUNT = r'EXAMPLE\svc-training'
@@ -96,6 +97,7 @@ class FolderValidationTests(NoSockets, SimpleTestCase):
 class ResultsFolderTests(NoSockets, TestCase):
     def setUp(self):
         super().setUp()
+        set_options(as400_results=True)
         self.admin = User.objects.create_user('synthetic-admin', role='admin')
         self.owner = User.objects.create_user('synthetic-owner', role='instructor')
         self.learner = User.objects.create_user('synthetic-learner', employee_id='000123',
@@ -135,9 +137,10 @@ class ResultsFolderTests(NoSockets, TestCase):
         self.attempt()
 
     def test_empty_get_no_settings_dependency_and_exact_contract(self):
+        settings_before = list(SystemSettings.objects.values())
         self.assertEqual(self.client.get(BASE).json(), dict(account='', password_set=False, refused=False, rules=[]))
         self.assertFalse(ResultsFolderAccount.objects.exists())
-        self.assertFalse(SystemSettings.objects.exists())
+        self.assertEqual(list(SystemSettings.objects.values()), settings_before)
         created = self.add_rule(folder='//files.example.test/Share/Records/')
         self.assertEqual(created.status_code, 201)
         self.assertEqual(created.json(), dict(id=self.rule().pk,
@@ -145,6 +148,7 @@ class ResultsFolderTests(NoSockets, TestCase):
             folder=FOLDER, file_name='', rows=0, written_at=None, error='', retry_at=None))
 
     def test_secret_encryption_empty_retention_audit_and_no_network_in_requests(self):
+        settings_before = list(SystemSettings.objects.values())
         self.ready()
         row = ResultsFolderAccount.objects.get()
         ciphertext = row.password
@@ -166,7 +170,7 @@ class ResultsFolderTests(NoSockets, TestCase):
         self.assertEqual(self.fake.write.call_count, 1)
         self.fake.test_folder.assert_not_called()
         self.assertEqual(AuditEvent.objects.get(action='results_folder.rule.write').detail, {'exam': self.exam.pk})
-        self.assertFalse(SystemSettings.objects.exists())
+        self.assertEqual(list(SystemSettings.objects.values()), settings_before)
 
     def test_account_password_validation_and_encryption_failure(self):
         for value in ('', 'x' * 257, None, 5, {}):
@@ -215,6 +219,22 @@ class ResultsFolderTests(NoSockets, TestCase):
                         self.assertEqual(getattr(self.client, method)(path, body, format='json').status_code, 404)
                 with self.assertNumQueries(0):
                     folders.deliver_passed_results()
+        self.assertEqual(list(PassedResultFolder.objects.values()), before)
+        self.assertEqual(list(ResultsFolderAccount.objects.values()), credentials)
+        self.fake.write.assert_not_called()
+        self.fake.test_folder.assert_not_called()
+
+    def test_disabled_option_hides_all_routes_and_preserves_pending_delivery(self):
+        self.ready()
+        before = list(PassedResultFolder.objects.values())
+        credentials = list(ResultsFolderAccount.objects.values())
+        rule_id = self.rule().pk
+        set_options(as400_results=False)
+        for user in (self.admin, self.learner, None):
+            self.client.force_authenticate(user)
+            for method, path, body in self.routes(rule_id):
+                self.assertEqual(getattr(self.client, method)(path, body, format='json').status_code, 404)
+        folders.deliver_passed_results()
         self.assertEqual(list(PassedResultFolder.objects.values()), before)
         self.assertEqual(list(ResultsFolderAccount.objects.values()), credentials)
         self.fake.write.assert_not_called()
@@ -806,6 +826,7 @@ class FolderSchedulerTests(NoSockets, SimpleTestCase):
 class RealSMBTests(TestCase):
     """Owner-run only. Leaves CSV files in the throwaway folder; never deletes them."""
     def test_route_primary_locked_fallback_and_wrong_password(self):
+        set_options(as400_results=True)
         import smbclient
         import uuid
         folder = folders.validate_folder(os.environ['SMB_TEST_FOLDER'])

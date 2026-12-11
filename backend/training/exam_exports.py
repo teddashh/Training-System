@@ -23,6 +23,7 @@ from rest_framework.views import APIView
 from .access import has_results, scope_q
 from .i18n import translate
 from .models import Attempt, Exam
+from .runtime_settings import option
 
 
 REPORT_COLUMNS = (
@@ -89,6 +90,11 @@ def _passed_summary(exams):
 class ExportFilters(serializers.Serializer):
     exam = serializers.IntegerField(min_value=1, required=False)
     format = serializers.ChoiceField(choices=("csv", "ibmi"), default="csv")
+
+    def validate_format(self, value):
+        if value == 'ibmi' and not option('as400_results'):
+            self.fields['format'].fail('invalid_choice', input=value)
+        return value
 
 
 def utc(value):

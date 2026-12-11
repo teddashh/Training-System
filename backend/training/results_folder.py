@@ -14,7 +14,7 @@ from . import results_folder_writer as writer
 from .exam_exports import PASSED_COLUMNS, collect_exam_passed_summary, csv_bytes
 from .i18n import translate
 from .models import PassedResultFolder, ResultsFolderAccount
-from .runtime_settings import decrypt
+from .runtime_settings import decrypt, option
 
 logger = logging.getLogger('training.results_folder')
 FOLDER_MESSAGE = r'Enter a folder such as \\server\share\folder.'
@@ -31,7 +31,7 @@ MESSAGES = {
 
 
 def available():
-    return not settings.ENVIRONMENT_LABEL
+    return not settings.ENVIRONMENT_LABEL and option('as400_results')
 
 
 def control(value):

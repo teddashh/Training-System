@@ -11,7 +11,7 @@ const history = (kind: string) => ({ record_id: kind === 'courses' ? course.reco
   { number: 1, created_at: '2026-12-01T12:00:00Z', actor: null, baseline: true, content_hash: 'metadata-hash-one' },
 ] });
 
-async function mock(page: Page, overrides: { access?: Access; rows?: typeof exams; languages?: string[]; failExport?: boolean } = {}) {
+async function mock(page: Page, overrides: { access?: Access; rows?: typeof exams; languages?: string[]; failExport?: boolean; as400?: boolean } = {}) {
   const requests: { path: string; method: string }[] = [], errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.route('**/api/**', route => {
@@ -22,7 +22,7 @@ async function mock(page: Page, overrides: { access?: Access; rows?: typeof exam
       const ibmi = target.searchParams.get('format') === 'ibmi';
       return route.fulfill({ body: ibmi ? 'Exam,Participant,Passed,Department,Exam ID,Employee ID,Employee e-mail\r\n' : 'record_id,title\nEXAM-000001,Synthetic safety exam\n', contentType: 'text/csv', headers: { 'Content-Disposition': `attachment; filename="synthetic-exams${ibmi ? '-passed-as400' : ''}.csv"` } });
     }
-    const data = path === 'auth/session/' ? { user: { id: 901, username: 'synthetic-manager', display_name: 'Synthetic Manager', email: 'manager@example.test', role: 'admin', access: overrides.access || access, employment: 'employee', department: 'Synthetic', employee_id: null }, entra_enabled: false, demo_mode: false, languages: overrides.languages || ['en'] }
+    const data = path === 'auth/session/' ? { user: { id: 901, username: 'synthetic-manager', display_name: 'Synthetic Manager', email: 'manager@example.test', role: 'admin', access: overrides.access || access, employment: 'employee', department: 'Synthetic', employee_id: null }, entra_enabled: false, demo_mode: false, languages: overrides.languages || ['en'], options: { as400_results: overrides.as400 ?? true } }
       : path === 'exams/' ? overrides.rows || exams
       // The editor reads the exam itself when it opens.
       : /^exams\/\d+\/$/.test(path) ? (overrides.rows || exams).find(row => row.id === Number(path.split('/')[1])) || {}
@@ -40,6 +40,21 @@ async function screenshot(page: Page, name: string, width: number) {
   await mkdir(process.env.RECORDS_SCREENSHOT_DIR, { recursive: true, mode: 0o700 });
   await page.screenshot({ path: `${process.env.RECORDS_SCREENSHOT_DIR}/after-${name}-${width}.png`, fullPage: true });
 }
+
+test('disabled AS400 exports download CSV without a format choice', async ({ page }) => {
+  const observed = await mock(page, { as400: false });
+  await page.goto(url('/exams'));
+  await page.getByRole('button', { name: 'Export all exams', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('combobox')).toHaveCount(0);
+  await expect(dialog).not.toContainText('Passed only for AS/400');
+  const download = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: 'Download', exact: true }).click();
+  expect((await download).suggestedFilename()).toBe('synthetic-exams.csv');
+  expect(observed.requests.filter(request => request.path.startsWith('exam-exports/'))).toEqual([
+    { path: 'exam-exports/?format=csv', method: 'GET' },
+  ]);
+});
 
 async function noOverflow(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

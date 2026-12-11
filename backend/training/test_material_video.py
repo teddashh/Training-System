@@ -12,7 +12,7 @@ from django.db import connection
 from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 
-from ._test_helpers import APIClient, close_quietly
+from ._test_helpers import APIClient, close_quietly, set_options
 from .material_uploads import MAX_VIDEO_BYTES, UPLOAD_SALT, partial_path, upload_data
 from .models import AuditEvent, Course, CourseMaterial, Identity, Invitation, TrainingLinkVisitor, User
 from .services import identity_for_user
@@ -26,6 +26,7 @@ VIDEO = b'\x00\x00\x00\x18ftypisom' + bytes(range(60))
 class VideoUploadTests(MaterialFixtures, TestCase):
     def setUp(self):
         super().setUp()
+        set_options(video_materials=True)
         self.uploads = self.base + 'materials/uploads/'
         storage = patch('training.material_uploads.shutil.disk_usage', return_value=SimpleNamespace(free=10**12))
         storage.start()
@@ -59,6 +60,28 @@ class VideoUploadTests(MaterialFixtures, TestCase):
         data = dict(title='Video lesson', access='view', timing='outside', position=3, upload=token)
         data.update(changes)
         return self.manager.post(self.base + 'materials/', data, format='json')
+
+    def test_disabled_video_refuses_start_parts_finish_and_direct_file_but_accepts_pdf(self):
+        token = self.fill()
+        set_options(video_materials=False)
+        responses = [
+            self.manager.post(self.uploads, {'filename': 'lesson.mp4', 'size': len(VIDEO)}, format='json'),
+            self.part(token, 0, VIDEO[:16]),
+            self.finish(token),
+            self.manager.post(self.base + 'materials/', {
+                'title': 'Refused video', 'file': SimpleUploadedFile('lesson.mp4', VIDEO),
+            }, format='multipart'),
+        ]
+        for response in responses:
+            self.assertEqual(response.status_code, 400)
+            self.assertIn('Upload a PDF, PPTX, PPT, DOCX or XLSX file up to 100 MB.', str(response.data))
+        self.assertFalse(self.course.materials.exists())
+        response = self.manager.post(self.base + 'materials/', {
+            'title': 'Allowed document', 'file': SimpleUploadedFile('lesson.pdf', b'%PDF-1.4 synthetic'),
+        }, format='multipart')
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(self.course.materials.get().filename, 'lesson.pdf')
+        self.assertEqual(self.manager.delete(self.uploads, {'upload': token}, format='json').status_code, 204)
 
     def test_start_restrictions_and_storage_guard(self):
         self.assertEqual(self.reader.post(self.uploads, {'filename': 'a.mp4', 'size': 12}, format='json').status_code, 403)
@@ -213,6 +236,25 @@ class VideoReadHelpers(MaterialFixtures):
 
 @override_settings(DEBUG=True, MATERIAL_ACCEL_PREFIX='')
 class VideoReadTests(VideoReadHelpers, TestCase):
+    def test_existing_video_streams_and_remains_manageable_when_uploads_disabled(self):
+        row = self.video(access='view', timing='always')
+        set_options(video_materials=False)
+        listed = self.manager.get(self.base + 'materials/').data
+        self.assertEqual(listed[0]['id'], row.pk)
+        self.assertTrue(listed[0]['stream_url'])
+        response = self.read(self.reader, row)
+        self.assertEqual(b''.join(response.streaming_content), VIDEO)
+        close_quietly(response)
+        path = f'{self.base}materials/{row.pk}/'
+        self.assertEqual(self.manager.patch(path, {'title': 'Renamed video'}, format='json').status_code, 200)
+        row.refresh_from_db()
+        self.assertEqual(row.title, 'Renamed video')
+        self.assertEqual(self.manager.post(self.base + 'materials/', {'order': [row.pk]}, format='json').status_code, 200)
+        row.refresh_from_db()
+        self.assertEqual(row.position, 0)
+        self.assertEqual(self.manager.delete(path).status_code, 204)
+        self.assertFalse(self.course.materials.exists())
+
     def test_lists_and_own_quiz_recheck_all_states_and_accounts(self):
         outside = self.video(access='view', timing='outside')
         before = self.video(access='view', timing='before')

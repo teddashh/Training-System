@@ -19,6 +19,7 @@ from rest_framework.response import Response
 from .access import manages_course
 from .i18n import translate
 from .models import Course
+from .runtime_settings import option
 
 MAX_VIDEO_BYTES = 2000 * 1024 * 1024
 UPLOAD_AGE = 24 * 60 * 60
@@ -99,6 +100,11 @@ def remove_abandoned(directory):
             pass
 
 
+def require_video():
+    if not option('video_materials'):
+        raise ValidationError(translate('Upload a PDF, PPTX, PPT, DOCX or XLSX file up to 100 MB.'))
+
+
 def manager_course(request, course_id):
     # Parts must never take the course row lock used by material creation.
     course = get_object_or_404(Course, pk=course_id)
@@ -127,6 +133,7 @@ def uploads(request, course_id):
         with locked_partial(data, missing_ok=True):
             partial_path(data).unlink(missing_ok=True)
         return Response(status=204)
+    require_video()
     form = UploadStart(data=request.data)
     form.is_valid(raise_exception=True)
     directory = upload_directory()
@@ -150,6 +157,7 @@ class UploadPart(serializers.Serializer):
 @api_view(['POST'])
 def upload_part(request, course_id):
     manager_course(request, course_id)
+    require_video()
     form = UploadPart(data=request.data)
     form.is_valid(raise_exception=True)
     data = upload_data(form.validated_data['upload'], course_id, request.user.pk)
@@ -175,6 +183,7 @@ def upload_part(request, course_id):
 
 
 def finish_upload(token, row, user):
+    require_video()
     data = upload_data(token, row.course_id, user.pk)
     with locked_partial(data) as output:
         size = os.fstat(output.fileno()).st_size

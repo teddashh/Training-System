@@ -272,10 +272,12 @@ Use the assignment report for required-training completion and overdue status. L
 
 ## Passed results in a shared folder
 
+First, a system administrator must switch on **AS/400 result files** under **Settings → Options**.
+
 A system administrator can save one Windows service account (for example `EXAMPLE\svc-training`)
 and one UNC folder per exam (for example `\\files.example.test\Share\Records`). The password is
 encrypted in the separate `ResultsFolderAccount` database row with the same encryption key as
-Settings; no `SystemSettings` row is required. Preserve that key with database backups. Only system
+Settings. Preserve that key with database backups. Only system
 administrators can read or change the account, folders or delivery state.
 
 This feature is available only when `ENVIRONMENT_LABEL` is empty. A labeled development or test

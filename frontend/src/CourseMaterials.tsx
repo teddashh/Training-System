@@ -8,7 +8,7 @@ import {materialVideoUpload, UploadCancelled} from './materialVideoUpload';
 import {materialVideoRequests} from './materialVideoRequests';
 import type {Course, Material, MaterialTiming} from './types';
 
-import {accessOptions, timingOptions, organizerSelects} from './materialSettings';
+import {accessOptions, timingOptions, organizerSelects, materialUploadTypes} from './materialSettings';
 import MaterialList, {MaterialTitle} from './MaterialList';
 export default function CourseMaterials({course,edit=false}:{course:Course;edit?:boolean}) {
   useLocale();
@@ -16,6 +16,7 @@ export default function CourseMaterials({course,edit=false}:{course:Course;edit?
   const [title,setTitle]=useState(''),[url,setUrl]=useState(''),[file,setFile]=useState<File|null>(null),[kind,setKind]=useState('file'),[fileKey,setFileKey]=useState(0);
   const [access,setAccess]=useState('download'),[timing,setTiming]=useState<MaterialTiming>('always');
   const hasQuiz=!!course.assessments?.length;
+  const uploadTypes=materialUploadTypes();
   const base=`courses/${course.id}/materials/`;
   const uploader=useMemo(()=>materialVideoUpload(materialVideoRequests(appPath('/api/'+base))),[base]);
   const [progress,setProgress]=useState<number|null>(null);
@@ -65,7 +66,7 @@ export default function CourseMaterials({course,edit=false}:{course:Course;edit?
     {edit&&<fieldset className="course-editor-fields" disabled={busy}><div className="form-grid">
       <label>{t('Material type')}<select value={kind} onChange={e=>setKind(e.target.value)}><option value="file">{t('File')}</option><option value="link">{t('Link')}</option></select></label>
       <label>{t('Title')}<input value={title} maxLength={200} onChange={e=>setTitle(e.target.value)}/></label>
-      {kind==='file'?<label className="span-2">{t('File')}<input key={fileKey} type="file" accept=".pdf,.pptx,.ppt,.docx,.xlsx,.mp4" onChange={e=>{void uploader.cancel();setFile(e.target.files?.[0]||null);}}/><span className="field-hint">{t('PDF, PPTX, PPT, DOCX or XLSX up to 100 MB; MP4 up to 2 GB.')}</span></label>:<label className="span-2">{t('Link')}<input type="url" value={url} placeholder="https://" onChange={e=>setUrl(e.target.value)}/></label>}
+      {kind==='file'?<label className="span-2">{t('File')}<input key={fileKey} type="file" accept={uploadTypes.accept} onChange={e=>{void uploader.cancel();setFile(e.target.files?.[0]||null);}}/><span className="field-hint">{t(uploadTypes.hint)}</span></label>:<label className="span-2">{t('Link')}<input type="url" value={url} placeholder="https://" onChange={e=>setUrl(e.target.value)}/></label>}
       {kind==='file'&&file&&/\.(pdf|mp4)$/i.test(file.name)&&<label>{t('Access')}<select aria-label={t('Access')} value={access} onChange={e=>setAccess(e.target.value)}>{accessOptions.map(([value,label])=><option key={value} value={value}>{t(label)}</option>)}</select></label>}
       {(hasQuiz||timing!=='always')&&<label>{t('Available')}<select aria-label={t('Available')} value={timing} onChange={e=>setTiming(e.target.value as MaterialTiming)}>{timingOptions.map(([value,label])=><option key={value} value={value}>{t(label)}</option>)}</select></label>}
     </div><button type="button" className="btn" disabled={busy||!title.trim()||(kind==='file'?!file:!url.startsWith('https://'))} onClick={()=>void add()}>{t(busy?'Saving…':'Add material')}</button></fieldset>}

@@ -1,4 +1,12 @@
 import type { Material, MaterialTiming } from './types.ts';
+import { options } from './options.ts';
+
+export function materialUploadTypes() {
+  const documents = '.pdf,.pptx,.ppt,.docx,.xlsx';
+  return options.video_materials
+    ? { accept: documents + ',.mp4', hint: 'PDF, PPTX, PPT, DOCX or XLSX up to 100 MB; MP4 up to 2 GB.' }
+    : { accept: documents, hint: 'Upload a PDF, PPTX, PPT, DOCX or XLSX file up to 100 MB.' };
+}
 export const timingOptions = [
   ['always', 'Anytime'], ['before', 'Before the quiz'], ['after', 'After the quiz'], ['outside', 'Before and after the quiz'],
 ] as const;

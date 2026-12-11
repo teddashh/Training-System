@@ -2,6 +2,7 @@ import { invitationExam } from './invitationExam';
 import { gradePayload } from "./reportLogic";
 import OrganizationSettings from "./OrganizationSettings";
 import ResultsFolder from "./ResultsFolder";
+import { options } from "./options";
 import { roleInfo, roleLabel, rolesFor } from "./access";
 import { formatDateTime } from "./datetime";
 import TimeDisplay from "./TimeDisplay";
@@ -1348,7 +1349,7 @@ export function Settings({ user, exams, go }: { user: User; exams: Exam[]; go: (
       <button className="btn" onClick={() => go("/manage")}>{t("Management center")}</button>
     </div>
     {user.access.system_admin && <OrganizationSettings />}
-    {user.access.system_admin && <ResultsFolder exams={exams} />}
+    {user.access.system_admin && options.as400_results && <ResultsFolder exams={exams} />}
     <section className="panel management-history" aria-labelledby="activity-heading" aria-busy={loading}>
       <div className="management-section-heading"><div><h2 id="activity-heading">{t("Activity history")}</h2><p>{t("Latest 200 entries")}</p></div>
         <div className="search-field"><Search size={16} /><input aria-label={t("Search activity")} placeholder={t("Search activity")} value={search} onChange={event => setSearch(event.target.value)} /></div>

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { csrfHeaders, login, post } from './exam-helpers';
+import { csrfHeaders, login, post, setOptions } from './exam-helpers';
 import type { Exam } from '../src/types';
 import type { FolderRule, FolderSettings } from '../src/ResultsFolder';
 
@@ -70,17 +70,33 @@ test.beforeEach(async ({ page }) => {
   await page.clock.pauseAt(new Date('2026-12-10T12:00:01Z'));
   await page.route('**/api/results-folder/test/', route => route.fulfill({ json: { ok: true } }));
   await login(page);
+  await setOptions(page, { as400_results: true });
 });
 test.afterEach(async ({ page }) => {
-  const exams = created.get(page) || [];
-  if (!exams.length) return;
-  // Only remove rules for this test's synthetic exams; never reach the file server.
-  const response = await page.request.get(url('/api/results-folder/'));
-  expect(response.ok()).toBe(true);
-  const data: FolderSettings = await response.json();
-  for (const row of data.rules.filter(row => exams.includes(row.exam.id))) {
-    expect((await page.request.delete(url(`/api/results-folder/rules/${row.id}/`), { headers: await csrfHeaders(page) })).status()).toBe(204);
+  try {
+    const exams = created.get(page) || [];
+    if (!exams.length) return;
+    // Only remove rules for this test's synthetic exams; never reach the file server.
+    const response = await page.request.get(url('/api/results-folder/'));
+    expect(response.ok()).toBe(true);
+    const data: FolderSettings = await response.json();
+    for (const row of data.rules.filter(row => exams.includes(row.exam.id))) {
+      expect((await page.request.delete(url(`/api/results-folder/rules/${row.id}/`), { headers: await csrfHeaders(page) })).status()).toBe(204);
+    }
+  } finally {
+    await setOptions(page, { as400_results: false });
+    await page.reload();
   }
+});
+
+test('disabled AS400 option omits the Results folder and its requests', async ({ page }) => {
+  await setOptions(page, { as400_results: false });
+  let reads = 0;
+  await page.route('**/api/results-folder/', route => { reads++; return route.fallback(); });
+  await openSettings(page);
+  await page.waitForLoadState('networkidle');
+  await expect(panel(page)).toHaveCount(0);
+  expect(reads).toBe(0);
 });
 
 test('configure the account, add an exam, and keep the password only in the request', async ({ page }) => {
@@ -270,13 +286,18 @@ test('a manager without system administration sees no Results folder', async ({ 
   await post(page, 'users/', { username, email: `${username}@example.test`, password, role: 'training_admin' });
   const logout = await page.request.post(url('/api/auth/logout/'), { headers: await csrfHeaders(page) });
   expect(logout.ok()).toBe(true);
-  await login(page, username, password);
-  let reads = 0;
-  await page.route('**/api/results-folder/', route => { reads++; return route.fallback(); });
-  await page.goto(url('/settings'));
-  await expect(page.getByRole('heading', { name: 'This page does not exist or is not accessible', exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Results folder', exact: true })).toHaveCount(0);
-  expect(reads).toBe(0);
+  try {
+    await login(page, username, password);
+    let reads = 0;
+    await page.route('**/api/results-folder/', route => { reads++; return route.fallback(); });
+    await page.goto(url('/settings'));
+    await expect(page.getByRole('heading', { name: 'This page does not exist or is not accessible', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Results folder', exact: true })).toHaveCount(0);
+    expect(reads).toBe(0);
+  } finally {
+    expect((await page.request.post(url('/api/auth/logout/'), { headers: await csrfHeaders(page) })).ok()).toBe(true);
+    await login(page);
+  }
 });
 
 test('pending rows poll every ten seconds, stop after two minutes, and stop when leaving Settings', async ({ page }) => {

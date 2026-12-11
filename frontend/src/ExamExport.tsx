@@ -3,6 +3,7 @@ import { downloadFile } from './api';
 import { t, useLocale } from './i18n';
 import { ErrorBox, Modal } from './ui';
 import type { Exam } from './types';
+import { options } from './options';
 
 export default function ExamExport({ exam, onClose }: { exam: Exam | null; onClose: () => void }) {
   useLocale();
@@ -22,10 +23,10 @@ export default function ExamExport({ exam, onClose }: { exam: Exam | null; onClo
     <form className="modal-form" onSubmit={download}>
       {exam ? <><h3>{exam.title}</h3><p className="muted">{exam.record_id}</p></>
         : <p>{t('Export scope: all exams you can report on. Search and course filters do not limit this export.')}</p>}
-      <label>{t('Export format')}{' '}<select value={format} onChange={event => setFormat(event.target.value)} disabled={busy}>
+      {options.as400_results && <label>{t('Export format')}{' '}<select value={format} onChange={event => setFormat(event.target.value)} disabled={busy}>
         <option value="csv">{t('CSV report')}</option>
         <option value="ibmi">{t('Passed only for AS/400')}</option>
-      </select></label>
+      </select></label>}
       <p className="muted">{format === 'ibmi' ? t('Seven-column CSV of passed results, one row per employee and exam using the latest passing submission. Employee ID first; e-mail fallback. No passing results means headers only.') : t('CSV report with submitted results, exam IDs and versions, employee IDs and e-mail addresses.')}</p>
       <ErrorBox message={error} />
       <div className="modal-footer">

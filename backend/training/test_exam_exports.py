@@ -14,6 +14,7 @@ from rest_framework.test import APIClient
 
 from .exam_exports import PASSED_COLUMNS, REPORT_COLUMNS, collect_passed_summary, export_exams, person_email
 from .models import Attempt, Exam, ExamVersion, Identity, Invitation, User
+from ._test_helpers import set_options
 
 urlpatterns = [path('api/exam-exports/', export_exams)]
 
@@ -21,6 +22,7 @@ urlpatterns = [path('api/exam-exports/', export_exams)]
 @override_settings(ROOT_URLCONF=__name__, DEBUG=True)
 class ExamExportTests(TestCase):
     def setUp(self):
+        set_options(as400_results=True)
         self.owner = User.objects.create_user('export-owner', role='instructor')
         self.admin = User.objects.create_user('export-admin', role='admin')
         self.learner = User.objects.create_user('export-learner', employee_id='000123', department='Safety', email='learner@example.test')
@@ -60,6 +62,17 @@ class ExamExportTests(TestCase):
         self.assertIn('text/csv',response['Content-Type']);self.assertIn('all-exams-passed-as400.csv',response['Content-Disposition'])
         self.assertEqual(response['X-Export-Row-Count'],'1');self.assertNotIn(b'SECRET-',response.content)
         self.assertFalse(response.content.startswith((b'PK',b'\xef\xbb\xbf')))
+
+    def test_disabled_as400_format_refused_and_csv_available(self):
+        set_options(as400_results=False)
+        response = self.export()
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.data['format'][0].code, 'invalid_choice')
+        self.assertEqual(self.export('format=csv').status_code, 200)
+
+    @override_settings(ENVIRONMENT_LABEL='Testing')
+    def test_enabled_as400_download_available_in_labeled_environment(self):
+        self.assertEqual(self.export().status_code, 200)
 
     def test_single_all_and_result_permissions(self):
         self.attempt();self.attempt(exam=self.hidden);self.attempt(exam=self.empty)
@@ -187,6 +200,7 @@ class ExamExportTests(TestCase):
 @override_settings(ROOT_URLCONF=__name__,DEBUG=True)
 class ExamExportSnapshotTests(TransactionTestCase):
     def test_readonly_repeatable_snapshot(self):
+        set_options(as400_results=True)
         owner=User.objects.create_user('snapshot-owner',role='instructor')
         Exam.objects.create(owner=owner,title='Synthetic snapshot exam')
         client=APIClient();client.force_authenticate(owner);observed={}
