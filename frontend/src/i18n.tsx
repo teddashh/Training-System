@@ -8,9 +8,16 @@ let allowed = allLocales;
 type Messages = Record<string, string>;
 let loaders: Record<Locale, () => Promise<Messages>>;
 let failures: Record<Locale, Messages>;
-let messages: Messages = {};
+let messages: Messages | null = null;
 let requestId = 0;
+let pendingLoads = 0;
 let languageError = false;
+export class LanguageDownloadError extends Error {}
+export const isLanguageLoading = () => pendingLoads > 0;
+export function showLanguageError() {
+  languageError = true;
+  listeners.forEach(listener => listener());
+}
 export function configureCatalogue(nextLoaders: typeof loaders, nextFailures: typeof failures) {
   loaders = nextLoaders;
   failures = nextFailures;
@@ -48,6 +55,7 @@ export const useLocale = () =>
   useSyncExternalStore(subscribe, getLocale, getLocale);
 export const useLanguageError = () => useSyncExternalStore(subscribe, () => languageError, () => false);
 export function t(key: string, values: Record<string, string | number> = {}) {
+  if (messages === null) return "";
   const template = messages[key] ?? key;
   return template.replace(/\{(\w+)\}/g, (match, name) =>
     Object.hasOwn(values, name) ? String(values[name]) : match,
@@ -70,11 +78,14 @@ async function loadLocale(next: Locale, nextAllowed: Locale[]) {
   const resolved = resolveLocale(next, nextAllowed);
   requestedLocale = resolved;
   let loaded: Messages;
+  pendingLoads++;
   try {
     loaded = await loaders[resolved]();
   } catch (error) {
     if (request !== requestId) return;
-    throw error;
+    throw new LanguageDownloadError(error instanceof Error ? error.message : String(error), { cause: error });
+  } finally {
+    pendingLoads--;
   }
   if (request !== requestId) return;
   messages = loaded;
@@ -91,10 +102,7 @@ async function loadLocale(next: Locale, nextAllowed: Locale[]) {
 }
 export const setLocale = (next: Locale) => loadLocale(next, allowed);
 function changeLocale(next: Locale) {
-  void setLocale(next).catch(() => {
-    languageError = true;
-    listeners.forEach(listener => listener());
-  });
+  void setLocale(next).catch(showLanguageError);
 }
 window.addEventListener("storage", (event) => {
   if (event.key === storageKey && valid(event.newValue))

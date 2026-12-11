@@ -21,6 +21,12 @@ async function session(page: Page, languages = ['en', 'zh-TW', 'es']) {
 test('a fixed Spanish session waits for its catalogue before showing the first screen', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('training-language', 'zh-TW'));
   await session(page, ['es']);
+  let releaseSession!: () => void;
+  const heldSession = new Promise<void>(resolve => { releaseSession = resolve; });
+  await page.route('**/api/auth/session/', async route => {
+    await heldSession;
+    await route.fallback();
+  });
   let release!: () => void;
   const held = new Promise<void>(resolve => { release = resolve; });
   let requested = false;
@@ -35,9 +41,14 @@ test('a fixed Spanish session waits for its catalogue before showing the first s
   });
   try {
     await page.goto(url('/my-training'), { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#root .loading .spin')).toBeVisible();
+    await expect(page.locator('#root')).toHaveText('');
+    releaseSession();
     await expect.poll(() => requested).toBe(true);
-    await expect(page.locator('#root')).toBeEmpty();
+    await expect(page.locator('#root .loading .spin')).toBeVisible();
+    await expect(page.locator('#root')).toHaveText('');
   } finally {
+    releaseSession();
     release();
   }
   await expect(page.locator('html')).toHaveAttribute('lang', 'es');
@@ -51,6 +62,7 @@ test('a refused language switch keeps the current screen and offers recovery', a
   await session(page);
   await page.goto(url('/my-training'));
   await expect(page.getByRole('heading', { name: 'My Training', exact: true })).toBeVisible();
+  await page.getByRole('textbox', { name: 'Search everything', exact: true }).fill('Unsaved search');
   await page.route(address => languageModule(address, 'es'), route => route.abort());
   await page.getByRole('combobox', { name: 'Interface language', exact: true }).selectOption('es');
   await expect(page.getByRole('alert')).toHaveText(failure);
@@ -58,6 +70,49 @@ test('a refused language switch keeps the current screen and offers recovery', a
   expect(await page.evaluate(() => localStorage.getItem('training-language'))).toBe('en');
   await expect(page.getByRole('heading', { name: 'My Training', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Reload page', exact: true })).toBeVisible();
+  await page.getByRole('dialog', { name: 'Interface language', exact: true }).getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: 'Search everything', exact: true })).toHaveValue('Unsaved search');
+});
+
+test('a settings refresh with an unavailable required language preserves the current localized screen', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('training-language', 'es'));
+  const languages = ['en', 'zh-TW', 'es'];
+  await session(page, languages);
+  await page.goto(url('/my-training'));
+  await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+  await expect(page.locator('#main-content h1')).toBeVisible();
+  const heading = await page.locator('#main-content h1').innerText();
+  await page.route(address => languageModule(address, 'en'), route => route.abort());
+  languages.splice(0, languages.length, 'en');
+  await page.evaluate(() => window.dispatchEvent(new Event('training-settings')));
+  await expect(page.getByRole('alert')).toHaveText('No se pudo cargar esta página. Inténtelo de nuevo.');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+  expect(await page.evaluate(() => localStorage.getItem('training-language'))).toBe('es');
+  await expect(page.locator('#main-content h1')).toHaveText(heading);
+  await expect(page.getByRole('button', { name: 'Volver a cargar la página', exact: true })).toBeVisible();
+});
+
+test('the password dialog opens without a page download and restores focus to the profile button', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('training-language', 'en'));
+  await session(page);
+  await page.goto(url('/my-training'));
+  await expect(page.getByRole('heading', { name: 'My Training', exact: true })).toBeVisible();
+  const downloads: string[] = [];
+  await page.route(address => /\.(?:tsx?|js)$/.test(address.pathname), route => {
+    downloads.push(route.request().url());
+    return route.abort();
+  });
+  const profile = page.getByRole('button', { name: /Loading Manager/ });
+  await profile.click();
+  await page.getByRole('button', { name: 'Change password', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Change password', exact: true });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByLabel('Current password', { exact: true })).toBeVisible();
+  await expect(page.locator('#main-content .loading')).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(profile).toBeFocused();
+  expect(downloads).toEqual([]);
 });
 
 test('an initial catalogue failure uses the server-selected recovery language', async ({ page }) => {

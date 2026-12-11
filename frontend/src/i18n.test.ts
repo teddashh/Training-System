@@ -65,3 +65,40 @@ test('a slower earlier language download cannot replace the latest selection', a
   assert.equal(i18n.t('Hello'), '您好');
   assert.equal(document.documentElement.lang, 'zh-TW');
 });
+
+test('translations remain silent until the first catalogue arrives', async () => {
+  const { i18n } = setup('es');
+  i18n.configureCatalogue({ en: async () => ({}), es: async () => ({ 'Loading data…': 'Cargando datos…' }), 'zh-TW': async () => ({}) }, { en: {}, es: {}, 'zh-TW': {} });
+  assert.equal(i18n.t('Loading data…'), '');
+  const loading = i18n.setLocale('es');
+  assert.equal(i18n.t('Loading data…'), '');
+  await loading;
+  assert.equal(i18n.t('Loading data…'), 'Cargando datos…');
+});
+
+test('overlapping catalogue requests remain protected from reload until every download settles', async () => {
+  const { i18n } = setup();
+  let rejectSpanish!: (reason: Error) => void;
+  const spanish = new Promise<Record<string, string>>((_resolve, reject) => { rejectSpanish = reject; });
+  i18n.configureCatalogue({ en: async () => ({}), es: () => spanish, 'zh-TW': async () => ({ Hello: '您好' }) }, { en: {}, es: {}, 'zh-TW': {} });
+  assert.equal(i18n.isLanguageLoading(), false);
+  const earlier = i18n.setLocale('es');
+  assert.equal(i18n.isLanguageLoading(), true);
+  await i18n.setLocale('zh-TW');
+  assert.equal(i18n.isLanguageLoading(), true);
+  rejectSpanish(new Error('Offline'));
+  await earlier;
+  assert.equal(i18n.isLanguageLoading(), false);
+  assert.equal(i18n.t('Hello'), '您好');
+});
+
+test('a required-language failure is distinguishable from a session error and keeps the current translations', async () => {
+  const { i18n, document, storage } = setup('es');
+  i18n.configureCatalogue({ en: async () => { throw new Error('Failed to fetch dynamically imported module'); }, es: async () => ({ Hello: 'Hola' }), 'zh-TW': async () => ({}) }, { en: {}, es: {}, 'zh-TW': {} });
+  await i18n.setLocale('es');
+  await assert.rejects(i18n.setInterfaceLanguages(['en']), error => error instanceof i18n.LanguageDownloadError);
+  assert.equal(i18n.isLanguageLoading(), false);
+  assert.equal(i18n.t('Hello'), 'Hola');
+  assert.equal(document.documentElement.lang, 'es');
+  assert.equal(storage.get('training-language'), 'es');
+});

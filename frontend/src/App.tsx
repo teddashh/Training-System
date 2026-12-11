@@ -9,7 +9,7 @@ import LazyPageBoundary from "./LazyPageBoundary";
 import { AccessContext, CurrentUserContext, roleLabel } from "./access";
 import Brand from "./Brand";
 import EnvironmentLabel, { EnvironmentLabelContext } from "./EnvironmentLabel";
-import { t, useLocale, LanguagePicker } from "./i18n";
+import { t, useLocale, LanguagePicker, LanguageDownloadError, showLanguageError } from "./i18n";
 import { lazy, useCallback, useEffect, useRef, useState } from "react";
 import {
   ClipboardCheck,
@@ -38,6 +38,7 @@ import MyTraining from "./MyTraining";
 import MyExams from "./MyExams";
 import Attempt, { GuestExam } from "./Attempt";
 import { Modal, ErrorBox, Spinner } from "./ui";
+import PasswordDialog from './PasswordDialog';
 
 const Courses = lazy(() => import("./Courses"));
 const Exams = lazy(() => import("./Exams"));
@@ -47,7 +48,6 @@ const Results = lazy(() => import("./Management").then(module => ({ default: mod
 const Settings = lazy(() => import("./Management").then(module => ({ default: module.Settings })));
 const Assignments = lazy(() => import("./Assignments"));
 const QuestionBank = lazy(() => import("./QuestionBank"));
-const PasswordDialog = lazy(() => import("./PeopleTools").then(module => ({ default: module.PasswordDialog })));
 const NewTraining = lazy(() => import("./NewTraining"));
 const TrainingPage = lazy(() => import("./TrainingPage"));
 const ReportsOverview = lazy(() => import("./ReportsOverview"));
@@ -87,6 +87,7 @@ function Application({ session, environmentLabel, setEnvironmentLabel }: {
   const [registrationResult, setRegistrationResult] = useState<{course: string; message: string} | null>(null);
   const [registrationBusy, setRegistrationBusy] = useState(false);
   const currentUrl = useRef(window.location.href);
+  const profileButton = useRef<HTMLButtonElement>(null);
   const go = useCallback((next: string, replace = false) => {
     leaveAttemptAddress(next);
     if (replace) history.replaceState({}, "", appPath(next));
@@ -153,7 +154,8 @@ function Application({ session, environmentLabel, setEnvironmentLabel }: {
         setDemo(!!s.demo_mode);
       })
       .catch((e) => {
-        setError(e.message);
+        if (e instanceof LanguageDownloadError) showLanguageError();
+        else setError(e.message);
       });
     window.addEventListener('training-settings', refreshSession);
     return () => { releaseLifecycle(); window.removeEventListener("popstate", pop); window.removeEventListener('training-settings', refreshSession); };
@@ -311,6 +313,7 @@ function Application({ session, environmentLabel, setEnvironmentLabel }: {
         <div className="profile-wrap">
           <button
             className="profile-button"
+            ref={profileButton}
             onClick={() => setProfile(!profile)}
             aria-expanded={profile}
           >
@@ -330,6 +333,7 @@ function Application({ session, environmentLabel, setEnvironmentLabel }: {
               {signIn.password && (
                 <button
                   onClick={() => {
+                    profileButton.current?.focus();
                     setProfile(false);
                     setPassword(true);
                   }}
@@ -397,7 +401,7 @@ function Application({ session, environmentLabel, setEnvironmentLabel }: {
         </header>
         <main id="main-content" className={["/manage", "/people", "/settings", "/email"].includes(path) ? "management-surface" : undefined}>
           {current && <AreaTabs area={current} go={go}/>}
-          {password && <LazyPageBoundary><PasswordDialog onClose={() => setPassword(false)} /></LazyPageBoundary>}
+          {password && <PasswordDialog onClose={() => setPassword(false)} />}
           <LazyPageBoundary key={path}>
             <ErrorBox message={error} />
             {loading && !courses.length && !exams.length ? (
