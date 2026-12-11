@@ -174,11 +174,6 @@
     "zh-TW": "沒有符合搜尋條件的群組。",
     "es": "Ningún grupo coincide con esta búsqueda."
   },
-  "Page {page} of {pages} · {total} groups": {
-    "en": "Page {page} of {pages} · {total} groups",
-    "zh-TW": "第 {page} / {pages} 頁 · 共 {total} 個群組",
-    "es": "Página {page} de {pages} · {total} grupos"
-  },
   "People in more than one selected group are counted once. Membership is checked again when saving.": {
     "en": "People in more than one selected group are counted once. Membership is checked again when saving.",
     "zh-TW": "同時屬於多個所選群組的人員只計算一次。儲存時會重新確認群組成員。",
@@ -264,11 +259,6 @@
     "zh-TW": "已選取 {count} 位人員",
     "es": "{count} personas seleccionadas"
   },
-  "{matching} matching people; {adding} will be added. Existing members are kept.": {
-    "en": "{matching} matching people; {adding} will be added. Existing members are kept.",
-    "zh-TW": "共 {matching} 位人員符合條件；將新增 {adding} 位。既有成員將保留。",
-    "es": "{matching} personas coinciden; se añadirán {adding}. Se conservarán los miembros existentes."
-  },
   "Directory sync is not configured. Set the directory credentials and matching Entra tenant.": {
     "en": "Directory sync is not set up. Enter the directory credentials and the matching Entra tenant.",
     "zh-TW": "尚未設定目錄同步。請輸入目錄憑證及相符的 Entra 租用戶。",
@@ -318,11 +308,6 @@
     "en": "People pages",
     "zh-TW": "人員分頁",
     "es": "Páginas de personas"
-  },
-  "Page {page} of {pages} · {total} people": {
-    "en": "Page {page} of {pages} · {total} people",
-    "zh-TW": "第 {page} / {pages} 頁 · 共 {total} 人",
-    "es": "Página {page} de {pages} · {total} personas"
   },
   "Create": {
     "en": "Create",
@@ -524,11 +509,6 @@
     "zh-TW": "關閉導覽",
     "es": "Cerrar navegación"
   },
-  "Company learning workspace": {
-    "en": "Company learning workspace",
-    "zh-TW": "企業學習工作空間",
-    "es": "Espacio de formación de la empresa"
-  },
   "Main navigation": {
     "en": "Main navigation",
     "zh-TW": "主要導覽",
@@ -549,11 +529,6 @@
     "zh-TW": "開啟導覽",
     "es": "Abrir navegación"
   },
-  "Search courses and exams…": {
-    "en": "Search courses and exams…",
-    "zh-TW": "搜尋課程、考試…",
-    "es": "Buscar cursos y exámenes…"
-  },
   "Search everything": {
     "en": "Search everything",
     "zh-TW": "全站搜尋",
@@ -568,16 +543,6 @@
     "en": "System administrator",
     "zh-TW": "系統管理員",
     "es": "Administrador del sistema"
-  },
-  "Training instructor": {
-    "en": "Training instructor",
-    "zh-TW": "培訓講師",
-    "es": "Instructor"
-  },
-  "Learning member": {
-    "en": "Learning member",
-    "zh-TW": "學習成員",
-    "es": "Participante"
   },
   "No department assigned": {
     "en": "No department assigned",
@@ -594,11 +559,6 @@
     "zh-TW": "此頁面不存在或無存取權限",
     "es": "Esta página no existe o no tienes acceso"
   },
-  "Make learning a part of growth": {
-    "en": "Make learning a part of growth",
-    "zh-TW": "讓學習成為成長的力量",
-    "es": "Aprender para seguir creciendo"
-  },
   "Welcome to {organization}": {
     "en": "Help and support — {organization}",
     "zh-TW": "{organization}－說明與支援",
@@ -609,11 +569,6 @@
     "zh-TW": "開始學習",
     "es": "Empezar a aprender"
   },
-  "Open a course from Courses. SCORM courses save progress automatically so you can continue later.": {
-    "en": "Open a course from Courses. SCORM courses save progress automatically so you can continue later.",
-    "zh-TW": "前往「課程」開啟教材。SCORM 課程會自動儲存進度，下次可以接續學習。",
-    "es": "Abre un curso en Cursos. Los cursos SCORM guardan el progreso automáticamente para que puedas continuar después."
-  },
   "Take an assessment": {
     "en": "Take an assessment",
     "zh-TW": "參與評量",
@@ -623,11 +578,6 @@
     "en": "Create content and invite participants",
     "zh-TW": "製作教材與邀請受測者",
     "es": "Crear contenido e invitar participantes"
-  },
-  "Write lessons in Manage courses or use Training Content Studio to create interactive SCORM courses. Guests can take exams through personal links, with a shared attempt budget for each identity.": {
-    "en": "Write lessons in Manage courses or use Training Content Studio to create interactive SCORM courses. Guests can take exams through personal links, with a shared attempt budget for each identity.",
-    "zh-TW": "使用「管理課程」編寫文字教材，或開啟 Training Content Studio 製作互動課程並匯出 SCORM ZIP。訪客可透過專屬連結參加考試，每個身分的總次數由伺服器統一管理。",
-    "es": "Escribe lecciones en Gestionar cursos o usa Training Content Studio para crear cursos SCORM interactivos. Los invitados acceden mediante enlaces personales, con un límite total de intentos por identidad."
   },
   "Contact your training administrator to change permissions, reset a password or adjust exam attempts.": {
     "en": "Contact your training administrator to change permissions, reset a password or adjust exam attempts.",
@@ -729,11 +679,6 @@
     "zh-TW": "本次評量已完成",
     "es": "Evaluación completada"
   },
-  "· Attempt": {
-    "en": "· Attempt",
-    "zh-TW": "· 第",
-    "es": "· Intento"
-  },
   "attempt": {
     "en": "attempt",
     "zh-TW": "次作答",
@@ -768,11 +713,6 @@
     "en": "invitation",
     "zh-TW": "邀請頁",
     "es": "la invitación"
-  },
-  "assessment history": {
-    "en": "assessment history",
-    "zh-TW": "評量紀錄",
-    "es": "el historial de evaluaciones"
   },
   "Attempt": {
     "en": "Attempt",
@@ -894,21 +834,6 @@
     "zh-TW": "通識培訓",
     "es": "Formación general"
   },
-  "Learning objectives": {
-    "en": "Learning objectives",
-    "zh-TW": "學習目標",
-    "es": "Objetivos de aprendizaje"
-  },
-  "Edit course & content": {
-    "en": "Edit course & content",
-    "zh-TW": "編輯課程與教材",
-    "es": "Editar curso y contenido"
-  },
-  "Create a learning course": {
-    "en": "Create a learning course",
-    "zh-TW": "建立學習課程",
-    "es": "Crear un curso"
-  },
   "Course title": {
     "en": "Course title",
     "zh-TW": "課程名稱",
@@ -933,16 +858,6 @@
     "en": "Learning content",
     "zh-TW": "教材內容",
     "es": "Contenido formativo"
-  },
-  "· Block editor": {
-    "en": "· Block editor",
-    "zh-TW": "· 區塊編輯器",
-    "es": "· Editor de bloques"
-  },
-  "Text lessons are saved on the company platform. Use Training Content Studio for video, quizzes and interactive SCORM content.": {
-    "en": "Text lessons are saved on the company platform. Use Training Content Studio for video, quizzes and interactive SCORM content.",
-    "zh-TW": "文字教材儲存在公司平台。需要影片、測驗或互動內容，可使用 Training Content Studio 製作並上傳 SCORM。",
-    "es": "Las lecciones de texto se guardan en la plataforma de la empresa. Usa Training Content Studio para vídeos, cuestionarios y contenido SCORM interactivo."
   },
   "Block {v0} type": {
     "en": "Block {v0} type",
@@ -1044,50 +959,15 @@
     "zh-TW": "全部課程",
     "es": "Todos los cursos"
   },
-  "My learning": {
-    "en": "My learning",
-    "zh-TW": "我的學習",
-    "es": "Mi aprendizaje"
-  },
   "Draft": {
     "en": "Draft",
     "zh-TW": "草稿",
     "es": "Borrador"
   },
-  "Turn an idea into a learning experience that lasts.": {
-    "en": "Turn an idea into a learning experience that lasts.",
-    "zh-TW": "從一個想法開始，打造讓知識留下來的學習體驗。",
-    "es": "Convierte una idea en una experiencia de aprendizaje duradera."
-  },
-  "Discover new ways to move your team forward.": {
-    "en": "Discover new ways to move your team forward.",
-    "zh-TW": "在每一次探索中，找到團隊前進的新方向。",
-    "es": "Descubre nuevas formas de hacer avanzar a tu equipo."
-  },
   "Create course": {
     "en": "Create course",
     "zh-TW": "建立課程",
     "es": "Crear curso"
-  },
-  "Bring your learning content to life.": {
-    "en": "Bring your learning content to life.",
-    "zh-TW": "讓教材，變得更有互動感。",
-    "es": "Da vida a tu contenido formativo."
-  },
-  "Build with drag-and-drop blocks, video, scenarios and quizzes. Publish a SCORM package directly to your company course.": {
-    "en": "Build with drag-and-drop blocks, video, scenarios and quizzes. Publish a SCORM package directly to your company course.",
-    "zh-TW": "運用拖曳區塊、影片、情境對話與測驗製作教材，匯出 SCORM 1.2／2004 後直接發布到課程。",
-    "es": "Crea con bloques, vídeos, situaciones y cuestionarios. Publica un paquete SCORM directamente en el curso de tu empresa."
-  },
-  "Choose English, Traditional Chinese or Spanish. Projects stay in your browser or on your device until you use Publish to course, which uploads the package and an editable backup to the company platform.": {
-    "en": "Choose English, Traditional Chinese or Spanish. Projects stay in your browser or on your device until you use Publish to course, which uploads the package and an editable backup to the company platform.",
-    "zh-TW": "支援英文、繁體中文與西班牙文。專案保存在瀏覽器或本機；使用「發布至課程」會將套件與可編輯備份上傳至公司平台。",
-    "es": "Elige inglés, chino tradicional o español. Los proyectos permanecen en tu navegador o dispositivo hasta que uses Publicar en el curso, que carga el paquete y una copia editable en la plataforma de la empresa."
-  },
-  "Open Training Content Studio": {
-    "en": "Open Training Content Studio",
-    "zh-TW": "開啟 Training Content Studio",
-    "es": "Abrir Training Content Studio"
   },
   "Search course titles and categories…": {
     "en": "Search courses…",
@@ -1104,16 +984,6 @@
     "zh-TW": "已發布",
     "es": "Publicado"
   },
-  "Digital lesson": {
-    "en": "Digital lesson",
-    "zh-TW": "數位教材",
-    "es": "Lección digital"
-  },
-  "Practical learning experiences for teams that keep growing.": {
-    "en": "Practical learning experiences for teams that keep growing.",
-    "zh-TW": "為持續成長的團隊，打造實用的學習體驗。",
-    "es": "Experiencias prácticas para equipos que siguen creciendo."
-  },
   "enrolled": {
     "en": "enrolled",
     "zh-TW": "人學習中",
@@ -1128,11 +998,6 @@
     "en": "Continue learning",
     "zh-TW": "繼續學習",
     "es": "Continuar aprendiendo"
-  },
-  "Download Training Content Studio source project": {
-    "en": "Download Training Content Studio source project",
-    "zh-TW": "下載 Training Content Studio 原始專案",
-    "es": "Descargar proyecto original de Training Content Studio"
   },
   "Upload SCORM": {
     "en": "Upload SCORM",
@@ -1163,11 +1028,6 @@
     "en": "No matching courses",
     "zh-TW": "找不到符合的課程",
     "es": "No hay cursos coincidentes"
-  },
-  "Adjust your search or create a new course.": {
-    "en": "Adjust your search or create a new course.",
-    "zh-TW": "調整搜尋條件，或建立新的課程。",
-    "es": "Ajusta la búsqueda o crea un curso nuevo."
   },
   "Upload SCORM content": {
     "en": "Upload SCORM content",
@@ -1239,40 +1099,20 @@
     "zh-TW": "門",
     "es": "cursos"
   },
-  "{v0} total enrollments": {
-    "en": "{v0} total enrollments",
-    "zh-TW": "累計 {v0} 筆修課紀錄",
-    "es": "{v0} inscripciones en total"
-  },
   "Course completion": {
     "en": "Course completion",
     "zh-TW": "課程完成率",
     "es": "Finalización de cursos"
-  },
-  "{v0} completed enrollments": {
-    "en": "{v0} completed enrollments",
-    "zh-TW": "{v0} 筆已完成學習",
-    "es": "{v0} inscripciones completadas"
   },
   "Exam pass rate": {
     "en": "Exam pass rate",
     "zh-TW": "考試通過率",
     "es": "Tasa de aprobados"
   },
-  "{v0} graded attempts in this period": {
-    "en": "{v0} graded attempts in this period",
-    "zh-TW": "期間內 {v0} 份已評分考卷",
-    "es": "{v0} intentos calificados en este período"
-  },
   "Training overview": {
     "en": "Training overview",
     "zh-TW": "訓練總覽",
     "es": "Resumen de formación"
-  },
-  "Follow your team's progress and recognize every step forward.": {
-    "en": "Follow your team's progress and recognize every step forward.",
-    "zh-TW": "掌握團隊的學習進度，讓每一份努力都被看見。",
-    "es": "Sigue el progreso de tu equipo y reconoce cada avance."
   },
   "Filter by department": {
     "en": "Filter by department",
@@ -1404,11 +1244,6 @@
     "zh-TW": "尚無已開放考試",
     "es": "Todavía no hay exámenes disponibles"
   },
-  "Courses and exams can be planned independently or combined.": {
-    "en": "Courses and exams can be planned independently or combined.",
-    "zh-TW": "課程與考試可獨立規劃，依需求彈性組合。",
-    "es": "Los cursos y exámenes pueden planificarse por separado o combinarse."
-  },
   "Score distribution": {
     "en": "Score distribution",
     "zh-TW": "分數分布",
@@ -1444,11 +1279,6 @@
     "zh-TW": "關聯課程",
     "es": "Curso vinculado"
   },
-  "Standalone exam (no course)": {
-    "en": "Standalone exam (no course)",
-    "zh-TW": "獨立考試（不綁定課程）",
-    "es": "Examen independiente (sin curso)"
-  },
   "Exam questions": {
     "en": "Exam questions",
     "zh-TW": "試卷題目",
@@ -1458,11 +1288,6 @@
     "en": "questions",
     "zh-TW": "題",
     "es": "preguntas"
-  },
-  "Choice and short-answer questions are graded automatically. Written responses are reviewed by an instructor.": {
-    "en": "Choice and short-answer questions are graded automatically. Written responses are reviewed by an instructor.",
-    "zh-TW": "單選、複選與簡答自動評分；申論題交由講師評閱。",
-    "es": "Las preguntas de selección y respuesta corta se califican automáticamente. Un instructor revisa las respuestas escritas."
   },
   "Question": {
     "en": "Question",
@@ -1494,11 +1319,6 @@
     "zh-TW": "請輸入題目內容",
     "es": "Escribe la pregunta"
   },
-  "Select the correct answers": {
-    "en": "Select the correct answers",
-    "zh-TW": "勾選正確答案",
-    "es": "Selecciona las respuestas correctas"
-  },
   "Question {v0} option {v1} is correct": {
     "en": "Question {v0} option {v1} is correct",
     "zh-TW": "題目 {v0} 選項 {v1} 為正確答案",
@@ -1509,20 +1329,10 @@
     "zh-TW": "題目 {v0} 選項 {v1}",
     "es": "Opción {v1} de la pregunta {v0}"
   },
-  "Option {v0}": {
-    "en": "Option {v0}",
-    "zh-TW": "選項 {v0}",
-    "es": "Opción {v0}"
-  },
   "Add option": {
     "en": "Add option",
     "zh-TW": "新增選項",
     "es": "Añadir opción"
-  },
-  "Accepted answers (one per line)": {
-    "en": "Accepted answers (one per line)",
-    "zh-TW": "可接受的標準答案（每行一個）",
-    "es": "Respuestas aceptadas (una por línea)"
   },
   "Add question": {
     "en": "Add question",
@@ -1539,11 +1349,6 @@
     "zh-TW": "儲存考試",
     "es": "Guardar examen"
   },
-  "Plan assessments independently and make progress visible.": {
-    "en": "Plan assessments independently and make progress visible.",
-    "zh-TW": "獨立規劃每一場評量，讓能力與成果清楚呈現。",
-    "es": "Planifica evaluaciones independientes y haz visible el progreso."
-  },
   "Create exam": {
     "en": "Create exam",
     "zh-TW": "建立考試",
@@ -1553,11 +1358,6 @@
     "en": "exams",
     "zh-TW": "場考試",
     "es": "exámenes"
-  },
-  "standalone assessments": {
-    "en": "standalone assessments",
-    "zh-TW": "場獨立評量",
-    "es": "evaluaciones independientes"
   },
   "published": {
     "en": "published",
@@ -1573,11 +1373,6 @@
     "en": "Search exams",
     "zh-TW": "搜尋考試",
     "es": "Buscar exámenes"
-  },
-  "Search exam titles…": {
-    "en": "Search exam titles…",
-    "zh-TW": "搜尋考試名稱…",
-    "es": "Buscar títulos de exámenes…"
   },
   "Pass": {
     "en": "Pass",
@@ -1598,11 +1393,6 @@
     "en": "Start / resume",
     "zh-TW": "開始／繼續",
     "es": "Iniciar / reanudar"
-  },
-  "Edit questions": {
-    "en": "Edit questions",
-    "zh-TW": "編輯試卷",
-    "es": "Editar preguntas"
   },
   "Individual attempt limits": {
     "en": "Individual attempt limits",
@@ -1659,11 +1449,6 @@
     "zh-TW": "取消",
     "es": "Cancelar"
   },
-  "Start / resume attempt": {
-    "en": "Start / resume attempt",
-    "zh-TW": "開始／繼續作答",
-    "es": "Iniciar / reanudar intento"
-  },
   "Participant attempt limit": {
     "en": "Participant attempt limit",
     "zh-TW": "受測者個別次數",
@@ -1689,65 +1474,15 @@
     "zh-TW": "儲存設定",
     "es": "Guardar configuración"
   },
-  "Let every lesson": {
-    "en": "Let every lesson",
-    "zh-TW": "讓每一次學習，",
-    "es": "Haz que cada lección"
-  },
-  "be a new ": {
-    "en": "be a new ",
-    "zh-TW": "成為成長的",
-    "es": "sea un nuevo "
-  },
   "beginning.": {
     "en": "beginning.",
     "zh-TW": "起點。",
     "es": "comienzo."
   },
-  "Connect knowledge, training and assessment.": {
-    "en": "Connect knowledge, training and assessment.",
-    "zh-TW": "串聯知識、培訓與評量，",
-    "es": "Conecta conocimiento, formación y evaluación."
-  },
-  "Build your team's journey of growth.": {
-    "en": "Build your team's journey of growth.",
-    "zh-TW": "打造屬於團隊的人才發展旅程。",
-    "es": "Construye el camino de crecimiento de tu equipo."
-  },
-  "Learn at your own pace": {
-    "en": "Learn at your own pace",
-    "zh-TW": "學習，隨時開始",
-    "es": "Aprende a tu ritmo"
-  },
-  "Assess with confidence": {
-    "en": "Assess with confidence",
-    "zh-TW": "評量，安心進行",
-    "es": "Evalúa con confianza"
-  },
-  "See progress clearly": {
-    "en": "See progress clearly",
-    "zh-TW": "成效，一目了然",
-    "es": "Visualiza el progreso"
-  },
-  "Welcome back": {
-    "en": "Welcome back",
-    "zh-TW": "歡迎回來",
-    "es": "Bienvenido de nuevo"
-  },
-  "Sign in to your workspace and continue learning.": {
-    "en": "Sign in to your workspace and continue learning.",
-    "zh-TW": "登入您的工作空間，繼續學習與成長。",
-    "es": "Inicia sesión y continúa aprendiendo."
-  },
   "Sign in with Microsoft": {
     "en": "Sign in with Microsoft",
     "zh-TW": "使用 Microsoft 帳號登入",
     "es": "Iniciar sesión con Microsoft"
-  },
-  "Company SSO is awaiting administrator setup in Entra ID": {
-    "en": "Company SSO is awaiting administrator setup in Entra ID",
-    "zh-TW": "公司 SSO 尚待管理員完成 Entra ID 設定",
-    "es": "El administrador debe configurar el SSO de la empresa en Entra ID"
   },
   "or use another method": {
     "en": "or use another method",
@@ -1813,11 +1548,6 @@
     "en": "Guests with an exam invitation should open their personal link.",
     "zh-TW": "收到考試邀請的訪客，請直接開啟專屬連結。",
     "es": "Los invitados a un examen deben abrir su enlace personal."
-  },
-  "Your learning records are protected by secure authentication": {
-    "en": "Your learning records are protected by secure authentication",
-    "zh-TW": "以安全的企業身分驗證保護您的學習紀錄",
-    "es": "La autenticación segura protege tus registros de aprendizaje"
   },
   "Clipboard unavailable. Select and copy the link manually.": {
     "en": "The link could not be copied automatically. Please select and copy it.",
@@ -1994,11 +1724,6 @@
     "zh-TW": "儲存評分與回饋",
     "es": "Guardar notas y comentarios"
   },
-  "Use each assessment to guide the next improvement.": {
-    "en": "Use each assessment to guide the next improvement.",
-    "zh-TW": "從每一份評量中，找到下一次進步的方向。",
-    "es": "Usa cada evaluación para orientar la siguiente mejora."
-  },
   "Export results CSV": {
     "en": "Export results CSV",
     "zh-TW": "匯出成績 CSV",
@@ -2033,11 +1758,6 @@
     "en": "In progress",
     "zh-TW": "進行中",
     "es": "En curso"
-  },
-  "Search people, exams or departments…": {
-    "en": "Search people, exams or departments…",
-    "zh-TW": "搜尋人員、考試或部門…",
-    "es": "Buscar personas, exámenes o departamentos…"
   },
   "Search results": {
     "en": "Search results",
@@ -2104,11 +1824,6 @@
     "zh-TW": "筆",
     "es": "registros"
   },
-  "(Showing the latest 1,000; export for the full history)": {
-    "en": "(Showing the latest 1,000; export for the full history)",
-    "zh-TW": "（顯示最近 1,000 筆；完整資料請匯出）",
-    "es": "(Se muestran los últimos 1.000; exporta el historial completo)"
-  },
   "Previous page": {
     "en": "Previous page",
     "zh-TW": "上一頁",
@@ -2118,11 +1833,6 @@
     "en": "Next page",
     "zh-TW": "下一頁",
     "es": "Página siguiente"
-  },
-  "Connect employees and partners in a shared learning space.": {
-    "en": "Connect employees and partners in a shared learning space.",
-    "zh-TW": "串聯正式員工與合作夥伴，建立共同成長的學習空間。",
-    "es": "Conecta a empleados y colaboradores en un espacio de aprendizaje compartido."
   },
   "Add person": {
     "en": "Add person",
@@ -2224,50 +1934,10 @@
     "zh-TW": "初始密碼（選填，至少 12 碼）",
     "es": "Contraseña inicial (opcional, al menos 12 caracteres)"
   },
-  "Accounts without passwords can sign in with an email code if an email is configured. Entra account linking is available in Django administration.": {
-    "en": "Accounts without passwords can sign in with an email code if an email is configured. Entra account linking is available in Django administration.",
-    "zh-TW": "未設定密碼的帳號可透過已設定的 E-mail 驗證碼登入。Entra 帳號連結可由 Django 管理介面設定。",
-    "es": "Las cuentas sin contraseña pueden acceder con un código si tienen correo configurado. Las cuentas de Entra se vinculan en la administración de Django."
-  },
   "Create person": {
     "en": "Create person",
     "zh-TW": "建立人員",
     "es": "Crear persona"
-  },
-  "Review authentication settings and system activity.": {
-    "en": "Review authentication settings and system activity.",
-    "zh-TW": "清楚掌握登入設定與系統操作紀錄。",
-    "es": "Consulta la configuración de acceso y la actividad del sistema."
-  },
-  "Advanced administration": {
-    "en": "Advanced administration",
-    "zh-TW": "進階管理",
-    "es": "Administración avanzada"
-  },
-  "Enterprise SSO configured": {
-    "en": "Enterprise SSO configured",
-    "zh-TW": "已設定企業單一登入",
-    "es": "SSO empresarial configurado"
-  },
-  "Awaiting Tenant ID, Client ID and server-side secret": {
-    "en": "Awaiting Tenant ID, Client ID and server-side secret",
-    "zh-TW": "等待設定 Tenant ID、Client ID 與伺服器端 Secret",
-    "es": "Faltan Tenant ID, Client ID y el secreto del servidor"
-  },
-  "One-time sign-in codes for accounts created by an administrator": {
-    "en": "One-time sign-in codes for accounts created by an administrator",
-    "zh-TW": "管理員建立帳號後，可寄送一次性登入驗證碼",
-    "es": "Códigos de acceso de un solo uso para cuentas creadas por un administrador"
-  },
-  "Username / employee ID": {
-    "en": "Username / employee ID",
-    "zh-TW": "帳號／員工編號",
-    "es": "Usuario / ID de empleado"
-  },
-  "Sign in with a username, email or employee ID and password": {
-    "en": "Sign in with a username, email or employee ID and password",
-    "zh-TW": "支援帳號、E-mail 或員工編號搭配密碼登入",
-    "es": "Accede con usuario, correo o ID de empleado y contraseña"
   },
   "Recent activity": {
     "en": "Recent activity",
@@ -2288,11 +1958,6 @@
     "en": "Action",
     "zh-TW": "動作",
     "es": "Acción"
-  },
-  "Target ID": {
-    "en": "Target ID",
-    "zh-TW": "對象 ID",
-    "es": "ID del objeto"
   },
   "Time": {
     "en": "Time",
@@ -2323,11 +1988,6 @@
     "en": "No data yet",
     "zh-TW": "尚無資料",
     "es": "Todavía no hay datos"
-  },
-  "Create your first record to start your training program.": {
-    "en": "Create your first record to start your training program.",
-    "zh-TW": "建立第一筆資料，開始您的訓練計畫。",
-    "es": "Crea el primer registro para iniciar tu programa de formación."
   },
   "If an administrator has created an account for this email, you will receive a sign-in code.": {
     "en": "If an administrator has created an account for this email, you will receive a sign-in code.",
@@ -2484,11 +2144,6 @@
     "es": "Respuesta o puntuación no válidas.",
     "zh-TW": "答案或配分不正確。"
   },
-  "Short-answer questions need at least one accepted answer.": {
-    "en": "Short-answer questions need at least one accepted answer.",
-    "es": "Las preguntas de respuesta corta necesitan al menos una respuesta aceptada.",
-    "zh-TW": "簡答題需要至少一個標準答案。"
-  },
   "Invalid duration, attempt limit or passing score.": {
     "en": "Check the duration, attempt limit and passing score.",
     "es": "Comprueba la duración, el límite de intentos y la nota mínima.",
@@ -2529,11 +2184,6 @@
     "es": "Este nombre de usuario, correo electrónico o ID de empleado ya está en uso.",
     "zh-TW": "此使用者名稱、電子郵件或員工編號已被使用。"
   },
-  "You cannot manage this exam.": {
-    "en": "You cannot manage this exam.",
-    "es": "No tienes permiso para administrar este examen.",
-    "zh-TW": "您無權管理此考試。"
-  },
   "You cannot disable yourself or remove your own administrator role.": {
     "en": "You cannot disable yourself or remove your own administrator role.",
     "es": "No puedes desactivar tu cuenta ni quitarte el rol de administrador.",
@@ -2548,11 +2198,6 @@
     "en": "Attempts must be between 1 and 100.",
     "es": "Los intentos deben estar entre 1 y 100.",
     "zh-TW": "次數需介於 1 至 100。"
-  },
-  "Attempts must be 1–100 and validity must be 1–90 days.": {
-    "en": "Attempts must be 1–100 and validity must be 1–90 days.",
-    "es": "Los intentos deben ser de 1 a 100 y la validez de 1 a 90 días.",
-    "zh-TW": "次數需為 1–100；有效天數需為 1–90。"
   },
   "This link is also subject to the participant's total attempt limit.": {
     "en": "The participant's total attempt limit also applies to this link.",
@@ -2578,11 +2223,6 @@
     "en": "The limit cannot be lower than the attempts already used.",
     "es": "El límite no puede ser inferior a los intentos ya utilizados.",
     "zh-TW": "次數上限不能低於已使用次數。"
-  },
-  "Attempts and validity days must be integers.": {
-    "en": "Attempts and validity days must be integers.",
-    "es": "Los intentos y los días de validez deben ser números enteros.",
-    "zh-TW": "次數與有效天數必須是整數。"
   },
   "External participant": {
     "en": "External participant",
@@ -2613,11 +2253,6 @@
     "en": "Provide a SCORM ZIP smaller than 100 MB.",
     "es": "Proporciona un ZIP SCORM de menos de 100 MB.",
     "zh-TW": "請提供小於 100 MB 的 SCORM ZIP。"
-  },
-  "This version has no Training Content Studio source project.": {
-    "en": "This version has no Training Content Studio source project.",
-    "es": "Esta versión no tiene proyecto original de Training Content Studio.",
-    "zh-TW": "此版本未附 Training Content Studio 原始專案。"
   },
   "Invalid player session.": {
     "en": "This session is no longer valid. Please open the course again.",
@@ -3519,25 +3154,10 @@
     "zh-TW": "發布至課程",
     "es": "Publicar en el curso"
   },
-  "Upload SCORM 1.2 and a source project backup to your company course. This transfers content to the company server.": {
-    "en": "Upload SCORM 1.2 and a source project backup to your company course. This transfers content to the company server.",
-    "zh-TW": "將 SCORM 1.2 與原始專案備份上傳至公司課程。內容將傳送至公司伺服器。",
-    "es": "Carga SCORM 1.2 y una copia editable en el curso de tu empresa. El contenido se enviará al servidor de la empresa."
-  },
   "Course": {
     "en": "Course",
     "zh-TW": "課程",
     "es": "Curso"
-  },
-  "Resolve the course export check warnings before publishing to the LMS.": {
-    "en": "Resolve the course export check warnings before publishing to the LMS.",
-    "zh-TW": "發布前請先解決課程匯出檢查的警告。",
-    "es": "Resuelve los avisos de comprobación antes de publicar en el LMS."
-  },
-  "Published. The package and editable project backup are saved on the LMS.": {
-    "en": "Published. The package and editable project backup are saved on the LMS.",
-    "zh-TW": "已發布。套件與可編輯專案備份已儲存至 LMS。",
-    "es": "Publicado. El paquete y la copia editable se han guardado en el LMS."
   },
   "Save": {
     "en": "Save",
@@ -7859,21 +7479,6 @@
     "zh-TW": "自訂色彩與圓角（教材設定 → 外觀）",
     "es": "Tus colores y esquinas (Configuración → Apariencia)"
   },
-  "Local-first course builder with SCORM export": {
-    "en": "Local-first course builder with SCORM export",
-    "zh-TW": "本機優先的 SCORM 課程編輯器",
-    "es": "Editor local de cursos con exportación SCORM"
-  },
-  "Create a new project": {
-    "en": "Create a new project",
-    "zh-TW": "建立新專案",
-    "es": "Crear un proyecto nuevo"
-  },
-  "Choose a folder on your computer. Training Content Studio saves your project and media there.": {
-    "en": "Choose a folder on your computer. Training Content Studio saves your project and media there.",
-    "zh-TW": "選擇電腦上的資料夾，儲存專案與媒體。",
-    "es": "Elige una carpeta para guardar el proyecto y sus archivos."
-  },
   "Choose folder": {
     "en": "Choose folder",
     "zh-TW": "選擇資料夾",
@@ -7884,20 +7489,10 @@
     "zh-TW": "開啟專案",
     "es": "Abrir proyecto"
   },
-  "Select a folder that already contains a Training Content Studio project.": {
-    "en": "Select a folder that already contains a Training Content Studio project.",
-    "zh-TW": "選擇已包含 Training Content Studio 專案的資料夾。",
-    "es": "Selecciona una carpeta con un proyecto de Training Content Studio."
-  },
   "Open folder": {
     "en": "Open folder",
     "zh-TW": "開啟資料夾",
     "es": "Abrir carpeta"
-  },
-  "Editing stays on your device. Publish to course sends a copy to the company server.": {
-    "en": "Editing stays on your device. Publish to course sends a copy to the company server.",
-    "zh-TW": "編輯內容保留在裝置上。「發布至課程」會傳送副本至公司伺服器。",
-    "es": "La edición permanece en tu dispositivo. Publicar en el curso envía una copia al servidor de la empresa."
   },
   "Recent projects": {
     "en": "Recent projects",
@@ -7923,56 +7518,6 @@
     "en": "Something went wrong. Please try again.",
     "zh-TW": "發生問題，請再試一次。",
     "es": "Se ha producido un error. Inténtalo de nuevo."
-  },
-  "Your browser can’t save to disk": {
-    "en": "Your browser can’t save to disk",
-    "zh-TW": "此瀏覽器無法儲存至磁碟",
-    "es": "El navegador no puede guardar en disco"
-  },
-  "Saving projects to a folder needs the File System Access API (Chrome or Edge). Here you can open a project .zip or start without a folder, and save your work as a .zip.": {
-    "en": "Saving projects to a folder needs the File System Access API (Chrome or Edge). Here you can open a project .zip or start without a folder, and save your work as a .zip.",
-    "zh-TW": "儲存至資料夾需 File System Access API（Chrome 或 Edge）。您也可開啟專案 ZIP，或不使用資料夾並下載 ZIP 保存。",
-    "es": "Guardar en carpetas requiere File System Access API (Chrome o Edge). Puedes abrir un ZIP o trabajar sin carpeta y guardar un ZIP."
-  },
-  "Open a project (.zip)": {
-    "en": "Open a project (.zip)",
-    "zh-TW": "開啟專案（.zip）",
-    "es": "Abrir proyecto (.zip)"
-  },
-  "A project downloaded as a .zip — also one edited by an AI assistant following its AGENTS.md. No folder access needed.": {
-    "en": "A project downloaded as a .zip — also one edited by an AI assistant following its AGENTS.md. No folder access needed.",
-    "zh-TW": "開啟下載的專案 ZIP，也支援依 AGENTS.md 編輯的專案，無需資料夾權限。",
-    "es": "Abre un proyecto ZIP, incluso uno editado siguiendo AGENTS.md. No necesita acceso a carpetas."
-  },
-  "Start without a folder": {
-    "en": "Start without a folder",
-    "zh-TW": "不使用資料夾開始",
-    "es": "Empezar sin carpeta"
-  },
-  "Work in this browser tab and save the project as a .zip whenever you like (Ctrl+S).": {
-    "en": "Work in this browser tab and save the project as a .zip whenever you like (Ctrl+S).",
-    "zh-TW": "在此分頁編輯，隨時以 Ctrl+S 儲存專案 ZIP。",
-    "es": "Trabaja en esta pestaña y guarda un ZIP cuando quieras (Ctrl+S)."
-  },
-  "New project in this browser": {
-    "en": "New project in this browser",
-    "zh-TW": "在此瀏覽器建立專案",
-    "es": "Nuevo proyecto en este navegador"
-  },
-  "Kept in this browser — it survives reloads, no folder needed. Save a .zip to back it up or share it.": {
-    "en": "Kept in this browser — it survives reloads, no folder needed. Save a .zip to back it up or share it.",
-    "zh-TW": "儲存在瀏覽器中，重新載入仍保留。請下載 ZIP 備份或分享。",
-    "es": "Se guarda en el navegador y sobrevive a las recargas. Descarga un ZIP para respaldarlo o compartirlo."
-  },
-  "In this browser": {
-    "en": "In this browser",
-    "zh-TW": "此瀏覽器中的專案",
-    "es": "En este navegador"
-  },
-  "Not synced to other browsers or devices; clearing site data removes them.": {
-    "en": "Not synced to other browsers or devices; clearing site data removes them.",
-    "zh-TW": "不會同步至其他裝置或瀏覽器；清除網站資料會刪除這些專案。",
-    "es": "No se sincronizan con otros dispositivos; borrar los datos del sitio los elimina."
   },
   "Delete from this browser": {
     "en": "Delete from this browser",
@@ -8049,21 +7594,6 @@
     "zh-TW": "儲存 ZIP",
     "es": "Guardar ZIP"
   },
-  "Download .zip": {
-    "en": "Download .zip",
-    "zh-TW": "下載 ZIP",
-    "es": "Descargar ZIP"
-  },
-  "This project is kept in this browser only. Download a .zip to back it up or share it with colleagues.": {
-    "en": "This project is kept in this browser only. Download a .zip to back it up or share it with colleagues.",
-    "zh-TW": "此專案只儲存在目前瀏覽器。請下載 ZIP 備份或分享給同事。",
-    "es": "Este proyecto solo está en este navegador. Descarga un ZIP para respaldarlo o compartirlo."
-  },
-  "Download the project as a .zip (project.json, media and AGENTS.md)": {
-    "en": "Download the project as a .zip (project.json, media and AGENTS.md)",
-    "zh-TW": "下載專案 ZIP（project.json、媒體與 AGENTS.md）",
-    "es": "Descargar proyecto ZIP (project.json, multimedia y AGENTS.md)"
-  },
   "Changes since your last .zip download will be lost. Continue?": {
     "en": "Changes made since the last backup will be lost. Continue?",
     "zh-TW": "上次備份後的變更將遺失。是否繼續？",
@@ -8089,11 +7619,6 @@
     "zh-TW": "試用範例教材",
     "es": "Probar contenido de ejemplo"
   },
-  "Open a ready-made interactive course (“Spot the phish”) to see every kind of block in action. Preview it, edit it or export it to SCORM.": {
-    "en": "Open a ready-made interactive course (“Spot the phish”) to see every kind of block in action. Preview it, edit it or export it to SCORM.",
-    "zh-TW": "開啟「辨識網路釣魚」互動課程，體驗各種區塊。您可預覽、編輯或匯出為 SCORM。",
-    "es": "Abre «Detecta el phishing» para probar los bloques. Puedes previsualizar, editar o exportar a SCORM."
-  },
   "Saved": {
     "en": "Saved",
     "zh-TW": "已儲存",
@@ -8109,11 +7634,6 @@
     "zh-TW": "開啟中…",
     "es": "Abriendo…"
   },
-  "Your work lives only in this browser tab and is lost when you close it. Download the project to keep it.": {
-    "en": "Your work lives only in this browser tab and is lost when you close it. Download the project to keep it.",
-    "zh-TW": "內容只存在此分頁，關閉後會遺失。請下載專案以保留。",
-    "es": "El trabajo solo está en esta pestaña y se pierde al cerrarla. Descarga el proyecto para conservarlo."
-  },
   "Traditional Chinese — 繁體中文": {
     "en": "Traditional Chinese — 繁體中文",
     "zh-TW": "繁體中文",
@@ -8124,80 +7644,15 @@
     "zh-TW": "離開課程",
     "es": "Salir del curso"
   },
-  "The course is not complete yet": {
-    "en": "The course is not complete yet",
-    "zh-TW": "課程尚未完成",
-    "es": "El curso aún no está completado"
-  },
-  "Some activities still need your answer. Finish them to complete the course — your progress is saved.": {
-    "en": "Some activities still need your answer. Finish them to complete the course — your progress is saved.",
-    "zh-TW": "還有活動尚未作答。完成後即可結束課程；進度已儲存。",
-    "es": "Quedan actividades sin responder. Complétalas para terminar; tu progreso está guardado."
-  },
-  "Unfinished lessons": {
-    "en": "Unfinished lessons",
-    "zh-TW": "未完成單元",
-    "es": "Lecciones sin terminar"
-  },
-  "The course is not passed yet": {
-    "en": "The course is not passed yet",
-    "zh-TW": "課程尚未通過",
-    "es": "El curso aún no está aprobado"
-  },
-  "You need {p}% to pass. Retake the tests in these lessons — your progress is saved.": {
-    "en": "You need {p}% to pass. Retake the tests in these lessons — your progress is saved.",
-    "zh-TW": "需要達到 {p}% 才能通過。請重做這些單元的測驗；進度已儲存。",
-    "es": "Necesitas {p}% para aprobar. Repite las pruebas de estas lecciones; tu progreso está guardado."
-  },
-  "Lessons with tests to retake": {
-    "en": "Lessons with tests to retake",
-    "zh-TW": "需要重考的單元",
-    "es": "Lecciones con pruebas para repetir"
-  },
-  "Watch the video to continue.": {
-    "en": "Watch the video to continue.",
-    "zh-TW": "請觀看影片後繼續。",
-    "es": "Mira el vídeo para continuar."
-  },
   "Lesson navigation": {
     "en": "Lesson navigation",
     "zh-TW": "單元導覽",
     "es": "Navegación de lecciones"
   },
-  "Press Enter or Space to flip the card.": {
-    "en": "Press Enter or Space to flip the card.",
-    "zh-TW": "按 Enter 或空白鍵翻卡。",
-    "es": "Pulsa Intro o Espacio para voltear la tarjeta."
-  },
-  "Continue course": {
-    "en": "Continue course",
-    "zh-TW": "繼續課程",
-    "es": "Continuar curso"
-  },
-  "Your score: {s}%": {
-    "en": "Your score: {s}%",
-    "zh-TW": "您的成績：{s}%",
-    "es": "Tu nota: {s}%"
-  },
   "Back to invitation": {
     "en": "Back to invitation",
     "zh-TW": "返回邀請頁",
     "es": "Volver a la invitación"
-  },
-  "Back to assessment history": {
-    "en": "Back to assessment history",
-    "zh-TW": "返回評量紀錄",
-    "es": "Volver al historial de evaluaciones"
-  },
-  "CONTENT STUDIO": {
-    "en": "CONTENT STUDIO",
-    "zh-TW": "內容工作室",
-    "es": "ESTUDIO DE CONTENIDOS"
-  },
-  "LEARNING LIBRARY": {
-    "en": "LEARNING LIBRARY",
-    "zh-TW": "學習資源庫",
-    "es": "BIBLIOTECA DE CURSOS"
   },
   "You are not assigned to this exam.": {
     "en": "You are not assigned to this exam.",
@@ -8213,11 +7668,6 @@
     "en": "Select at least one audience member or department.",
     "zh-TW": "請至少指定一位受測者或一個部門。",
     "es": "Selecciona al menos una persona o departamento."
-  },
-  "Email verification must be enabled or disabled.": {
-    "en": "Email verification must be enabled or disabled.",
-    "zh-TW": "請明確啟用或停用 E-mail 驗證。",
-    "es": "La verificación de correo debe estar activada o desactivada."
   },
   "A valid recipient email is required for verification.": {
     "en": "A valid recipient email is required for verification.",
@@ -8329,16 +7779,6 @@
     "zh-TW": "驗證並繼續",
     "es": "Verificar y continuar"
   },
-  "Email verified access": {
-    "en": "Email verified access",
-    "zh-TW": "E-mail 驗證存取",
-    "es": "Acceso con verificación de correo"
-  },
-  "Link-only access": {
-    "en": "Link-only access",
-    "zh-TW": "僅憑連結存取",
-    "es": "Acceso solo con enlace"
-  },
   "Attempt {number}": {
     "en": "Attempt {number}",
     "zh-TW": "第 {number} 次作答",
@@ -8353,11 +7793,6 @@
     "en": "Submit",
     "zh-TW": "提交答案",
     "es": "Enviar respuesta"
-  },
-  "SCORMLY · OPEN SOURCE": {
-    "en": "SCORMLY · OPEN SOURCE",
-    "zh-TW": "SCORMLY · 開放原始碼",
-    "es": "SCORMLY · CÓDIGO ABIERTO"
   },
   "Assigned training": {
     "en": "Assigned training",
@@ -8523,11 +7958,6 @@
     "en": "Instructions for participants",
     "zh-TW": "給參與者的說明",
     "es": "Instrucciones para participantes"
-  },
-  "Assignments grant exam access. Assigning the same training again updates its deadline and notes; it does not reset progress or attempt limits. Maximum 500 active participants per batch.": {
-    "en": "Assignments grant exam access. Assigning the same training again updates its deadline and notes; it does not reset progress or attempt limits. Maximum 500 active participants per batch.",
-    "zh-TW": "指派會授予考試存取權。再次指派相同訓練會更新期限與備註，不會重設進度或考試次數。每批最多 500 位啟用中的參與者。",
-    "es": "Las asignaciones conceden acceso al examen. Reasignar la misma formación actualiza el plazo y las notas; no reinicia el progreso ni los intentos. Máximo 500 participantes activos por lote."
   },
   "Exam variation": {
     "en": "Exam variation",
@@ -8914,26 +8344,6 @@
     "zh-TW": "Microsoft Entra 設定",
     "es": "Configuración de Microsoft Entra"
   },
-  "BUILD YOUR FOUNDATION": {
-    "en": "BUILD YOUR FOUNDATION",
-    "zh-TW": "建立穩固基礎",
-    "es": "CONSTRUYE TU BASE"
-  },
-  "KEEP EXPLORING": {
-    "en": "KEEP EXPLORING",
-    "zh-TW": "持續探索學習",
-    "es": "SIGUE EXPLORANDO"
-  },
-  "GROW TOGETHER": {
-    "en": "GROW TOGETHER",
-    "zh-TW": "一起成長進步",
-    "es": "CRECEMOS JUNTOS"
-  },
-  "MAKE AN IMPACT": {
-    "en": "MAKE AN IMPACT",
-    "zh-TW": "創造正向影響",
-    "es": "MARCA LA DIFERENCIA"
-  },
   "Assessment insights": {
     "en": "Assessment insights",
     "zh-TW": "評量分析",
@@ -8963,11 +8373,6 @@
     "en": "Exam closes at",
     "zh-TW": "考試截止時間",
     "es": "El examen cierra el"
-  },
-  "Your limit": {
-    "en": "Your limit",
-    "zh-TW": "您的作答上限",
-    "es": "Tu límite"
   },
   "Export question analysis": {
     "en": "Export question analysis",
@@ -9028,11 +8433,6 @@
     "en": "Attempt pass rate within each department",
     "zh-TW": "各部門的作答通過率",
     "es": "Tasa de aprobación por intento en cada departamento"
-  },
-  "{graded} graded · {total} total attempts": {
-    "en": "{graded} graded · {total} total attempts",
-    "zh-TW": "{graded} 筆已評分 · 共 {total} 筆作答",
-    "es": "{graded} calificados · {total} intentos en total"
   },
   "Question performance": {
     "en": "Question performance",
@@ -9429,20 +8829,10 @@
     "zh-TW": "驗證中…",
     "es": "Validando…"
   },
-  "Upload a SCORM package and an editable project backup to your company course. Choose SCORM 1.2 or 2004.": {
-    "en": "Upload a SCORM package and an editable project backup to your company course. Choose SCORM 1.2 or 2004.",
-    "zh-TW": "將 SCORM 套件與可編輯的專案備份上傳至公司課程。可選擇 SCORM 1.2 或 2004。",
-    "es": "Sube un paquete SCORM y una copia editable del proyecto al curso de la empresa. Elige SCORM 1.2 o 2004."
-  },
   "Package format": {
     "en": "Package format",
     "zh-TW": "套件格式",
     "es": "Formato del paquete"
-  },
-  "Create a course you can manage before publishing.": {
-    "en": "Create a course you can manage before publishing.",
-    "zh-TW": "發布前請先建立您可以管理的課程。",
-    "es": "Antes de publicar, crea un curso que puedas gestionar."
   },
   "studio.common.lmsIntro": {
     "en": "Choose where to publish this content.",
@@ -9624,20 +9014,10 @@
     "zh-TW": "請回答所有題目後再交卷。",
     "es": "Responde todas las preguntas antes de entregar este examen."
   },
-  "Refresh result": {
-    "en": "Refresh result",
-    "zh-TW": "重新整理結果",
-    "es": "Actualizar resultado"
-  },
   "Preview exam": {
     "en": "Preview exam",
     "zh-TW": "預覽考試",
     "es": "Vista previa del examen"
-  },
-  "Preview {title}": {
-    "en": "Preview {title}",
-    "zh-TW": "預覽 {title}",
-    "es": "Vista previa de {title}"
   },
   "Private test. No participant attempts, results or training completion are recorded.": {
     "en": "Preview results do not affect participant records or attempt limits.",
@@ -9768,11 +9148,6 @@
     "en": "Live exam monitor",
     "zh-TW": "即時考試監控",
     "es": "Monitor de exámenes en vivo"
-  },
-  "Monitor {title}": {
-    "en": "Monitor {title}",
-    "zh-TW": "監控 {title}",
-    "es": "Supervisar {title}"
   },
   "Time extensions": {
     "en": "Time extensions",
@@ -10234,11 +9609,6 @@
     "zh-TW": "未變更任何評分。請修正所有錯誤後重新預覽。",
     "es": "No se ha cambiado ninguna calificación. Por favor, corrige todos los errores y vuelve a previsualizar."
   },
-  "Request failed": {
-    "en": "Request failed",
-    "zh-TW": "請求失敗",
-    "es": "La solicitud ha fallado"
-  },
   "The grades have changed. Reopen the review before saving.": {
     "en": "The grades have changed. Open the review again before saving.",
     "zh-TW": "評分已變更。請重新開啟評分頁面後再儲存。",
@@ -10484,11 +9854,6 @@
     "zh-TW": "沒有符合條件的報名",
     "es": "No hay inscripciones coincidentes"
   },
-  "{v0} enrollments": {
-    "en": "{v0} enrollments",
-    "zh-TW": "共 {v0} 筆報名",
-    "es": "{v0} inscripciones"
-  },
   "View enrollment": {
     "en": "View enrollment",
     "zh-TW": "查看報名狀態",
@@ -10559,11 +9924,6 @@
     "zh-TW": "管理",
     "es": "Administración"
   },
-  "Create training, give people access and follow through on learning—all in this workspace.": {
-    "en": "Create training, give people access and follow through on learning—all in this workspace.",
-    "zh-TW": "在同一個工作空間建立訓練、管理參與權限，並追蹤學習成果。",
-    "es": "Cree formación, gestione el acceso y siga el aprendizaje desde este espacio."
-  },
   "Open course catalog": {
     "en": "Open course catalog",
     "zh-TW": "開啟課程目錄",
@@ -10584,11 +9944,6 @@
     "zh-TW": "編寫教材、上傳課程套件，並管理發布狀態。",
     "es": "Escriba lecciones, cargue paquetes de cursos y controle la publicación."
   },
-  "Published courses appear in the learning catalog. Approval rules control who can start.": {
-    "en": "Published courses appear in the learning catalog. Approval rules control who can start.",
-    "zh-TW": "發布後會出現在學習課程目錄；報名審核規則決定誰可以開始學習。",
-    "es": "Los cursos publicados aparecen en el catálogo. Las reglas de aprobación controlan quién puede comenzar."
-  },
   "{count} published": {
     "en": "{count} published",
     "zh-TW": "已發布 {count} 個",
@@ -10604,11 +9959,6 @@
     "zh-TW": "編輯試題、設定參與對象與可作答次數。",
     "es": "Prepare preguntas, defina destinatarios y límites de intentos."
   },
-  "Eligible participants see published exams and take them with your rules.": {
-    "en": "Eligible participants see published exams and take them with your rules.",
-    "zh-TW": "符合資格的學員會看到已發布的考試，並依設定的規則作答。",
-    "es": "Los participantes elegibles ven los exámenes publicados y los realizan según sus reglas."
-  },
   "Manage assignments": {
     "en": "Manage assignments",
     "zh-TW": "管理訓練指派",
@@ -10619,11 +9969,6 @@
     "zh-TW": "將課程或考試指派給指定人員，並設定完成期限。",
     "es": "Asigne un curso o examen a personas y establezca una fecha límite."
   },
-  "Each person sees the assignment in their own training worklist.": {
-    "en": "Each person sees the assignment in their own training worklist.",
-    "zh-TW": "每位學員會在自己的待辦訓練清單中看到指派項目。",
-    "es": "Cada persona ve la asignación en su lista de formación pendiente."
-  },
   "Review results": {
     "en": "Review results",
     "zh-TW": "檢視成績",
@@ -10633,11 +9978,6 @@
     "en": "Review answers, release grades and export training records.",
     "zh-TW": "審閱答案、公布評分，並匯出訓練紀錄。",
     "es": "Revisa respuestas, publica notas y exporta registros de formación."
-  },
-  "Participants see released results and feedback in their learning workspace.": {
-    "en": "Participants see released results and feedback in their learning workspace.",
-    "zh-TW": "學員可在自己的學習空間查看已公布的成績與回饋。",
-    "es": "Los participantes ven los resultados publicados y los comentarios en su espacio de aprendizaje."
   },
   "{count} drafts": {
     "en": "{count} drafts",
@@ -10664,31 +10004,6 @@
     "zh-TW": "查看下方待審核項目",
     "es": "Revise el acceso a cursos más abajo"
   },
-  "Start with your first course.": {
-    "en": "Start with your first course.",
-    "zh-TW": "從建立第一個課程開始。",
-    "es": "Comience con su primer curso."
-  },
-  "Save it as a draft, publish when ready, then assign it to your team. The same content appears in the learner catalog.": {
-    "en": "Save it as a draft, publish when ready, then assign it to your team. The same content appears in the learner catalog.",
-    "zh-TW": "先儲存草稿，準備完成後發布並指派給團隊；學員的課程目錄會顯示同一份內容。",
-    "es": "Guárdelo como borrador, publíquelo cuando esté listo y asígnelo a su equipo. El mismo contenido aparece en el catálogo del alumno."
-  },
-  "Manage the learning journey": {
-    "en": "Manage the learning journey",
-    "zh-TW": "管理訓練流程",
-    "es": "Gestionar el proceso de aprendizaje"
-  },
-  "Your settings connect directly to what participants use.": {
-    "en": "Your settings connect directly to what participants use.",
-    "zh-TW": "這裡的設定會直接套用到學員使用的功能。",
-    "es": "Sus ajustes se aplican directamente a las funciones que usan los participantes."
-  },
-  "For participants": {
-    "en": "For participants",
-    "zh-TW": "學員端的呈現",
-    "es": "Para los participantes"
-  },
   "Continue preparing": {
     "en": "Continue preparing",
     "zh-TW": "繼續準備教材",
@@ -10703,11 +10018,6 @@
     "en": "Continue editing",
     "zh-TW": "繼續編輯",
     "es": "Continuar editando"
-  },
-  "No drafts to finish. Create a course or exam whenever you are ready.": {
-    "en": "No drafts to finish. Create a course or exam whenever you are ready.",
-    "zh-TW": "目前沒有待完成的草稿，您可以隨時建立課程或考試。",
-    "es": "No hay borradores pendientes. Cree un curso o examen cuando lo necesite."
   },
   "Needs your attention": {
     "en": "Needs your attention",
@@ -10959,20 +10269,10 @@
     "zh-TW": "此人員將可重新登入，並依原有角色使用訓練系統。",
     "es": "Esta persona podrá iniciar sesión y acceder a la formación con su rol actual."
   },
-  "For Microsoft users, ask them to sign in once, then manage their role here. This form creates local accounts for password or email-code access.": {
-    "en": "For Microsoft users, ask them to sign in once, then manage their role here. This form creates local accounts for password or email-code access.",
-    "zh-TW": "使用 Microsoft 的人員請先登入一次，再於此處調整角色。此表單用於建立以密碼或電子郵件驗證碼登入的本機帳號。",
-    "es": "Los usuarios de Microsoft deben iniciar sesión una vez; después podrá gestionar su rol aquí. Este formulario crea cuentas locales para acceso con contraseña o código de correo."
-  },
   "Microsoft sign-in linked. Role changes keep the existing company sign-in and learning history.": {
     "en": "Linked to Microsoft sign-in. Changing the role does not affect sign-in or learning history.",
     "zh-TW": "已連結至 Microsoft 登入。變更角色不會影響登入或學習紀錄。",
     "es": "Vinculado al inicio de sesión con Microsoft. Cambiar el rol no afecta al inicio de sesión ni al historial de aprendizaje."
-  },
-  "Administrators manage all training, people, permissions and reports.": {
-    "en": "Administrators manage all training, people, permissions and reports.",
-    "zh-TW": "管理員可管理所有訓練內容、人員、權限與報表。",
-    "es": "Los administradores gestionan toda la formación, personas, permisos e informes."
   },
   "Instructors create and manage their own courses and exams, and review their participants.": {
     "en": "Instructors create and manage their own courses and exams, and review their participants.",
@@ -10984,26 +10284,6 @@
     "zh-TW": "學員可參加開放的訓練、完成指派項目，並查看自己的成績。",
     "es": "Los alumnos acceden a la formación disponible, completan asignaciones y ven sus resultados."
   },
-  "Review how people sign in and follow changes to your training workspace.": {
-    "en": "Review how people sign in and follow changes to your training workspace.",
-    "zh-TW": "檢視人員登入方式，並追蹤訓練工作空間的變更紀錄。",
-    "es": "Revise cómo acceden las personas y siga los cambios de su espacio de formación."
-  },
-  "Sign-in & access": {
-    "en": "Sign-in & access",
-    "zh-TW": "登入與存取",
-    "es": "Inicio de sesión y acceso"
-  },
-  "Manage people & roles": {
-    "en": "Manage people & roles",
-    "zh-TW": "管理人員與角色",
-    "es": "Gestionar personas y roles"
-  },
-  "Company sign-in is not configured.": {
-    "en": "Company sign-in is not configured.",
-    "zh-TW": "尚未設定公司登入。",
-    "es": "El acceso corporativo no está configurado."
-  },
   "Activity history": {
     "en": "Activity history",
     "zh-TW": "操作紀錄",
@@ -11013,11 +10293,6 @@
     "en": "Search activity",
     "zh-TW": "搜尋操作紀錄",
     "es": "Buscar actividad"
-  },
-  "Search people, actions or training": {
-    "en": "Search people, actions or training",
-    "zh-TW": "搜尋人員、操作或訓練內容",
-    "es": "Buscar personas, acciones o formación"
   },
   "No activity matches this search.": {
     "en": "No activity matches this search.",
@@ -11054,11 +10329,6 @@
     "zh-TW": "租用戶連線、授權同意與 Graph 同步需要另外驗證。此檢查未呼叫租用戶 API。",
     "es": "La conexión del inquilino, el consentimiento y la sincronización de Graph requieren verificación adicional. No se llamó a ninguna API del inquilino."
   },
-  "Courses, assessments and assigned training in one workspace.": {
-    "en": "Courses, assessments and assigned training in one workspace.",
-    "zh-TW": "在同一個工作空間完成課程、考試與指派訓練。",
-    "es": "Cursos, evaluaciones y formación asignada en un solo espacio."
-  },
   "{organization} brand colors with Fluent-style controls": {
     "en": "{organization} brand colors with Fluent-style controls",
     "zh-TW": "{organization} 品牌色與 Fluent 風格控制項",
@@ -11073,11 +10343,6 @@
     "en": "Edit content",
     "zh-TW": "編輯教材",
     "es": "Editar contenido"
-  },
-  "Edit course details": {
-    "en": "Edit course details",
-    "zh-TW": "編輯課程設定",
-    "es": "Editar detalles del curso"
   },
   "Content backup": {
     "en": "Content backup",
@@ -11099,35 +10364,10 @@
     "zh-TW": "建立教材",
     "es": "Crear contenido"
   },
-  "Create and publish course content.": {
-    "en": "Create and publish course content.",
-    "zh-TW": "建立教材並發布至課程。",
-    "es": "Crea contenido y publícalo en un curso."
-  },
-  "Manage content, access and publication.": {
-    "en": "Manage content, access and publication.",
-    "zh-TW": "管理教材、修課權限與發布狀態。",
-    "es": "Gestiona el contenido, el acceso y la publicación."
-  },
-  "Add videos, activities and quizzes to a course.": {
-    "en": "Add videos, activities and quizzes to a course.",
-    "zh-TW": "為課程加入影片、活動與測驗。",
-    "es": "Añade vídeos, actividades y cuestionarios a un curso."
-  },
-  "Write a text lesson here, or use Training Content Studio for interactive content.": {
-    "en": "Write a text lesson here, or use Training Content Studio for interactive content.",
-    "zh-TW": "在此撰寫文字教材，或使用教材工作室製作互動教材。",
-    "es": "Escribe una lección aquí o usa el Gestionar cursos para crear contenido interactivo."
-  },
   "Edit {title} content": {
     "en": "Edit {title} content",
     "zh-TW": "編輯「{title}」的教材",
     "es": "Editar contenido de {title}"
-  },
-  "Choose a task.": {
-    "en": "Choose a task.",
-    "zh-TW": "選擇工作項目。",
-    "es": "Elige una tarea."
   },
   "No drafts.": {
     "en": "No drafts.",
@@ -11894,11 +11134,6 @@
     "zh-TW": "搜尋封面",
     "es": "Buscar portadas"
   },
-  "Cover category": {
-    "en": "Cover category",
-    "zh-TW": "封面分類",
-    "es": "Categoría de portada"
-  },
   "All categories": {
     "en": "All categories",
     "zh-TW": "所有分類",
@@ -12089,16 +11324,6 @@
     "zh-TW": "所有待評分成績確定後，即可查看下次作答日期。",
     "es": "La fecha del próximo intento estará disponible cuando se hayan confirmado todos los resultados pendientes."
   },
-  "All sessions": {
-    "en": "All sessions",
-    "zh-TW": "所有梯次",
-    "es": "Todas las sesiones"
-  },
-  "All styles": {
-    "en": "All styles",
-    "zh-TW": "所有風格",
-    "es": "Todos los estilos"
-  },
   "Cancel registration": {
     "en": "Cancel registration",
     "zh-TW": "取消報名",
@@ -12139,16 +11364,6 @@
     "zh-TW": "選擇可報名梯次，並在上課時間回來學習。",
     "es": "Elige una sesión disponible y vuelve en su horario."
   },
-  "Course delivery": {
-    "en": "Course delivery",
-    "zh-TW": "上課方式",
-    "es": "Modalidad del curso"
-  },
-  "Cover style": {
-    "en": "Cover style",
-    "zh-TW": "封面風格",
-    "es": "Estilo de portada"
-  },
   "Create a separate course for a different delivery mode while participants are enrolled.": {
     "en": "The delivery format cannot be changed while participants are enrolled. Create a separate course instead.",
     "zh-TW": "已有學員報名時，無法變更授課方式。請改為建立另一門課程。",
@@ -12164,11 +11379,6 @@
     "zh-TW": "上課方式與發布時間",
     "es": "Modalidad y publicación"
   },
-  "Edit session {name}": {
-    "en": "Edit session {name}",
-    "zh-TW": "編輯梯次 {name}",
-    "es": "Editar sesión {name}"
-  },
   "Filter course category": {
     "en": "Filter course category",
     "zh-TW": "篩選課程類別",
@@ -12183,11 +11393,6 @@
     "en": "Minutes",
     "zh-TW": "分鐘",
     "es": "Minutos"
-  },
-  "No sessions are available yet.": {
-    "en": "No sessions are available yet.",
-    "zh-TW": "尚無可報名梯次。",
-    "es": "Todavía no hay sesiones disponibles."
   },
   "Registration can only be cancelled before the session starts.": {
     "en": "Registration can only be cancelled before the session starts.",
@@ -12264,11 +11469,6 @@
     "zh-TW": "此梯次已額滿，請選其他梯次。",
     "es": "Esta sesión está completa. Elige otra."
   },
-  "Times shown in {zone}": {
-    "en": "Times shown in {zone}",
-    "zh-TW": "以下時間皆為{zone}",
-    "es": "Zona horaria: {zone}"
-  },
   "Use a waiting period between 0 and 525600 whole minutes.": {
     "en": "The waiting period must be a whole number of minutes, from 0 to 525,600 (one year).",
     "zh-TW": "等待時間必須為 0 至 525,600（一年）的整數分鐘。",
@@ -12283,11 +11483,6 @@
     "en": "Your next attempt is not yet available.",
     "zh-TW": "尚未開放下次作答。",
     "es": "Su próximo intento aún no está disponible."
-  },
-  "{reserved} / {capacity} seats reserved": {
-    "en": "{reserved} / {capacity} seats reserved",
-    "zh-TW": "已預約 {reserved} / {capacity} 個名額",
-    "es": "{reserved} / {capacity} plazas reservadas"
   },
   "Attempts per round": {
     "en": "Attempts allowed",
@@ -12319,11 +11514,6 @@
     "zh-TW": "已結束",
     "es": "Finalizada"
   },
-  "Your registration is confirmed. Content opens at the session start time.": {
-    "en": "Your registration is confirmed. Content opens at the session start time.",
-    "zh-TW": "報名已確認，課程內容將於梯次開始時開放。",
-    "es": "Inscripción confirmada. El contenido se abre al iniciar la sesión."
-  },
   "Registered": {
     "en": "Registered",
     "zh-TW": "已報名",
@@ -12339,21 +11529,6 @@
     "zh-TW": "排程發布",
     "es": "Programar publicación"
   },
-  "This link is also subject to the participant's exam attempt allowance.": {
-    "en": "This link is also subject to the participant's exam attempt allowance.",
-    "zh-TW": "此連結也受學員的考試次數限制。",
-    "es": "Este enlace también está sujeto al límite de intentos del participante."
-  },
-  "Exam library": {
-    "en": "Exam library",
-    "zh-TW": "考試資料庫",
-    "es": "Biblioteca de exámenes"
-  },
-  "Published exams": {
-    "en": "Published exams",
-    "zh-TW": "已發布考試",
-    "es": "Exámenes publicados"
-  },
   "Scheduled training": {
     "en": "Scheduled training",
     "zh-TW": "梯次報名",
@@ -12363,11 +11538,6 @@
     "en": "View sessions",
     "zh-TW": "查看梯次／報名",
     "es": "Ver sesiones"
-  },
-  "Registration page": {
-    "en": "Registration page",
-    "zh-TW": "報名頁面",
-    "es": "Página de inscripción"
   },
   "Preview content": {
     "en": "Preview content",
@@ -12384,11 +11554,6 @@
     "zh-TW": "已複製",
     "es": "Copiado"
   },
-  "Share this link with employees. Sign-in is required.": {
-    "en": "Share this link with employees. Sign-in is required.",
-    "zh-TW": "可分享此連結給同仁，登入後即可報名。",
-    "es": "Comparte este enlace con empleados. Es necesario iniciar sesión."
-  },
   "{count} sessions": {
     "en": "{count} sessions",
     "zh-TW": "{count} 個梯次",
@@ -12403,11 +11568,6 @@
     "en": "Email the people I assign",
     "zh-TW": "以電子郵件通知我指派的人員",
     "es": "Enviar correo a las personas que asigno"
-  },
-  "{queued} emails queued; {missing} newly assigned people have no email address.": {
-    "en": "{queued} emails queued; {missing} newly assigned people have no email address.",
-    "zh-TW": "已排入 {queued} 封郵件；{missing} 位新指派人員沒有電子郵件地址。",
-    "es": "{queued} correos en cola; {missing} personas recién asignadas no tienen correo electrónico."
   },
   "Review delivery status and retry failed notifications.": {
     "en": "Review email delivery and resend failed messages.",
@@ -12734,11 +11894,6 @@
     "zh-TW": "正在上傳圖片…",
     "es": "Subiendo figura…"
   },
-  "Describe what the figure shows for people who cannot see it.": {
-    "en": "Describe what the figure shows for people who cannot see it.",
-    "zh-TW": "請描述圖片呈現的內容，協助無法看到圖片的人理解。",
-    "es": "Describa lo que muestra la figura para las personas que no pueden verla."
-  },
   "Remove figure": {
     "en": "Remove figure",
     "zh-TW": "移除圖片",
@@ -13033,11 +12188,6 @@
     "en": "Detach quiz",
     "zh-TW": "解除測驗連結",
     "es": "Desvincular cuestionario"
-  },
-  "This exam is already linked to another course.": {
-    "en": "This exam is already linked to another course.",
-    "zh-TW": "此考試已連結至其他課程。",
-    "es": "Este examen ya está vinculado a otro curso."
   },
   "Course creators manage and schedule their own courses, link existing exams and assign their courses.": {
     "en": "Course creators manage and schedule their own courses, link existing exams and assign their courses.",
@@ -13389,16 +12539,6 @@
     "zh-TW": "顯示報名連結",
     "es": "Mostrar enlace de inscripción"
   },
-  "Create a new registration link? The old link will stop working immediately.": {
-    "en": "Create a new registration link? The old link will stop working immediately.",
-    "zh-TW": "要建立新的報名連結嗎？舊連結將立即失效。",
-    "es": "¿Crear un enlace de inscripción nuevo? El enlace anterior dejará de funcionar inmediatamente."
-  },
-  "Enable session storage to continue with Microsoft sign-in.": {
-    "en": "Enable session storage to continue with Microsoft sign-in.",
-    "zh-TW": "請啟用工作階段儲存空間，以繼續使用 Microsoft 登入。",
-    "es": "Habilite el almacenamiento de sesión para continuar con el inicio de sesión de Microsoft."
-  },
   "My Training": {
     "en": "My Training",
     "zh-TW": "我的訓練",
@@ -13468,11 +12608,6 @@
     "en": "No exams available",
     "zh-TW": "目前沒有可參加的考試",
     "es": "No hay exámenes disponibles"
-  },
-  "Due {time}": {
-    "en": "Due {time}",
-    "zh-TW": "到期時間：{time}",
-    "es": "Fecha límite: {time}"
   },
   "{count} attempts remaining": {
     "en": "{count} attempts remaining",
@@ -13784,11 +12919,6 @@
     "zh-TW": "需要核准",
     "es": "Requiere aprobación"
   },
-  "No sessions yet.": {
-    "en": "No sessions yet.",
-    "zh-TW": "尚無梯次。",
-    "es": "Aún no hay sesiones."
-  },
   "Next: edit your draft in Studio.": {
     "en": "Next: edit your draft in Studio.",
     "zh-TW": "下一步：在 Studio 編輯草稿。",
@@ -13833,11 +12963,6 @@
     "en": "Minimum time between attempts. Enter 0 for no wait.",
     "zh-TW": "兩次作答之間的最短間隔時間。輸入 0 表示不需等待。",
     "es": "Tiempo mínimo entre intentos. Introduce 0 si no hay espera."
-  },
-  "After {count} graded failures, renew in {duration} {unit}; results stay saved.": {
-    "en": "After {count} graded failures, renew in {duration} {unit}; results stay saved.",
-    "zh-TW": "{count} 次均評分未通過後，等 {duration} {unit} 重開；保留成績。",
-    "es": "Tras {count} fallos calificados, renovar en {duration} {unit}; se guardan resultados."
   },
   "New attempts require each answer before the next question.": {
     "en": "Participants must answer each question before moving to the next. Applies to new attempts.",
@@ -13903,11 +13028,6 @@
     "en": "Describe the figure. Maximum 2,000 characters.",
     "zh-TW": "描述圖片。上限 2,000 個字元。",
     "es": "Describe la imagen. Máximo 2.000 caracteres."
-  },
-  "Learning history is preserved.": {
-    "en": "Learning history is preserved.",
-    "zh-TW": "保留學習紀錄。",
-    "es": "Se conserva el historial."
   },
   "Removal blocks access but keeps learning history.": {
     "en": "Access will be revoked. Training records will be retained.",
@@ -13993,11 +13113,6 @@
     "en": "Online",
     "zh-TW": "線上",
     "es": "En línea"
-  },
-  "Opens {date}": {
-    "en": "Opens {date}",
-    "zh-TW": "{date} 開放",
-    "es": "Abre {date}"
   },
   "{count} seat left": {
     "en": "{count} seat left",
@@ -14554,11 +13669,6 @@
     "zh-TW": "所有郵件",
     "es": "Todos los correos"
   },
-  "Anyone with it can register or switch session.": {
-    "en": "Anyone with it can register or switch session.",
-    "zh-TW": "持有連結者皆可報名或更換梯次。",
-    "es": "Con él, cualquiera puede inscribirse o cambiar de sesión."
-  },
   "Approve": {
     "en": "Approve",
     "zh-TW": "核准",
@@ -14568,11 +13678,6 @@
     "en": "Cancel session",
     "zh-TW": "取消梯次",
     "es": "Cancelar sesión"
-  },
-  "Cancel this session?": {
-    "en": "Cancel this session?",
-    "zh-TW": "要取消此梯次嗎？",
-    "es": "¿Cancelar esta sesión?"
   },
   "Change": {
     "en": "Change",
@@ -14754,21 +13859,6 @@
     "zh-TW": "尚無排程",
     "es": "Nada programado"
   },
-  "Open now": {
-    "en": "Open now",
-    "zh-TW": "現已開放",
-    "es": "Abierto ya"
-  },
-  "Opens after each session": {
-    "en": "Opens after each session",
-    "zh-TW": "各梯次結束後開放",
-    "es": "Se abre tras cada sesión"
-  },
-  "Opens for each person when their session ends.": {
-    "en": "Opens for each person when their session ends.",
-    "zh-TW": "每人於其梯次結束時開放。",
-    "es": "Se abre a cada persona al terminar su sesión."
-  },
   "Overview": {
     "en": "Overview",
     "zh-TW": "總覽",
@@ -14904,11 +13994,6 @@
     "zh-TW": "{name} 已移至 {session}。",
     "es": "{name} pasó a {session}."
   },
-  "{people} people, {seats} seats": {
-    "en": "{people} people, {seats} seats",
-    "zh-TW": "{people} 人，{seats} 個座位",
-    "es": "{people} personas, {seats} plazas"
-  },
   "{present} present · {absent} absent": {
     "en": "{present} present · {absent} absent",
     "zh-TW": "{present} 人出席 · {absent} 人缺席",
@@ -14923,11 +14008,6 @@
     "en": "Not moved.",
     "zh-TW": "未移動。",
     "es": "No se movió."
-  },
-  "Open now. People are told after their session.": {
-    "en": "Open now. People are told after their session.",
-    "zh-TW": "現已開放，梯次結束後通知學員。",
-    "es": "Abierto ya. Se avisa tras su sesión."
   },
   "Allow learners to take the quiz before the session is completed": {
     "en": "Allow participants to take the quiz before their session ends",
@@ -15834,11 +14914,6 @@
     "zh-TW": "{count} 位參與者",
     "es": "{count} participantes"
   },
-  "When the time ends, your answers are submitted.": {
-    "en": "When the time ends, your answers are submitted.",
-    "zh-TW": "時間到時會自動送出答案。",
-    "es": "Cuando termina el tiempo, se envían tus respuestas."
-  },
   "You left this quiz": {
     "en": "You left before submitting",
     "zh-TW": "已在送出前離開",
@@ -16194,11 +15269,6 @@
     "zh-TW": "考試開放時間",
     "es": "Horario del examen"
   },
-  "Dates and times use {zone}.": {
-    "en": "Dates and times use {zone}.",
-    "zh-TW": "日期與時間使用 {zone}。",
-    "es": "Las fechas y horas usan {zone}."
-  },
   "New starts, including invitation links, must wait until the opening date. Linked training may also require the participant’s session to end.": {
     "en": "The opening date applies to all participants, including invited guests. Linked training may also require session completion.",
     "zh-TW": "開放日期適用於所有學員，包含受邀來賓。關聯訓練也可能要求先完成場次。",
@@ -16238,16 +15308,6 @@
     "en": "Choose the venue time zone. This does not change the scheduled time.",
     "zh-TW": "請選擇會場的時區。這不會更改已排定的時間。",
     "es": "Elige la zona horaria del lugar. Esto no cambia la hora programada."
-  },
-  "Venue time zone has not been set.": {
-    "en": "Venue time zone has not been set.",
-    "zh-TW": "尚未設定會場時區。",
-    "es": "No se ha configurado la zona horaria del lugar."
-  },
-  "The same time is shown in each time zone below.": {
-    "en": "The same time is shown in each time zone below.",
-    "zh-TW": "以下各時區顯示的是同一個時間。",
-    "es": "Abajo se muestra el mismo momento en cada zona horaria."
   },
   "Enter dates and times in your computer time zone: {zone}.": {
     "en": "Enter dates and times in your computer time zone: {zone}.",
@@ -16318,11 +15378,6 @@
     "en": "Search exam titles or IDs…",
     "zh-TW": "搜尋考試名稱或編號…",
     "es": "Buscar títulos o identificadores de exámenes…"
-  },
-  "Export scope: this exam only.": {
-    "en": "Includes this exam only.",
-    "zh-TW": "僅包含此考試。",
-    "es": "Incluye solo este examen."
   },
   "Export scope: all exams you can report on. Search and course filters do not limit this export.": {
     "en": "Includes all exams you can report on. Search and course filters do not apply.",
