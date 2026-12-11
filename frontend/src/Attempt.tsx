@@ -33,7 +33,7 @@ import { questionTypes, answerText, answerProvided } from "./questionTypes";
 import ExamPolicyNotice from "./ExamPolicyNotice";
 import { options } from "./options";
 import OrderingAnswer from "./OrderingAnswer";
-import { ReviewModal } from "./Management";
+import { ReviewModal } from "./ReviewModal";
 import { RetryNotice, useRetryStatus } from "./RetryAvailability";
 import { examLearnerState, guestLearnerExam, isRetake } from "./examLearnerState";
 import { AssessmentWindow } from "./AssessmentBlock";

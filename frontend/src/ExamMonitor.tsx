@@ -4,7 +4,7 @@ import { Activity, Clock3, RefreshCw } from "lucide-react";
 import { api, ApiError } from "./api";
 import { t, useLocale } from "./i18n";
 import { Badge, Empty, ErrorBox, Modal, Spinner, statusLabel } from "./ui";
-import { ReviewModal } from "./Management";
+import { ReviewModal } from "./ReviewModal";
 import AttemptEvidence from "./AttemptEvidence";
 import AttemptReopening from "./AttemptReopening";
 import MarksImport from "./MarksImport";

@@ -1,15 +1,16 @@
 import GuestTrainingPage from './GuestTraining';
 import QuizRules from "./QuizRules";
 import { leaveAttemptAddress, installRunPageLifecycle, clearAttemptRun, runEndedEvent } from "./attemptRun";
-import { brand, signIn, applySessionSettings, type SessionSettings } from "./brand";
+import { brand, signIn } from "./brand";
+import { loadSession, type Session } from './bootstrap';
 import { navigationAreas, activeArea, canOpenRoute } from "./navigation";
 import AreaTabs from "./AreaTabs";
 import LazyPageBoundary from "./LazyPageBoundary";
 import { AccessContext, CurrentUserContext, roleLabel } from "./access";
 import Brand from "./Brand";
 import EnvironmentLabel, { EnvironmentLabelContext } from "./EnvironmentLabel";
-import { t, useLocale, LanguagePicker, setInterfaceLanguages } from "./i18n";
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { t, useLocale, LanguagePicker } from "./i18n";
+import { lazy, useCallback, useEffect, useRef, useState } from "react";
 import {
   ClipboardCheck,
   Layers3,
@@ -32,41 +33,44 @@ import Login from "./Login";
 import Registration from "./Registration";
 import { parseRegistrationReturn, completeRegistration } from "./registration";
 
-import Courses from "./Courses";
 import { learnerCoursePage } from "./courseRouting";
-import Exams from "./Exams";
 import MyTraining from "./MyTraining";
 import MyExams from "./MyExams";
 import Attempt, { GuestExam } from "./Attempt";
-import { Invitations, People, Results, Settings } from "./Management";
 import { Modal, ErrorBox, Spinner } from "./ui";
-import Assignments from "./Assignments";
-import QuestionBank from "./QuestionBank";
 
-import { PasswordDialog } from "./PeopleTools";
-import NewTraining from "./NewTraining";
-import TrainingPage from "./TrainingPage";
+const Courses = lazy(() => import("./Courses"));
+const Exams = lazy(() => import("./Exams"));
+const Invitations = lazy(() => import("./Management").then(module => ({ default: module.Invitations })));
+const People = lazy(() => import("./Management").then(module => ({ default: module.People })));
+const Results = lazy(() => import("./Management").then(module => ({ default: module.Results })));
+const Settings = lazy(() => import("./Management").then(module => ({ default: module.Settings })));
+const Assignments = lazy(() => import("./Assignments"));
+const QuestionBank = lazy(() => import("./QuestionBank"));
+const PasswordDialog = lazy(() => import("./PeopleTools").then(module => ({ default: module.PasswordDialog })));
+const NewTraining = lazy(() => import("./NewTraining"));
+const TrainingPage = lazy(() => import("./TrainingPage"));
 const ReportsOverview = lazy(() => import("./ReportsOverview"));
 const Insights = lazy(() => import("./Insights"));
 const Administration = lazy(() => import("./Administration"));
 const Email = lazy(() => import("./Email"));
 
-export default function App() {
-  const [environmentLabel, setEnvironmentLabel] = useState("");
+export default function App({ session }: { session: Session }) {
+  const [environmentLabel, setEnvironmentLabel] = useState(session.environment_label ?? "");
   return <EnvironmentLabelContext.Provider value={environmentLabel}>
-    <Application environmentLabel={environmentLabel} setEnvironmentLabel={setEnvironmentLabel} />
+    <Application session={session} environmentLabel={environmentLabel} setEnvironmentLabel={setEnvironmentLabel} />
   </EnvironmentLabelContext.Provider>;
 }
 
-function Application({ environmentLabel, setEnvironmentLabel }: {
+function Application({ session, environmentLabel, setEnvironmentLabel }: {
+  session: Session;
   environmentLabel: string;
   setEnvironmentLabel: (label: string) => void;
 }) {
   useLocale();
-  const [user, setUser] = useState<User | null>(null),
-    [ready, setReady] = useState(false),
-    [entra, setEntra] = useState(false),
-    [demo, setDemo] = useState(false),
+  const [user, setUser] = useState<User | null>(session.user),
+    [entra, setEntra] = useState(session.entra_enabled),
+    [demo, setDemo] = useState(!!session.demo_mode),
     [path, setPath] = useState(routePath()),
     [courses, setCourses] = useState<Course[]>([]),
     [exams, setExams] = useState<Exam[]>([]),
@@ -94,7 +98,6 @@ function Application({ environmentLabel, setEnvironmentLabel }: {
     window.scrollTo(0, 0);
   }, []);
   useEffect(() => {
-    if (!ready) return;
     const params = new URLSearchParams(window.location.search);
     try {
       if (!user) {
@@ -131,7 +134,7 @@ function Application({ environmentLabel, setEnvironmentLabel }: {
         } else if (path === "/") go("/my-training", true);
       }
     } catch { if (user && path === "/") go("/my-training", true); }
-  }, [ready,user,path,go]);
+  }, [user,path,go]);
   const refresh = useCallback(() => setRefreshKey((v) => v + 1), []);
   useEffect(() => {
     const releaseLifecycle = installRunPageLifecycle(window);
@@ -142,26 +145,16 @@ function Application({ environmentLabel, setEnvironmentLabel }: {
       currentUrl.current = window.location.href; setPath(routePath());
     };
     window.addEventListener("popstate", pop);
-    const refreshSession = () => api<SessionSettings & {
-      user: User | null;
-      entra_enabled: boolean;
-      demo_mode?: boolean;
-      languages: string[];
-    }>("auth/session/")
+    const refreshSession = () => loadSession()
       .then((s) => {
-        applySessionSettings(s);
         setEnvironmentLabel(s.environment_label ?? "");
-        setInterfaceLanguages(s.languages);
         setUser(s.user);
         setEntra(s.entra_enabled);
         setDemo(!!s.demo_mode);
-        setReady(true);
       })
       .catch((e) => {
         setError(e.message);
-        setReady(true);
       });
-    void refreshSession();
     window.addEventListener('training-settings', refreshSession);
     return () => { releaseLifecycle(); window.removeEventListener("popstate", pop); window.removeEventListener('training-settings', refreshSession); };
   }, [setEnvironmentLabel]);
@@ -215,7 +208,6 @@ function Application({ environmentLabel, setEnvironmentLabel }: {
       setIdleNotice(true);
     }
   }
-  if (!ready) return <Spinner />;
   if (error && !user)
     return (
       <div className="connection-error">
@@ -405,7 +397,8 @@ function Application({ environmentLabel, setEnvironmentLabel }: {
         </header>
         <main id="main-content" className={["/manage", "/people", "/settings", "/email"].includes(path) ? "management-surface" : undefined}>
           {current && <AreaTabs area={current} go={go}/>}
-          <Suspense fallback={<Spinner />}>
+          {password && <LazyPageBoundary><PasswordDialog onClose={() => setPassword(false)} /></LazyPageBoundary>}
+          <LazyPageBoundary key={path}>
             <ErrorBox message={error} />
             {loading && !courses.length && !exams.length ? (
               <Spinner />
@@ -417,9 +410,9 @@ function Application({ environmentLabel, setEnvironmentLabel }: {
                 </button>
               </div>
             ) : path === "/manage" ? (
-              <LazyPageBoundary key={path}><Administration go={go} /></LazyPageBoundary>
+              <Administration go={go} />
             ) : path === "/reports" ? (
-              <LazyPageBoundary key={path}><ReportsOverview user={user} exams={exams} go={go} refreshKey={refreshKey}/></LazyPageBoundary>
+              <ReportsOverview user={user} exams={exams} go={go} refreshKey={refreshKey}/>
             ) : path === "/my-training" ? (
               <MyTraining refreshKey={refreshKey} onSaved={refresh} go={go}/>
             ) : path === "/my-exams" ? (
@@ -441,7 +434,7 @@ function Application({ environmentLabel, setEnvironmentLabel }: {
             ) : path === "/question-bank" ? (
               <QuestionBank />
             ) : path === "/insights" ? (
-              <LazyPageBoundary key={path}><Insights exams={exams} /></LazyPageBoundary>
+              <Insights exams={exams} />
             ) : path === "/authoring" ? (
               <Courses key={"authoring" + window.location.search} courses={courses} exams={exams} user={user} onSaved={refresh} go={go} studio />
             ) : path === "/authoring/new" ? (
@@ -469,7 +462,7 @@ function Application({ environmentLabel, setEnvironmentLabel }: {
             ) : path === "/people" ? (
               <People currentUser={user} />
             ) : path === "/email" ? (
-              <LazyPageBoundary key={path}><Email /></LazyPageBoundary>
+              <Email />
             ) : (
               <Settings user={user} exams={exams} go={go} />
             )}
@@ -479,10 +472,9 @@ function Application({ environmentLabel, setEnvironmentLabel }: {
 
               </span>
             </footer>
-          </Suspense>
+          </LazyPageBoundary>
         </main>
       </div>
-      {password && <PasswordDialog onClose={() => setPassword(false)} />}
       {help && (
         <Modal
           title={t("Welcome to {organization}", { organization: brand.organization })}

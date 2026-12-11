@@ -1,11 +1,20 @@
 import { useSyncExternalStore } from "react";
 import { Languages } from "lucide-react";
-import messages from "../../shared/locales/messages.json";
 
 import { brand } from "./brand";
 import { allowedLocales, resolveLocale, allLocales, type Locale } from "./localeResolution";
 export type { Locale } from "./localeResolution";
 let allowed = allLocales;
+type Messages = Record<string, string>;
+let loaders: Record<Locale, () => Promise<Messages>>;
+let failures: Record<Locale, Messages>;
+let messages: Messages = {};
+let requestId = 0;
+let languageError = false;
+export function configureCatalogue(nextLoaders: typeof loaders, nextFailures: typeof failures) {
+  loaders = nextLoaders;
+  failures = nextFailures;
+}
 export const locales: { value: Locale; label: string }[] = [
   { value: "en", label: "English" },
   { value: "zh-TW", label: "繁體中文" },
@@ -22,7 +31,13 @@ try {
   /* Private browsers can restrict persistent storage. */
 }
 const listeners = new Set<() => void>();
+let requestedLocale = locale;
 export const getLocale = () => locale;
+export const startupFailure = (key: string) => failures[requestedLocale][key];
+export const clearLanguageError = () => {
+  languageError = false;
+  listeners.forEach(listener => listener());
+};
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
   return () => {
@@ -30,10 +45,10 @@ const subscribe = (listener: () => void) => {
   };
 };
 export const useLocale = () =>
-  useSyncExternalStore(subscribe, getLocale, () => "en" as Locale);
+  useSyncExternalStore(subscribe, getLocale, getLocale);
+export const useLanguageError = () => useSyncExternalStore(subscribe, () => languageError, () => false);
 export function t(key: string, values: Record<string, string | number> = {}) {
-  const entry = (messages as Record<string, Record<Locale, string>>)[key];
-  const template = entry?.[locale] ?? key;
+  const template = messages[key] ?? key;
   return template.replace(/\{(\w+)\}/g, (match, name) =>
     Object.hasOwn(values, name) ? String(values[name]) : match,
   );
@@ -50,8 +65,22 @@ function applyDocumentLocale() {
   document.title = brand.customized ? brand.title : t("{organization} · Enterprise learning platform", { organization: brand.organization });
   document.cookie = `django_language=${locale === "zh-TW" ? "zh-hant" : locale}; Path=/; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`;
 }
-export function setLocale(next: Locale) {
-  locale = resolveLocale(next, allowed);
+async function loadLocale(next: Locale, nextAllowed: Locale[]) {
+  const request = ++requestId;
+  const resolved = resolveLocale(next, nextAllowed);
+  requestedLocale = resolved;
+  let loaded: Messages;
+  try {
+    loaded = await loaders[resolved]();
+  } catch (error) {
+    if (request !== requestId) return;
+    throw error;
+  }
+  if (request !== requestId) return;
+  messages = loaded;
+  allowed = nextAllowed;
+  locale = resolved;
+  languageError = false;
   try {
     localStorage.setItem(storageKey, locale);
   } catch {
@@ -60,14 +89,19 @@ export function setLocale(next: Locale) {
   applyDocumentLocale();
   listeners.forEach((listener) => listener());
 }
+export const setLocale = (next: Locale) => loadLocale(next, allowed);
+function changeLocale(next: Locale) {
+  void setLocale(next).catch(() => {
+    languageError = true;
+    listeners.forEach(listener => listener());
+  });
+}
 window.addEventListener("storage", (event) => {
   if (event.key === storageKey && valid(event.newValue))
-    setLocale(event.newValue);
+    changeLocale(event.newValue);
 });
-applyDocumentLocale();
 export function setInterfaceLanguages(value: unknown) {
-  allowed = allowedLocales(value);
-  setLocale(resolveLocale(locale, allowed));
+  return loadLocale(locale, allowedLocales(value));
 }
 export function LanguagePicker() {
   const language = useLocale();
@@ -78,7 +112,7 @@ export function LanguagePicker() {
       <select
         aria-label={t("Interface language")}
         value={language}
-        onChange={(e) => setLocale(e.target.value as Locale)}
+        onChange={(e) => { if (valid(e.target.value)) changeLocale(e.target.value); }}
       >
         {allowed.map(code => locales.find(l => l.value === code)!).map((l) => (
           <option key={l.value} value={l.value}>
