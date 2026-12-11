@@ -10,6 +10,22 @@ from django.utils.crypto import salted_hmac
 
 from .i18n import translate
 from .access import role_access
+from .models import Attempt
+from .timing import NO_TIME_LIMIT, public_deadline
+
+
+class AttemptAdminForm(forms.ModelForm):
+    class Meta:
+        model = Attempt
+        fields = "__all__"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['deadline'].required = False
+        self.initial['deadline'] = public_deadline(self.initial.get('deadline'))
+
+    def clean_deadline(self):
+        return self.cleaned_data['deadline'] or NO_TIME_LIMIT
 
 
 def value_digest(field, value):

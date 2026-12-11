@@ -10,7 +10,7 @@ from django.core.management import call_command
 from django.db import connection, connections, transaction
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
-from rest_framework.test import APIClient
+from ._test_helpers import APIClient
 
 from .models import (
     Attempt,
@@ -21,13 +21,8 @@ from .models import (
     Invitation,
     User,
 )
-from .services import (
-    finalize,
-    hash_token,
-    identity_for_user,
-    resolve_identity,
-    start_attempt,
-)
+from .services import finalize, hash_token, identity_for_user, resolve_identity
+from ._test_helpers import start_attempt
 from .tests import make_exam
 
 
@@ -115,8 +110,9 @@ class MonitoringTests(TestCase):
         )
 
     def test_filters_pagination_expiry_and_recent_contact_are_truthful(self):
+        finalize(self.attempt)
         Attempt.objects.filter(pk=self.attempt.pk).update(
-            deadline=timezone.now() - timedelta(seconds=1)
+            status="in_progress", reopen_count=1, deadline=timezone.now() - timedelta(seconds=1)
         )
         second = start_attempt(self.exam.pk, self.attempt.identity)
         Attempt.objects.filter(pk=second.pk).update(
@@ -150,8 +146,12 @@ class MonitoringTests(TestCase):
         )
         self.assertEqual(
             self.manager.get(self.monitor, {"status": "pending_review"}).data["count"],
-            2,
+            1,
         )
+        self.assertEqual(self.participant.post(
+            f"/api/attempts/{second.pk}/heartbeat/", {}).data["code"], "run_expired")
+        self.assertEqual(
+            self.manager.get(self.monitor, {"status": "pending_review"}).data["count"], 1)
         self.assertEqual(
             AuditEvent.objects.filter(action="attempt.submitted").count(), 2
         )
@@ -172,7 +172,7 @@ class MonitoringTests(TestCase):
             self.assertEqual(before[field], after[field], field)
         self.assertEqual(after["deadline"], before["deadline"] + timedelta(minutes=10))
         self.assertEqual(after["extra_time_minutes"], 10)
-        self.assertEqual(AttemptBudget.objects.get().used, 1)
+        self.assertEqual(AttemptBudget.objects.get().used, 0)
         self.assertEqual(Attempt.objects.count(), 1)
         event = AuditEvent.objects.get(action="attempt.time_extended")
         self.assertEqual(event.actor, self.owner)
@@ -213,7 +213,7 @@ class MonitoringTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
             set(response.data),
-            {"deadline", "extra_time_minutes", "status", "server_time"},
+            {"deadline", "extra_time_minutes", "status", "style", "server_time"},
         )
         self.assertIn("no-store", response["Cache-Control"])
         after = Attempt.objects.values().get(pk=self.attempt.pk)
@@ -227,7 +227,7 @@ class MonitoringTests(TestCase):
         )
         self.assertEqual(updated["extra_time_minutes"], 10)
 
-    def test_heartbeat_timeout_finalizes_saved_answers_once_and_never_accepts_late_payload(
+    def test_heartbeat_timeout_never_submits_or_accepts_late_payload(
         self,
     ):
         key = str(self.attempt.snapshot[0]["id"])
@@ -236,8 +236,8 @@ class MonitoringTests(TestCase):
             deadline=timezone.now() - timedelta(seconds=1)
         )
         self.assertEqual(
-            self.participant.post(self.detail + "heartbeat/", {}).data["status"],
-            "pending_review",
+            self.participant.post(self.detail + "heartbeat/", {}).data["code"],
+            "run_expired",
         )
         self.participant.post(self.detail, {"answers": {key: 0}}, format="json")
         self.participant.post(self.detail + "heartbeat/", {})
@@ -245,7 +245,7 @@ class MonitoringTests(TestCase):
         self.assertEqual(self.attempt.answers, {key: 1})
         self.assertEqual(self.attempt.answer_revision, 1)
         self.assertEqual(
-            AuditEvent.objects.filter(action="attempt.submitted").count(), 1
+            AuditEvent.objects.filter(action="attempt.submitted").count(), 0
         )
 
     def test_extended_account_and_guest_resume_after_exam_close_without_budget_charge(
@@ -291,7 +291,7 @@ class MonitoringTests(TestCase):
             )
         invitation.refresh_from_db()
         self.assertEqual(invitation.used, 0)
-        self.assertEqual(AttemptBudget.objects.get().used, 1)
+        self.assertEqual(AttemptBudget.objects.get().used, 0)
 
     def test_guest_monitoring_access_and_invitation_revocation_and_expiry(self):
         identity = resolve_identity("outside-monitor@example.com")
@@ -426,6 +426,8 @@ class ConcurrentMonitoringTests(TransactionTestCase):
         )
 
     def test_expiry_worker_reports_and_monitor_recheck_deadline_after_lock_wait(self):
+        finalize(self.attempt)
+        Attempt.objects.filter(pk=self.attempt.pk).update(status="in_progress", reopen_count=1)
         for consumer in ("worker", "results", "monitor"):
             with self.subTest(consumer=consumer):
                 Attempt.objects.filter(pk=self.attempt.pk).update(
@@ -475,4 +477,4 @@ class ConcurrentMonitoringTests(TransactionTestCase):
                 )
                 self.attempt.refresh_from_db()
                 self.assertEqual(self.attempt.status, "in_progress")
-        self.assertFalse(AuditEvent.objects.filter(action="attempt.submitted").exists())
+        self.assertEqual(AuditEvent.objects.filter(action="attempt.submitted").count(), 1)

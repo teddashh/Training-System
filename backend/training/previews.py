@@ -19,6 +19,7 @@ from .services import (
     public_attempt,
     question_snapshot,
     record_answers,
+    start_deadline,
 )
 from .access import require_exam
 
@@ -63,7 +64,7 @@ def own_preview(request, pk):
 @api_view(["GET", "POST"])
 def exam_previews(request, pk):
     with transaction.atomic():
-        exam = get_object_or_404(Exam.objects.select_for_update(), pk=pk)
+        exam = get_object_or_404(Exam.objects.select_for_update(no_key=True), pk=pk)
         require_exam(request.user, exam)
         now = timezone.now()
         existing = ExamPreview.objects.filter(
@@ -98,11 +99,6 @@ def exam_previews(request, pk):
                     "You have 20 saved previews for this exam. Delete a preview before starting another."
                 )
             )
-        deadline = None
-        if mode == "learner":
-            deadline = now + timedelta(minutes=exam.duration_minutes)
-            if exam.ends_at:
-                deadline = min(deadline, exam.ends_at)
         preview = ExamPreview.objects.create(
             exam=exam,
             owner=request.user,
@@ -110,7 +106,7 @@ def exam_previews(request, pk):
             snapshot=question_snapshot(exam),
             pass_score=exam.pass_score,
             allow_skip=exam.allow_skip,
-            deadline=deadline,
+            deadline=start_deadline(exam, now) if mode == "learner" else None,
             expires_at=now + timedelta(days=7),
         )
         audit(

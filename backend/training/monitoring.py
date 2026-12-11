@@ -15,8 +15,9 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from .i18n import translate
+from .timing import NO_TIME_LIMIT, public_deadline
 from .models import Attempt, AttemptTimeExtension, Exam
-from .services import answer_provided, audit, finalize_if_expired
+from .services import answer_provided, audit, finalize_if_expired, run_gate
 from .views import accessible_attempt
 from .access import require_results
 
@@ -58,8 +59,8 @@ def extension_data(extension):
         "reason": extension.reason,
         "actor": extension.actor.display_name or extension.actor.username,
         "created_at": extension.created_at,
-        "previous_deadline": extension.previous_deadline,
-        "new_deadline": extension.new_deadline,
+        "previous_deadline": public_deadline(extension.previous_deadline),
+        "new_deadline": public_deadline(extension.new_deadline),
     }
 
 
@@ -84,7 +85,8 @@ def exam_monitor(request, pk):
             | Q(identity__user__department__icontains=term)
         )
     for attempt_id in (
-        qs.filter(status="in_progress", deadline__lte=timezone.now())
+        qs.filter(Q(reopen_count__gt=0) | Q(style="standard"),
+            status="in_progress", deadline__lte=timezone.now())
         .values_list("pk", flat=True)
         .iterator()
     ):
@@ -110,12 +112,13 @@ def exam_monitor(request, pk):
             "key": attempt.identity.key,
             "department": user.department if user else "",
             "number": attempt.number,
+            "style": attempt.style,
             "answer_revision": attempt.answer_revision,
             "reopen_count": attempt.reopen_count,
             "status": attempt.status,
             "started_at": attempt.started_at,
             "submitted_at": attempt.submitted_at,
-            "deadline": attempt.deadline,
+            "deadline": public_deadline(attempt.deadline),
             "extra_time_minutes": attempt.extra_time_minutes,
             "last_seen_at": attempt.last_seen_at,
             "last_saved_at": attempt.last_saved_at,
@@ -154,14 +157,17 @@ def heartbeat(request, pk):
             pk=pk,
         )
         accessible_attempt(request, attempt)
-        finalize_if_expired(attempt)
+        blocked = run_gate(request, attempt)
+        if blocked is not None:
+            return blocked
         if attempt.status == "in_progress":
             attempt.last_seen_at = timezone.now()
             attempt.save(update_fields=["last_seen_at"])
         return Response(
             {
                 "status": attempt.status,
-                "deadline": attempt.deadline,
+                "style": attempt.style,
+                "deadline": public_deadline(attempt.deadline),
                 "extra_time_minutes": attempt.extra_time_minutes,
                 "server_time": timezone.now(),
             }
@@ -192,6 +198,10 @@ def time_extensions(request, pk):
         serializer = ExtensionInput(data=request.data)
         serializer.is_valid(raise_exception=True)
         values = serializer.validated_data
+        if attempt.deadline == NO_TIME_LIMIT:
+            return Response(
+                {"detail": translate("This attempt has no time limit.")}, status=400
+            )
         existing = AttemptTimeExtension.objects.filter(pk=values["request_id"]).first()
         if existing:
             if (
@@ -262,8 +272,8 @@ def time_extensions(request, pk):
                 "request_id": str(extension.id),
                 "minutes": extension.minutes,
                 "reason": extension.reason,
-                "previous_deadline": old_deadline.isoformat(),
-                "new_deadline": new_deadline.isoformat(),
+                "previous_deadline": public_deadline(old_deadline, isoformat=True),
+                "new_deadline": public_deadline(new_deadline, isoformat=True),
             },
         )
         return Response(extension_data(extension), status=201)

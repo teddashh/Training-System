@@ -1,3 +1,4 @@
+import { invitationExam } from './invitationExam';
 import { useEffect, useRef, useState } from "react";
 import { Download, Upload } from "lucide-react";
 import { api, ApiError } from "./api";
@@ -41,16 +42,18 @@ function csvCell(value: unknown) {
 
 export default function InvitationBatch({
   exams,
+  requestedExam,
   onClose,
   onSaved,
 }: {
   exams: Exam[];
+  requestedExam?: string | null;
   onClose: () => void;
   onSaved: () => void;
 }) {
   useLocale();
   const [exam, setExam] = useState(
-    String(exams.find((e) => e.can_manage && e.published)?.id || ""),
+    invitationExam(exams, requestedExam),
   );
   const [csv, setCsv] = useState(""),
     [limit, setLimit] = useState(1),
@@ -237,6 +240,7 @@ export default function InvitationBatch({
                 <label className="span-2">
                   {t("Select exam")}
                   <select
+                    aria-label={t("Select exam")}
                     value={exam}
                     disabled={locked}
                     onChange={(e) => {
@@ -412,7 +416,9 @@ export default function InvitationBatch({
                   ) && (
                     <p className="notice">
                       {t(
-                        "Some participants have no new attempts remaining. A new link does not reset their budget; an existing attempt may still be resumed.",
+                        exams.find(e => e.id === Number(exam))?.style === "standard"
+                          ? "Some participants have no new attempts remaining. A new link does not reset their budget; an existing attempt may still be resumed."
+                          : "Some participants have no new attempts remaining. A new link does not reset their budget; a reopened submission may still be resumed.",
                       )}
                     </p>
                   )}

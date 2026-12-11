@@ -85,8 +85,35 @@ class ReportingTests(TestCase):
         lines = list(csv.reader(io.StringIO(output.content.decode("utf-8-sig"))))
         self.assertEqual(len(lines), 2)
         self.assertEqual(lines[1][1], "'=CSV FORMULA")
-        self.assertEqual(lines[1][-1], "Operations")
+        self.assertEqual(lines[1][7], "Operations")
         self.assertEqual(response.data["summary"]["average_score"], 0)
+
+    def test_export_keeps_original_columns_and_appends_employee_and_exam_identifiers(self):
+        self.learner.employee_id = "000123"
+        self.learner.email = "synthetic-employee@example.test"
+        self.learner.save()
+        attempt = self.attempt()
+        response = self.client.get(f"/api/results/export/?exam={self.exam.pk}")
+        rows = list(csv.reader(io.StringIO(response.content.decode("utf-8-sig"))))
+        self.assertEqual(rows[0], ["Exam", "Participant", "Attempts", "Status", "Score", "Passed",
+                                 "Submitted at", "Department", "Exam ID", "Exam version", "Employee ID", "Employee e-mail"])
+        self.assertEqual(rows[1][8:], [self.exam.record_id, str(attempt.exam_version.number),
+                                      "000123", "synthetic-employee@example.test"])
+        self.learner.employee_id = None
+        self.learner.save(update_fields=["employee_id"])
+        response = self.client.get(f"/api/results/export/?exam={self.exam.pk}")
+        row = list(csv.DictReader(io.StringIO(response.content.decode("utf-8-sig"))))[0]
+        self.assertEqual(row["Employee ID"], "")
+        self.assertEqual(row["Employee e-mail"], "synthetic-employee@example.test")
+        Attempt.objects.filter(pk=attempt.pk).update(exam_version=None)
+        response = self.client.get(f"/api/results/export/?exam={self.exam.pk}")
+        row = list(csv.DictReader(io.StringIO(response.content.decode("utf-8-sig"))))[0]
+        self.assertEqual(row["Exam version"], "Unknown")
+        self.learner.employee_id = "\u200b=1+1"
+        self.learner.save(update_fields=["employee_id"])
+        response = self.client.get(f"/api/results/export/?exam={self.exam.pk}")
+        row = list(csv.DictReader(io.StringIO(response.content.decode("utf-8-sig"))))[0]
+        self.assertEqual(row["Employee ID"], "'\u200b=1+1")
 
     def test_results_and_exports_preserve_role_scopes(self):
         own = self.attempt()
@@ -128,6 +155,12 @@ class ReportingTests(TestCase):
         Attempt.objects.filter(pk=current.pk).update(
             deadline=timezone.now() - timedelta(seconds=1)
         )
+        response = self.client.get("/api/results/?page=1&days=7&status=graded")
+        self.assertEqual(response.data["count"], 1)
+        current.refresh_from_db()
+        self.assertEqual(current.status, "in_progress")
+        finalize(current)
+        Attempt.objects.filter(pk=current.pk).update(status="in_progress", reopen_count=1)
         response = self.client.get("/api/results/?page=1&days=7&status=graded")
         self.assertEqual(response.data["count"], 2)
         current.refresh_from_db()
@@ -292,9 +325,9 @@ class ReportingTests(TestCase):
                 data["attempts_used"],
                 data["attempts_remaining"],
             ),
-            (1, 1, 0),
+            (1, 0, 1),
         )
-        self.assertEqual(data["active_attempt_id"], str(active.pk))
+        self.assertIsNone(data["active_attempt_id"])
         self.client.force_authenticate(self.other)
         data = self.client.get(f"/api/exams/{self.exam.pk}/").data
         self.assertEqual(data["effective_attempt_limit"], 10)

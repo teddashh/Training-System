@@ -1,9 +1,9 @@
 import { navigateArea, moreOptions } from "./navigation";
 import { expect, type Browser, type Page, type Route } from '@playwright/test';
+import { csrfHeaders } from './exam-helpers';
 const url = (path: string) => (process.env.E2E_SUBPATH || '') + path;
 async function write(page: Page, path: string, data: unknown, method = 'POST') {
-  const csrf = (await page.context().cookies()).find(c => /^(?:__Host-)?training_csrf$/.test(c.name))!.value;
-  const response = await page.request.fetch(url('/api/' + path), {method, headers: {'X-CSRFToken': csrf}, data});
+  const response = await page.request.fetch(url('/api/' + path), {method, headers: await csrfHeaders(page), data});
   expect(response.ok(), await response.text()).toBeTruthy();
   return response.json();
 }
@@ -33,6 +33,7 @@ export async function courseAssessmentsWorkflow(page: Page, browser: Browser) {
   await expect(newQuiz).toHaveCount(0);
   const courseQuiz = sourceEditor.locator('.assessment-link').filter({hasText: quizTitle});
   await expect(courseQuiz.getByText('Draft', {exact: true})).toBeVisible();
+  await expect(courseQuiz.getByRole('link', {name: 'Preview exam', exact: true, includeHidden: true})).toHaveCount(1);
   await courseQuiz.getByRole('button', {name: 'Publish quiz', exact: true}).click();
   const publishDialog = page.getByRole('dialog', {name: 'Publish quiz', exact: true});
   await expect(publishDialog.locator('form')).toHaveCount(0);
@@ -55,6 +56,9 @@ export async function courseAssessmentsWorkflow(page: Page, browser: Browser) {
   await expect(publishDialog).toHaveCount(0);
   await expect(sourceEditor).toBeVisible();
   await expect(courseQuiz.getByText('Published', {exact: true})).toBeVisible();
+  await expect(courseQuiz.getByRole('link', {name: 'Preview exam', exact: true, includeHidden: true})).toHaveCount(1);
+  await expect(courseQuiz.getByRole('link', {name: 'Preview exam', exact: true})).toBeVisible();
+  await expect(courseQuiz.getByRole('link', {name: 'Open', exact: true, includeHidden: true})).toHaveCount(0);
   const sourceOptions = await (await page.request.get(url(`/api/courses/${online.id}/assessments/`))).json();
   const exam = sourceOptions.linked.find((row: {title: string}) => row.title === quizTitle);
   expect(exam.audience).toBe('course');
@@ -69,7 +73,7 @@ export async function courseAssessmentsWorkflow(page: Page, browser: Browser) {
   await expect(draftInvitationRow).toContainText("This quiz requires an invitation.");
   await expect(draftInvitationRow.getByText('Participants can take it after it is published.', {exact: true})).toHaveCount(0);
   await expect(draftInvitationRow.getByText('Ask the exam owner to publish.', {exact: true})).toHaveCount(0);
-  await expect(editor.getByText("Approved learners can take published quizzes unless invitation-only.", {exact: true})).toBeVisible();
+  await expect(editor.getByText("Approved participants can take published quizzes, except those that are by invitation only.", {exact: true})).toBeVisible();
   await expect(editor.getByLabel('Existing quiz', {exact: true}).locator(`option[value="${exam.id}"]`)).toHaveText(`${quizTitle} · Published · 1 question · Also used by 1 course`);
   await editor.getByLabel('Existing quiz', {exact: true}).selectOption(String(exam.id));
   await editor.getByRole('button', {name: 'Attach quiz', exact: true}).click();
@@ -84,7 +88,7 @@ export async function courseAssessmentsWorkflow(page: Page, browser: Browser) {
   await expect(quizEditor.getByText('Everyone with an account can take this exam once it is published, not only course participants.', {exact: true})).toBeVisible();
   await quizEditor.getByLabel('Audience', {exact: true}).selectOption('invitation');
   await expect(participantHint).toHaveCount(0);
-  await expect(quizEditor.getByText("Invitation only: participants of linked courses can't take this exam.", {exact: true})).toBeVisible();
+  await expect(quizEditor.getByText("By invitation only. Participants of linked courses cannot take this exam.", {exact: true})).toBeVisible();
   await quizEditor.getByRole('button', {name: 'Close', exact: true}).click();
   await expect(editor.getByLabel('Existing quiz', {exact: true}).locator(`option[value="${invitation.id}"]`)).toContainText(' · Invitation only');
   await editor.getByLabel('Existing quiz', {exact: true}).selectOption(String(invitation.id));
@@ -144,25 +148,10 @@ export async function courseAssessmentsWorkflow(page: Page, browser: Browser) {
     await expect(dialog.getByRole('button', {name: 'Show less', exact: true})).toHaveAttribute('aria-expanded', 'true');
     await dialog.getByRole('button', {name: 'Close', exact: true}).first().click();
     await learner.goto(url('/'));
-    const emptyNext = learner.locator('.next-steps');
-    await expect(emptyNext).toHaveCount(0);
-    await expect(learner.locator(".personal-progress")).toHaveText("You're all caught up.");
-    await expect(emptyNext.locator('.empty')).toHaveCount(0);
-    await expect(learner.locator('.stat-card')).toHaveCount(0);
-    await expect(learner.locator('.personal-progress progress')).toHaveCount(0);
-    await expect(emptyNext.locator('.heading-actions button')).toHaveCount(0);
-    // Answer every catalogue request while it is checked: the development build mounts effects twice.
-    const fullSessions = async (route: Route) => {
-      const response = await route.fetch();
-      const courses = await response.json();
-      await route.fulfill({json: courses.map((c: {id: number; sessions: object[]}) => c.id === onsite.id ? {...c, sessions: c.sessions.map(s => ({...s, remaining: 0, state: 'full'}))} : c)});
-    };
-    await learner.route('**/api/courses/', fullSessions);
+    await expect(learner).toHaveURL(url('/my-training'));
+    await expect(learner.getByRole('heading',{name:'My Training',exact:true})).toBeVisible();
     await learner.goto(url('/courses'));
-    const fullCard = learner.locator('.course-card').filter({has: learner.getByRole('heading', {name: onsite.title, exact: true})});
-    await expect(fullCard).toContainText('No sessions are open for registration right now.');
-    await expect(fullCard).not.toContainText('No upcoming sessions');
-    await learner.unroute('**/api/courses/', fullSessions);
+    await expect(learner).toHaveURL(url('/my-training'));
     await learner.goto(url('/my-exams'));
     await expect(learner.getByText(exam.title, {exact: true})).toHaveCount(0);
     await learner.goto(url(`/courses?course=${onsite.id}&action=register`));
@@ -176,25 +165,15 @@ export async function courseAssessmentsWorkflow(page: Page, browser: Browser) {
     await expect(dialog.getByRole('link', {name: 'Take assessment', exact: true})).toHaveAttribute('href', url(`/exams?exam=${exam.id}&action=start`));
     await expect(dialog.getByText(invitation.title, {exact: true})).toHaveCount(0);
     const futureSessionRow = dialog.locator('.assessment-summary').filter({hasText: upcoming.title});
-    await expect(futureSessionRow).toContainText('Opens ');
+    await expect(futureSessionRow).toContainText('Exam opens at');
     await expect(futureSessionRow.getByRole('link')).toHaveCount(0);
     const enrollment = await (await learner.request.get(url(`/api/courses/${onsite.id}/`))).json();
     expect(enrollment.enrollment.status).toBe('approved');
     expect(enrollment.enrollment.session.id).toBe(session.id);
     await dialog.getByRole('button', {name: 'Close', exact: true}).first().click();
-    // The development build mounts effects twice, so the overdue assignment must answer every request until it is checked.
-    const overdueAssignment = (route: Route) => route.fulfill({json: [{user_id: participant.id, kind: 'exam', target_id: exam.id, title: exam.title,
-      available: true, status: 'not_started', due_at: new Date(Date.now() - 86400000).toISOString()}]});
-    await learner.route('**/api/assignments/', overdueAssignment);
-    await navigateArea(learner, 'Home');
-    const nextPanel = learner.locator('.next-steps');
-    await expect(nextPanel.getByRole('list').getByRole('listitem').first()).toContainText(exam.title);
-    await expect(nextPanel.getByRole('listitem').first()).toContainText('Assigned to you');
-    await expect(nextPanel.getByRole('listitem').first().locator('.btn.primary')).toHaveText('Take assessment');
-    await expect(learner.getByText('Training audience', {exact: true})).toHaveCount(0);
-    await learner.unroute('**/api/assignments/', overdueAssignment);
-    const nextSession = learner.locator('.next-step').filter({hasText: onsite.title});
-    await expect(nextSession.getByRole('button', {name: 'View session', exact: true})).toBeVisible();
+    await navigateArea(learner, 'My Training');
+    const nextSession = learner.locator('.course-card').filter({hasText: onsite.title});
+    await expect(nextSession.getByRole('button', {name: 'View sessions', exact: true})).toBeVisible();
     const downloadPromise = learner.waitForEvent('download');
     await nextSession.getByRole('button', {name: 'Add to calendar', exact: true}).click();
     const download = await downloadPromise;
@@ -209,20 +188,11 @@ export async function courseAssessmentsWorkflow(page: Page, browser: Browser) {
     for (const width of [390, 768, 1440]) {
       await learner.setViewportSize({width, height: 900});
       expect(await learner.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
-      const inset = await nextPanel.evaluate(panel => {
-        const heading = panel.querySelector('h2')!.getBoundingClientRect();
-        const row = panel.querySelector('.next-step')!.getBoundingClientRect();
-        const footer = panel.querySelector('.next-steps-content > .heading-actions')!.getBoundingClientRect();
-        return {row: row.left - heading.left, footer: footer.left - heading.left, right: panel.getBoundingClientRect().right - row.right};
-      });
-      expect(Math.abs(inset.row)).toBeLessThanOrEqual(1);
-      expect(Math.abs(inset.footer)).toBeLessThanOrEqual(1);
-      expect(inset.right).toBeGreaterThan(10);
     }
     await navigateArea(learner, 'My Training', 'Exams');
     await expect(learner.getByRole('navigation', {name: 'Main navigation'}).getByRole('link', {name: 'Exams', exact: true})).toHaveCount(0);
     await expect(learner.getByText(invitation.title, {exact: true})).toHaveCount(0);
-    const card = learner.locator('.exam-card').filter({hasText: exam.title});
+    const card = learner.locator('.exam-list .exam-card').filter({hasText: exam.title});
     await expect(card).toContainText('1 question · 30 minutes · Passing score: 70');
     await expect(card).not.toContainText('Total questions:');
     await expect(card).not.toContainText('Time allowed:');
@@ -230,7 +200,7 @@ export async function courseAssessmentsWorkflow(page: Page, browser: Browser) {
     await expect(card).toContainText(onsite.title);
     await expect(card.getByRole('link', {name: 'Start', exact: true})).toHaveAttribute('href', url(`/exams?exam=${exam.id}&action=start`));
     const futureExamRow = learner.locator('.exam-card').filter({hasText: upcoming.title});
-    await expect(futureExamRow).toContainText('Opens ');
+    await expect(futureExamRow).toContainText('Exam opens at');
     await expect(futureExamRow.getByRole('link')).toHaveCount(0);
     for (const width of [1440, 390]) {
       await learner.setViewportSize({width, height: 900});
@@ -238,19 +208,18 @@ export async function courseAssessmentsWorkflow(page: Page, browser: Browser) {
     }
     await learner.goto(url('/my-training'));
     await expect(learner.locator('.course-card').filter({hasText: onsite.title})).toBeVisible();
-    expect(await learner.locator('.personal-section-caption').evaluate(caption => caption.nextElementSibling!.getBoundingClientRect().top - caption.getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(16);
     await expect(learner.getByText(invitation.title, {exact: true})).toHaveCount(0);
     const futureTrainingRow = learner.locator('.assessment-summary').filter({hasText: upcoming.title});
-    await expect(futureTrainingRow).toContainText('Opens ');
+    await expect(futureTrainingRow).toContainText('Exam opens at');
     await expect(futureTrainingRow.getByRole('link')).toHaveCount(0);
     await expect(learner.getByRole('link', {name: 'Preview exam', exact: true})).toHaveCount(0);
     await learner.getByRole('button', {name: 'View sessions', exact: true}).click();
     dialog = learner.getByRole('dialog');
     await expect(dialog).toContainText('Synthetic room');
     await dialog.getByRole('link', {name: 'Take assessment', exact: true}).click();
-    const preflight = learner.getByRole('dialog', {name: 'Ready to start?', exact: true});
+    const preflight = learner.getByRole('dialog', {name: 'Exam instructions', exact: true});
     await expect(preflight).toContainText(exam.title);
-    await preflight.getByRole('button', {name: 'Start / resume attempt', exact: true}).click();
+    await preflight.getByRole('button', {name: 'Start exam', exact: true}).click();
     await expect(learner).toHaveURL(new RegExp(url('/attempt/') + '[a-f0-9-]+'));
     await expect(learner.getByText('Choose the synthetic answer.', {exact: true})).toBeVisible();
     const attemptId = new URL(learner.url()).pathname.split('/').pop()!;
@@ -261,14 +230,14 @@ export async function courseAssessmentsWorkflow(page: Page, browser: Browser) {
     await learner.goto(url('/my-exams'));
     await expect(card.getByRole('link', {name: 'Retake', exact: true})).toHaveAttribute('href', url(`/exams?exam=${exam.id}&action=start`));
     await expect(card.getByRole('link', {name: 'View results', exact: true})).toHaveAttribute('href', url(`/attempt/${attemptId}`));
-    await expect(learner.locator('.personal-section').filter({has: learner.getByRole('heading', {name: 'To do', exact: true})})).toContainText(exam.title);
+    await expect(learner.getByRole('heading', {name: 'To do', exact: true})).toHaveCount(0);
     await learner.goto(url('/my-training'));
-    const failedTrainingRow = learner.locator('.assessment-summary').filter({hasText: exam.title});
+    const failedTrainingCard = learner.locator('.course-card').filter({has: learner.getByRole('heading', {name: onsite.title, exact: true})});
+    const failedTrainingRow = failedTrainingCard.locator('.assessment-summary').filter({hasText: exam.title});
     await expect(failedTrainingRow.getByRole('link', {name: 'Retake', exact: true})).toHaveAttribute('href', url(`/exams?exam=${exam.id}&action=start`));
     await expect(failedTrainingRow.getByRole('link', {name: 'View results', exact: true})).toHaveAttribute('href', url(`/attempt/${attemptId}`));
     await write(page, `exams/${exam.id}/`, {ends_at: new Date(Date.now() - 60000).toISOString()}, 'PATCH');
     await learner.goto(url('/my-exams'));
-    await expect(learner.locator('.personal-section').filter({has: learner.getByRole('heading', {name: 'Closed', exact: true})})).toContainText(exam.title);
     await expect(card).toContainText('Assessment closed');
     await expect(card.getByRole('link', {name: 'Retake', exact: true})).toHaveCount(0);
     await expect(card.getByRole('link', {name: 'View results', exact: true})).toHaveAttribute('href', url(`/attempt/${attemptId}`));

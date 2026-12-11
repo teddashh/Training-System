@@ -2,12 +2,14 @@
 import data from '@brand/brand.json';
 import logo from '@brand/logo.svg';
 import horizontalLogo from '@brand/logo-horizontal.svg';
+import { applyOptions, type OptionValues } from './options';
 export const brand = { ...data, logo, horizontalLogo, customized: false, uploadedLogo: false };
 
 export type Organization = { name: string; title: string; logo_url: string | null };
-export type SessionSettings = { organization?: Organization; sign_in?: { entra: boolean; google: boolean; password?: boolean }; email_enabled?: boolean };
+export type SessionSettings = { organization?: Organization; sign_in?: { entra: boolean; google: boolean; password?: boolean }; email_enabled?: boolean; environment_label?: string; options?: Partial<OptionValues> };
 export const signIn = { entra: false, google: false, email: true, password: true };
 export function applySessionSettings(session: SessionSettings) {
+  applyOptions(session.options);
   if (session.organization) {
     const org = session.organization;
     Object.assign(brand, { uploadedLogo: !!org.logo_url, customized: org.name !== data.organization || org.title !== data.title, organization: org.name, title: org.title,

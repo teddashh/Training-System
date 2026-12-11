@@ -7,7 +7,7 @@ from django.conf import settings
 from django.db import transaction
 from django.http import HttpResponseRedirect
 from .brand import BRAND
-from .admin_forms import DirectoryUserChangeForm
+from .admin_forms import AttemptAdminForm, DirectoryUserChangeForm
 from .models import (
     User,
     Course,
@@ -95,7 +95,94 @@ class EnterpriseUserAdmin(UserAdmin):
     )
 
 
-for model in [Course, Exam, Question, AttemptBudget, Invitation, Attempt]:
+@admin.register(Attempt)
+class AttemptAdmin(admin.ModelAdmin):
+    form = AttemptAdminForm
+
+
+@admin.register(Course)
+class CourseAdmin(admin.ModelAdmin):
+    def save_model(self, request, obj, form, change):
+        if change:
+            Course.objects.select_for_update().get(pk=obj.pk)
+        super().save_model(request, obj, form, change)
+
+    def save_related(self, request, form, formsets, change):
+        super().save_related(request, form, formsets, change)
+        from .services import audit
+        audit(request.user, 'course.updated' if change else 'course.created', form.instance.pk)
+
+
+@admin.register(Exam)
+class ExamAdmin(admin.ModelAdmin):
+    def save_model(self, request, obj, form, change):
+        if change:
+            Exam.objects.select_for_update(no_key=True).get(pk=obj.pk)
+        elif obj.course_id:
+            Course.objects.select_for_update().get(pk=obj.course_id)
+        super().save_model(request, obj, form, change)
+
+    def save_related(self, request, form, formsets, change):
+        super().save_related(request, form, formsets, change)
+        from .services import audit
+        from .versioning import capture_course_version
+        audit(request.user, 'exam.updated' if change else 'exam.created', form.instance.pk)
+        if not change and form.instance.course_id:
+            capture_course_version(form.instance.course_id, request.user)
+
+    @transaction.atomic
+    def delete_queryset(self, request, queryset):
+        from .models import CourseAssessment
+        from .versioning import capture_course_version, check_exam_link_courses
+        exam_ids = list(queryset.values_list('pk', flat=True))
+        course_ids = set(CourseAssessment.objects.filter(exam_id__in=exam_ids).values_list('course_id', flat=True))
+        list(Course.objects.select_for_update().filter(pk__in=course_ids).order_by('pk'))
+        for exam in Exam.objects.select_for_update(no_key=True).filter(pk__in=exam_ids).order_by('pk'):
+            check_exam_link_courses(exam, course_ids)
+        super().delete_queryset(request, queryset)
+        for course_id in sorted(course_ids):
+            capture_course_version(course_id, request.user)
+
+    def delete_model(self, request, obj):
+        self.delete_queryset(request, Exam.objects.filter(pk=obj.pk))
+
+
+@admin.register(Question)
+class QuestionAdmin(admin.ModelAdmin):
+    def save_model(self, request, obj, form, change):
+        ids = {obj.exam_id}
+        if change:
+            ids.add(Question.objects.get(pk=obj.pk).exam_id)
+        list(Exam.objects.select_for_update(no_key=True).filter(pk__in=ids).order_by('pk'))
+        if change and Question.objects.get(pk=obj.pk).exam_id not in ids:
+            from .versioning import DefinitionConflict
+            raise DefinitionConflict()
+        obj._version_exam_ids = ids
+        super().save_model(request, obj, form, change)
+
+    def save_related(self, request, form, formsets, change):
+        super().save_related(request, form, formsets, change)
+        from .services import audit
+        for exam_id in sorted(form.instance._version_exam_ids):
+            audit(request.user, 'exam.updated', exam_id, {'source': 'question_admin'})
+
+    @transaction.atomic
+    def delete_queryset(self, request, queryset):
+        ids = set(queryset.values_list('exam_id', flat=True))
+        list(Exam.objects.select_for_update(no_key=True).filter(pk__in=ids).order_by('pk'))
+        if not set(queryset.values_list('exam_id', flat=True)).issubset(ids):
+            from .versioning import DefinitionConflict
+            raise DefinitionConflict()
+        super().delete_queryset(request, queryset)
+        from .services import audit
+        for exam_id in sorted(ids):
+            audit(request.user, 'exam.updated', exam_id, {'source': 'question_admin'})
+
+    def delete_model(self, request, obj):
+        self.delete_queryset(request, Question.objects.filter(pk=obj.pk))
+
+
+for model in [AttemptBudget, Invitation]:
     admin.site.register(model)
 
 

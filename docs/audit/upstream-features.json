@@ -136,7 +136,7 @@
         "frontend/src/Courses.tsx"
       ],
       "verification": [
-        "frontend/e2e/training.spec.ts::dashboard, responsive navigation, library and persisted course editor"
+        "frontend/e2e/training.spec.ts::My Training landing, responsive navigation, library and persisted course editor"
       ],
       "assessment": "Course CRUD, ownership and publication implemented with modern course blocks. Module hierarchy is tracked separately.",
       "priority": 2,
@@ -629,7 +629,7 @@
         "backend/training/test_text_answers.py::test_guest_grading_honors_rules_and_shared_budget",
         "backend/training/test_text_answers.py::test_invalid_text_and_localized_configuration_errors_do_not_write",
         "backend/training/test_text_answers.py::test_string_import_is_atomic_and_preserves_draft_rules",
-        "frontend/e2e/training.spec.ts::numeric, ordering and text rules round-trip through authoring, resume, grading and reports"
+        "frontend/e2e/training.spec.ts::numeric, ordering and text rules round-trip through authoring, clean restart, grading and reports"
       ],
       "assessment": "Short answers accept 1–20 multiline alternatives with individual normalized, lower or exact matching. Yaksh lowercase/case-sensitive splitlines semantics preserve spaces and blank lines; the prior Unicode casefold-and-trim default remains compatible with old questions and snapshots. Bank copying, frozen private rules, autosave/resume, account/guest grading, localized authoring, instructor review, distinct report variants and atomic reviewed string imports are covered. Rule and text limits are documented; no regex or partial credit is implied.",
       "priority": 2,
@@ -666,7 +666,7 @@
         "backend/training/test_question_types.py::test_malformed_and_unbounded_numbers_never_receive_credit",
         "backend/training/test_question_types.py::test_attempt_freezes_rules_and_order_with_private_answers",
         "backend/training/test_question_types.py::test_guest_link_grades_new_types_and_preserves_attempt_budget",
-        "frontend/e2e/training.spec.ts::numeric, ordering and text rules round-trip through authoring, resume, grading and reports"
+        "frontend/e2e/training.spec.ts::numeric, ordering and text rules round-trip through authoring, clean restart, grading and reports"
       ],
       "assessment": "Integer and numeric questions support 1–20 accepted values, with individual inclusive absolute tolerances for numeric answers. Bounded decimal arithmetic preserves boundary and large-integer precision. Bank reuse, exam authoring, private frozen rules, autosave/resume, account/guest grading, reviews and analytics are covered. All three interface languages are exercised; grades are all-or-nothing. Numeric format and magnitude limits are documented in operations.",
       "priority": 1,
@@ -697,7 +697,7 @@
         "backend/training/test_question_types.py::test_attempt_freezes_rules_and_order_with_private_answers",
         "backend/training/test_question_types.py::test_autosave_preserves_incomplete_numbers_and_rejects_invalid_orders",
         "backend/training/test_question_types.py::test_reporting_normalizes_order_shuffle_but_preserves_changed_rules",
-        "frontend/e2e/training.spec.ts::numeric, ordering and text rules round-trip through authoring, resume, grading and reports"
+        "frontend/e2e/training.spec.ts::numeric, ordering and text rules round-trip through authoring, clean restart, grading and reports"
       ],
       "assessment": "Independent exams and the question bank support 2–20 distinct ordered items. Each attempt shuffles once and remaps the private solution; resume preserves that permutation and the saved order. Keyboard-accessible movement, explicit initial-order selection, mobile layout and three locales have browser acceptance. Exact-sequence grading, malformed-order rejection and shuffle-independent analytics have API coverage. No partial credit is awarded.",
       "priority": 1,
@@ -932,7 +932,7 @@
         "backend/training/test_retry_interval.py::test_parallel_account_and_guest_retries_share_one_start",
         "frontend/e2e/training.spec.ts::individual attempt limits, live monitoring and safe time extensions"
       ],
-      "assessment": "A configurable 0–525600 whole-minute interval follows Yaksh start-to-start timing with an inclusive boundary. Account aliases, linked guest histories and reissued invitations share the identity/exam restriction; early requests charge neither budget. Active attempts resume, and extra allowances do not waive the wait. Fresh account/assignment preflight and guest metadata expose scoped eligibility timestamps. Three-language controls, automatic time-based enabling, device-clock skew, server rejection, policy refresh and mobile guest layout have browser coverage. PostgreSQL tests exercise competing account/guest starts. Special-attempt exceptions remain separate unfinished work.",
+      "assessment": "A configurable 0–525600 whole-minute interval uses an inclusive boundary from the start of the newest submitted, reopened or standard attempt. Account aliases, linked guest histories and reissued invitations share the identity/exam restriction; early requests charge neither budget. Never-submitted internal attempts restart without a charge or wait; standard attempts are charged when they start and resume; reopened submissions resume. Extra allowances do not waive the wait after submission. Fresh account/assignment preflight and guest metadata expose scoped eligibility timestamps. Three-language controls, automatic time-based enabling, device-clock skew, server rejection, policy refresh and mobile guest layout have browser coverage. PostgreSQL tests exercise competing account/guest starts. Special-attempt exceptions remain separate unfinished work.",
       "priority": 1,
       "routes": []
     },
@@ -978,12 +978,12 @@
         "backend/training/test_exam_policies.py::test_completed_review_is_live_and_hides_questions_answers_and_feedback",
         "backend/training/test_exam_policies.py::test_manager_only_review_override_and_other_participant_access",
         "backend/training/test_exam_policies.py::test_guest_uses_sequential_access_hidden_results_and_same_budget",
-        "backend/training/test_exam_policies.py::test_expiry_finalizes_only_saved_answers_without_requiring_completion",
+        "backend/training/test_exam_policies.py::test_expiry_preserves_saved_answers_without_submitting",
         "backend/training/test_exam_policies.py::test_free_navigation_keeps_incomplete_submission_compatible",
         "backend/training/test_exam_policies.py::test_competing_saves_unlock_only_one_question_for_one_revision",
         "frontend/e2e/training.spec.ts::exam policies preserve audience, enforce sequential guest access and release reviewed responses"
       ],
-      "assessment": "Organizers configure skipping and completed-response visibility independently. Compatible defaults preserve prior behavior. Sequential attempts freeze navigation, withhold future question content, unlock in saved-answer order, preserve revisits and reject incomplete manual submission; timeouts finalize saved responses. The live review policy redacts questions, answers and feedback from participant responses while authorized instructors retain access. Scores remain available after grading. Account/guest APIs, all seven question types, randomization, revision races, three languages, save-confirmed navigation, mobile layouts, device-clock changes, recoverable submission validation and later feedback release are covered. These controls do not retract content previously seen or provide proctoring.",
+      "assessment": "Organizers configure skipping and completed-response visibility independently. Compatible defaults preserve prior behavior. Sequential attempts freeze navigation, withhold future question content, unlock in saved-answer order, preserve revisits and reject incomplete manual submission; never-submitted internal runs expire without grading or charging an attempt; expiry finalizes standard sittings and reopened submissions only. Visible completed responses include per-question correctness without answer keys; the live review policy redacts questions, answers and feedback from participant responses while authorized instructors retain access. Scores remain available after grading. Account/guest APIs, all seven question types, randomization, revision races, three languages, save-confirmed navigation, mobile layouts, device-clock changes, recoverable submission validation and later feedback release are covered. These controls do not retract content previously seen or provide proctoring.",
       "priority": 1,
       "routes": []
     },
@@ -1151,7 +1151,7 @@
         "backend/training/test_monitoring.py::test_extension_is_idempotent_audited_and_preserves_all_participant_evidence",
         "backend/training/test_monitoring.py::test_extension_validation_bounds_and_completed_attempts_stay_closed",
         "backend/training/test_monitoring.py::test_heartbeat_updates_contact_without_changing_answers_or_revision",
-        "backend/training/test_monitoring.py::test_heartbeat_timeout_finalizes_saved_answers_once_and_never_accepts_late_payload",
+        "backend/training/test_monitoring.py::test_heartbeat_timeout_never_submits_or_accepts_late_payload",
         "backend/training/test_monitoring.py::test_extended_account_and_guest_resume_after_exam_close_without_budget_charge",
         "backend/training/test_monitoring.py::test_guest_monitoring_access_and_invitation_revocation_and_expiry",
         "backend/training/test_monitoring.py::test_unsafe_monitor_endpoints_require_csrf_and_preview_ids_are_not_real_attempts",
@@ -1432,7 +1432,7 @@
         "frontend/src/Courses.tsx"
       ],
       "verification": [
-        "frontend/e2e/training.spec.ts::dashboard, responsive navigation, library and persisted course editor"
+        "frontend/e2e/training.spec.ts::My Training landing, responsive navigation, library and persisted course editor"
       ],
       "assessment": "Authenticated enrollment and personal course progress replace the demo identity/study list.",
       "priority": 2,
@@ -3105,7 +3105,7 @@
         }
       ],
       "implementation": [
-        "frontend/src/Dashboard.tsx",
+        "frontend/src/ReportsOverview.tsx",
         "backend/training/views.py"
       ],
       "verification": [
@@ -3473,10 +3473,10 @@
       "implementation": [
         "frontend/src/style.css",
         "frontend/src/App.tsx",
-        "frontend/src/Dashboard.tsx"
+        "frontend/src/ReportsOverview.tsx"
       ],
       "verification": [
-        "frontend/e2e/training.spec.ts::dashboard, responsive navigation, library and persisted course editor"
+        "frontend/e2e/training.spec.ts::My Training landing, responsive navigation, library and persisted course editor"
       ],
       "assessment": "Original enterprise UI uses Azure blue/teal with responsive navigation and real chart data. No reference code/assets copied.",
       "priority": 2,
@@ -4573,12 +4573,12 @@
     {
       "path": "package-lock.json",
       "source_sha256": "c4b1b355c8b4569e2ed49884e636ecd181e091b71fd89357f08a324457d3d577",
-      "local_sha256": "113f910dedfd124269630f0239a94aa782d17aa2e43e9abb5df121f6f9a53af8"
+      "local_sha256": "164748e5e029d04acaeda5ff81fe4290d1f13b4ee3034b92b8b19c929811a1f8"
     },
     {
       "path": "package.json",
       "source_sha256": "cb75934d0644f4400caf508c65deb0f4cc28628e3f9b6672d7ccaf202220d8be",
-      "local_sha256": "7136350c7fc42774fce3ee0b83b79af9ad64671466068129ee51b3be8d062439"
+      "local_sha256": "18770dd74d71198f9e969a24d617990564ba178f6e1898d505472bf75e961bcc"
     },
     {
       "path": "public/CNAME",
@@ -5922,9 +5922,9 @@
     "SCORM imports now recognize CAM 1.3 declarations as 2004, including case/whitespace variants. Regression tests use actual manifest ZIPs.",
     "SCORM launch context now supplies current learner ID/name, safely escapes embedded JSON and rejects deactivated accounts. Regression coverage includes name fallbacks and overriding stale saved identity.",
     "English, Traditional Chinese and Spanish include the new publication controls. The studio build and 197 unit tests pass (4 upstream skips); complete per-block acceptance is still pending.",
-    "Integer, numeric-with-tolerance and ordering questions now work through bank and exam authoring, frozen attempts, autosave/resume, automatic grading, guest limits, learner/instructor review and assessment insights. English, Traditional Chinese and Spanish have browser coverage, including keyboard ordering and mobile layout.",
+    "Integer, numeric-with-tolerance and ordering questions now work through bank and exam authoring, frozen attempts, autosave/reopened resumption, automatic grading, guest limits, learner/instructor review and assessment insights. English, Traditional Chinese and Spanish have browser coverage, including keyboard ordering and mobile layout.",
     "Yaksh draft import now preserves alternative integer values and individual floating error margins. Arrange import requires an explicitly reviewed correct_order because the native export omits reliable testcase ordering metadata. Invalid imports remain atomic.",
-    "Retry intervals now share one server-enforced clock across account aliases and guest links. Eligibility is measured from the previous start, active attempts resume, early starts do not consume budgets, and account/assignment/guest interfaces show localized availability. PostgreSQL concurrency and real browser workflows cover the new policy.",
+    "Retry intervals now share one server-enforced clock across account aliases and guest links. Eligibility is measured from the start of the newest submitted, reopened or standard attempt; never-submitted internal attempts restart, internal attempts consume budgets when submitted and standard attempts when started, and account/assignment/guest interfaces show localized availability. PostgreSQL concurrency and real browser workflows cover the new policy.",
     "Yaksh string matching now preserves each accepted answer’s case and spacing policy, including multiline and Unicode distinctions. Three-language bank/exam authoring, frozen attempts, account/guest grading, labeled reviews, rule-aware analytics and atomic string imports share these rules. Historical normalized grading remains compatible.",
     "Sequential exam navigation is now enforced in the API, including private future questions, persisted unlocking, incomplete-submission validation and frozen attempt rules. Completed response visibility remains a live organizer setting with no-store responses, scoped instructor access and participant refresh. Account/guest and PostgreSQL concurrency coverage preserve existing budgets, autosave and timeout behavior.",
     "The active exam player now uses monotonic elapsed time for deadlines and save-retry delays, anchored to server timestamps. Changing the device wall clock cannot prematurely submit an exam or reset its duration; server-side expiry remains authoritative.",

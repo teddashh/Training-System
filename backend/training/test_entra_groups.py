@@ -97,7 +97,7 @@ class EntraGraphTests(TestCase):
         self.assertEqual(messages['With a Training account']['es'], 'Con cuenta de formación')
         self.assertEqual(messages['Without a Training account']['es'], 'Sin cuenta de formación')
         explanation = 'Only existing Training accounts are matched. People without an account are counted only. Existing assignments and learning records stay unchanged.'
-        self.assertIn('cuentas de formación', messages[explanation]['es'])
+        self.assertIn('cuenta de formación', messages[explanation]['es'])
         for key in ['Security', 'Microsoft 365', 'Mail-enabled security', 'Distribution', 'Never', 'Sync guarded', 'Groups guarded']:
             self.assertNotIn(key, messages)
 

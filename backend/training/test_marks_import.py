@@ -10,7 +10,7 @@ from django.core.management import call_command
 from django.db import connection, connections, transaction
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
-from rest_framework.test import APIClient
+from ._test_helpers import APIClient
 
 from .marks_import import COLUMNS, MAX_BYTES
 from .models import (
@@ -32,8 +32,8 @@ from .services import (
     hash_token,
     identity_for_user,
     resolve_identity,
-    start_attempt,
 )
+from ._test_helpers import start_attempt
 from .tests import make_exam
 
 
@@ -136,6 +136,36 @@ class MarksImportTests(TestCase):
         self.assertEqual(
             self.preview(csv=response.content.decode("utf-8-sig")).status_code, 400
         )
+
+    def test_spreadsheet_downloads_neutralize_invisible_formula_prefixes(self):
+        for prefix in ('', ' ', '\u00a0', '\u200b', '\ufeff', ' \u200b\u00a0', '\t', '\r', '\n'):
+            for operator in ('=', '+', '-', '@'):
+                value = prefix + operator + 'SUM(1,2)'
+                self.attempt.identity.label = value
+                self.attempt.identity.save(update_fields=['label'])
+                for url, column in (
+                    (f'/api/exam-exports/?format=csv&exam={self.exam.pk}', 'Participant'),
+                    (f'/api/results/export/?exam={self.exam.pk}', 'Participant'),
+                    (self.root + 'template/', 'identity'),
+                ):
+                    with self.subTest(prefix=prefix, operator=operator, url=url):
+                        response = self.client.get(url)
+                        self.assertEqual(response.status_code, 200)
+                        rows = list(csv.DictReader(io.StringIO(response.content.decode('utf-8-sig'))))
+                        self.assertIn("'" + value, [row[column] for row in rows])
+                        self.assertNotIn(value, [row[column] for row in rows])
+                        if column == 'identity':
+                            self.assertEqual(list(rows[0]), COLUMNS)
+
+    def test_downloads_keep_their_quoting(self):
+        # The marks template and the results report quote a cell only where CSV needs it;
+        # the exam export quotes every cell.
+        template = self.client.get(self.root + 'template/').content
+        self.assertTrue(template.startswith(('\ufeff' + ','.join(COLUMNS) + '\r\n').encode()))
+        report = self.client.get(f'/api/results/export/?exam={self.exam.pk}').content
+        self.assertTrue(report.startswith('\ufeffExam,Participant,'.encode()))
+        export = self.client.get(f'/api/exam-exports/?format=csv&exam={self.exam.pk}').content
+        self.assertTrue(export.startswith('\ufeff"Exam","Participant",'.encode()))
 
     def test_preview_changes_nothing_and_apply_updates_account_guest_reports_and_completion_once(
         self,
@@ -361,7 +391,7 @@ class MarksImportTests(TestCase):
         self.assertIn("20", str(response.data))
         self.client.credentials(HTTP_ACCEPT_LANGUAGE="es")
         response = self.preview([mark_row(self.attempt, self.essay, points=999)])
-        self.assertIn("La nota", response.data["errors"][0]["message"])
+        self.assertIn("Los puntos", response.data["errors"][0]["message"])
         job = MarksImport.objects.first()
         self.assertEqual(self.apply({"id": str(job.pk)}).status_code, 200)
         self.exam.allow_response_review = False

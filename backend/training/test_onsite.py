@@ -1,5 +1,6 @@
 """Synthetic coverage of scheduled venues, private materials and attendance exports."""
 from urllib.parse import quote
+from copy import copy
 import io
 import tempfile
 import zipfile
@@ -15,7 +16,9 @@ from django.db import close_old_connections, connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TestCase, override_settings
 from django.utils import timezone
+from ._test_helpers import set_options
 from openpyxl import load_workbook
+from pypdf import PdfReader
 from rest_framework.exceptions import ValidationError
 from rest_framework.test import APIClient
 
@@ -47,7 +50,7 @@ class OnsiteTests(TestCase):
         settings.enable()
         self.addCleanup(settings.disable)
         self.owner = User.objects.create_user('onsite-owner', role='instructor')
-        self.learner = User.objects.create_user('onsite-learner', display_name='Zeta Person', email='zeta@example.test', employee_id='SYN-01', department='Synthetic team', job_title='Synthetic tester')
+        self.learner = User.objects.create_user('onsite-learner', display_name='Zeta Person', email='zeta@example.test', employee_id='E-ZQ7731', department='Synthetic team', job_title='Synthetic tester')
         self.course = Course.objects.create(title='Synthetic onsite course', owner=self.owner, venue='onsite', delivery_mode='scheduled', published=True)
         self.now = timezone.now()
         self.session = CourseSession.objects.create(course=self.course, title='Synthetic session', location='Room S', meeting_url='https://example.test/meeting', starts_at=self.now-timedelta(hours=1), ends_at=self.now+timedelta(hours=1))
@@ -362,6 +365,7 @@ class OnsiteTests(TestCase):
         self.row.refresh_from_db();self.assertIsNone(self.row.attended_at)
 
     def test_signin_export_heading_order_rows_and_print_settings(self):
+        self.session.capacity=2;self.session.save()
         for name,status in (('Alpha Person','pending'),('Hidden Rejected','rejected'),('Hidden Removed','removed'),('Hidden Cancelled','cancelled')):
             user=User.objects.create_user(name.replace(' ','-'),display_name=name)
             Enrollment.objects.create(course=self.course,session=self.session,user=user,status=status)
@@ -371,17 +375,103 @@ class OnsiteTests(TestCase):
         self.assertEqual(ws['B3'].value,self.session.title)
         self.assertIn('America/New_York',ws['B4'].value)
         self.assertEqual(ws['B5'].value,'Room S')
-        self.assertEqual([cell.value for cell in ws[6]],['No.','Name','Employee ID','Department','Job title','Email','Registration','Signature'])
+        self.assertEqual([cell.value for cell in ws[6]],['No.','Name','Email','Department','Job title','Registration','Signature'])
         self.assertEqual([ws['B7'].value,ws['B8'].value],['Alpha Person','Zeta Person'])
-        self.assertEqual(ws['G7'].value,'Pending approval');self.assertEqual(ws['G8'].value,'Confirmed')
+        self.assertEqual(ws['F7'].value,'Pending approval');self.assertEqual(ws['F8'].value,'Confirmed')
+        self.assertEqual(ws['C8'].value,self.learner.email)
+        self.assertNotIn(self.learner.employee_id,[cell.value for row in ws for cell in row])
         self.assertEqual(ws.max_row,8)
-        self.assertIsNone(ws['H7'].value)
+        self.assertIsNone(ws['G7'].value)
         self.assertEqual(ws.page_setup.orientation,'landscape');self.assertEqual(ws.page_setup.fitToWidth,1)
         self.assertIsNone(ws.page_setup.paperSize)
         self.assertEqual(ws.page_setup.fitToHeight,0);self.assertEqual(ws.print_title_rows,'$6:$6')
         self.assertEqual(ws['A7'].border.left.style,'thin');self.assertGreaterEqual(ws.row_dimensions[7].height,36)
-        self.assertGreaterEqual(ws.column_dimensions['H'].width,30)
+        self.assertGreaterEqual(ws.column_dimensions['G'].width,30)
         self.assertEqual(response['Cache-Control'],'private, no-store')
+
+    def test_signin_option_combinations_in_excel_and_pdf(self):
+        self.session.capacity = 3
+        self.session.save()
+        for email in (True, False):
+            for padding in (True, False):
+                with self.subTest(email=email, padding=padding):
+                    set_options(sign_in_sheet_email=email, sign_in_sheet_rows=padding)
+                    heading = 'Email' if email else 'Employee ID'
+                    value = self.learner.email if email else self.learner.employee_id
+                    total = 3 if padding else 1
+                    ws = self.workbook()[0].active
+                    columns = ['No.', 'Name', heading, 'Department', 'Job title']
+                    if not email:
+                        columns.append('Email')
+                    self.assertEqual([cell.value for cell in ws[6]], columns + ['Registration', 'Signature'])
+                    self.assertEqual(ws['C7'].value, value)
+                    self.assertEqual(ws.column_dimensions['C'].width, 30 if email else 22)
+                    self.assertTrue(ws['C7'].alignment.wrap_text)
+                    self.assertEqual(ws.max_row, 6 + total)
+                    self.assertEqual([ws.cell(i, 1).value for i in range(7, ws.max_row + 1)], list(range(1, total + 1)))
+                    response = self.client.get(self.session_base + 'export/', {'kind': 'sign-in-pdf'})
+                    self.assertEqual(response.status_code, 200)
+                    text = '\n'.join(page.extract_text() for page in PdfReader(io.BytesIO(response.content)).pages)
+                    self.assertIn(f'No.\nName\n{heading}\nDepartment\nSignature', text)
+                    self.assertIn(value, text)
+                    self.assertNotIn(self.learner.employee_id if email else self.learner.email, text)
+                    table = text.split('Signature\n', 1)[1]
+                    self.assertEqual([int(line) for line in table.splitlines() if line.isdecimal()], list(range(1, total + 1)))
+                    attendance = self.workbook('attendance')[0].active
+                    self.assertEqual([cell.value for cell in attendance[6]], ['Name', 'Employee ID', 'Department', 'Job title', 'Email',
+                                     'Registration', 'Attendance', 'Source', 'Time', 'Course completed'])
+                    self.assertEqual(attendance.max_row, 7)
+                    self.assertEqual(attendance['B7'].value, self.learner.employee_id)
+                    self.assertEqual(attendance['E7'].value, self.learner.email)
+
+    def test_signin_capacity_overflow_and_padding_limit_in_both_formats(self):
+        for name,status in (('Alpha Person','pending'),('Beta Person','approved')):
+            user=User.objects.create_user(name.replace(' ','-'),display_name=name)
+            Enrollment.objects.create(course=self.course,session=self.session,user=user,status=status)
+        for capacity,limit,total in ((12,1000,12),(2,1000,3),(10000,5,5),(2,2,3)):
+            with self.subTest(capacity=capacity,limit=limit), patch('training.session_exports.SIGN_IN_ROW_LIMIT',limit):
+                self.session.capacity=capacity;self.session.save()
+                ws=self.workbook()[0].active
+                self.assertEqual(ws.max_row,6+total)
+                self.assertEqual([ws.cell(index,1).value for index in range(7,ws.max_row+1)],list(range(1,total+1)))
+                self.assertEqual([ws.cell(index,2).value for index in range(7,10)],['Alpha Person','Beta Person','Zeta Person'])
+                self.assertEqual(ws.freeze_panes,'A7')
+                self.assertEqual(ws.print_title_rows,'$6:$6')
+                self.assertEqual(str(ws.print_area),f"'Sign-in sheet'!$A$1:$G${6+total}")
+                for index in range(10,ws.max_row+1):
+                    self.assertEqual([cell.value for cell in ws[index]][1:],[None]*6)
+                    self.assertEqual(ws.row_dimensions[index].height,ws.row_dimensions[7].height)
+                    for cell,filled in zip(ws[index],ws[7]):
+                        self.assertEqual(cell.border,copy(filled.border))
+                        self.assertEqual(cell.alignment,copy(filled.alignment))
+                        self.assertIn(cell.data_type,('s','n','inlineStr'))
+                response=self.client.get(self.session_base+'export/',{'kind':'sign-in-pdf'})
+                self.assertEqual(response.status_code,200)
+                reader=PdfReader(io.BytesIO(response.content))
+                pdf_rows=[]
+                for page in reader.pages:
+                    text=page.extract_text()
+                    self.assertIn('No.\nName\nEmail\nDepartment\nSignature',text)
+                    self.assertNotIn('Employee ID',text)
+                    self.assertNotIn(self.learner.employee_id,text)
+                    # Every cell after a row number belongs to that row until the next number.
+                    for line in text.split('Signature\n',1)[1].splitlines():
+                        if line.startswith('Page ') or not line.strip():continue
+                        if line.isdecimal():pdf_rows.append((int(line),[]))
+                        else:pdf_rows[-1][1].append(line)
+                self.assertEqual([number for number,cells in pdf_rows],list(range(1,total+1)))
+                self.assertEqual([cells[0] for number,cells in pdf_rows[:3]],['Alpha Person','Beta Person','Zeta Person'])
+                self.assertIn(self.learner.email,pdf_rows[2][1])
+                self.assertEqual([cells for number,cells in pdf_rows[3:]],[[] for _ in range(total-3)])
+
+    def test_attendance_export_keeps_columns_values_and_registered_rows_only(self):
+        self.session.capacity=12;self.session.save()
+        ws=self.workbook('attendance')[0].active
+        self.assertEqual([cell.value for cell in ws[6]],['Name','Employee ID','Department','Job title','Email',
+                         'Registration','Attendance','Source','Time','Course completed'])
+        self.assertEqual(ws.max_row,7)
+        self.assertEqual([cell.value for cell in ws[7]],['Zeta Person','E-ZQ7731','Synthetic team',
+                         'Synthetic tester','zeta@example.test','Confirmed','No record',None,None,'No'])
 
     def test_export_timezone_and_locales(self):
         self.session.starts_at=datetime(2026,1,15,15,tzinfo=dt_timezone.utc);self.session.ends_at=self.session.starts_at+timedelta(hours=1);self.session.save()
@@ -394,7 +484,7 @@ class OnsiteTests(TestCase):
             results=self.client.get(self.session_base+'export/',{'kind':'attendance','timezone':'America/New_York'},HTTP_ACCEPT_LANGUAGE=language)
             sheet=load_workbook(io.BytesIO(results.content)).active
             self.assertEqual(sheet['G7'].value,{'zh-hant':'未記錄','es':'Sin registro','en':'No record'}[language])
-            self.assertEqual(sheet['J7'].value,{'zh-hant':'否','es':'No','en':'No'}[language])
+            self.assertEqual(sheet['J7'].value, {'zh-hant':'是','es':'Sí','en':'Yes'}[language] + ' — 2026-01-15 11:00 EST')
         ws=self.workbook()[0].active;self.assertIn('Asia/Taipei',ws['B4'].value)
         self.assertEqual(self.client.get(self.session_base+'export/',{'timezone':'../../etc/passwd'}).status_code,400)
 
@@ -474,8 +564,8 @@ class OnsiteTests(TestCase):
         response=self.client.patch(self.session_base,{'revision':0,'starts_at':self.session.starts_at+timedelta(minutes=1)},format='json')
         self.assertEqual(response.status_code,200)
         for message in OutboundEmail.objects.filter(kind='session_rescheduled'):
-            self.assertIn('Where: Room S',message.body_text)
-            self.assertIn('Was: ',message.body_text);self.assertIn('Now: ',message.body_text)
+            self.assertIn('Location: Room S',message.body_text)
+            self.assertIn('Previous details: ',message.body_text);self.assertIn('Updated details: ',message.body_text)
             self.assertEqual('Meeting link:' in message.body_text,message.recipient_user_id==self.learner.pk)
 
     def test_upload_failure_cleans_file_and_rolls_back_metadata(self):

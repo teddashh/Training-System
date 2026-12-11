@@ -1,4 +1,5 @@
 import { navigateArea, trainingMore } from "./navigation";
+import { csrfHeaders, post } from './exam-helpers';
 import { expect, type Page, type Browser } from '@playwright/test';
 const url = (path: string) => (process.env.E2E_SUBPATH || '') + path;
 
@@ -40,12 +41,25 @@ export async function contentWorkflow(page: Page, browser: Browser) {
   await page.goto(url(`/studio/?course=${directId}#/app`));
   await expect(page.getByLabel('Content title', { exact: true })).toHaveValue(directTitle);
   await expect(page.getByText(`Course: ${directTitle}`, { exact: true })).toBeVisible();
+  // Authoring deliberately hides search for eight or fewer manageable courses.
+  // Supply only the missing drafts so this exercises the same search assertions
+  // on a fresh demo database and after other tests have populated the catalog.
+  const catalogResponse = await page.request.get(url('/api/courses/'));
+  expect(catalogResponse.ok()).toBeTruthy();
+  const catalog: { can_manage: boolean }[] = await catalogResponse.json();
+  for (let count = catalog.filter(course => course.can_manage).length; count < 9; count++) {
+    await post(page, 'courses/', {
+      title: `Search fixture ${directId} ${count + 1}`, published: false, blocks: [],
+    });
+  }
   await page.getByRole('link', { name: 'Back to courses', exact: false }).click();
-  await page.getByLabel('Search courses', { exact: true }).fill('CASE-INSENSITIVE SEARCH EVIDENCE');
+  const search = page.getByLabel('Search courses', { exact: true });
+  await expect(search).toBeVisible();
+  await search.fill('CASE-INSENSITIVE SEARCH EVIDENCE');
   const directRow = page.locator('.training-row').filter({ hasText: directTitle });
   await expect(directRow).toBeVisible();
   await expect(directRow.getByText('Draft', { exact: true })).toBeVisible();
-  await page.getByLabel('Search courses', { exact: true }).fill('NO SUCH TRAINING ' + Date.now());
+  await search.fill('NO SUCH TRAINING ' + Date.now());
   await expect(page.getByText('No matching courses', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Clear filters', exact: true }).click();
   await expect(directRow).toBeVisible();
@@ -67,10 +81,10 @@ export async function contentWorkflow(page: Page, browser: Browser) {
   await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
   await expect(directRow.getByLabel(`More actions for ${directTitle}`, { exact: true })).toBeFocused();
 
-  const csrf = (await page.context().cookies()).find(cookie => /^(?:__Host-)?training_csrf$/.test(cookie.name))!.value;
+  const headers = await csrfHeaders(page);
   const title = `Content workflow ${Date.now()}`;
   const text = 'Preserve plain text: <script>not executable</script> & company policy.';
-  const created = await page.request.post(url('/api/courses/'), { headers: { 'X-CSRFToken': csrf }, data: {
+  const created = await page.request.post(url('/api/courses/'), { headers, data: {
     title, published: false, requires_approval: true, blocks: [{ type: 'text', text }],
   } });
   expect(created.ok()).toBeTruthy();
@@ -78,7 +92,8 @@ export async function contentWorkflow(page: Page, browser: Browser) {
   await page.goto(url('/authoring'));
   const nativeRow = page.locator('.training-row').filter({ hasText: title });
   await nativeRow.getByLabel(`More actions for ${title}`, { exact: true }).click();
-  await nativeRow.getByRole('button', { name: `Edit ${title} content`, exact: true }).click();
+  await expect(nativeRow.getByRole('button', { name: `Edit ${title} content`, exact: true })).toHaveCount(0);
+  await nativeRow.getByRole('button', { name: 'Course settings', exact: true }).click();
   await expect(page.getByRole('dialog', {name: 'Course settings', exact: true})).toBeVisible();
   await expect(page).toHaveURL(new RegExp(url('/authoring') + '$'));
   await expect(page.getByLabel('Block 1 content')).toHaveValue(text);
@@ -94,14 +109,14 @@ export async function contentWorkflow(page: Page, browser: Browser) {
   await page.setViewportSize({ width: publishWidth, height: 900 });
   await page.getByRole('button', { name: 'Publish to course', exact: true }).filter({ visible: true }).click();
   await expect(page.getByRole('combobox', { name: 'Course', exact: true })).toHaveValue(String(course.id));
-  await expect(page.getByText('This course is a draft. Publishing content will not make it visible to learners.', { exact: true })).toBeVisible();
+  await expect(page.getByText('The course remains a draft until it is made available to learners.', { exact: true })).toBeVisible();
   await expect(page.getByLabel('Package format')).not.toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   if (process.env.UI_CAPTURE_DIR) await page.screenshot({ path: `${process.env.UI_CAPTURE_DIR}/publish-${publishWidth}.png` });
   const uploaded = page.waitForResponse(response => new URL(response.url()).pathname === url(`/api/courses/${course.id}/upload/`) && response.request().method() === 'POST');
   await page.getByRole('region', { name: 'Publish to course', exact: true }).getByRole('button', { name: 'Publish to course', exact: true }).click();
   expect((await uploaded).status()).toBe(201);
-  await expect(page.getByRole('status').filter({ hasText: 'The course is still a draft.' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'The course remains unpublished.' })).toBeVisible();
   const savedDraft = await (await page.request.get(url(`/api/courses/${course.id}/`))).json();
   expect(savedDraft.published).toBe(false);
   if (process.env.UI_CAPTURE_DIR) await page.screenshot({ path: `${process.env.UI_CAPTURE_DIR}/release-next-${publishWidth}.png` });
@@ -136,7 +151,17 @@ export async function contentWorkflow(page: Page, browser: Browser) {
       await page.screenshot({ path: `${process.env.UI_CAPTURE_DIR}/assign-next-${width}.png` });
     }
   }
-  await page.getByRole('dialog').getByLabel('Alex Morgan', { exact: false }).check();
+  // The picker is paginated: do not rely on a seeded person being on page one
+  // after other tests have created people or changed their display names.
+  const assignee = `content-assignee-${Date.now()}`;
+  await post(page, 'users/', { username: assignee, display_name: assignee, email: `${assignee}@example.test`, role: 'learner' });
+  const peopleSearch = page.getByRole('dialog').getByLabel('Search people', { exact: true });
+  await expect(peopleSearch).toBeVisible();
+  await peopleSearch.fill(assignee);
+  const checkbox = page.getByRole('dialog').getByLabel(assignee, { exact: false });
+  await expect(checkbox).toBeVisible();
+  await expect(checkbox).toBeEnabled();
+  await checkbox.check();
   await page.getByRole('dialog').getByRole('button', { name: 'Assign training', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByRole('status').filter({ hasText: 'Training assigned.' })).toBeVisible();

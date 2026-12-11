@@ -25,9 +25,9 @@ def sample_messages():
     # Session mails are shown for an on-site course; assignment samples keep the online default.
     onsite = Course(pk=101, title=course.title, description=description, delivery_mode="scheduled",
                     venue="onsite", duration_minutes=60, category="Workplace skills")
-    session = CourseSession(title="Morning workshop", starts_at=start, ends_at=start + timedelta(hours=1),
+    session = CourseSession(title="Morning workshop", time_zone="America/Chicago", starts_at=start, ends_at=start + timedelta(hours=1),
                             location="Training room 2", meeting_url="https://meet.example.com/workshop?a=1&b=2")
-    earlier = CourseSession(title="Morning workshop", starts_at=start - timedelta(days=1),
+    earlier = CourseSession(title="Morning workshop", time_zone="America/Chicago", starts_at=start - timedelta(days=1),
                             ends_at=start - timedelta(days=1) + timedelta(hours=1), location="Training room 2")
     samples = {}
     with override_settings(APP_ORIGIN="https://learn.example.com", APP_BASE_PATH="/training",
@@ -47,7 +47,7 @@ def sample_messages():
             ("session-rescheduled", "Session rescheduled"),
         ):
             samples[name] = message_content(
-                event, course if event == "New training assigned" else onsite, actor=actor, due_at=start + timedelta(days=7),
+                event, course if event == "New training assigned" else onsite, actor=actor, time_zone="America/New_York", due_at=start + timedelta(days=7),
                 old_session=earlier if event in {'Session changed', 'Session rescheduled'} else None,
                 session=None if event == "New training assigned" else session,
                 approved=event in {"Session registration confirmed", "Enrollment approved", "Session rescheduled"},

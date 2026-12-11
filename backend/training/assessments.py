@@ -1,5 +1,5 @@
 """Assessment listing and safe course-side summaries; no question content."""
-from django.db.models import Count, Prefetch
+from django.db.models import Count, F, Prefetch
 from django.utils import timezone
 from .access import manages_exam
 from .models import Attempt, AttemptBudget, CourseAssessment, Exam
@@ -7,19 +7,24 @@ from .services import visible_exam, exam_opens_for
 
 
 def exam_queryset(user):
-    return Exam.objects.annotate(question_total=Count('questions', distinct=True)).prefetch_related(
+    from .versioning import annotate_current_version
+    return annotate_current_version(Exam.objects.all()).annotate(question_total=Count('questions', distinct=True)).prefetch_related(
         Prefetch('assessment_links', queryset=CourseAssessment.objects.select_related('course')),
         Prefetch('attemptbudget_set', queryset=AttemptBudget.objects.filter(identity__user=user), to_attr='user_budgets'),
         Prefetch('attempt_set', queryset=Attempt.objects.filter(identity__user=user).only(
-            'id', 'exam_id', 'identity_id', 'number', 'status', 'deadline', 'started_at', 'graded_at', 'score', 'passed',
-        ).order_by('number'), to_attr='user_attempts'),
+            'id', 'exam_id', 'identity_id', 'number', 'status', 'reopen_count', 'style', 'deadline', 'started_at', 'graded_at', 'score', 'passed',
+        ).annotate(quiz_ends_at=F('exam__ends_at')).order_by('number'), to_attr='user_attempts'),
     )
 
 
-def gated(link, course=None):
-    """True only when nobody can start the quiz before their session: "after the session" really holds."""
+def gateable(link, course=None):
+    """Whether this link can require learners to wait for their session's end."""
     course = course or link.course
     return link.release == 'after_session' and course.delivery_mode == 'scheduled' and link.exam.audience == 'course'
+
+
+def gated(link, course=None):
+    return gateable(link, course) and not link.allow_before_session_end
 
 
 def require_release(course, release):
@@ -36,8 +41,10 @@ def option(exam, user, course_id, membership):
     link = next((link for link in links if link.course_id == course_id), None)
     return {
         'release': link.release if link else None,
-        'gated': bool(link) and link.release == 'after_session' and link.course.delivery_mode == 'scheduled' and exam.audience == 'course',
-        'id': exam.pk, 'title': exam.title, 'published': exam.published, 'audience': exam.audience,
+        'allow_before_session_end': link.allow_before_session_end if link else True,
+        'gateable': bool(link) and gateable(link),
+        'gated': bool(link) and gated(link),
+        'id': exam.pk, 'title': exam.title, 'style': exam.style, 'published': exam.published, 'audience': exam.audience,
         'available_to_me': exam.published and visible_exam(exam, user, membership),
         'question_count': exam.questions_per_attempt or exam.question_total,
         'other_courses': sum(link.course_id != course_id for link in links),
@@ -53,7 +60,8 @@ def course_assessments(course, context):
     user = context['request'].user
     membership = context.setdefault('audience_sets', None)
     if membership is None:
-        membership = context['audience_sets'] = exam_audience_sets(user)
+        # Course payloads already refresh the learner's completion before prefetching.
+        membership = context['audience_sets'] = exam_audience_sets(user, refresh_completion=False)
     from .access import manages_course
     manager = manages_course(user, course)
     rows = []
@@ -78,7 +86,7 @@ def course_assessments(course, context):
     return rows
 
 
-def attach_quiz(user, course, exam, *, release=None, publish=False):
+def attach_quiz(user, course, exam, *, release=None, publish=False, allow_before_session_end=None):
     """Caller locks course then exam. Publication and linking share the transaction."""
     from rest_framework.exceptions import ValidationError
     from .i18n import translate
@@ -96,11 +104,17 @@ def attach_quiz(user, course, exam, *, release=None, publish=False):
     elif exam.audience == 'invitation' and not manages_exam(user, exam):
         raise ValidationError(translate('Only the exam owner or an exam administrator can attach an invitation-only quiz.'))
     link, created = CourseAssessment.objects.get_or_create(course=course, exam=exam,
-        defaults={'created_by': user, 'release': release or 'immediate'})
-    if release is not None and link.release != release:
-        link.release = release
-        link.save(update_fields=['release'])
-        audit(user, 'course.assessment_release', course.pk, {'exam': exam.pk, 'release': release})
+        defaults={'created_by': user, 'release': release or 'immediate',
+                  'allow_before_session_end': True if allow_before_session_end is None else allow_before_session_end})
+    changed = []
+    for field, value in [('release', release), ('allow_before_session_end', allow_before_session_end)]:
+        if value is not None and getattr(link, field) != value:
+            setattr(link, field, value)
+            changed.append(field)
+    if changed:
+        link.save(update_fields=changed)
+        audit(user, 'course.assessment_release', course.pk,
+              {'exam': exam.pk, 'release': link.release, 'allow_before_session_end': link.allow_before_session_end})
     elif created:
         audit(user, 'course.assessment_linked', course.pk, {'exam': exam.pk})
     return link

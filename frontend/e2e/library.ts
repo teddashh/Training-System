@@ -1,11 +1,11 @@
 import {expect,type Page} from '@playwright/test';
+import {csrfHeaders} from './exam-helpers';
 import {rowMenu,trainingMore} from './navigation';
 import {readFileSync} from 'node:fs';
 const covers=JSON.parse(readFileSync(new URL('../../shared/brand/covers.json',import.meta.url),'utf8')) as {id:string;title:string;category:string}[];
 const url=(path:string)=>(process.env.E2E_SUBPATH||'')+path;
 export async function libraryWorkflow(page:Page) {
-  const csrf=(await page.context().cookies()).find(c=>/^(?:__Host-)?training_csrf$/.test(c.name))!.value;
-  const headers={'X-CSRFToken':csrf};const title=`Library workflow ${Date.now()}`;
+  const headers=await csrfHeaders(page);const title=`Library workflow ${Date.now()}`;
   const response=await page.request.post(url('/api/courses/'),{headers,data:{title,cover:'microsoft-teams',blocks:[{type:'text',text:'A lesson with a separate assessment.'}]}});
   expect(response.status()).toBe(201);const course=await response.json();
   const quiz=await (await page.request.post(url('/api/exams/'),{headers,data:{title:`Quiz ${title}`,published:true,questions:[{type:'single',description:'Which option is correct?',options:['Correct','Incorrect'],solution:[0],points:100,position:0}]}})).json();
@@ -70,7 +70,7 @@ export async function libraryWorkflow(page:Page) {
   await expect(page.getByRole('dialog',{name:'Course settings',exact:true})).toBeVisible();
   await page.getByRole('dialog',{name:'Course settings',exact:true}).getByRole('button',{name:'Close',exact:true}).first().click();
   await card.getByRole('link',{name:'Take assessment',exact:true}).click();
-  await expect(page.getByRole('dialog',{name:'Ready to start?',exact:true}).getByRole('heading',{name:quiz.title,exact:true})).toBeVisible();
+  await expect(page.getByRole('dialog',{name:'Exam instructions',exact:true}).getByRole('heading',{name:quiz.title,exact:true})).toBeVisible();
 
   const {default:JSZip}=await import('../../vendor/scormly/node_modules/jszip/lib/index.js');const zip=new JSZip();
   zip.file('ppt/presentation.xml','<p:presentation xmlns:p="urn:presentation" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><p:sldIdLst><p:sldId r:id="r2"/><p:sldId r:id="r1"/></p:sldIdLst></p:presentation>');

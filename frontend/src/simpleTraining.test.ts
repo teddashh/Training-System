@@ -46,7 +46,14 @@ test('the payload creates dated sessions only and indexes rosters by created ses
   assert.deepEqual(payload.rosters, [{ session: 0, text: 'alex@example.com', people: [], groups: [] }, { session: 1, text: '', people: [34], groups: [7] }]);
   assert.equal('exam' in payload, false);
   assert.equal(payload.title, 'Forklift');
+  assert.equal(payload.allow_before_session_end, true);
   assert.equal(trainingPayload({ requestId: 'r', title: 'T', description: '', cover: '', sessions, exam: 15 }).exam, 15);
+});
+
+test('training payload preserves an explicit requirement to wait for the session end', () => {
+  const payload = trainingPayload({ requestId: 'r', title: 'T', description: '', cover: '', sessions: [], exam: 15, allowBeforeSessionEnd: false });
+  assert.equal(payload.exam, 15);
+  assert.equal(payload.allow_before_session_end, false);
 });
 
 test('server messages land at the form field they belong to', () => {
@@ -103,4 +110,14 @@ test('mail delivery reports actual outcomes, including mixed and in-flight deliv
   assert.deepEqual(mailDelivery({ state: 'produced', delivery: { queued: 2 } }), ['Queued']);
   assert.deepEqual(mailDelivery({ state: 'produced', delivery: { sending: 1, sent: 2, failed: 1 } }), ['Queued', 'Sent', 'Failed']);
   assert.deepEqual(mailDelivery({ state: 'produced', delivery: {} }), ['Queued']);
+});
+
+test('later sessions inherit an explicitly chosen venue zone until individually edited', () => {
+  let rows = [draft(), draft(), draft()];
+  rows = updateSession(rows, 0, {time_zone:'America/Chicago'});
+  assert.deepEqual(rows.map(s=>s.time_zone), ['America/Chicago','America/Chicago','America/Chicago']);
+  rows = updateSession(rows, 1, {time_zone:'America/New_York'});
+  rows = updateSession(rows, 0, {time_zone:'America/Denver'});
+  assert.deepEqual(rows.map(s=>s.time_zone), ['America/Denver','America/New_York','America/Denver']);
+  assert.equal(newSession(rows[0]).time_zone, 'America/Denver');
 });

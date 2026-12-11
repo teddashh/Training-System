@@ -4,9 +4,10 @@ from unittest.mock import patch
 from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
-from rest_framework.test import APIClient
+from ._test_helpers import APIClient
 
 from .models import (
+    Attempt,
     AttemptBudget,
     AuditEvent,
     Course,
@@ -16,7 +17,8 @@ from .models import (
     Question,
     User,
 )
-from .services import finalize, identity_for_user, start_attempt
+from .services import finalize, identity_for_user
+from ._test_helpers import start_attempt
 from .tests import make_exam
 
 
@@ -148,13 +150,17 @@ class OperationsTests(TestCase):
         self.assertEqual(self.assign().status_code, 400)
 
     def test_completion_export_scopes_and_escapes_spreadsheet_formulas(self):
-        self.learner.display_name = "=SUM(1,2)"
-        self.learner.save()
         self.assign()
-        result = self.client.get("/api/assignments/export/")
-        self.assertEqual(result.status_code, 200)
-        self.assertIn("'=SUM(1,2)", result.content.decode())
-        self.assertIn("overdue", result.content.decode())
+        for name in ("=SUM(1,2)", "\u200b=SUM(1,2)"):
+            self.learner.display_name = name
+            self.learner.save()
+            result = self.client.get("/api/assignments/export/")
+            self.assertEqual(result.status_code, 200)
+            content = result.content.decode()
+            self.assertTrue(content.startswith("\ufeffperson,username,"))
+            self.assertIn("'" + name, content)
+            self.assertNotIn('"' + name, content)
+            self.assertIn("overdue", content)
 
     def test_question_bank_is_private_and_copies_do_not_change(self):
         payload = {
@@ -224,8 +230,15 @@ class OperationsTests(TestCase):
                 {q["options"][i] for i in q["solution"]},
                 {original.options[i] for i in original.solution},
             )
+        self.assertEqual(Attempt.objects.get(pk=attempt.pk).snapshot, attempt.snapshot)
         resumed = start_attempt(self.exam.pk, identity_for_user(self.learner))
-        self.assertEqual(attempt.snapshot, resumed.snapshot)
+        self.assertEqual(attempt.pk, resumed.pk)
+        self.assertNotEqual(attempt.run, resumed.run)
+        attempt = resumed
+        for q in attempt.snapshot:
+            original = self.exam.questions.get(pk=q["id"])
+            self.assertEqual({q["options"][i] for i in q["solution"]},
+                             {original.options[i] for i in original.solution})
         attempt.answers = {str(q["id"]): q["solution"] for q in attempt.snapshot}
         finalize(attempt)
         self.assertEqual(attempt.score, 100)

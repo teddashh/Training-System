@@ -1,9 +1,9 @@
 import { moreOptions, registrationActionLayout } from "./navigation";
 import {expect,type Browser,type Page} from '@playwright/test';
+import {csrfHeaders} from './exam-helpers';
 const url=(path:string)=>(process.env.E2E_SUBPATH||'')+path;
 async function write(page:Page,path:string,data:unknown,method='POST'){
-  const csrf=(await page.context().cookies()).find(c=>/^(?:__Host-)?training_csrf$/.test(c.name))!.value;
-  const r=await page.request.fetch(url('/api/'+path),{method,headers:{'X-CSRFToken':csrf},data});
+  const r=await page.request.fetch(url('/api/'+path),{method,headers:await csrfHeaders(page),data});
   expect(r.ok(),await r.text()).toBeTruthy();return r.json();
 }
 export async function roundsSessionsWorkflow(page:Page,browser:Browser){
@@ -15,10 +15,10 @@ export async function roundsSessionsWorkflow(page:Page,browser:Browser){
   await expect(page.locator('.exam-card').filter({hasText:exam.title})).toContainText('Draft');
   await page.getByRole('button',{name:`Edit ${exam.title}`,exact:true}).click();
   await moreOptions(page);
-  await page.getByLabel('Renew failed rounds',{exact:true}).check();
-  await page.getByLabel('Attempts per round',{exact:true}).fill('2');
-  await page.getByRole('combobox',{name:'Waiting period unit',exact:true}).selectOption('1440');
-  await page.getByLabel('Renewal wait',{exact:true}).fill('3');
+  await page.getByLabel('Allow retakes after a waiting period',{exact:true}).check();
+  await page.getByLabel('Attempts allowed',{exact:true}).fill('2');
+  await page.getByRole('combobox',{name:'Unit',exact:true}).selectOption('1440');
+  await page.getByLabel('Waiting period',{exact:true}).fill('3');
   await page.getByRole('button',{name:'Save exam',exact:true}).click();
   await expect(page.getByRole('dialog',{name:'Edit exam',exact:true})).toHaveCount(0);
   expect((await (await page.request.get(url(`/api/exams/${exam.id}/`))).json()).attempt_reset_minutes).toBe(4320);
@@ -36,7 +36,7 @@ export async function roundsSessionsWorkflow(page:Page,browser:Browser){
   }
   await expect(page.locator('.session-card')).toHaveCount(2);
   // Share links live on the training page; learners never see them in the session list.
-  await page.getByRole('button',{name:'Create link',exact:true}).click();
+  await page.getByRole('button',{name:'Create registration link',exact:true}).click();
   await expect(page.getByRole('link',{name:'Open page',exact:true})).toHaveAttribute('href',new RegExp('^'+new URL(url('/register'),page.url()).href.replace(/[.?*+^$()[\]{}|\\/]/g,'\\$&')+'#[A-Za-z0-9_-]{43}$'));
   await page.goto(url('/courses'));
   const card=page.locator('.course-card').filter({has:page.getByRole('heading',{name:title,exact:true})});

@@ -1,6 +1,7 @@
+import {formatDateTime} from "./datetime";
 import { useEffect, useState } from 'react';
 import { api } from './api';
-import { t, useLocale } from './i18n';
+import { t, getLocale, useLocale } from './i18n';
 import { ErrorBox, Modal } from './ui';
 import type { TrainingGroup } from './Groups';
 
@@ -28,7 +29,7 @@ const errors: Record<string, string> = {
 export function EntraStatus({ group }: { group: TrainingGroup }) {
   const result = group.entra_sync_result;
   return <section className="panel directory-sync">
-    <p className="entra-status-line"><EntraBadge group={group} />{' '}{t('Members come from the Entra group {name}. Last synced {time}.', { name: group.entra_display_name || '', time: group.entra_last_synced_at ? new Date(group.entra_last_synced_at).toLocaleString() : t('Never synced') })}</p>
+    <p className="entra-status-line"><EntraBadge group={group} />{' '}{t('Members come from the Entra group {name}. Last synced {time}.', { name: group.entra_display_name || '', time: group.entra_last_synced_at ? formatDateTime(group.entra_last_synced_at, getLocale()) : t('Never synced') })}</p>
     {result?.status === 'error' && <p role="alert">{t(errors[result.code || ''] || 'Entra group sync failed. Members were not changed. Preview and try again.')}</p>}
     {result?.status === 'guard' && <p role="alert">{t('Automatic sync would remove more than half the members. No members were changed. Review with Sync now.')}</p>}
     {result && <EntraCountsView counts={result.counts} applied={result.status === 'ok'} />}

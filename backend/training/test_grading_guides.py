@@ -2,7 +2,7 @@ from datetime import timedelta
 
 from django.test import TestCase, override_settings
 from django.utils import timezone
-from rest_framework.test import APIClient
+from ._test_helpers import APIClient
 
 from .models import Attempt, Exam, Identity, Invitation, Question, User
 from .serializers import BankQuestionSerializer, QuestionSerializer

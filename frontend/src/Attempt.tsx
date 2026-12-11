@@ -1,8 +1,18 @@
-import { brand } from "./brand";
+import ExamSchedule from './ExamSchedule';
+import RetryPolicy from './RetryPolicy';
+import GuestVerification from './GuestVerification';
+import MaterialList from './MaterialList';
+import { attemptPlayerPolicy, examStyle } from "./examStyle";
+import QuizRules from "./QuizRules";
+import { setAttemptRun, clearAttemptRun, runEndedEvent } from "./attemptRun";
+import { inactivityMessage } from "./attemptExit";
+import { quizInactivity } from "./quizInactivity";
+import { examDuration } from "./examDuration";
 import { QuestionContent } from "./QuestionFigure";
 import { formatDateTime } from "./datetime";
 import Brand from "./Brand";
-import { countLabel, attemptCount, t, useLocale, getLocale, LanguagePicker } from "./i18n";
+import EnvironmentLabel from "./EnvironmentLabel";
+import { attemptCount, countLabel, t, useLocale, getLocale, LanguagePicker } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -16,47 +26,60 @@ import {
 } from "lucide-react";
 import { api, ApiError } from "./api";
 import { useAttemptSession } from "./useAttemptSession";
-import type { Attempt as Data, Exam, Guest, GuestChallenge } from "./types";
+import { isCountdownVisible } from "./attemptTiming";
+import type { Attempt as Data, Exam, Guest } from "./types";
 import { Spinner, ErrorBox, Modal, Badge } from "./ui";
 import { questionTypes, answerText, answerProvided } from "./questionTypes";
 import ExamPolicyNotice from "./ExamPolicyNotice";
+import { options } from "./options";
 import OrderingAnswer from "./OrderingAnswer";
-import { ReviewModal } from "./Management";
+import { ReviewModal } from "./ReviewModal";
 import { RetryNotice, useRetryStatus } from "./RetryAvailability";
 import { examLearnerState, guestLearnerExam, isRetake } from "./examLearnerState";
 import { AssessmentWindow } from "./AssessmentBlock";
 import { appPath } from "./paths";
+import { isVerifiedGuest, type GuestEntry } from "./guestEntry";
 
-function ResultRetryNotice({examId, refreshKey, guest}: {examId: number; refreshKey: string; guest: boolean}) {
+function ResultActions({examId, refreshKey, guest, passed, go}: {examId: number; refreshKey: string; guest: boolean; passed: boolean | null; go: (path: string) => void}) {
   const [value, setValue] = useState<Exam | Guest | null>(null), [error, setError] = useState('');
   const exam = value && ('remaining' in value ? guestLearnerExam(value) : value.available_to_me ? value : null);
   const {now} = useRetryStatus(exam);
   useEffect(() => {
     let active = true;
-    setValue(null); setError('');
-    api<Exam | Guest | GuestChallenge>(guest ? 'guest/exam/' : `exams/${examId}/`).then(value => {
-      if (!active || ('verification_required' in value && value.verification_required) || ('exam_id' in value && value.exam_id !== examId)) return;
+    setError('');
+    if (passed && !guest) return;
+    api<Exam | GuestEntry>(guest ? 'guest/exam/' : `exams/${examId}/`).then(value => {
+      if (!active) return;
+      if ('email_required' in value || ('verification_required' in value && value.verification_required) || ('exam_id' in value && value.exam_id !== examId)) { setValue(null); return; }
       setValue(value); setError('');
     })
-      .catch(e => { if (active && !(e instanceof ApiError && [403, 404].includes(e.status))) setError(e.message); });
+      .catch(e => { if (active) { setValue(null); if (!(e instanceof ApiError && [403, 404].includes(e.status))) setError(e.message); } });
     return () => { active = false; };
-  }, [examId, refreshKey, guest]);
+  }, [examId, refreshKey, guest, passed]);
   const state = exam && examLearnerState(exam, now).state;
-  return <div className="result-retry-slot">
-    {exam && <RetryNotice value={exam}/>}
-    {exam && isRetake(exam, now) && (state === 'waiting'
-      ? <button className="btn" disabled>{t('Retake')}</button>
-      : <a className="btn" href={appPath(guest ? '/invite' : `/exams?exam=${examId}&action=start`)}>{t('Retake')}</a>)}
-    <ErrorBox message={error}/>
-  </div>;
+  const retake = !passed && exam && isRetake(exam, now);
+  const trainingGuest = value && 'training' in value && value.training;
+  return <>
+    <button className="btn primary" onClick={() => go(guest ? trainingGuest ? '/join' : '/invite' : '/my-training')}>
+      {t(guest && !trainingGuest ? 'Back to invitation' : 'Back to training')}
+      <ArrowRight size={16}/>
+    </button>
+    {!passed && <div className="result-retry-slot">
+      {exam && <RetryNotice value={exam}/>}
+      {retake && (state === 'waiting'
+        ? <button className="btn" disabled>{t('Retake')}</button>
+        : <a className="btn" href={appPath(guest ? '/invite' : `/exams?exam=${examId}&action=start`)}>{t('Retake')}</a>)}
+      <ErrorBox message={error}/>
+    </div>}
+  </>;
 }
-export function GuestExam({ go }: { go: (p: string) => void }) {
+export function GuestExam({ go, idleNotice = false, onStarted }: { go: (p: string) => void; idleNotice?: boolean; onStarted?: () => void }) {
   useLocale();
-  const [guest, setGuest] = useState<Guest | GuestChallenge | null>(null),
+  const [guest, setGuest] = useState<GuestEntry | null>(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
-  const pending = useRef<Promise<Guest | GuestChallenge> | null>(null);
-  const guestExam = guest && !guest.verification_required ? guestLearnerExam(guest) : null;
+  const pending = useRef<Promise<GuestEntry> | null>(null);
+  const guestExam = guest && isVerifiedGuest(guest) ? guestLearnerExam(guest) : null;
   const {waiting, now} = useRetryStatus(guestExam);
   const guestState = guestExam && examLearnerState(guestExam, now).state;
   const nextRound = guestExam?.next_round_at;
@@ -75,7 +98,7 @@ export function GuestExam({ go }: { go: (p: string) => void }) {
     setBusy(true);
     if (!preserveError) setError("");
     try {
-      setGuest(await api<Guest | GuestChallenge>("guest/exam/"));
+      setGuest(await api<GuestEntry>("guest/exam/"));
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -84,14 +107,14 @@ export function GuestExam({ go }: { go: (p: string) => void }) {
   }
   useEffect(() => {
     const token = window.location.hash.slice(1);
+    history.replaceState({}, "", window.location.pathname);
     if (!pending.current)
       pending.current = token
-        ? api<Guest | GuestChallenge>("guest/exchange/", "POST", { token })
-        : api<Guest | GuestChallenge>("guest/exam/");
+        ? api<GuestEntry>("guest/exchange/", "POST", { token })
+        : api<GuestEntry>("guest/exam/");
     pending.current
       .then((v) => {
         setGuest(v);
-        history.replaceState({}, "", window.location.pathname);
       })
       .catch((e) => setError(e.message));
   }, []);
@@ -100,6 +123,8 @@ export function GuestExam({ go }: { go: (p: string) => void }) {
     setError("");
     try {
       const result = await api<Data>("guest/exam/", "POST", {});
+      setAttemptRun(result.id, result.run || "");
+      onStarted?.();
       go("/attempt/" + result.id + "?guest=1");
     } catch (e) {
       setError((e as Error).message);
@@ -108,25 +133,27 @@ export function GuestExam({ go }: { go: (p: string) => void }) {
       setBusy(false);
     }
   }
-  if (guest?.verification_required)
+  if (guest && !isVerifiedGuest(guest))
     return <GuestVerification challenge={guest} onVerified={setGuest} />;
   return (
     <div className="guest-page">
       <LanguagePicker />
       <div className="guest-brand">
-        <Brand /><strong>{brand.organization}</strong>
+        <Brand horizontal />
+        <EnvironmentLabel />
       </div>
       <div className="guest-card">
 
         <h1>{t("Welcome to your assessment")}</h1>
+        {idleNotice && <p className="notice" role="status">{t(inactivityMessage)}</p>}
         <ErrorBox message={error} />
         {guest ? (
           <>
-            <Badge tone="teal">
-              {t("Personal invitation \u00B7 No account required")}
-            </Badge>
+            {!guest.training && <Badge tone="teal">
+              {t(guest.general ? "General invitation · No account required" : "Personal invitation \u00B7 No account required")}
+            </Badge>}
             <h2>{guest.title}</h2>
-            <p className="preserve-lines">{guest.description}</p>
+            {guest.description && <p className="preserve-lines">{guest.description}</p>}
             <div className="guest-details">
               <div>
                 <span>{t("Participant")}</span>
@@ -135,7 +162,7 @@ export function GuestExam({ go }: { go: (p: string) => void }) {
               <div>
                 <span>{t("Time allowed")}</span>
                 <strong>
-                  {countLabel(guest.duration_minutes, "{count} minute", "{count} minutes")}
+                  {examDuration(guest.duration_minutes, t)}
                 </strong>
               </div>
               <div>
@@ -144,19 +171,18 @@ export function GuestExam({ go }: { go: (p: string) => void }) {
                   {attemptCount(guest.remaining)}
                 </strong>
               </div>
-              <div>
+              {guest.expires_at && !guest.general && <div>
                 <span>{t("Link expires")}</span>
                 <strong>
                   {formatDateTime(guest.expires_at, getLocale())}
                 </strong>
-              </div>
+              </div>}
             </div>
-            <p className="notice">
-              {t(
-                "This link belongs to the named participant. Do not forward it. Starting uses one attempt; an existing active attempt will resume.",
-              ) + " "}
-            </p>
-            <RetryNotice value={guestExam!} />
+            {!guest.general && !guest.training && <p className="muted">{t("This link belongs to the named participant. Do not forward it.")}</p>}
+            <ExamSchedule exam={guest}/>
+            <QuizRules style={guest.style} timed={guest.duration_minutes > 0 || !!guest.ends_at} />
+            <RetryPolicy value={guest} />
+            <RetryNotice value={guestExam!} showOpening />
             <ExamPolicyNotice value={guest} />
             {guest.retry_interval_minutes > 0 && (
               <button
@@ -174,123 +200,40 @@ export function GuestExam({ go }: { go: (p: string) => void }) {
               onClick={start}
               disabled={busy || waiting || guestState === 'grading' || guestState === 'closed' || guestState === 'upcoming' || (guest.remaining === 0 && !guest.active_attempt_id)}
             >
-              {busy ? t("Preparing\u2026") : t(guestState === 'active' ? 'Resume' : guestState === 'grading' ? 'Awaiting grading' : guestState === 'upcoming' ? 'Start' : guestState === 'closed' ? 'Closed' : guestExam && isRetake(guestExam, now) ? 'Retake' : 'Start / resume exam')}
+              {busy ? t("Preparing\u2026") : t(guestState === 'active' ? 'Resume' : guestState === 'grading' ? 'Awaiting grading' : guestState === 'upcoming' ? 'Start' : guestState === 'closed' ? 'Closed' : guestExam && isRetake(guestExam, now) ? 'Retake' : 'Start exam')}
               <ArrowRight size={17} />
             </button>}
             {guest.last_result && guestState !== 'completed' && <button className="text-btn" onClick={() => go(`/attempt/${guest.last_result!.id}?guest=1`)}>{t("View results")}</button>}
-            {(guestState === 'upcoming' || guestState === 'closed') && <AssessmentWindow exam={guest} now={now} />}
+            {guestState === 'closed' && <AssessmentWindow exam={guest} now={now} />}
+            {!!guest.materials?.length&&<section className="form-section"><h2>{t('Materials')}</h2><MaterialList items={guest.materials} showTraining={!guest.training}/></section>}
+            {guest.training&&<div className="guest-footer"><a className="btn" href={appPath('/join')}>{t('Back to training')}</a></div>}
           </>
         ) : (
           !error && <Spinner />
         )}
       </div>
-      <p className="muted">
-        {t("{organization} · Enterprise learning platform", { organization: brand.organization })}
-      </p>
     </div>
   );
 }
 
-function GuestVerification({
-  challenge,
-  onVerified,
-}: {
-  challenge: GuestChallenge;
-  onVerified: (guest: Guest) => void;
-}) {
-  useLocale();
-  const [code, setCode] = useState("");
-  const [sent, setSent] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  async function sendCode() {
-    setBusy(true);
-    setError("");
-    try {
-      await api("guest/email/request/", "POST", {});
-      setSent(true);
-      setCode("");
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function verify(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError("");
-    try {
-      onVerified(await api<Guest>("guest/email/verify/", "POST", { code }));
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <div className="guest-page">
-      <LanguagePicker />
-      <div className="guest-brand">
-        <Brand /><strong>{brand.organization}</strong>
-      </div>
-      <div className="guest-card">
-        <h1>{t("Verify your email to continue")}</h1>
-        <h2>{challenge.title}</h2>
-        <p>
-          {t("A code will be sent to {email}.", {
-            email: challenge.email_hint,
-          })}
-        </p>
-        <p className="notice">
-          {t(
-            "Verification does not use an exam attempt. Codes expire in 10 minutes and allow five incorrect entries.",
-          )}
-        </p>
-        <button className="btn full" onClick={sendCode} disabled={busy}>
-          {sent ? t("Send a new code") : t("Send verification code")}
-        </button>
-        {sent && (
-          <form className="modal-form" onSubmit={verify}>
-            <p role="status">
-              {t("A verification code has been sent to the invited recipient.")}
-            </p>
-            <label>
-              {t("Six-digit verification code")}
-              <input
-                required
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                pattern="[0-9]{6}"
-                maxLength={6}
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-              />
-            </label>
-            <button className="btn primary full" disabled={busy}>
-              {busy ? t("Processing…") : t("Verify and continue")}
-            </button>
-          </form>
-        )}
-        <ErrorBox message={error} />
-      </div>
-    </div>
-  );
-}
 export default function Attempt({
   id,
   go,
   guest = false,
   preview = false,
+  onInactive,
 }: {
   id: string;
   go: (p: string) => void;
   guest?: boolean;
   preview?: boolean;
+  onInactive?: (guest: boolean) => Promise<void>;
 }) {
-  useLocale();
+  const locale = useLocale();
   const {
     attempt,
+    left,
+    restart,
     answers,
     remaining,
     error,
@@ -301,6 +244,7 @@ export default function Attempt({
     submit,
     retry,
     reload,
+    awakeNow,
   } = useAttemptSession(id, preview);
   const [index, setIndex] = useState(0),
     [confirm, setConfirm] = useState(false),
@@ -309,6 +253,69 @@ export default function Attempt({
     setIndex(0);
     setConfirm(false);
   }, [id]);
+  const [leaveTo, setLeaveTo] = useState<string | null>(null);
+  const [idleSeconds, setIdleSeconds] = useState<number | null>(null);
+  const [startError, setStartError] = useState("");
+  const [starting, setStarting] = useState(false);
+  const reloadResult = useRef(reload);
+  reloadResult.current = reload;
+  useEffect(() => {
+    if (attempt?.status !== 'pending_review') return;
+    const refresh = () => { if (!document.hidden) reloadResult.current(); };
+    const timer = window.setInterval(refresh, 15000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', refresh); };
+  }, [id, attempt?.status]);
+  const open = !preview && !left && attempt?.status === "in_progress";
+  const policy = attemptPlayerPolicy(attempt?.style, preview, !!open);
+  const inactiveCallback = useRef(onInactive);
+  inactiveCallback.current = onInactive;
+  useEffect(() => {
+    if (!policy.interceptBack) return;
+    const pop = (event: Event) => {
+      event.preventDefault();
+      setLeaveTo((event as CustomEvent<string>).detail);
+    };
+    window.addEventListener("training-before-pop", pop);
+    return () => window.removeEventListener("training-before-pop", pop);
+  }, [policy.interceptBack]);
+  useEffect(() => {
+    if (!policy.inactivity) { setIdleSeconds(null); return; }
+    const timer = quizInactivity(setIdleSeconds, () => {
+      setLeaveTo(null); setConfirm(false);
+      void inactiveCallback.current?.(guest).catch(reason => setStartError((reason as Error).message));
+    }, awakeNow);
+    const element = document;
+    const events = ["keydown", "pointerdown", "pointermove", "wheel", "touchstart", "touchmove"];
+    for (const name of events) element?.addEventListener(name, timer.input, {passive: true});
+    return () => { timer.stop(); for (const name of events) element?.removeEventListener(name, timer.input); };
+  }, [policy.inactivity, guest, awakeNow]);
+  function leave(path: string) {
+    clearAttemptRun(id);
+    window.dispatchEvent(new Event(runEndedEvent));
+    go(path);
+  }
+  async function startAgain() {
+    if (!left || starting) return;
+    setStarting(true); setStartError("");
+    try {
+      const result = await api<Data>(guest ? "guest/exam/" : `exams/${left.exam_id}/start/`, "POST", {});
+      setAttemptRun(result.id, result.run || "");
+      setIndex(0); setConfirm(false); setLeaveTo(null);
+      if (result.id === id) restart();
+      else go(`/attempt/${result.id}${guest ? "?guest=1" : ""}`);
+    } catch (reason) { setStartError((reason as Error).message); }
+    finally { setStarting(false); }
+  }
+  if (left) return <div className="attempt-shell"><section className="panel attempt-left">
+    <h1>{t(left.code === "run_expired" ? "Time is up" : "You left this quiz")}</h1>
+    <p>{t(left.message)}</p>
+    <ErrorBox message={startError} />
+    <div className="attempt-left-actions">
+      <button className="btn" onClick={() => go(guest ? "/invite" : "/exams")}>{t(guest ? "Back to invitation" : "Back to exams")}</button>
+      <button className="btn primary" onClick={startAgain} disabled={starting}>{t("Start again")}</button>
+    </div>
+  </section></div>;
   const examsPath = preview && attempt ? `/exams?exam=${attempt.exam_id}` : "/exams";
   if (!attempt)
     return (
@@ -358,6 +365,7 @@ export default function Attempt({
       )}
     </aside>
   );
+  const reviewHeading = t(options.review_all_questions ? "Your responses and feedback (all questions)" : "Your responses and feedback");
   if (attempt.status !== "in_progress")
     return (
       <div className={"result-celebration" + (!preview && !attempt.passed ? " result-celebration--retry" : "")}>
@@ -396,19 +404,28 @@ export default function Attempt({
                   : t("Review the course and prepare for your next attempt."),
               })}
         </p>
-        {attempt.review_available ? (
+        {options.review_notice && !attempt.review_available && (
+          <p className="notice exam-policy-notice">
+            {t("You can see your score, but not your answers.")}
+          </p>
+        )}
+        {attempt.review_available && attempt.questions.length > 0 && (
           <section
             className="response-review"
-            aria-label={t("Your responses and feedback")}
+            aria-label={reviewHeading}
           >
-            <h2>{t("Your responses and feedback")}</h2>
+            <h2>{reviewHeading}</h2>
             {attempt.questions.map((question, i) => {
               const answer = attempt.answers[String(question.id)];
               const grade = attempt.manual_grades[String(question.id)];
               const response = answerText(question, answer);
+              const result = attempt.question_results?.[String(question.id)];
               return (
                 <article className="response-item" key={question.id}>
-                  <QuestionContent question={question} prefix={`${i + 1}. `} />
+                  <QuestionContent question={question} prefix={`${question.position ?? i + 1}. `} />
+                  {result && <Badge tone={result === 'correct' ? 'teal' : result === 'incorrect' ? 'red' : 'amber'}>
+                    {t({correct: 'Correct', incorrect: 'Incorrect', partial: 'Partially correct', pending: 'Awaiting grading'}[result])}
+                  </Badge>}
                   <p className="review-answer">
                     {response.trim() || t("No answer provided")}
                   </p>
@@ -428,12 +445,6 @@ export default function Attempt({
               );
             })}
           </section>
-        ) : (
-          <p className="notice exam-policy-notice">
-            {t(
-              "You can see your score, but not your answers.",
-            )}
-          </p>
         )}
         {preview && (
           <button className="btn" onClick={() => setReviewing(true)}>
@@ -448,23 +459,10 @@ export default function Attempt({
             onSaved={reload}
           />
         )}
-        <button className="btn" onClick={reload} disabled={busy}>
-          {t("Refresh result")}
-        </button>
-        <button
-          className="btn primary"
-          onClick={() =>
-            go(preview ? examsPath : guest ? "/invite" : "/results")
-          }
-        >
-          {preview
-            ? t("Back to exams")
-            : guest
-              ? t("Back to invitation")
-              : t("Back to assessment history")}
+        {preview ? <button className="btn primary" onClick={() => go(examsPath)}>
+          {t("Back to exams")}
           <ArrowRight size={16} />
-        </button>
-        {!preview && !attempt.passed && <ResultRetryNotice examId={attempt.exam_id} refreshKey={attempt.server_time} guest={guest}/>}
+        </button> : <ResultActions examId={attempt.exam_id} refreshKey={attempt.server_time} guest={guest} passed={attempt.passed} go={go}/>}
         <ErrorBox message={error} />
       </div>
     );
@@ -474,14 +472,20 @@ export default function Attempt({
       answerProvided(answers[String(question.id)]),
     ).length,
     incompleteRequired = !attempt.allow_skip && answered < total,
-    timedOut = attempt.deadline !== null && remaining === 0;
+    timedOut = attempt.deadline !== null && remaining === 0,
+    countdownVisible = isCountdownVisible(attempt.deadline, remaining);
   const setAnswer = (value: string | number | number[]) => {
     change(String(q.id), value);
   };
   return (
     <div className={"attempt-shell" + (error ? " attempt-shell--has-error" : "")}>
-      <LanguagePicker />
+      {/* Leave shares the row of the language picker, so the question keeps its place on a phone. */}
+      <div className="attempt-topbar">
+        {!preview && <button className="btn" onClick={() => policy.interceptBack ? setLeaveTo(guest ? "/invite" : "/exams") : go(guest ? "/invite" : "/exams")}>{t("Leave")}</button>}
+        <LanguagePicker />
+      </div>
       {previewNotice}
+      {idleSeconds !== null && <p className="notice" role="status">{t("No activity. You are signed out in {seconds} seconds.", {seconds: idleSeconds})}</p>}
       <div className="attempt-header">
         <div>
           <Badge tone="blue">
@@ -495,27 +499,33 @@ export default function Attempt({
         <div
           className={
             "exam-timer " +
-            (attempt.deadline && remaining < 60 ? "danger-text" : "")
+            (countdownVisible
+              ? remaining < 60 ? "danger-text" : ""
+              : attempt.deadline ? "exam-timer--date" : "")
           }
         >
           <Clock3 size={21} />
           <strong>
-            {attempt.deadline
+            {countdownVisible
               ? `${String(Math.floor(remaining / 60)).padStart(2, "0")}:${String(remaining % 60).padStart(2, "0")}`
-              : t("Untimed")}
+              : attempt.deadline
+                ? t("Deadline")
+                : t(preview && attempt.preview_mode === "unrestricted" ? "Untimed" : "No time limit")}
           </strong>
-          <span>
+          {(attempt.deadline || (preview && attempt.preview_mode === "unrestricted")) && <span>
             {attempt.deadline
-              ? attempt.extra_time_minutes > 0
-                ? t("Time remaining · +{minutes} min", { minutes: attempt.extra_time_minutes })
-                : t("Time remaining")
+              ? countdownVisible
+                ? attempt.extra_time_minutes > 0
+                  ? t("Time remaining · +{minutes} min", { minutes: attempt.extra_time_minutes })
+                  : t("Time remaining")
+                : formatDateTime(attempt.deadline, locale)
               : t("Instructor preview")}
-          </span>
+          </span>}
         </div>
       </div>
       {!attempt.allow_skip && (
         <p className="notice exam-policy-notice" id="sequential-rules">
-          {attempt.deadline
+          {(preview || examStyle(attempt.style) === "standard") && countdownVisible
             ? t(
                 "Save each answer to unlock the next question. You can revisit unlocked questions. Answer all before submitting; the timer keeps running.",
               )
@@ -525,6 +535,7 @@ export default function Attempt({
         </p>
       )}
       <div className="attempt-status" aria-live="polite">
+        <ErrorBox message={startError} />
         <ErrorBox message={error} />
         {error && (
           <div className="save-recovery">
@@ -581,17 +592,16 @@ export default function Attempt({
               </button>
             ))}
           </div>
-          <p>
-            <span className="tiny-dot blue" />
-            {t("Answered") + " "}
-            <span className="tiny-dot neutral" />
-            {t("Unanswered") + " "}
-          </p>
+          {options.answer_legend && (
+            <p><span className="tiny-dot blue" />{t("Answered") + " "}<span className="tiny-dot neutral" />{t("Unanswered") + " "}</p>
+          )}
           <div className="attempt-note">
             <ShieldCheck size={19} />
             <span>
               {t(
-                "Answers save automatically. Watch the timer and submit when you are finished.",
+                countdownVisible
+                  ? "Answers save automatically. Watch the timer and submit when you are finished."
+                  : "Answers save automatically. Submit when you are finished.",
               )}
             </span>
           </div>
@@ -600,11 +610,10 @@ export default function Attempt({
           <div className="question-paper-meta">
             <span>
               {t("Question")} {String(index + 1).padStart(2, "0")}
+              {options.question_points && " · " + countLabel(q.points, "{count} point", "{count} points")}
             </span>
             <Badge tone="neutral">
-              {questionTypes().find(([value]) => value === q.type)?.[1]} ·{" "}
-              {q.points}
-              {" " + t("points") + " "}
+              {questionTypes().find(([value]) => value === q.type)?.[1]}
             </Badge>
           </div>
           <QuestionContent question={q} heading="h2" />
@@ -738,6 +747,15 @@ export default function Attempt({
         <FileCheck2 size={17} />
         {t("Submit") + " "}
       </button>
+      {leaveTo !== null && policy.interceptBack && <Modal title={t("Leave the quiz?")} onClose={() => setLeaveTo(null)}>
+        <div className="modal-form">
+          <p>{t("If you leave before submitting, you start over from the beginning. No attempt is used.")}</p>
+          <div className="modal-footer">
+            <button className="btn primary" onClick={() => setLeaveTo(null)}>{t("Stay")}</button>
+            <button className="btn" onClick={() => leave(leaveTo)}>{t("Leave")}</button>
+          </div>
+        </div>
+      </Modal>}
       {confirm && (
         <Modal
           title={t("Confirm submission")}

@@ -1,3 +1,4 @@
+import { formatDateTime } from "./datetime";
 import { QuestionContent } from "./QuestionFigure";
 import { useEffect, useState } from "react";
 import { api } from "./api";
@@ -76,7 +77,7 @@ export default function AttemptEvidence({
     };
   }, [endpoint, recordId, version]);
   const date = (value: string | null) =>
-    value ? new Date(value).toLocaleString(locale) : t("Not yet reported");
+    value ? formatDateTime(value, locale) : t("Not yet reported");
   return (
     <Modal
       title={recordId ? t("Preserved submission") : t("Inspect saved answers")}

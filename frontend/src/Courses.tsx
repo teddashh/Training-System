@@ -1,4 +1,7 @@
-import { formatDateTime } from "./datetime";
+import { browserTimeZone } from './datetime';
+import {timingOptions, showTiming, lessonsMessage} from './materialSettings';
+import TimeDisplay from "./TimeDisplay";
+import { formatDateTime, zoneName, toLocalDateTime } from "./datetime";
 import { arrival } from "./serverClock";
 import AssessmentBlock from "./AssessmentBlock";
 import { useAccess } from "./access";
@@ -6,12 +9,11 @@ import DocumentImport, { type DocumentPages } from "./DocumentImport";
 import CourseCover, { DEFAULT_COVER, CourseArtwork } from "./CourseCover";
 import CourseMaterials from './CourseMaterials';
 import CourseAssessments from "./CourseAssessments";
-import {SessionEnrollment,RegistrationLink,localDate} from './CourseSessions';
+import {SessionEnrollment,RegistrationShare} from './CourseSessions';
 import { appPath } from "./paths";
 import { countLabel, getLocale, t, useLocale } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import {
-  BookOpen,
   Plus,
   Search,
   Clock3,
@@ -24,7 +26,6 @@ import {
   ArrowDown,
   CheckCircle2,
   FileText,
-  Play,
   Download,
 } from "lucide-react";
 import type { Course, Block, User, Exam } from "./types";
@@ -33,27 +34,44 @@ import { Modal, Badge, Empty, ErrorBox } from "./ui";
 import { EnrollmentAccess, EnrollmentManager, enrollmentLabel } from "./Enrollments";
 import CourseManagement, { opensTrainingPage } from "./CourseManagement";
 import ActionMenu from "./ActionMenu";
+import { options } from "./options";
+import DuplicateTraining from "./DuplicateTraining";
 import { sortTrainings } from "./simpleTraining";
-export function CourseEditor({
-  course,
-  onClose,
-  onSaved,
-  onTrainingPage = false,
-  go,
-}: {
+import CurrentRecordEditor from './CurrentRecordEditor';
+
+type CourseEditorProps = {
   course: Course | null;
   onClose: () => void;
   onSaved: (saved?: Course) => void;
   onTrainingPage?: boolean;
   go?: (path: string, replace?: boolean) => void;
-}) {
+};
+
+export function CourseEditor(props: CourseEditorProps) {
+  useLocale();
+  return props.course?.id
+    ? <CurrentRecordEditor<Course> key={props.course.id} resource="courses" id={props.course.id} title={t('Course settings')} onClose={props.onClose}>
+        {course => <CourseEditorForm {...props} course={course} />}
+      </CurrentRecordEditor>
+    : <CourseEditorForm {...props} />;
+}
+
+function CourseEditorForm({
+  course: initialCourse,
+  onClose,
+  onSaved,
+  onTrainingPage = false,
+  go,
+}: CourseEditorProps) {
   useLocale();
   const access = useAccess();
+  const [course, setCourse] = useState(initialCourse);
+  const [contentTiming,setContentTiming]=useState<Course["content_timing"]>(course?.content_timing??"always");
   const [contentType, setContentType] = useState<"interactive" | "text" | "document">(!access.scorm_upload || (course && !course.package) ? "text" : "interactive");
   const [document, setDocument] = useState<DocumentPages | null>(null);
   const [deliveryMode,setDeliveryMode]=useState<Course['delivery_mode']>(course?.delivery_mode||'self_paced');
   const [venue,setVenue]=useState<Course['venue']>(course?.venue||'online');
-  const [release,setRelease]=useState(localDate(course?.release_at));
+  const [release,setRelease]=useState(course?.release_at ? toLocalDateTime(course.release_at) : '');
   const [title, setTitle] = useState(course?.title || ""),
     [cover, setCover] = useState(course?.cover || DEFAULT_COVER),
     [description, setDescription] = useState(course?.description || ""),
@@ -88,6 +106,7 @@ export function CourseEditor({
           duration_minutes: duration,
           published: venue !== "onsite" && !course && contentType !== "text" ? false : publishNow,
           requires_approval: requiresApproval,
+          content_timing: contentTiming,
           delivery_mode: deliveryMode,
           venue,
           release_at: release ? new Date(release).toISOString() : null,
@@ -123,6 +142,7 @@ export function CourseEditor({
       onClose={onClose}
       closeDisabled={busy}
       wide={!!course || contentType === "text"}
+      className={initialCourse?.id ? 'record-editor' : ''}
     >
       <form onSubmit={e => void save(e)} className="modal-form" aria-busy={busy}>
         <fieldset className="course-editor-fields" disabled={busy}>
@@ -155,7 +175,8 @@ export function CourseEditor({
           </label>
         </div>
         <CourseCover value={cover} title={title} onChange={setCover} />
-        {venue === "onsite" ? <p className="muted">{t("Attendance completes on-site training.")}</p> : course?.package ? <div className="form-section">
+        {venue !== 'onsite' && showTiming(!!course?.assessments?.length,contentTiming) && <label>{t('Lessons available')}<select aria-label={t('Lessons available')} value={contentTiming} onChange={e=>setContentTiming(e.target.value as Course['content_timing'])}>{timingOptions.map(([value,label])=><option key={value} value={value}>{t(label)}</option>)}</select></label>}
+        {venue === "onsite" ? <p className="muted">{t("On-site courses are completed when the session ends.")}</p> : course?.package ? <div className="form-section">
           <h3>{t("Learning content")}</h3>
           {access.scorm_source && course.package.has_source && <a className="btn" href={appPath(`/studio/?course=${course.id}#/app`)}>{t("Edit content")}<ArrowRight size={16} /></a>}
 
@@ -235,7 +256,10 @@ export function CourseEditor({
           {t("Add content block") + " "}
         </button>
         </div> : <p className="muted">{t("Next: edit your draft in Studio.")}</p>}
-        {course && <CourseAssessments course={course} onSaved={onSaved} />}
+        {course && <CourseAssessments course={course} onSaved={() => {
+          onSaved();
+          void api<Course>(`courses/${course.id}/`).then(setCourse).catch(e => setError(e.message));
+        }} />}
         {((deliveryMode !== 'scheduled' && !course?.published) || (deliveryMode === 'scheduled' &&
           (!onTrainingPage || course?.delivery_mode !== 'scheduled' || course.venue !== venue))) &&
           <section className="form-section"><h3>{t('Delivery and release')}</h3>
@@ -255,8 +279,8 @@ export function CourseEditor({
         </label>}
         <details className="course-options">
           <summary>{t("More options")}</summary>
-          {course?.published && course.delivery_mode !== 'scheduled' && deliveryMode !== 'scheduled' && <RegistrationLink course={course} />}
-          {course?.published && <label>{t('Release time')}<input type="datetime-local" value={release} onChange={e=>setRelease(e.target.value)}/><span className="field-hint">{t('Leave blank to release immediately.')}</span></label>}
+          {course?.published && course.delivery_mode !== 'scheduled' && deliveryMode !== 'scheduled' && <RegistrationShare course={course} />}
+          {course?.published && <label>{t('Release time')}<input type="datetime-local" value={release} onChange={e=>setRelease(e.target.value)}/><span className="field-hint">{t("Enter dates and times in your computer time zone: {zone}.", {zone:zoneName(getLocale())})}</span>{release && <TimeDisplay start={new Date(release).toISOString()}/>}<span className="field-hint">{t('Leave blank to release immediately.')}</span></label>}
           <div className="form-grid">
             <label>{t("Course category")}<input value={category} onChange={e => setCategory(e.target.value)} maxLength={50} /></label>
             <label>{t("Duration (minutes)")}<input type="number" min={1} max={10000} value={duration} onChange={e => setDuration(Number(e.target.value))} /></label>
@@ -537,6 +561,8 @@ export default function Courses({
   user,
   onSaved,
   studio = false,
+  bare = false,
+  loaded = true,
   registrationMessage,
   go = (path, replace = false) => replace ? window.location.replace(appPath(path)) : window.location.assign(appPath(path)),
 }: {
@@ -545,6 +571,8 @@ export default function Courses({
   user: User;
   onSaved: () => void;
   studio?: boolean;
+  bare?: boolean;
+  loaded?: boolean;
   registrationMessage?: string;
   go?: (path: string, replace?: boolean) => void;
 }) {
@@ -568,10 +596,15 @@ export default function Courses({
     history.replaceState(history.state, "", url); openedLink.current = false;
   }
   function closeLearning() {
+    const from = new URLSearchParams(window.location.search).get("from");
     clearLink();
     setViewing(null); setPlaying(null); setEnrolling(null);
-    const from = new URLSearchParams(window.location.search).get("from");
-    if (from === "assignments" || from === "my-training") window.location.assign(appPath(`/${from}`));
+    if (from === "assignments") go("/assignments", true);
+    else if (bare || from === "my-training") go("/my-training", true);
+  }
+  function openEnrollments(course: Course, replace = false) {
+    if (opensTrainingPage(course)) go(`/authoring/${course.id}?tab=people${replace ? '&status=pending' : ''}`, replace);
+    else setRoster(course);
   }
   const openedLink = useRef(false);
   useEffect(()=>{
@@ -583,7 +616,7 @@ export default function Courses({
     return()=>clearTimeout(timer);
   },[viewing]);
   useEffect(() => {
-    if (openedLink.current) return;
+    if (openedLink.current || !loaded) return;
     const params = new URLSearchParams(window.location.search);
     const action = params.get("action");
     if (manage && action === "create") {
@@ -593,28 +626,26 @@ export default function Courses({
     }
     const id = Number(params.get("course"));
     const target = courses.find((course) => course.id === id);
+    if (!manage && (!target || !target.published)) { go("/my-training", true); return; }
     if (target) {
       openedLink.current = true;
       if (action === "register" && target.published) setEnrolling(target);
-      else if (action === "learn" && target.can_learn) void open(target, false, true);
+      else if (action === "learn" && target.published) void open(target, false, true);
       else if (target.can_manage && action === "preview") void open(target, true);
       else if (target.can_manage && action === "edit") {
         if (opensTrainingPage(target)) go(`/authoring/${target.id}?settings=1`, true);
         else setEditing(target);
       }
-      else if (target.can_manage && action === "enrollments") {
-        if (opensTrainingPage(target)) go(`/authoring/${target.id}?tab=people&status=pending`, true);
-        else setRoster(target);
-      }
+      else if (target.can_manage && action === "enrollments") openEnrollments(target, true);
       else if (!action && target.published) void open(target);
     }
-  }, [courses, manage, go]);
+  }, [courses, manage, go, loaded]);
   // One list of everything the person manages: upcoming sessions first, then the latest.
   const available = studio ? sortTrainings(courses.filter(course => course.can_manage)) : courses.filter(course => course.published);
   const filtered = available.filter(
     (c) =>
       (studio || !categoryFilter || c.category === categoryFilter) &&
-      (c.title + " " + c.category + " " + c.description).toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()) &&
+      (c.title + " " + (c.record_id || '') + " " + c.category + " " + c.description).toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()) &&
       (studio || filter !== "Scheduled training" || c.delivery_mode === "scheduled"),
   );
   async function upload(e: React.ChangeEvent<HTMLInputElement>) {
@@ -643,7 +674,7 @@ export default function Courses({
         setEnrolling(fresh);
         return;
       }
-      if (!preview) await api(`courses/${c.id}/enroll/`, "POST", {});
+      if (!preview) await api(`courses/${c.id}/enroll/`, "POST", {time_zone: browserTimeZone()});
       // Refetch content after admission; the catalog may predate an approval.
       const admitted = await api<Course>(`courses/${c.id}/content/`, "POST", {});
       if (!admitted.can_learn) setEnrolling(admitted);
@@ -670,14 +701,14 @@ export default function Courses({
   }
   function sessionSummary(course: Course) {
     const own = course.enrollment && ['approved', 'pending'].includes(course.enrollment.status) && course.enrollment.session;
-    if (own && !own.cancelled) return t('Your session: {time}', {time: formatDateTime(own.starts_at, getLocale(), {weekday: true})});
+    if (own && !own.cancelled) return t('Your session: {time}', {time: formatDateTime(own.starts_at, getLocale(), {weekday: true, venueZone: own.time_zone})});
     const upcoming = course.sessions.filter(s => ['open', 'upcoming'].includes(s.state) && !s.cancelled && s.remaining > 0 && Date.parse(s.starts_at) > Date.now()).sort((a,b) => Date.parse(a.starts_at)-Date.parse(b.starts_at));
     if (!upcoming.length) return t(course.sessions.some(s => !s.cancelled && Date.parse(s.starts_at) > Date.now()) ? 'No sessions are open for registration right now.' : 'No upcoming sessions');
-    return `${t('Next session: {time}', {time: formatDateTime(upcoming[0].starts_at, getLocale(), {weekday: true})})} · ${countLabel(course.sessions.length, '{count} session', '{count} sessions')} · ${t(course.sessions.some(s=>s.state==='open') ? 'Registration open' : 'View sessions')}`;
+    return `${t('Next session: {time}', {time: formatDateTime(upcoming[0].starts_at, getLocale(), {weekday: true, venueZone: upcoming[0].time_zone})})} · ${countLabel(course.sessions.length, '{count} session', '{count} sessions')} · ${t(course.sessions.some(s=>s.state==='open') ? 'Registration open' : 'View sessions')}`;
   }
   return (
     <>
-      {studio ? <div className="page-heading">
+      {!bare && (studio ? <div className="page-heading">
         <h1>{t("Training")}</h1>
         <div className="heading-actions">
           <ActionMenu title={t("Training")} label={t("More")}>
@@ -700,9 +731,10 @@ export default function Courses({
           </button>
           </div>
         )}
-      </div>}
+      </div>)}
       {registrationMessage && <p className="notice" role="status">{courses.find(course => String(course.id) === new URLSearchParams(window.location.search).get('course'))?.title}: {registrationMessage}</p>}
       <ErrorBox message={error} />
+      {!bare && <>
       {studio ? available.length > 8 && <div className="toolbar course-toolbar">
         <div className="search-field">
           <Search size={16} />
@@ -739,8 +771,9 @@ export default function Courses({
         studio ? <div className="training-list">
           {filtered.map(course => <CourseManagement key={course.id} course={course}
             onOpen={() => opensTrainingPage(course) ? go(`/authoring/${course.id}`) : setEditing(course)}
+            onDuplicated={copy => { onSaved(); if (opensTrainingPage(copy)) go(`/authoring/${copy.id}?settings=1`); else setEditing(copy); }}
             onSaved={onSaved} onSettings={() => opensTrainingPage(course) ? go(`/authoring/${course.id}?settings=1`) : setEditing(course)}
-            onEnrollments={() => opensTrainingPage(course) ? go(`/authoring/${course.id}?tab=people`) : setRoster(course)}
+            onEnrollments={() => openEnrollments(course)}
             onUpload={() => { setError(""); setUploading(course); }} />)}
         </div> : <div className="course-grid">
           {filtered.map(c => (
@@ -794,7 +827,7 @@ export default function Courses({
                   </button>
                   {c.can_manage && (
                     <div>
-                      <button className="icon-btn" title={t("Manage enrollments")} aria-label={t("Manage enrollments for {v0}", { v0: c.title })} onClick={() => setRoster(c)}><Users size={16} /></button>
+                      <button className="icon-btn" title={t("Manage enrollments")} aria-label={t("Manage enrollments for {v0}", { v0: c.title })} onClick={() => openEnrollments(c)}><Users size={16} /></button>
                       {user.access.scorm_source && c.package?.has_source && (
                         <a
                           className="icon-btn"
@@ -826,6 +859,9 @@ export default function Courses({
                       >
                         <Pencil size={16} />
                       </button>
+                      {options.duplicate && c.can_duplicate && <ActionMenu title={c.title}>
+                        <DuplicateTraining<Course> kind="course" target={c} onDuplicated={copy => { onSaved(); setEditing(copy); }} />
+                      </ActionMenu>}
                     </div>
                   )}
                 </div>
@@ -840,6 +876,7 @@ export default function Courses({
           {available.length > 0 && <button className="btn" onClick={() => { setSearch(""); setFilter("All courses"); }}>{t("Clear filters")}</button>}
         </div>
       )}
+      </>}
       {editing !== undefined && (
         <CourseEditor
           course={editing}
@@ -890,7 +927,7 @@ export default function Courses({
               <FileText size={16} />
               {viewing.category} · {countLabel(viewing.duration_minutes, "{count} minute", "{count} minutes")}
             </div>
-            {viewing.blocks.length ? (
+            {lessonsMessage(viewing.lessons_state) ? <p className="muted">{t(lessonsMessage(viewing.lessons_state))}</p> : viewing.blocks.length ? (
               viewing.blocks.map((b, i) =>
                 b.type === "heading" ? (
                   <h2 key={i}>{b.text}</h2>

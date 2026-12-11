@@ -72,8 +72,10 @@ def manages_course(user, course):
 
 
 def views_materials(user, course):
+    from .course_sessions import released
     return bool(user.is_authenticated and user.is_active and course.delivery_mode == 'scheduled' and (
-        manages_course(user, course) or course.enrollments.filter(user=user, status='approved').exists()))
+        manages_course(user, course) or (
+            released(course) and course.enrollments.filter(user=user, status='approved').exists())))
 
 
 def views_meeting(user, session):

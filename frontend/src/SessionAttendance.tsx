@@ -1,4 +1,4 @@
-import { formatDate, formatTimeRange } from "./datetime";
+import TimeDisplay from "./TimeDisplay";
 import {useEffect, useState} from 'react';
 import {Check} from 'lucide-react';
 import {api, downloadFile} from './api';
@@ -19,7 +19,7 @@ type Attendance={results:Row[];counts:{present:number;absent:number;no_record:nu
 export default function SessionAttendance({course,session,onSaved,refreshKey,heading=true}:{course:Course;session:CourseSession;onSaved:()=>void;refreshKey:number;
   /** False inside a dialog that already names the session (the sign-in sheet is on its card there). */
   heading?:boolean}) {
-  const locale=useLocale();
+  useLocale();
   const [data,setData]=useState<Attendance|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[search,setSearch]=useState(''),[page,setPage]=useState(1),[retry,setRetry]=useState(0);
   const base=`courses/${course.id}/sessions/${session.id}/`;
   useEffect(()=>{let active=true;setData(null);setPage(1);setError('');void api<Attendance>(base+'attendance/').then(result=>{if(active)setData(result);}).catch(e=>{if(active)setError(e.message);});return()=>{active=false;};},[base,refreshKey,retry]);
@@ -27,7 +27,7 @@ export default function SessionAttendance({course,session,onSaved,refreshKey,hea
   async function download(kind:SessionFile){setBusy(true);setError('');try{await downloadSessionFile(course.id,session.id,kind);}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
   const rows=(data?.results||[]).filter(row=>(row.person+' '+row.department+' '+(row.employee_id||'')).toLocaleLowerCase().includes(search.toLocaleLowerCase()));
   return <section className="form-section attendance">{heading&&<h3>{t('Attendance')} · {session.title}</h3>}
-    <p className="muted">{formatDate(session.starts_at, locale)} · {formatTimeRange(session.starts_at, session.ends_at, locale)}{session.location?` · ${session.location}`:''}</p>
+    <p className="muted"><TimeDisplay start={session.starts_at} end={session.ends_at} venueZone={session.time_zone}/>{session.location?` · ${session.location}`:''}</p>
     <ErrorBox message={error}/>{data?<>
       <div className="attendance-bar">
         <p role="status">{t('Present')}: {data.counts.present} · {t('Absent')}: {data.counts.absent} · {t('No record')}: {data.counts.no_record}</p>

@@ -9,6 +9,7 @@ from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
+from urllib.error import HTTPError
 
 from django.conf import settings
 from django.core import mail
@@ -64,10 +65,10 @@ class NotificationContentTests(TestCase):
 
     def test_assignment_next_steps_and_buttons(self):
         for mode, approval, sentence, button in (
-            ("scheduled", False, "Choose a session to reserve your seat.", "Choose a session"),
-            ("scheduled", True, "Choose a session to reserve your seat. An organizer reviews your registration.", "Choose a session"),
-            ("self_paced", False, "Open the course to start learning.", "Open training"),
-            ("self_paced", True, "Request enrollment; an organizer reviews it before learning begins.", "Open training"),
+            ("scheduled", False, "Register for a training session.", "Select a session"),
+            ("scheduled", True, "Register for a training session. Registration is subject to organizer approval.", "Select a session"),
+            ("self_paced", False, "Training has been assigned to you. Open the course to begin.", "Open training"),
+            ("self_paced", True, "Submit an enrollment request. Approval is required before you can access the training.", "Open training"),
         ):
             with self.subTest(mode=mode, approval=approval):
                 self.course.delivery_mode, self.course.requires_approval = mode, approval
@@ -78,20 +79,20 @@ class NotificationContentTests(TestCase):
                 self.assertIn("By: Alex Morgan", text)
                 self.assertIn('>Assigned by</td>', html)
         _, text, html = message_content("New training assigned", self.exam)
-        self.assertIn("Open the exam when you are ready to begin.", text)
-        self.assertIn("Open the exam when you are ready to begin.", html)
+        self.assertIn("An exam has been assigned to you. Review the exam details before you begin.", text)
+        self.assertIn("An exam has been assigned to you. Review the exam details before you begin.", html)
         self.assertIn('>Open exam</a>', html)
 
     def test_event_next_steps_and_buttons(self):
         self.course.delivery_mode = "scheduled"
         for event, session, note, sentence, button in (
             # Session mails (registered, approved, cancelled, rescheduled) have their own short layout.
-            ("Enrollment approved", None, "", "You can start learning now.", "Open training"),
-            ("Enrollment rejected", None, "Review details", "Your enrollment request was not approved. See the organizer's note below.", "Open training"),
-            ("Enrollment removed", self.session, "Review details", "Your enrollment was removed. See the organizer's note below.", "Open training"),
-            ("Enrollment rejected", None, "", "Your enrollment request was not approved. Contact the organizer if you have questions.", "Open training"),
-            ("Enrollment removed", None, "", "Your enrollment was removed. Contact the organizer if you have questions.", "Open training"),
-            ("Session cancelled", None, "", "This session was cancelled. Choose another session if one is available.", "Choose a session"),
+            ("Enrollment approved", None, "", "Your enrollment has been approved. Open the course to view availability.", "Open training"),
+            ("Enrollment rejected", None, "Review details", "Your enrollment request was not approved. Review the organizer's note below.", "Open training"),
+            ("Enrollment removed", self.session, "Review details", "Your enrollment has been cancelled. Review the organizer's note below.", "Open training"),
+            ("Enrollment rejected", None, "", "Your enrollment request was not approved. Contact the organizer for further information.", "Open training"),
+            ("Enrollment removed", None, "", "Your enrollment has been cancelled. Contact the organizer for further information.", "Open training"),
+            ("Session cancelled", None, "", "This session has been cancelled. Check available sessions to register for an alternative.", "Select a session"),
         ):
             with self.subTest(event=event, session=bool(session), note=bool(note)):
                 _, text, html = message_content(event, self.course, session=session, note=note)
@@ -104,11 +105,11 @@ class NotificationContentTests(TestCase):
         session = CourseSession()
         for event, selected_session, sentence in (
             ("You are registered", None,
-             "Check your session details below; you can switch or cancel from My Training."),
+             "Your registration is confirmed. View or update your registration in My Training."),
             ("Session registration confirmed", session,
-             "Your seat is reserved. You can add the session to your calendar from My Training."),
+             "Your registration is confirmed. Session details are available in My Training."),
             ("Enrollment approved", session,
-             "Your seat is reserved. You can add the session to your calendar from My Training."),
+             "Your registration is confirmed. Session details are available in My Training."),
         ):
             with self.subTest(event=event):
                 _, text, html = message_content(event, self.course, session=selected_session)
@@ -120,8 +121,8 @@ class NotificationContentTests(TestCase):
         _, text, html = message_content("Enrollment removed", self.course, actor=self.actor,
                                        due_at=self.start, session=self.session, approved=True,
                                        note="First line\n  Second line & details")
-        lines = ["By: Alex Morgan", "Due: Fri, Nov 20, 2026, 10:30 AM EST", "Session: Morning workshop",
-                 "Starts: Fri, Nov 20, 2026, 10:30 AM EST", "Ends: Fri, Nov 20, 2026, 11:30 AM EST",
+        lines = ["By: Alex Morgan", "Due: Fri, Nov 20, 2026, 10:30 AM (EST)", "Session: Morning workshop",
+                 "Starts: Fri, Nov 20, 2026, 10:30 AM (EST)", "Ends: Fri, Nov 20, 2026, 11:30 AM (EST)",
                  "Location: Room 2", "Meeting link: " + self.session.meeting_url,
                  "Format: Self-paced", "Duration: About 45 min", "Category: Workplace skills",
                  "Note: First line\n  Second line & details",
@@ -186,12 +187,11 @@ class NotificationContentTests(TestCase):
             self.exam.questions_per_attempt = count
             with settings_snapshot(stored()), self.assertNumQueries(0):
                 _, text, html = message_content("New training assigned", self.exam)
-            for fact in ("Time limit: 20 min", "Passing score: 80"):
+            for fact in ("Time limit: 20 min", "Passing score: 80%"):
                 self.assertIn(fact, text)
                 self.assertIn(fact.split(": ")[1], html)
             self.assertIn('>Passing score</td>', html)
-            self.assertIn('>80</td>', html)
-            self.assertNotIn('80%', text + html)
+            self.assertIn('>80%</td>', html)
             self.assertNotIn('Pass mark', text + html)
             self.assertEqual("Questions: 10" in text, count is not None)
             self.assertEqual('>Questions<' in html, count is not None)
@@ -322,9 +322,9 @@ class NotificationContentTests(TestCase):
                 self.assertIn(BRAND['title'], file.read_text())
                 self.assertTrue(file.with_suffix('.txt').exists())
             subjects = '\n'.join(file.read_text().splitlines()[0] for file in Path(directory).glob('*.txt'))
-            for event in ('New training assigned', 'Enrollment rejected', 'Enrollment removed', 'Registered: ',
-                          'Approved: ', 'Requested: ', 'Changed: ', 'Cancelled: ', 'Tomorrow: ', 'Quiz ready: ',
-                          'Quiz reminder: '):
+            for event in ('New training assigned', 'Enrollment rejected', 'Enrollment removed', 'Registration confirmed: ',
+                          'Registration approved: ', 'Registration pending approval: ', 'Session updated: ', 'Registration cancelled: ', 'Session reminder: ', 'Exam available: ',
+                          'Exam reminder: '):
                 self.assertIn(event, subjects)
             send.assert_not_called()
         with override_settings(DEBUG=False), self.assertRaises(CommandError):
@@ -364,7 +364,7 @@ class NotificationEventsTests(TestCase):
         self.assertEqual((result.data['emails_queued'], result.data['people_without_email']), (1, 0))
         row = OutboundEmail.objects.get()
         self.assertIn('New training assigned', row.subject)
-        self.assertIn('Wed, Nov 11, 2026, 2:30 PM EST', row.body_text)
+        self.assertIn('Wed, Nov 11, 2026, 2:30 PM (EST)', row.body_text)
         self.assertIn('A <Manager>', row.body_text)
         self.assertIn('&lt;script&gt;', row.body_html)
         self.assertNotIn('<script>', row.body_html)
@@ -434,9 +434,9 @@ class NotificationEventsTests(TestCase):
         message = OutboundEmail.objects.get()
         # One session only: no session name, just When and Where.
         self.assertNotIn('Morning group', message.body_text)
-        self.assertIn('When:', message.body_text)
-        self.assertIn('Where:', message.body_text)
-        self.assertTrue(message.subject.startswith('Registered: '))
+        self.assertIn('Date and time:', message.body_text)
+        self.assertIn('Location:', message.body_text)
+        self.assertTrue(message.subject.startswith('Registration confirmed: '))
         enroll(self.user, self.course.pk, {'session': session.pk})
         self.assertEqual(OutboundEmail.objects.count(), 1)
         cancel_registration(self.user, self.course.pk, {'revision': row.revision})
@@ -568,7 +568,8 @@ class NotificationEventsTests(TestCase):
         self.assertNotIn('redirect', OutboundEmail.objects.latest('id').body_text)
 
     def test_timezone_dst(self):
-        self.assertEqual(format_time(datetime(2026, 7, 1, 18, 30, tzinfo=dt_timezone.utc)), 'Wed, Jul 1, 2026, 2:30 PM EDT')
+        value = format_time(datetime(2026, 7, 1, 18, 30, tzinfo=dt_timezone.utc))
+        self.assertEqual('Wed, Jul 1, 2026, 2:30 PM (EDT)', value)
 
 
 @override_settings(**TEST_SETTINGS)
@@ -639,7 +640,7 @@ class EmailWorkerTests(TestCase):
         self.queued()
         waiting = self.queued()
         # A synchronous send can finish between the batch count and the next claim.
-        with patch('training.notifications.send_message', side_effect=lambda row:
+        with patch('training.notifications.send_message', side_effect=lambda row, transport:
                    record_verification('guest_verification', 'guest@example.test')) as send:
             self.assertEqual(deliver_queued(), 1)
             self.assertEqual(send.call_count, 1)
@@ -675,6 +676,62 @@ class EmailWorkerTests(TestCase):
         self.queued()
         deliver_queued()
         self.assertEqual(len(mail.outbox), 1)
+
+    @override_settings(EMAIL_BACKEND='training.mail.ConfiguredEmailBackend', EMAIL_SERVER=True,
+                       EMAIL_TRANSPORT_BACKEND='training.mail.GraphEmailBackend',
+                       EMAIL_ALLOWED_DOMAINS=['example.test'],
+                       GRAPH_MAIL_TENANT_ID='11111111-1111-1111-1111-111111111111',
+                       GRAPH_MAIL_CLIENT_ID='22222222-2222-2222-2222-222222222222',
+                       GRAPH_MAIL_CLIENT_SECRET='synthetic-secret', GRAPH_MAIL_SENDER=TEST_SETTINGS['DEFAULT_FROM_EMAIL'])
+    def test_graph_queue_reuses_token_only_within_delivery_pass(self):
+        rows = [self.queued() for _ in range(3)]
+        with patch('training.mail.msal.ConfidentialClientApplication') as client, patch('training.mail.build_opener') as opener:
+            client.return_value.acquire_token_for_client.return_value = {'access_token': 'synthetic-token'}
+            opener.return_value.open.return_value.__enter__.return_value.status = 202
+            self.assertEqual(deliver_queued(), 3)
+            self.assertEqual(client.return_value.acquire_token_for_client.call_count, 1)
+            self.assertEqual(opener.return_value.open.call_count, 3)
+            for row in rows:
+                row.refresh_from_db()
+                self.assertEqual((row.status, row.attempts, row.last_error), ('sent', 1, ''))
+                self.assertIsNotNone(row.sent_at)
+            self.queued()
+            self.assertEqual(deliver_queued(), 1)
+            self.assertEqual(client.return_value.acquire_token_for_client.call_count, 2)
+        state = EmailQueueState.objects.get()
+        self.assertEqual(state.accepted_total, 4)
+        self.assertIsNone(state.active_email_id)
+
+    @override_settings(EMAIL_BACKEND='training.mail.ConfiguredEmailBackend', EMAIL_SERVER=True,
+                       EMAIL_TRANSPORT_BACKEND='training.mail.GraphEmailBackend',
+                       EMAIL_ALLOWED_DOMAINS=['example.test'],
+                       GRAPH_MAIL_TENANT_ID='11111111-1111-1111-1111-111111111111',
+                       GRAPH_MAIL_CLIENT_ID='22222222-2222-2222-2222-222222222222',
+                       GRAPH_MAIL_CLIENT_SECRET='synthetic-secret', GRAPH_MAIL_SENDER=TEST_SETTINGS['DEFAULT_FROM_EMAIL'])
+    def test_graph_queue_preserves_mixed_outcomes_and_stops_on_failure(self):
+        sent = self.queued()
+        refused = self.queued(to_email='learner@outside.test')
+        failed, waiting = self.queued(), self.queued()
+        with patch('training.mail.msal.ConfidentialClientApplication') as client, patch('training.mail.build_opener') as opener:
+            client.return_value.acquire_token_for_client.return_value = {'access_token': 'synthetic-token'}
+            accepted = opener.return_value.open.return_value
+            accepted.__enter__.return_value.status = 202
+            opener.return_value.open.side_effect = [accepted, HTTPError('https://graph.microsoft.com', 400, '', {}, None)]
+            self.assertEqual(deliver_queued(), 2)
+            self.assertEqual(client.return_value.acquire_token_for_client.call_count, 1)
+            self.assertEqual(opener.return_value.open.call_count, 2)
+        for row in (sent, refused, failed, waiting):
+            row.refresh_from_db()
+        self.assertEqual([(row.status, row.attempts) for row in (sent, refused, failed, waiting)],
+                         [('sent', 1), ('cancelled', 0), ('failed', 1), ('queued', 0)])
+        self.assertEqual(refused.last_error, 'Recipient is outside the allowed domains.')
+        self.assertEqual(failed.last_error, f'{UNKNOWN} (HTTP 400).')
+        self.assertIsNotNone(sent.sent_at)
+        self.assertTrue(all(row.sent_at is None for row in (refused, failed, waiting)))
+        state = EmailQueueState.objects.get()
+        self.assertEqual((state.accepted_total, state.consecutive_failures), (1, 1))
+        self.assertIsNone(state.active_email_id)
+        self.assertGreater(state.paused_until, timezone.now())
 
     def test_429_pauses_whole_queue_including_new_rows_without_failure(self):
         first, second = self.queued(), self.queued()
@@ -1074,7 +1131,8 @@ class ConcurrentEmailTests(TransactionTestCase):
         self.assertEqual(OutboundEmail.objects.filter(status='sending', attempts=1).count(), 1)
         row = OutboundEmail.objects.get(status='sending')
         with patch('training.notifications.send_message', side_effect=GraphMailError('ignored', status_code=429)):
-            deliver(row)
+            with mail.get_connection() as transport:
+                deliver(row, transport)
         def paused_claim():
             try: return claim_next()
             finally: connections.close_all()
@@ -1271,7 +1329,7 @@ class QueuedNoticeAuditTests(TrainingFixture, TestCase):
         notices = OutboundEmail.objects.filter(kind='session_rescheduled')
         self.assertEqual(notices.count(), 2)
         for notice in notices:
-            self.assertIn('Your session changed.', notice.body_text)
+            self.assertIn('Your session details have been updated. Review the revised schedule and location below.', notice.body_text)
             self.assertIn('Building C, Room 12', notice.body_text)
             self.assertIn('Building D', notice.body_text)
             self.assertNotIn(', now ', notice.subject)

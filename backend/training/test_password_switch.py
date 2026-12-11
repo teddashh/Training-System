@@ -51,7 +51,7 @@ class PasswordSwitchTests(TestCase):
             format="json",
         )
         self.assertEqual(login.status_code, 403)
-        self.assertEqual(login.data["detail"], "Password sign-in is off.")
+        self.assertEqual(login.data["detail"], "Password sign-in is not available.")
 
         session = self.client.get("/api/auth/session/")
         self.assertIsNone(session.data["user"])
@@ -70,7 +70,7 @@ class PasswordSwitchTests(TestCase):
             format="json",
         )
         self.assertEqual(response.status_code, 403)
-        self.assertEqual(response.data["detail"], "Password sign-in is off.")
+        self.assertEqual(response.data["detail"], "Password sign-in is not available.")
 
         self.learner.refresh_from_db()
         self.assertTrue(self.learner.check_password("strong-test-password"))
@@ -197,4 +197,4 @@ class PasswordSwitchTests(TestCase):
     def test_anonymous_password_change_disabled_message(self):
         response = APIClient().post('/api/auth/password/', {}, format='json')
         self.assertEqual(response.status_code, 403)
-        self.assertEqual(response.data['detail'], 'Password sign-in is off.')
+        self.assertEqual(response.data['detail'], 'Password sign-in is not available.')

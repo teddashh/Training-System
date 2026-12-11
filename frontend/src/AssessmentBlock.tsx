@@ -1,5 +1,6 @@
+import AssessmentRules from "./AssessmentRules";
 import ActionMenu from "./ActionMenu";
-import { formatDateTime } from "./datetime";
+import TimeDisplay from "./TimeDisplay";
 import { useRef, useState } from "react";
 import type { Assessment, Course } from "./types";
 import { t, useLocale } from "./i18n";
@@ -7,19 +8,19 @@ import { api } from "./api";
 import { Badge, ErrorBox, Modal } from "./ui";
 import { appPath } from "./paths";
 import { examLearnerState } from "./examLearnerState";
-import { RetryNotice, useRetryStatus, type RetryInfo } from './RetryAvailability';
+import { RetryCountdown, RetryMessage, type RetryInfo, type RetryStatus } from './RetryAvailability';
 
 export function AssessmentWindow({exam, now = Date.now()}: {exam: Pick<Assessment, "starts_at" | "ends_at">; now?: number}) {
-  const locale = useLocale();
-  if (exam.starts_at && Date.parse(exam.starts_at) > now) return <p className="muted">{t("Opens {time}", {time: formatDateTime(exam.starts_at, locale, {zone: true})})}</p>;
+  useLocale();
+  if (exam.starts_at && Date.parse(exam.starts_at) > now) return <p className="muted">{t("Exam opens at")}<TimeDisplay start={exam.starts_at}/></p>;
   if (exam.ends_at && Date.parse(exam.ends_at) <= now) return <p className="muted">{t("Assessment closed")}</p>;
   return null;
 }
 
-export function ExamLearnerActions({exam, personal = false, showWindow = true, secondary = true}: {
-  exam: Pick<Assessment, "id" | "active_attempt_id" | "last_result" | "has_passed" | "attempts_remaining" | "starts_at" | "ends_at"> & Partial<RetryInfo>; personal?: boolean; showWindow?: boolean; secondary?: boolean;
+export function ExamLearnerActions({exam, status, personal = false, showWindow = true, secondary = true}: {
+  exam: Pick<Assessment, "id" | "active_attempt_id" | "last_result" | "has_passed" | "attempts_remaining" | "starts_at" | "ends_at"> & Partial<RetryInfo>; status: RetryStatus; personal?: boolean; showWindow?: boolean; secondary?: boolean;
 }) {
-  const {now} = useRetryStatus({...exam, next_attempt_at: exam.next_attempt_at || null});
+  const {now} = status;
   const {state} = examLearnerState(exam, now);
   const result = exam.last_result && appPath(`/attempt/${exam.last_result.id}`);
   const start = appPath(`/exams?exam=${exam.id}&action=start`);
@@ -139,7 +140,9 @@ export default function AssessmentBlock({course, onNavigate, variant = "full", o
       {!all.some(e => e.published) && <Badge tone="neutral">{t("Not published yet")}</Badge>}
       <button className="text-btn" type="button" onClick={onManage}>{t("Manage quizzes")}</button>
     </div> : variant === "full" && <h3>{t("Course assessment")} {manager && !rows.some(e => e.published) && <Badge tone="neutral">{t("Draft")}</Badge>}</h3>}
-    {rows.map(exam => <div className="assessment-summary" key={exam.id}>
+    {rows.map(exam => {
+      const publish = !exam.published && exam.can_manage && exam.audience !== 'invitation' && !!onChanged;
+      return <RetryCountdown value={exam} key={exam.id}>{status => <div className="assessment-summary">
       <strong>{exam.title}</strong>
       {exam.available_to_me && exam.last_result?.status === 'pending_review' && <Badge tone="purple">{t('Awaiting grading')}</Badge>}
       {manager && <>
@@ -147,22 +150,23 @@ export default function AssessmentBlock({course, onNavigate, variant = "full", o
         <InvitationOnlyNotice exam={exam}/>
                 {exam.audience !== "invitation" && !exam.published && !exam.can_manage && <p className="muted">{t("Ask the exam owner to publish.")}</p>}
         {(exam.can_manage || (exam.published && exam.audience !== "invitation")) && <div className="heading-actions">
-          {!exam.published && exam.can_manage && exam.audience !== 'invitation' && onChanged
+          {publish
             ? <PublishQuiz exam={exam} onChanged={onChanged}/>
-            : <a className="btn" href={appPath(`/exams?exam=${exam.id}${exam.can_manage ? '&action=preview' : ''}`)}>{t('Open')}</a>}
+            : <a className="btn" href={appPath(`/exams?exam=${exam.id}${exam.can_manage ? '&action=preview' : ''}`)}>{t(exam.can_manage ? 'Preview exam' : 'Open')}</a>}
           <ActionMenu title={exam.title}>
             <div data-keep-menu><ParticipantLink exam={exam}/></div>
             {exam.can_manage && <>
-              <a href={appPath(`/exams?exam=${exam.id}&action=preview`)}>{t('Preview exam')}</a>
+              {publish && <a href={appPath(`/exams?exam=${exam.id}&action=preview`)}>{t('Preview exam')}</a>}
               <a href={appPath(`/exams?exam=${exam.id}&action=edit`)}>{t('Edit quiz')}</a>
             </>}
-            {exam.available_to_me && <ExamLearnerActions exam={exam} showWindow={false}/>}
+            {exam.available_to_me && <ExamLearnerActions exam={exam} status={status} showWindow={false}/>}
           </ActionMenu>
         </div>}
         <AssessmentWindow exam={exam}/>
       </>}
-      {exam.available_to_me && <RetryNotice value={exam}/>}
-      {!manager && exam.available_to_me && <div className="heading-actions assessment-learner-actions"><ExamLearnerActions exam={exam} showWindow={!manager} secondary={variant !== "compact"}/></div>}
-    </div>)}
+      {!manager && exam.available_to_me && <AssessmentRules exam={exam} />}
+      {exam.available_to_me && <RetryMessage value={exam} status={status}/>}
+      {!manager && exam.available_to_me && <div className="heading-actions assessment-learner-actions"><ExamLearnerActions exam={exam} status={status} showWindow={!manager} secondary={variant !== "compact"}/></div>}
+    </div>}</RetryCountdown>;})}
   </section>;
 }

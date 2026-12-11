@@ -1,5 +1,5 @@
+import { examDuration } from "./examDuration";
 import { audiencePadding, roundedPercent } from "./reportLogic";
-import { hasManagementAccess } from "./access";
 import { countLabel, attemptCount, t, useLocale } from "./i18n";
 import { useEffect, useState } from "react";
 import {
@@ -40,7 +40,6 @@ export default function ReportsOverview({user, exams, go, refreshKey}: {
   user: User; exams: Exam[]; go: (path: string) => void; refreshKey: number;
 }) {
   useLocale();
-  const management = hasManagementAccess(user.access);
   const [data, setData] = useState<Data | null>(null),
     [days, setDays] = useState("30"),
     [department, setDepartment] = useState(""),
@@ -48,7 +47,6 @@ export default function ReportsOverview({user, exams, go, refreshKey}: {
     [loading, setLoading] = useState(true),
     [retry, setRetry] = useState(0);
   useEffect(() => {
-    if (!management) return;
     let active = true;
     setError("");
     setLoading(true);
@@ -65,7 +63,7 @@ export default function ReportsOverview({user, exams, go, refreshKey}: {
     return () => {
       active = false;
     };
-  }, [days, department, refreshKey, management, retry]);
+  }, [days, department, refreshKey, retry]);
 
   const audience = data ? [
     { name: t("Employees"), value: data.employee_count },
@@ -122,7 +120,7 @@ export default function ReportsOverview({user, exams, go, refreshKey}: {
 
         </div>
         <div className="heading-actions">
-          {management && <select
+          <select
             aria-label={t("Filter by department")}
             value={department}
             onChange={(e) => { setLoading(true); setDepartment(e.target.value); }}
@@ -139,7 +137,7 @@ export default function ReportsOverview({user, exams, go, refreshKey}: {
               !data?.departments.find(
                 (d) => d.user__department === department,
               ) && <option>{department}</option>}
-          </select>}
+          </select>
           <div className="select-icon">
             <CalendarDays size={16} />
             <select
@@ -177,7 +175,7 @@ export default function ReportsOverview({user, exams, go, refreshKey}: {
           </section>
         ))}
       </div>
-      <div className={`dashboard-main${management ? "" : " personal-overview"}`}>
+      <div className="dashboard-main">
         <section className="panel trend-panel">
           <SectionTitle
             title={t("Learning & assessment trends")}
@@ -264,7 +262,7 @@ export default function ReportsOverview({user, exams, go, refreshKey}: {
             </span>
           </div>
         </section>
-        {management && <section className="panel audience-panel">
+        <section className="panel audience-panel">
           <SectionTitle
             title={t("Training audience")}
 
@@ -307,15 +305,15 @@ export default function ReportsOverview({user, exams, go, refreshKey}: {
               </small>
             </div>
           ))}
-        </section>}
+        </section>
       </div>
-      <div className={`dashboard-bottom${management ? "" : " personal-overview"}`}>
-        {management && <section className="panel">
+      <div className="dashboard-bottom">
+        <section className="panel">
           <SectionTitle
             title={t("Department learning outcomes")}
 
             action={
-              <LinkButton onClick={() => go(management && user.access.results !== "none" ? "/results" : "/results?from=reports")}>
+              <LinkButton onClick={() => go(user.access.results !== "none" ? "/results" : "/results?from=reports")}>
                 {t("Full report")}
               </LinkButton>
             }
@@ -365,7 +363,7 @@ export default function ReportsOverview({user, exams, go, refreshKey}: {
               />
             )}
           </div>
-        </section>}
+        </section>
         <section className="panel">
           <SectionTitle
             title={t("Exams")}
@@ -390,7 +388,7 @@ export default function ReportsOverview({user, exams, go, refreshKey}: {
                   <strong>{exam.title}</strong>
                   <span>
                     <Clock3 size={12} />
-                    {countLabel(exam.duration_minutes, "{count} minute", "{count} minutes")}
+                    {examDuration(exam.duration_minutes, t)}
                     <span className="inline-sep">·</span>
                     {t("up to")} {attemptCount(exam.max_attempts)}
                   </span>
@@ -404,12 +402,6 @@ export default function ReportsOverview({user, exams, go, refreshKey}: {
           ) : (
             <Empty title={t("No exams available yet")} />
           )}
-          <div className="panel-bottom-note">
-            <Target size={15} />
-            {" " +
-              t("Courses and exams can be planned independently or combined.") +
-              " "}
-          </div>
         </section>
       </div>
       <section className="panel score-overview">

@@ -15,14 +15,12 @@ type Options = { linked: Option[]; available: Option[] };
 export default function CourseAssessments({ course, onSaved }: { course: Course; onSaved: () => void }) {
   const access = useAccess();
   const [options, setOptions] = useState<Options>({ linked: [], available: [] });
-  const [exams, setExams] = useState<Exam[]>([]);
-  const [editing, setEditing] = useState<Exam | null | undefined>();
+  const [editing, setEditing] = useState<number | null | undefined>();
   const [chosen, setChosen] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   async function refresh() {
     setOptions(await api<Options>(`courses/${course.id}/assessments/`));
-    if (access.exams !== "none") setExams(await api<Exam[]>("exams/"));
   }
   useEffect(() => { void refresh().catch(e => setError(e.message)); }, [course.id]);
   async function link(exam: number, attach: boolean) {
@@ -38,19 +36,19 @@ export default function CourseAssessments({ course, onSaved }: { course: Course;
 
     <p className="muted">{t("Approved learners can take published quizzes unless invitation-only.")}</p>
     {options.linked.map(option => {
-      const exam = exams.find(e => e.id === option.id && e.can_manage);
+      const publish = !option.published && option.can_manage && option.audience !== "invitation";
       return <div className="assessment-link" key={option.id}>
         <strong>{option.title}</strong><Badge tone={option.published ? "teal" : "neutral"}>{t(option.published ? "Published" : "Draft")}</Badge>
         <InvitationOnlyNotice exam={option}/>
                 {option.audience !== "invitation" && !option.published && !option.can_manage && <p className="muted">{t("Ask the exam owner to publish.")}</p>}
         <AssessmentWindow exam={option}/>
-        {!option.published && option.can_manage && option.audience !== 'invitation'
+        {publish
           ? <PublishQuiz exam={option} courseUnpublished={!course.published} onChanged={async () => {await refresh(); onSaved();}}/>
-          : <a className="btn" href={appPath(`/exams?exam=${option.id}${option.can_manage ? '&action=preview' : ''}`)}>{t('Open')}</a>}
+          : <a className="btn" href={appPath(`/exams?exam=${option.id}${option.can_manage ? '&action=preview' : ''}`)}>{t(option.can_manage ? 'Preview exam' : 'Open')}</a>}
         <ActionMenu title={option.title}>
           <div data-keep-menu><ParticipantLink exam={option}/></div>
-          {option.can_manage && <a href={appPath(`/exams?exam=${option.id}&action=preview`)}>{t('Preview exam')}</a>}
-          {exam && <button type="button" onClick={() => setEditing(exam)}>{t('Edit quiz')}</button>}
+          {publish && <a href={appPath(`/exams?exam=${option.id}&action=preview`)}>{t('Preview exam')}</a>}
+          {option.can_manage && access.exams !== "none" && <button type="button" onClick={() => setEditing(option.id)}>{t('Edit quiz')}</button>}
           <button type="button" disabled={busy} onClick={() => void link(option.id, false)}>{t('Detach quiz')}</button>
         </ActionMenu>
       </div>;
@@ -65,6 +63,6 @@ export default function CourseAssessments({ course, onSaved }: { course: Course;
         <button className="btn" type="button" disabled={!chosen || busy} onClick={() => void link(Number(chosen), true)}>{t("Attach quiz")}</button>
       </>}
     </div><ErrorBox message={error} />
-    {editing !== undefined && <ExamEditor exam={editing} initialCourseId={course.id} courses={[course]} onClose={() => setEditing(undefined)} onSaved={() => { void refresh().catch(e => setError(e.message)); onSaved(); }} />}
+    {editing !== undefined && <ExamEditor id={editing} initialCourseId={course.id} courses={[course]} onClose={() => setEditing(undefined)} onSaved={() => { void refresh().catch(e => setError(e.message)); onSaved(); }} />}
   </section>;
 }

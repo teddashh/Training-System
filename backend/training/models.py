@@ -21,6 +21,7 @@ class User(AbstractUser):
     email = models.EmailField(blank=True)
     employee_id = models.CharField(max_length=64, null=True, blank=True, unique=True)
     display_name = models.CharField(max_length=100, blank=True)
+    time_zone = models.CharField(max_length=64, blank=True, default='', db_default='')
     department = models.CharField(max_length=100, blank=True)
     job_title = models.CharField(max_length=200, blank=True)
     directory_seen_at = models.DateTimeField(null=True, blank=True)
@@ -52,7 +53,7 @@ class Identity(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     key = models.CharField(max_length=320, unique=True)
     user = models.OneToOneField(User, null=True, blank=True, on_delete=models.PROTECT)
-    label = models.CharField(max_length=100, blank=True)
+    label = models.CharField(max_length=254, blank=True)
 
 
 class TrainingGroup(models.Model):
@@ -91,7 +92,14 @@ class DirectorySyncState(models.Model):
     next_scheduled_attempt_at = models.DateTimeField(null=True, blank=True)
 
 
+MATERIAL_TIMING = [('always', 'Anytime'), ('before', 'Before the quiz'),
+                   ('after', 'After the quiz'), ('outside', 'Before and after the quiz')]
+LINK_MATERIALS = [('set', 'As set on each material'), *MATERIAL_TIMING]
+MATERIAL_ACCESS = [('download', 'View and download'), ('view', 'View only')]
+
+
 class Course(models.Model):
+    content_timing = models.CharField(max_length=8, choices=MATERIAL_TIMING, default='always', db_default='always')
     reminders = models.BooleanField(default=False, db_default=False)
     registration_key = models.CharField(max_length=64, null=True, blank=True, unique=True, db_default=None, editable=False)
     venue = models.CharField(max_length=10, default='online', db_default='online', choices=[
@@ -112,6 +120,16 @@ class Course(models.Model):
     blocks = models.JSONField(default=list, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
+    @property
+    def record_id(self):
+        return f'TRN-{self.pk:06d}' if self.pk else None
+
+    @property
+    def current_version(self):
+        if hasattr(self, 'current_version_number'):
+            return self.current_version_number
+        return self.versions.order_by('-number').values_list('number', flat=True).first()
+
 
 class ScormPackage(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -126,6 +144,7 @@ class ScormPackage(models.Model):
 
 
 class CourseSession(models.Model):
+    time_zone = models.CharField(max_length=64, blank=True, default='', db_default='')
     reminders_seen_at = models.DateTimeField(null=True, blank=True, db_default=None, editable=False)
     location = models.CharField(max_length=200, blank=True, default='', db_default='')
     meeting_url = models.URLField(max_length=2000, blank=True, default='', db_default='')
@@ -148,6 +167,9 @@ class CourseSession(models.Model):
 
 
 class Enrollment(models.Model):
+    # Pre-versioning records remain unknown; later progress/review never rebinds.
+    course_version = models.ForeignKey('CourseVersion', null=True, blank=True, default=None, db_default=None, editable=False,
+                                      on_delete=models.PROTECT, related_name='enrollments')
     attended_at = models.DateTimeField(null=True, blank=True)
     attendance = models.CharField(max_length=7, blank=True, default='', db_default='', choices=[
         ('', 'No record'), ('present', 'Present'), ('absent', 'Absent'),
@@ -184,6 +206,15 @@ class Enrollment(models.Model):
     )
     updated_at = models.DateTimeField(auto_now=True)
 
+    def save(self, *args, **kwargs):
+        from django.db import transaction
+        if self._state.adding and self.course_version_id is None:
+            with transaction.atomic():
+                Course.objects.select_for_update(no_key=True).get(pk=self.course_id)
+                self.course_version = CourseVersion.objects.filter(course_id=self.course_id).order_by('-number').first()
+                return super().save(*args, **kwargs)
+        return super().save(*args, **kwargs)
+
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=["user", "course"], name="unique_enrollment")
@@ -191,6 +222,8 @@ class Enrollment(models.Model):
 
 
 class CourseMaterial(models.Model):
+    access = models.CharField(max_length=8, choices=MATERIAL_ACCESS, default='download', db_default='download')
+    timing = models.CharField(max_length=8, choices=MATERIAL_TIMING, default='always', db_default='always')
     course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name='materials')
     title = models.CharField(max_length=200)
     position = models.PositiveIntegerField(default=0)
@@ -220,6 +253,10 @@ class ScormState(models.Model):
 
 
 class Exam(models.Model):
+    style = models.CharField(
+        max_length=16, choices=[("internal", "Internal training exam"), ("standard", "Standard exam")],
+        default="internal", db_default="internal",
+    )
     # Modernized Yaksh Quiz / QuestionPaper: the course association is optional.
     title = models.CharField(max_length=200)
     description = models.TextField(blank=True)
@@ -262,17 +299,46 @@ class Exam(models.Model):
     shuffle_options = models.BooleanField(default=False)
     questions_per_attempt = models.PositiveSmallIntegerField(null=True, blank=True)
 
+    @property
+    def record_id(self):
+        return f'EXAM-{self.pk:06d}' if self.pk else None
+
+    @property
+    def current_version(self):
+        if hasattr(self, 'current_version_number'):
+            return self.current_version_number
+        return self.versions.order_by('-number').values_list('number', flat=True).first()
+
     def save(self, *args, **kwargs):
         from django.db import transaction
+        from .timing import sync_untimed_attempt_deadlines
+
+        self._deadline_change_detail = None
         with transaction.atomic():
             creating = self._state.adding
             initial_course = self.course_id if creating else None
+            update_fields = kwargs.get('update_fields')
+            if update_fields is not None:
+                update_fields = set(update_fields)
             if not creating:
-                Exam.objects.select_for_update().get(pk=self.pk)
+                stored = Exam.objects.select_for_update(no_key=True).get(pk=self.pk)
                 self.course_id = self.assessment_links.order_by('created_at', 'pk').values_list('course_id', flat=True).first()
-                if kwargs.get('update_fields') is not None:
-                    kwargs['update_fields'] = set(kwargs['update_fields']) | {'course'}
+                if update_fields is not None:
+                    kwargs['update_fields'] = update_fields | {'course'}
             super().save(*args, **kwargs)
+            if not creating and (update_fields is None or 'ends_at' in update_fields):
+                duration = (self.duration_minutes
+                            if update_fields is None or 'duration_minutes' in update_fields
+                            else stored.duration_minutes)
+                moved = sync_untimed_attempt_deadlines(
+                    self.pk, stored.ends_at, self.ends_at, duration
+                )
+                if moved:
+                    self._deadline_change_detail = {
+                        'attempts_moved': moved,
+                        'old_ends_at': stored.ends_at.isoformat() if stored.ends_at else None,
+                        'new_ends_at': self.ends_at.isoformat() if self.ends_at else None,
+                    }
             if initial_course:
                 CourseAssessment.objects.get_or_create(exam=self, course_id=initial_course)
 
@@ -457,7 +523,51 @@ class InvitationBatch(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
 
+class GeneralInvitation(models.Model):
+    materials = models.CharField(max_length=8, choices=[*LINK_MATERIALS, ('none', 'Not shown')], default='set', db_default='none')
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    exam = models.ForeignKey(Exam, on_delete=models.CASCADE, related_name="general_invitations")
+    token_hash = models.CharField(max_length=64, unique=True)
+    max_attempts = models.PositiveSmallIntegerField(default=1)
+    own_rules = models.BooleanField(default=False, db_default=True)
+    starts_at = models.DateTimeField(null=True, blank=True)
+    expires_at = models.DateTimeField(null=True, blank=True)
+    attempt_reset_minutes = models.PositiveIntegerField(default=0, db_default=0)
+    retry_interval_minutes = models.PositiveIntegerField(default=0, db_default=0)
+    revoked = models.BooleanField(default=False)
+    created_by = models.ForeignKey(User, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class TrainingLink(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name='training_links')
+    token_hash = models.CharField(max_length=64, unique=True)
+    materials = models.CharField(max_length=8, choices=LINK_MATERIALS, default='set')
+    max_attempts = models.PositiveSmallIntegerField(default=1)
+    expires_at = models.DateTimeField()
+    revoked = models.BooleanField(default=False)
+    created_by = models.ForeignKey(User, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class TrainingLinkVisitor(models.Model):
+    link = models.ForeignKey(TrainingLink, on_delete=models.CASCADE, related_name='visitors')
+    identity = models.ForeignKey(Identity, on_delete=models.PROTECT)
+    email = models.EmailField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['link', 'identity'], name='unique_training_link_visitor')]
+
+
 class Invitation(models.Model):
+    training_link = models.ForeignKey(TrainingLink, null=True, blank=True, on_delete=models.SET_NULL,
+                                     related_name='invitations')
+    general = models.ForeignKey(
+        GeneralInvitation, null=True, blank=True, on_delete=models.PROTECT,
+        related_name="invitations",
+    )
     batch = models.ForeignKey(
         InvitationBatch,
         null=True,
@@ -478,16 +588,42 @@ class Invitation(models.Model):
     created_by = models.ForeignKey(User, on_delete=models.PROTECT)
     created_at = models.DateTimeField(auto_now_add=True)
 
+    class Meta:
+        constraints = [models.UniqueConstraint(
+            fields=['training_link', 'identity', 'exam'], condition=models.Q(training_link__isnull=False),
+            name='unique_training_link_invitation',
+        ), models.UniqueConstraint(
+            fields=["general", "identity"], condition=models.Q(general__isnull=False),
+            name="unique_general_invitation_identity",
+        )]
+
 
 class GuestEmailChallenge(models.Model):
+    training_link = models.ForeignKey(TrainingLink, null=True, on_delete=models.CASCADE)
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    invitation = models.ForeignKey(Invitation, on_delete=models.CASCADE)
+    invitation = models.ForeignKey(Invitation, null=True, on_delete=models.CASCADE)
+    general = models.ForeignKey(GeneralInvitation, null=True, on_delete=models.CASCADE)
+    email = models.EmailField(blank=True, default="", db_default="")
     digest = models.CharField(max_length=64)
     expires_at = models.DateTimeField()
     failures = models.PositiveSmallIntegerField(default=0)
 
+    class Meta:
+        constraints = [models.CheckConstraint(
+            condition=(models.Q(invitation__isnull=False, general__isnull=True, training_link__isnull=True)
+                       | models.Q(invitation__isnull=True, general__isnull=False, training_link__isnull=True)
+                       | models.Q(invitation__isnull=True, general__isnull=True, training_link__isnull=False)),
+            name="guest_challenge_exactly_one_invitation",
+        )]
+
 
 class Attempt(models.Model):
+    exam_version = models.ForeignKey('ExamVersion', null=True, blank=True, default=None, db_default=None, editable=False,
+                                    on_delete=models.PROTECT, related_name='attempts')
+    style = models.CharField(
+        max_length=16, choices=[("internal", "Internal training exam"), ("standard", "Standard exam")],
+        default="internal", db_default="internal",
+    )
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     exam = models.ForeignKey(Exam, on_delete=models.PROTECT)
     identity = models.ForeignKey(Identity, on_delete=models.PROTECT)
@@ -495,6 +631,7 @@ class Attempt(models.Model):
         Invitation, null=True, blank=True, on_delete=models.PROTECT
     )
     number = models.PositiveIntegerField()
+    run = models.CharField(max_length=32, blank=True, default="", db_default="")
     status = models.CharField(max_length=20, default="in_progress")
     # Freeze questions, solutions, weights, and pass threshold at start.
     snapshot = models.JSONField(default=list)
@@ -509,6 +646,8 @@ class Attempt(models.Model):
     score = models.FloatField(null=True, blank=True)
     passed = models.BooleanField(null=True, blank=True)
     started_at = models.DateTimeField(auto_now_add=True)
+    # Set at start; untimed deadlines follow exam closing-time edits while running.
+    # Monitor extensions/reopenings keep their own deadline; NO_TIME_LIMIT is untimed.
     deadline = models.DateTimeField()
     submitted_at = models.DateTimeField(null=True, blank=True)
     graded_at = models.DateTimeField(null=True, blank=True)
@@ -616,6 +755,7 @@ class ExamPreview(models.Model):
     score = models.FloatField(null=True, blank=True)
     passed = models.BooleanField(null=True, blank=True)
     started_at = models.DateTimeField(auto_now_add=True)
+    # Learner previews use timing.NO_TIME_LIMIT when untimed; unrestricted use NULL.
     deadline = models.DateTimeField(null=True, blank=True)
     submitted_at = models.DateTimeField(null=True, blank=True)
     expires_at = models.DateTimeField(db_index=True)
@@ -717,6 +857,7 @@ class OutboundEmail(models.Model):
 
 
 class CourseAssessment(models.Model):
+    allow_before_session_end = models.BooleanField(default=True, db_default=False)
     release = models.CharField(max_length=16, default="immediate", db_default="immediate",
                                choices=[("immediate", "Immediate"), ("after_session", "After session")])
     course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name='assessment_links')
@@ -727,6 +868,56 @@ class CourseAssessment(models.Model):
     class Meta:
         ordering = ['created_at', 'id']
         constraints = [models.UniqueConstraint(fields=['course', 'exam'], name='unique_course_assessment')]
+
+
+class DefinitionVersionQuerySet(models.QuerySet):
+    def update(self, **kwargs):
+        # Account deletion may clear attribution, as it does for QuestionFigure.
+        if kwargs != {'actor': None}:
+            raise ValueError('Definition versions are immutable.')
+        return super().update(**kwargs)
+
+    def delete(self):
+        raise ValueError('Definition versions cannot be deleted individually.')
+
+
+class DefinitionVersion(models.Model):
+    number = models.PositiveIntegerField()
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+    actor = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    snapshot = models.JSONField()
+    content_hash = models.CharField(max_length=64)
+    # Baseline means first observed now; it does not reconstruct earlier edits.
+    baseline = models.BooleanField(default=False)
+    objects = models.Manager.from_queryset(DefinitionVersionQuerySet)()
+
+    class Meta:
+        abstract = True
+        ordering = ['-number']
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ValueError('Definition versions are immutable.')
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError('Definition versions cannot be deleted individually.')
+
+
+class ExamVersion(DefinitionVersion):
+    exam = models.ForeignKey(Exam, on_delete=models.CASCADE, related_name='versions')
+
+    class Meta(DefinitionVersion.Meta):
+        constraints = [models.UniqueConstraint(fields=['exam', 'number'], name='unique_exam_version'),
+                       models.CheckConstraint(condition=models.Q(number__gte=1), name='positive_exam_version')]
+
+
+class CourseVersion(DefinitionVersion):
+    course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name='versions')
+
+    class Meta(DefinitionVersion.Meta):
+        constraints = [models.UniqueConstraint(fields=['course', 'number'], name='unique_course_version'),
+                       models.CheckConstraint(condition=models.Q(number__gte=1), name='positive_course_version')]
 
 
 # Cover ORM deletes (including cascades) and related-manager bulk writes.
@@ -800,8 +991,42 @@ class SystemSettings(models.Model):
     sign_in_fields = models.JSONField(default=dict, blank=True)
     email_provider = models.CharField(max_length=10, default="off")
     email_fields = models.JSONField(default=dict, blank=True)
+    options = models.JSONField(default=dict, blank=True)
     updated_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         constraints = [models.CheckConstraint(condition=models.Q(id=1), name="singleton_system_settings")]
+
+
+class ResultsFolderAccount(models.Model):
+    """Optional site-wide credentials, independent of SystemSettings."""
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    account = models.CharField(max_length=200)
+    password = models.TextField(blank=True)  # runtime_settings.encrypt token, never plaintext
+    refused = models.BooleanField(default=False)
+    tested_at = models.DateTimeField(null=True, blank=True)
+    updated_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(id=1), name="singleton_results_folder_account")]
+
+
+class PassedResultFolder(models.Model):
+    exam = models.OneToOneField(Exam, on_delete=models.CASCADE, related_name="passed_result_folder")
+    folder = models.CharField(max_length=400)
+    content_hash = models.CharField(max_length=64, blank=True)
+    file_name = models.CharField(max_length=100, blank=True)
+    rows = models.PositiveIntegerField(default=0)
+    written_at = models.DateTimeField(null=True, blank=True)
+    error = models.CharField(max_length=16, blank=True)
+    failures = models.PositiveIntegerField(default=0)
+    retry_at = models.DateTimeField(null=True, blank=True)
+    created_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+@receiver(pre_delete, sender=TrainingLink)
+def revoke_deleted_training_link(sender, instance, using, **kwargs):
+    Invitation.objects.using(using).filter(training_link=instance, revoked=False).update(revoked=True)

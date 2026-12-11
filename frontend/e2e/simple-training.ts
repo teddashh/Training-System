@@ -83,7 +83,7 @@ export async function simpleTrainingWorkflow(page: Page, browser: Browser) {
     await expect(second.getByLabel('Place', {exact: true})).toHaveValue('Building C, Room 12');
     await s.getByRole('button', {name: 'Create', exact: true}).click();
     await expect(first.getByLabel('End', {exact: true})).toBeFocused();
-    await expect(first.getByText('End after the start.', {exact: true})).toBeVisible();
+    await expect(first.getByText('The end time must be after the start time.', {exact: true})).toBeVisible();
     await first.getByLabel('End', {exact: true}).fill('10:30');
     await second.getByLabel('Date', {exact: true}).fill(day(2));
     await second.getByLabel('Start', {exact: true}).fill('13:00');
@@ -153,7 +153,8 @@ export async function simpleTrainingWorkflow(page: Page, browser: Browser) {
 
     await s.getByLabel('Quiz', {exact: true}).selectOption(String(quiz.id));
     await expect(s.getByLabel('Quiz', {exact: true}).locator(`option[value="${quiz.id}"]`)).toHaveText(`${quizTitle} · Draft`);
-    await expect(s.getByText('Opens for each person when their session ends.', {exact: true})).toBeVisible();
+    await s.getByRole('checkbox', {name: 'Allow participants to take the quiz before their session ends', exact: true}).uncheck();
+    await expect(s.getByText('Available after the participant\'s session ends.', {exact: true})).toBeVisible();
     await noSideScroll(s);
 
     // A lost response followed by a retry replays the first receipt instead of creating a second training.
@@ -193,7 +194,7 @@ export async function simpleTrainingWorkflow(page: Page, browser: Browser) {
     await expect(cards.first()).toContainText('2 of 30 registered');
     await expect(cards.nth(1)).toContainText('0 of 30 registered');
     await expect(s.getByText(quizTitle, {exact: true})).toBeVisible();
-    await expect(s.getByText('Opens after each session', {exact: true})).toBeVisible();
+    await expect(s.getByText('Available after the participant\'s session ends.', {exact: true})).toBeVisible();
     await expect(s.getByText('Draft: participants cannot take it', {exact: true})).toHaveCount(0);
     await expect(s.getByRole('switch', {name: 'E-mail reminders', exact: true})).toBeChecked();
 
@@ -315,7 +316,7 @@ export async function simpleTrainingWorkflow(page: Page, browser: Browser) {
     // The quiz waits for the end of the session: a date, not a start link.
     await participant.goto(url(`/courses?course=${course}&action=register`));
     const quizRow = participant.getByRole('dialog').locator('.assessment-summary').filter({hasText: quizTitle});
-    await expect(quizRow).toContainText('Opens ');
+    await expect(quizRow).toContainText('Exam opens at');
     await expect(quizRow.getByRole('link')).toHaveCount(0);
   } finally { await participantContext.close(); }
 }

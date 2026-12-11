@@ -1,5 +1,5 @@
 import { test, expect, type Page, type Route } from '@playwright/test';
-import type { Course, CourseSession } from '../src/types';
+import type { Course, CourseSession, Guest } from '../src/types';
 
 const url = (path: string) => (process.env.E2E_SUBPATH || '') + path;
 test.beforeEach(async ({ page }) => { page.on('pageerror', error => { throw error; }); });
@@ -325,36 +325,31 @@ for (const width of [390, 768, 1440]) test(`assessment options escape dialog cli
   expect(state.writes).toEqual([]);
 });
 
-test('Home adds its sections from the top down and moves nothing that is shown', async ({ page }) => {
-  const state = await setup(page);
-  state.course.requires_approval = true;
-  const gates: (() => void)[] = [];
-  const gate = () => new Promise<void>(resolve => gates.push(resolve));
-  const steps = gate(), requests = gate();
-  await page.route('**/api/assignments/', async route => { await steps; await route.fulfill({ json: [
-    { user_id: 1, kind: 'exam', target_id: 902, title: 'Synthetic exam', available: true, status: 'assigned', due_at: null }] }); });
-  await page.route('**/api/courses/901/enrollments/?status=pending', async route => { await requests; await route.fulfill({ json: { count: 2 } }); });
-  await page.goto(url('/'));
-  const create = page.getByRole('link', { name: 'New training', exact: true });
-  const upcoming = page.getByRole('link', { name: /Synthetic training 1 of 30/ });
-  const more = page.getByRole('link', { name: 'Statistics', exact: true });
-  await expect(create).toBeVisible();
-  await expect(page.getByRole('status')).toHaveText('Loading…');
-  // Nothing below the first answer shows before it: it could only be pushed down later.
-  await expect(upcoming).toHaveCount(0);
-  await expect(more).toHaveCount(0);
-  const createAt = await create.boundingBox();
-  gates[0]();
-  await expect(upcoming).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Next steps', exact: true })).toBeVisible();
-  await expect(more).toHaveCount(0);
-  expect(await create.boundingBox()).toEqual(createAt);
-  const upcomingAt = await upcoming.boundingBox();
-  gates[1]();
-  await expect(page.getByRole('link', { name: /Synthetic training 2 requests/ })).toBeVisible();
-  await expect(more).toBeVisible();
-  expect(await upcoming.boundingBox()).toEqual(upcomingAt);
-  expect(state.writes).toEqual([]);
+for (const width of [390, 768, 1440]) test(`My Exams is one ordered list without group headings at ${width}px`, async ({page}) => {
+  await page.setViewportSize({width, height: 900});
+  const {exam} = await setup(page);
+  const completed = {...exam, id: 903, title: 'Completed exam', has_passed: true,
+    last_result: {id: 'completed-result', status: 'graded', score: 100, passed: true}};
+  const closed = {...exam, id: 904, title: 'Closed exam', ends_at: new Date(Date.now() - 60000).toISOString()};
+  let rows = [completed, closed, exam];
+  await page.route('**/api/exams/', route => route.fulfill({json: rows}));
+  await page.goto(url('/my-exams'));
+  const list = page.locator('.exam-list'), cards = list.locator('.exam-card');
+  await expect(cards.getByRole('heading', {level: 3})).toHaveText([exam.title, closed.title, completed.title]);
+  for (const name of ['To do', 'Closed', 'Completed'])
+    await expect(page.getByRole('heading', {name, exact: true})).toHaveCount(0);
+  await expect(cards.nth(0).getByRole('link', {name: 'Start', exact: true})).toBeVisible();
+  await expect(cards.nth(1)).toContainText('Assessment closed');
+  await expect(cards.nth(2).getByRole('link', {name: 'View results', exact: true})).toHaveAttribute('href', url('/attempt/completed-result'));
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  rows = [{...exam, available_to_me: false}];
+  await page.reload();
+  await expect(page.getByText('No exams available', {exact: true})).toBeVisible();
+  await expect(list).toHaveCount(0);
+  rows = [];
+  await page.reload();
+  await expect(page.getByText('No exams available', {exact: true})).toBeVisible();
+  await expect(list).toHaveCount(0);
 });
 
 test('failed rounds display the retry wait and unlock Retake when the wait ends', async ({ page }) => {
@@ -366,13 +361,13 @@ test('failed rounds display the retry wait and unlock Retake when the wait ends'
   Object.assign(state.exam, { attempts_used: 2, attempts_remaining: 0, next_round_at: next, next_attempt_at: next,
     server_time: now.toISOString(), last_result: { id: 'synthetic-result', passed: false, score: 0 } });
   await page.goto(url('/my-exams'));
-  await expect(page.getByRole('heading', { name: 'To do', exact: true })).toBeVisible();
-  await expect(page.getByText(/Next attempt available at/)).toBeVisible();
-  await expect(page.getByText(/Retry in .* sec/)).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Retake', exact: true })).toBeDisabled();
-  const notice = page.locator('.retry-availability'), size = await notice.boundingBox();
+  const card = page.locator('.exam-list .exam-card').filter({hasText: state.exam.title});
+  await expect(card.getByText(/You may try again at/)).toBeVisible();
+  await expect(card.getByText(/Retry in .* sec/)).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Retake', exact: true })).toBeDisabled();
+  const notice = card.locator('.retry-availability'), size = await notice.boundingBox();
   await page.clock.runFor(31000);
-  await expect(page.getByRole('link', { name: 'Retake', exact: true })).toBeVisible();
+  await expect(card.getByRole('link', { name: 'Retake', exact: true })).toBeVisible();
   // The notice keeps its lines, so nothing below it moves; "Ready" takes the place of the countdown.
   await expect(page.getByText(/Retry in .* sec/)).toHaveCount(0);
   await expect(notice).toContainText('Ready');
@@ -404,22 +399,17 @@ test('a pending assessment offers Retake across personal work until it is exhaus
   await page.route(assignmentEndpoint, assignmentRows);
   await page.route(resultEndpoint, pendingResult);
   try {
-    await page.goto(url('/'));
-    const next = page.locator('.next-step').filter({hasText: state.exam.title});
-    await expect(next.getByRole('button', {name: 'Retake', exact: true})).toBeVisible();
     await page.goto(url('/my-exams'));
-    const todo = page.locator('.personal-section').filter({has: page.getByRole('heading', {name: 'To do', exact: true})});
-    const card = todo.locator('.exam-card').filter({hasText: state.exam.title});
+    const card = page.locator('.exam-list .exam-card').filter({hasText: state.exam.title});
     await expect(card.getByRole('link', {name: 'Retake', exact: true})).toBeVisible();
     await expect(card.getByRole('link', {name: 'View results', exact: true})).toHaveAttribute('href', url('/attempt/pending-result'));
     await page.goto(url('/my-training'));
-    const courseQuiz = page.locator('.assessment-summary').filter({hasText: state.exam.title});
+    const trainingCard = page.locator('.course-card').filter({has: page.getByRole('heading', {name: state.course.title, exact: true})});
+    const courseQuiz = trainingCard.locator('.assessment-summary').filter({hasText: state.exam.title});
     await expect(courseQuiz.getByRole('link', {name: 'Retake', exact: true})).toBeVisible();
+    await expect(courseQuiz.getByRole('link', {name: 'Retake', exact: true})).toHaveAttribute('href', url('/exams?exam=902&action=start'));
     await expect(courseQuiz.getByRole('link', {name: 'View results', exact: true})).toBeVisible();
-    await page.goto(url('/courses'));
-    const compactQuiz = page.locator('.assessment-compact .assessment-summary').filter({hasText: state.exam.title});
-    await expect(compactQuiz.getByRole('link', {name: 'Retake', exact: true})).toBeVisible();
-    await expect(compactQuiz.getByRole('link', {name: 'View results', exact: true})).toBeVisible();
+    await expect(courseQuiz.getByRole('link', {name: 'View results', exact: true})).toHaveAttribute('href', url('/attempt/pending-result'));
     for (const width of [390, 768, 1440]) {
       await page.setViewportSize({width, height: 900});
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -427,7 +417,7 @@ test('a pending assessment offers Retake across personal work until it is exhaus
     await page.goto(url('/exams'));
     const examCard = page.locator('.exam-card').filter({hasText: state.exam.title});
     await examCard.getByRole('link', {name: 'Retake', exact: true}).click();
-    const examDialog = page.getByRole('dialog', {name: 'Ready to start?', exact: true});
+    const examDialog = page.getByRole('dialog', {name: 'Exam instructions', exact: true});
     await expect(examDialog.getByRole('button', {name: 'Retake', exact: true})).toBeEnabled();
     await page.goto(url('/assignments'));
     const row = page.getByRole('row').filter({hasText: state.exam.title});
@@ -452,23 +442,18 @@ test('a pending assessment offers Retake across personal work until it is exhaus
     await expect(assignmentDialog.getByRole('button', {name: 'Awaiting grading', exact: true})).toBeDisabled();
     Object.assign(state.exam, {attempts_remaining: 1, has_passed: true});
     await page.goto(url('/my-exams'));
-    const completed = page.locator('.personal-section').filter({has: page.getByRole('heading', {name: 'Completed', exact: true})});
-    await expect(completed).toContainText(state.exam.title);
-    await expect(completed.getByRole('link', {name: 'Retake', exact: true})).toHaveCount(0);
-    await expect(completed.getByRole('link', {name: 'View results', exact: true})).toBeVisible();
+    await expect(card.getByRole('link', {name: 'Retake', exact: true})).toHaveCount(0);
+    await expect(card.getByRole('link', {name: 'View results', exact: true})).toBeVisible();
 
     // The earlier result is now passed, but the next attempt is already running.
     Object.assign(state.exam, {active_attempt_id: 'active-result', attempts_remaining: 0, server_time: new Date().toISOString()});
     Object.assign(state.course.assessments[0], state.exam);
-    await page.goto(url('/'));
-    await expect(next.getByRole('button', {name: 'Resume', exact: true})).toBeVisible();
     await page.goto(url('/my-exams'));
     await expect(card.getByRole('link', {name: 'Resume', exact: true})).toBeVisible();
-    await expect(completed).toHaveCount(0);
+    await expect(card.getByRole('link', {name: 'View results', exact: true})).toHaveCount(0);
     await page.goto(url('/my-training'));
     await expect(courseQuiz.getByRole('link', {name: 'Resume', exact: true})).toBeVisible();
-    await page.goto(url('/courses'));
-    await expect(compactQuiz.getByRole('link', {name: 'Resume', exact: true})).toBeVisible();
+    await expect(courseQuiz.getByRole('link', {name: 'Resume', exact: true})).toHaveAttribute('href', url('/exams?exam=902&action=start'));
     await page.goto(url('/exams'));
     await examCard.getByRole('link', {name: 'Resume', exact: true}).click();
     await expect(examDialog.getByRole('button', {name: 'Resume', exact: true})).toBeEnabled();
@@ -480,10 +465,10 @@ test('a pending assessment offers Retake across personal work until it is exhaus
     const opensAt = new Date(Date.now() + 3600000).toISOString();
     Object.assign(state.exam, {active_attempt_id: null, has_passed: false, last_result: null, attempts_used: 0,
       attempts_remaining: 1, starts_at: opensAt, ends_at: null, next_attempt_at: null, server_time: new Date().toISOString()});
-    const opensLabel = await page.evaluate(value => `Opens ${new Intl.DateTimeFormat('en', {year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short'}).format(new Date(value))}`, opensAt);
+
     await page.goto(url('/assignments'));
-    await row.getByRole('button', {name: opensLabel, exact: true}).click();
-    await expect(assignmentDialog.getByText('Opens at:', {exact: false})).toBeVisible();
+    await row.getByRole('button', {name: /^Opens /}).click();
+    await expect(assignmentDialog.getByText('Exam opens at:', {exact: false})).toBeVisible();
     await expect(assignmentDialog.getByRole('button', {name: 'Start', exact: true})).toBeDisabled();
     for (const width of [390, 768, 1440]) {
       await page.setViewportSize({width, height: 900});
@@ -506,6 +491,63 @@ test('a pending assessment offers Retake across personal work until it is exhaus
     await page.unroute(assignmentEndpoint, assignmentRows);
     await page.unroute(resultEndpoint, pendingResult);
   }
+});
+
+test('a general link notice distinguishes the exam opening from a later retry', async ({page}) => {
+  const now = new Date('2030-12-09T12:00:00Z');
+  await page.clock.install({time: now});
+  await setup(page);
+  const opensAt = new Date(now.getTime() + 30000).toISOString();
+  // guest_info has no attempts_used, including after an earlier attempt.
+  const info: Guest = {
+    exam_id: 902, title: 'Synthetic link exam', description: '', general: true,
+    recipient: 'Synthetic learner', duration_minutes: 30, starts_at: opensAt, ends_at: null,
+    next_attempt_at: opensAt, next_round_at: null, server_time: now.toISOString(),
+    active_attempt_id: null, last_result: null, has_passed: false, remaining: 2,
+    invitation_remaining: null, expires_at: null, retry_interval_minutes: 0,
+    attempt_reset_minutes: 0, round_awaiting_grading: false, allow_skip: true, allow_response_review: true,
+  };
+  // Model the verified general-link answer directly; no mail or real-time wait is needed.
+  await page.route('**/api/guest/exchange/', route => {
+    expect(route.request().postDataJSON()).toEqual({token: 'synthetic-general-link'});
+    return route.fulfill({json: info});
+  });
+  await page.route('**/api/guest/exam/', route => route.fulfill({json: info}));
+  await page.goto(url('/invite#synthetic-general-link'));
+  const notice = page.locator('.retry-availability');
+  const opensLocal = await page.evaluate(value => new Intl.DateTimeFormat('en', {
+    year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
+  }).format(new Date(value)), opensAt);
+  await expect(notice).toBeVisible();
+  await expect(notice).toContainText('Exam opens at');
+  await expect(notice.locator('.time-zone-row')).toContainText(opensLocal);
+  await expect(page.getByText(/You may try again at|Retry in/)).toHaveCount(0);
+  await expect(page.getByRole('button', {name: 'Start', exact: true})).toBeDisabled();
+
+  const size = await notice.boundingBox();
+  await page.clock.runFor(31000);
+  await expect(notice.getByText('Ready', {exact: true})).toBeVisible();
+  await expect(notice.getByText('Exam opens at', {exact: false})).toBeHidden();
+  await expect(page.getByRole('button', {name: 'Start exam', exact: true})).toBeEnabled();
+  expect((await notice.boundingBox())!.height).toBe(size!.height);
+
+  Object.assign(info, {
+    next_attempt_at: new Date(now.getTime() + 120000).toISOString(),
+    server_time: new Date(now.getTime() + 31000).toISOString(), remaining: 1,
+    last_result: {id: 'synthetic-failed-result', status: 'graded', score: 0, passed: false},
+  });
+  await page.reload();
+  await expect(notice).toContainText('You may try again at');
+  await expect(notice).toContainText('Retry in');
+  await expect(notice.getByText('Exam opens at', {exact: false})).toHaveCount(0);
+  await expect(page.getByRole('button', {name: 'Retake', exact: true})).toBeDisabled();
+
+  // A retry wait that ends before a later opening is not the opening time: the schedule alone states it.
+  Object.assign(info, {starts_at: new Date(now.getTime() + 600000).toISOString()});
+  await page.reload();
+  await expect(page.locator('.exam-schedule')).toContainText('Exam opens at');
+  await expect(page.getByRole('button', {name: 'Start', exact: true})).toBeDisabled();
+  await expect(notice).toHaveCount(0);
 });
 
 test('invited learners can retake a pending submission but not after an earlier pass', async ({page}) => {
@@ -572,21 +614,23 @@ test('invited learners can retake a pending submission but not after an earlier 
     Object.assign(info, {active_attempt_id: null, remaining: 1, invitation_remaining: 1, has_passed: false,
       last_result: null, retry_interval_minutes: 30, starts_at: null, ends_at: null, server_time: new Date().toISOString()});
     await page.goto(url('/invite'));
-    const startButton = page.getByRole('button', {name: 'Start / resume exam', exact: true});
+    const startButton = page.getByRole('button', {name: 'Start exam', exact: true});
     await expect(startButton).toBeEnabled();
-    // Positions in the page, not the viewport: clicking a control below the fold scrolls the page first.
+    // The schedule grows when a closing date is supplied. Other content must not shift the action.
     const pagePosition = (button: typeof startButton) => button.evaluate(element => {
       const box = element.getBoundingClientRect();
-      return {x: box.x + scrollX, y: box.y + scrollY, width: box.width, height: box.height};
+      const scheduleHeight = document.querySelector('.exam-schedule')!.getBoundingClientRect().height;
+      return {x: box.x + scrollX, y: box.y + scrollY - scheduleHeight, width: box.width, height: box.height};
     });
     const startPosition = await pagePosition(startButton);
     const opensAt = new Date(Date.now() + 3600000).toISOString();
-    const opensLabel = await page.evaluate(value => `Opens ${new Intl.DateTimeFormat('en', {year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short'}).format(new Date(value))}`, opensAt);
+    const opensLocal = await page.evaluate(value => new Intl.DateTimeFormat('en', {year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'}).format(new Date(value)), opensAt);
     Object.assign(info, {starts_at: opensAt, server_time: new Date().toISOString()});
     await page.getByRole('button', {name: 'Refresh availability', exact: true}).click();
     const upcomingButton = page.getByRole('button', {name: 'Start', exact: true});
     await expect(upcomingButton).toBeDisabled();
-    await expect(page.getByText(opensLabel, {exact: true})).toBeVisible();
+    await expect(page.locator('.exam-schedule .time-zone-row')).toHaveCount(1);
+    await expect(page.locator('.exam-schedule .time-zone-row').last()).toContainText(opensLocal);
     expect(await pagePosition(upcomingButton)).toEqual(startPosition);
     Object.assign(info, {starts_at: null, ends_at: new Date(Date.now() - 60000).toISOString(), server_time: new Date().toISOString()});
     await page.getByRole('button', {name: 'Refresh availability', exact: true}).click();
@@ -612,7 +656,80 @@ test('invited learners can retake a pending submission but not after an earlier 
   }
 });
 
+test('an empty available result review omits its section', async ({page}) => {
+  await setup(page);
+  await page.route('**/api/attempts/no-misses/', route => route.fulfill({json: {
+    id: 'no-misses', exam_id: 902, title: 'Complete response example', number: 1,
+    status: 'graded', score: 100, passed: true, pass_score: 70,
+    server_time: new Date().toISOString(), deadline: null, extra_time_minutes: 0,
+    questions: [], answers: {}, manual_grades: {}, question_results: {},
+    review_available: true, question_count: 2, allow_skip: true,
+    answer_revision: 1, grading_revision: 0,
+  }}));
+  await page.goto(url('/attempt/no-misses'));
+  await expect(page.getByRole('heading', {name: 'Congratulations, you passed', exact: true})).toBeVisible();
+  await expect(page.getByRole('region', {name: 'Questions answered incorrectly', exact: true})).toHaveCount(0);
+  await expect(page.getByRole('heading', {name: 'Questions answered incorrectly', exact: true})).toHaveCount(0);
+  await expect(page.locator('.response-review')).toHaveCount(0);
+});
+
+test('pending results update automatically, stop refreshing after grading, and return to training', async ({page}) => {
+  await page.clock.install();
+  const state = await setup(page);
+  let graded = false, reads = 0;
+  await page.route('**/api/attempts/pending-result/', route => {
+    reads++;
+    return route.fulfill({json: {id: 'pending-result', exam_id: 902, title: state.exam.title,
+      number: 1, status: graded ? 'graded' : 'pending_review', score: graded ? 95 : null,
+      passed: graded ? true : null, pass_score: 85, server_time: new Date().toISOString(), deadline: null,
+      questions: [], answers: {}, manual_grades: {}, review_available: false, answer_revision: 0,
+      grading_revision: 0, allow_skip: true, question_count: 0, extra_time_minutes: 0}});
+  });
+  await page.goto(url('/attempt/pending-result'));
+  await expect(page.getByRole('heading', {name: 'Submitted, awaiting instructor review', exact: true})).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Refresh result', exact: true})).toHaveCount(0);
+  graded = true;
+  await page.clock.fastForward(15000);
+  await expect(page.locator('.result-score')).toContainText('95');
+  await expect(page.getByRole('link', {name: 'Retake', exact: true})).toHaveCount(0);
+  const completedReads = reads;
+  await page.clock.fastForward(30000);
+  expect(reads).toBe(completedReads);
+  await page.getByRole('button', {name: 'Back to training', exact: true}).click();
+  await expect(page).toHaveURL(new RegExp(url('/my-training') + '$'));
+  expect(state.writes).toEqual([]);
+});
+
+for (const training of [true, false]) test(`guest results return to ${training ? 'training' : 'the exam invitation'}`, async ({page}) => {
+  await page.route('**/api/**', route => {
+    expect(route.request().method()).toBe('GET');
+    const path = new URL(route.request().url()).pathname;
+    const result = {id: 'guest-result', exam_id: 902, title: 'Synthetic exam', number: 1, status: 'graded',
+      score: 95, passed: true, pass_score: 85, server_time: new Date().toISOString(), deadline: null,
+      questions: [], answers: {}, manual_grades: {}, review_available: false, answer_revision: 0,
+      grading_revision: 0, allow_skip: true, question_count: 0, extra_time_minutes: 0};
+    let data: unknown = {};
+    if (path.endsWith('/auth/session/')) data = {user: null, languages: ['en']};
+    else if (path.endsWith('/attempts/guest-result/')) data = result;
+    else if (path.endsWith('/guest/training/')) data = {title: 'Synthetic training', description: '',
+      lessons: {state: 'none', blocks: [], interactive: false}, materials: [], quizzes: []};
+    else if (path.endsWith('/guest/exam/')) data = {exam_id: 902, title: 'Synthetic exam', description: '', training,
+      recipient: 'Synthetic participant', starts_at: null, ends_at: null, expires_at: new Date(Date.now()+86400000).toISOString(),
+      active_attempt_id: null, has_passed: true, remaining: 1, invitation_remaining: 1, last_result: result,
+      duration_minutes: 30, retry_interval_minutes: 0, attempt_reset_minutes: 0, server_time: result.server_time};
+    return route.fulfill({json: data});
+  });
+  await page.goto(url('/attempt/guest-result?guest=1'));
+  await expect(page.locator('.result-score')).toContainText('95');
+  await expect(page.getByRole('button', {name: 'Refresh result', exact: true})).toHaveCount(0);
+  await expect(page.getByRole('link', {name: 'Retake', exact: true})).toHaveCount(0);
+  await page.getByRole('button', {name: training ? 'Back to training' : 'Back to invitation', exact: true}).click();
+  await expect(page).toHaveURL(new RegExp(url(training ? '/join' : '/invite') + '$'));
+  await expect(page.getByRole('heading', {name: training ? 'Synthetic training' : 'Exam invitation', exact: true})).toBeVisible();
+});
+
 test('result controls stay in place when retry availability and a long error arrive', async ({page}) => {
+  await page.clock.install();
   await setup(page);
   await page.setViewportSize({width: 390, height: 900});
   const resultEndpoint = '**/api/attempts/pending-result/', examEndpoint = '**/api/exams/902/';
@@ -642,16 +759,17 @@ test('result controls stay in place when retry availability and a long error arr
   try {
     await page.goto(url('/attempt/pending-result'));
     await waiting;
-    const refresh = page.getByRole('button', {name: 'Refresh result', exact: true});
-    const back = page.getByRole('button', {name: 'Back to assessment history', exact: true});
-    await expect(refresh).toBeVisible();
-    const position = async () => Promise.all([refresh, back].map(button => button.evaluate(el => el.getBoundingClientRect().top + window.scrollY)));
+    const back = page.getByRole('button', {name: 'Back to training', exact: true});
+    await expect(back).toBeVisible();
+    await expect(page.getByRole('button', {name: 'Refresh result', exact: true})).toHaveCount(0);
+    await expect(page.getByRole('button', {name: 'Back to assessment history', exact: true})).toHaveCount(0);
+    const position = () => back.evaluate(el => el.getBoundingClientRect().top + window.scrollY);
     const before = await position();
     release();
-    await expect(page.getByText(/Next attempt available at/)).toBeVisible();
+    await expect(page.getByText(/You may try again at/)).toBeVisible();
     expect(await position()).toEqual(before);
     fail = true;
-    await refresh.click();
+    await page.clock.fastForward(15000);
     const alert = page.getByRole('alert');
     await expect(alert).toHaveText(message);
     expect(await position()).toEqual(before);
@@ -671,7 +789,7 @@ test('course assessment summaries retain the next-round wait after two failures'
     attempts_remaining: 0, other_courses: 0, window_state: 'open', last_result: { id: 'synthetic-result', status: 'graded', score: 0, passed: false } }] as Course['assessments'];
   await page.goto(url('/courses?course=901&action=register'));
   const dialog = page.getByRole('dialog');
-  await expect(dialog.getByText(/Next attempt available at/)).toBeVisible();
+  await expect(dialog.getByText(/You may try again at/)).toBeVisible();
   await expect(dialog.getByText(/Retry in/)).toBeVisible();
   expect(state.writes).toEqual([]);
 });
@@ -688,7 +806,7 @@ test('a failed result immediately shows the next retry time', async ({ page }) =
   } }));
   await page.goto(url('/attempt/synthetic-result'));
   await expect(page.getByRole('heading', { name: 'Assessment completed', exact: true })).toBeVisible();
-  await expect(page.getByText(/Next attempt available at/)).toBeVisible();
+  await expect(page.getByText(/You may try again at/)).toBeVisible();
   await expect(page.getByText(/Retry in/)).toBeVisible();
   expect(state.writes).toEqual([]);
 });

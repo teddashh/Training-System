@@ -125,7 +125,8 @@ class RegistrationLinkTests(TestCase):
         self.assertEqual([s['id'] for s in data['sessions']], [s['id'] for s in visible_sessions(self.learner, self.course)])
         for session in data['sessions']:
             upcoming_keys = {'registration_opens_at'} if session['state'] == 'upcoming' else set()
-            self.assertEqual(set(session), {'id', 'title', 'starts_at', 'ends_at', 'state', 'seats_remain', 'seats_left'} | upcoming_keys)
+            self.assertEqual(set(session), {'id', 'title', 'starts_at', 'ends_at', 'state', 'seats_remain', 'seats_left', 'time_zone'} | upcoming_keys)
+            self.assertEqual(session['time_zone'], '')  # Online sessions have no venue zone.
             self.assertTrue(session['seats_remain'])
         for private in (key, 'private-material', 'private-meeting', self.owner.username, 'registration_key', 'meeting_url', 'owner', 'capacity', 'reserved'):
             self.assertNotIn(private, json.dumps(data, default=str))

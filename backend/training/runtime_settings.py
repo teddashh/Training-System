@@ -1,8 +1,10 @@
 """Effective configuration. Only this module reads stored values and deployment overrides."""
 import base64
+import json
 from contextvars import ContextVar
 from contextlib import contextmanager
 from functools import wraps
+from pathlib import Path
 
 from cryptography.fernet import Fernet, InvalidToken
 from cryptography.hazmat.primitives import hashes
@@ -14,6 +16,7 @@ from .brand import BRAND
 from .models import SystemSettings
 
 _cache = ContextVar('system_settings_cache', default=None)
+OPTIONS = json.loads((Path(settings.LOCALE_ROOT).parent / 'options.json').read_text())
 
 
 class SettingsContextMiddleware:
@@ -111,6 +114,16 @@ def allowed_languages():
 
 
 @request_cached
+def options():
+    saved = stored().options
+    return {key: saved[key] if type(saved.get(key)) is bool else meta['default'] for key, meta in OPTIONS.items()}
+
+
+def option(key):
+    return options()[key]
+
+
+@request_cached
 def organization():
     row = stored()
     return {'name': row.organization_name or BRAND['organization'],
@@ -144,8 +157,12 @@ def sign_in_config():
 def mail_config():
     server = mail_server()
     if server:
-        graph = settings.EMAIL_BACKEND == 'training.mail.GraphEmailBackend'
-        backend = settings.EMAIL_BACKEND if settings.EMAIL_BACKEND != 'training.mail.ConfiguredEmailBackend' else 'django.core.mail.backends.smtp.EmailBackend'
+        backend = settings.EMAIL_BACKEND
+        if settings.EMAIL_ALLOWED_DOMAINS and backend == 'training.mail.ConfiguredEmailBackend':
+            backend = settings.EMAIL_TRANSPORT_BACKEND
+        if backend == 'training.mail.ConfiguredEmailBackend':
+            backend = 'django.core.mail.backends.smtp.EmailBackend'
+        graph = backend == 'training.mail.GraphEmailBackend'
         config = {'provider': 'graph' if graph else 'smtp', 'backend': backend,
                   'from_email': settings.DEFAULT_FROM_EMAIL,
                   'tenant_id': settings.GRAPH_MAIL_TENANT_ID, 'client_id': settings.GRAPH_MAIL_CLIENT_ID,

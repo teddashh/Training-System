@@ -91,6 +91,7 @@ from training.languages import parse_interface_languages, DJANGO_CODES, LABELS
 from training.brand import BRAND_PATH
 
 INTERFACE_LANGUAGES_SERVER = bool(os.getenv("INTERFACE_LANGUAGES", "").strip())
+ENVIRONMENT_LABEL = os.getenv("ENVIRONMENT_LABEL", "").strip()[:60]
 SETTINGS_ENCRYPTION_KEY = os.getenv("SETTINGS_ENCRYPTION_KEY", "")
 INTERFACE_LANGUAGES = parse_interface_languages(os.getenv("INTERFACE_LANGUAGES", ""))
 LANGUAGE_CODE = DJANGO_CODES[INTERFACE_LANGUAGES[0]]
@@ -104,6 +105,11 @@ STATIC_URL = APP_BASE_PATH + "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 STATICFILES_DIRS = [("brand", BRAND_PATH)]
 MEDIA_ROOT = Path(os.getenv("MEDIA_ROOT", str(BASE_DIR / "media")))
+MATERIAL_UPLOAD_PART_BYTES = max(1, int(os.getenv("MATERIAL_UPLOAD_PART_BYTES", str(16 * 1024 * 1024))))
+MATERIAL_STORAGE_RESERVE_BYTES = max(0, int(os.getenv("MATERIAL_STORAGE_RESERVE_BYTES", str(20 * 1024 ** 3))))
+MATERIAL_ACCEL_PREFIX = os.getenv("MATERIAL_ACCEL_PREFIX", "")
+if MATERIAL_ACCEL_PREFIX and not re.fullmatch(r"/(?:[A-Za-z0-9_-]+/)+", MATERIAL_ACCEL_PREFIX):
+    raise ImproperlyConfigured("MATERIAL_ACCEL_PREFIX must be empty or an absolute internal path ending in /.")
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 CSRF_TRUSTED_ORIGINS = [APP_ORIGIN]
 SESSION_COOKIE_NAME = "training_session" if DEBUG else "__Host-training_session"
@@ -129,8 +135,8 @@ REST_FRAMEWORK = {
     ],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_THROTTLE_CLASSES": [
-        "rest_framework.throttling.AnonRateThrottle",
-        "rest_framework.throttling.UserRateThrottle",
+        "training.authentication.VisitorAnonRateThrottle",
+        "training.authentication.SignedInUserRateThrottle",
     ],
     "DEFAULT_THROTTLE_RATES": {"anon": API_RATE, "user": API_RATE},
     "NUM_PROXIES": 0,
@@ -138,7 +144,12 @@ REST_FRAMEWORK = {
 }
 # DB-backed limiter in auth_views additionally works across multiple gunicorn workers.
 EMAIL_SERVER = bool(os.getenv("EMAIL_BACKEND", "") or os.getenv("EMAIL_HOST", ""))
-EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", "") or "training.mail.ConfiguredEmailBackend"
+EMAIL_ALLOWED_DOMAINS = [domain for item in os.getenv("EMAIL_ALLOWED_DOMAINS", "").split(",")
+                         if (domain := item.strip().removeprefix("@").strip().lower())]
+EMAIL_TRANSPORT_BACKEND = os.getenv("EMAIL_BACKEND", "") or "training.mail.ConfiguredEmailBackend"
+# Even an explicitly selected Django transport must pass the installation gate.
+EMAIL_BACKEND = ("training.mail.ConfiguredEmailBackend" if EMAIL_ALLOWED_DOMAINS
+                 else EMAIL_TRANSPORT_BACKEND)
 EMAIL_FILE_PATH = os.getenv("EMAIL_FILE_PATH", str(BASE_DIR / "test-mail"))
 EMAIL_TIMEOUT = 10
 # The browser suite signs every test in as the same account, more than 20 times in ten minutes; development servers
@@ -168,10 +179,15 @@ LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
     "formatters": {"mail": {"format": "{asctime} {levelname} {name} {message}", "style": "{"}},
-    "handlers": {"mail_console": {"class": "logging.StreamHandler", "formatter": "mail"}},
+    "handlers": {"mail_console": {"class": "logging.StreamHandler", "formatter": "mail"},
+                 "private_smb": {"class": "logging.NullHandler"}},
     "loggers": {"training.notifications": {
         "handlers": ["mail_console"], "level": "WARNING", "propagate": False,
-    }},
+    }, "training.results_folder": {
+        "handlers": ["mail_console"], "level": "INFO", "propagate": False,
+    # Provider diagnostics may contain paths, accounts or authentication tokens.
+    }, **{name: {"handlers": ["private_smb"], "propagate": False}
+          for name in ("smbclient", "smbprotocol", "spnego")}},
 }
 ENTRA_TENANT_ID = os.getenv("ENTRA_TENANT_ID", "")
 ENTRA_CLIENT_ID = os.getenv("ENTRA_CLIENT_ID", "")

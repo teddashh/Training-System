@@ -1,6 +1,8 @@
 """Microsoft Graph mail transport for an Exchange-scoped application identity."""
 
 import base64
+from email import policy
+from email.errors import HeaderParseError
 from email.utils import parseaddr, parsedate_to_datetime
 from datetime import datetime, timezone
 import math
@@ -12,11 +14,66 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 from uuid import UUID
 
 from django.conf import settings
-from django.core.exceptions import ImproperlyConfigured
+from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.core.mail.backends.base import BaseEmailBackend
 from django.core.mail.message import sanitize_address
 from django.core.validators import validate_email
 import msal
+
+
+RECIPIENT_DOMAIN_REASON = "Recipient is outside the allowed domains."
+
+
+class RecipientDomainError(ValueError):
+    """The installation refused delivery; this says nothing about mailbox health."""
+
+    def __init__(self):
+        super().__init__(RECIPIENT_DOMAIN_REASON)
+
+
+def check_recipient_domains(recipients, *, address_lists=False):
+    """Check mailbox items, or address lists used by MIME recipient headers."""
+    if not settings.EMAIL_ALLOWED_DOMAINS:
+        return
+    for recipient in recipients:
+        try:
+            if not isinstance(recipient, str) or '\r' in recipient or '\n' in recipient:
+                raise ValueError()
+            header = policy.default.header_factory('To', recipient)
+            if (header.defects or not header.addresses
+                    or (not address_lists and len(header.addresses) != 1)
+                    or any(group.display_name is not None for group in header.groups)):
+                raise ValueError()
+            for address in header.addresses:
+                validate_email(address.addr_spec)
+                if address.domain.lower() not in settings.EMAIL_ALLOWED_DOMAINS:
+                    raise ValueError()
+        except (ValueError, TypeError, IndexError, HeaderParseError, ValidationError):
+            raise RecipientDomainError() from None
+
+
+def check_message_domains(messages):
+    for message in messages:
+        check_recipient_domains(message.to + message.cc + message.bcc)
+        # Graph derives its envelope from MIME, including Django header overrides.
+        for name, value in message.extra_headers.items():
+            if name.lower() in {'to', 'cc', 'bcc'}:
+                check_recipient_domains([value], address_lists=True)
+
+
+def mail_subject(subject):
+    """Mark outgoing mail only; composed subjects in the delivery log stay intact."""
+    return f"[{settings.ENVIRONMENT_LABEL}] {subject}" if settings.ENVIRONMENT_LABEL else subject
+
+
+def recipient_domain_detail():
+    """What a person is told; a labelled installation names itself, so a tester knows which site refuses."""
+    from .i18n import translate
+    domains = ", ".join(settings.EMAIL_ALLOWED_DOMAINS)
+    if settings.ENVIRONMENT_LABEL:
+        return translate("{label}: only {domains} email addresses are accepted.",
+                         label=settings.ENVIRONMENT_LABEL, domains=domains)
+    return translate("Only {domains} email addresses are accepted.", domains=domains)
 
 
 class GraphMailError(OSError):
@@ -96,10 +153,16 @@ class GraphEmailBackend(BaseEmailBackend):
         self._token = None
 
     def send_messages(self, email_messages):
+        # Preflight the entire call before even acquiring a Graph token. Policy
+        # refusals must reach the caller even when transport errors are silenced.
+        if settings.EMAIL_ALLOWED_DOMAINS:
+            email_messages = list(email_messages)
+            check_message_domains(email_messages)
         if not email_messages:
             return 0
         sent = 0
         with self._lock:
+            new_connection = self._token is None
             try:
                 self.open()
                 for message in email_messages:
@@ -145,26 +208,33 @@ class GraphEmailBackend(BaseEmailBackend):
                 if not self.fail_silently:
                     raise
             finally:
-                self.close()
+                if new_connection:
+                    self.close()
         return sent
 
 
 class ConfiguredEmailBackend(BaseEmailBackend):
     """Resolve stored transport at send time, including scheduler jobs outside requests."""
-    def send_messages(self, email_messages):
+    def __init__(self, fail_silently=False, **kwargs):
+        super().__init__(fail_silently=fail_silently, **kwargs)
+        self._backend = None
+
+    def open(self):
+        if self._backend is not None:
+            return False
+        from django.core.mail import get_connection
         from django.core.mail.backends.smtp import EmailBackend
         from .runtime_settings import mail_config
         config = mail_config()
         if config['server']:
-            from django.core.mail import get_connection
-            return get_connection(config['backend'], fail_silently=self.fail_silently).send_messages(email_messages)
-        if config['provider'] == 'off':
-            return 0
-        if not config['configured']:
+            backend = get_connection(config['backend'], fail_silently=self.fail_silently)
+        elif config['provider'] == 'off':
+            return False
+        elif not config['configured']:
             if self.fail_silently:
-                return 0
+                return False
             raise ImproperlyConfigured("Email configuration is incomplete.")
-        if config['provider'] == 'graph':
+        elif config['provider'] == 'graph':
             backend = GraphEmailBackend(fail_silently=self.fail_silently,
                 tenant_id=config['tenant_id'], client_id=config['client_id'],
                 client_secret=config['client_secret'], sender=config['from_email'])
@@ -173,4 +243,30 @@ class ConfiguredEmailBackend(BaseEmailBackend):
                 username=config.get('username', ''), password=config.get('password', ''),
                 use_tls=config['security'] == 'starttls', use_ssl=config['security'] == 'ssl',
                 timeout=settings.EMAIL_TIMEOUT)
-        return backend.send_messages(email_messages)
+        try:
+            backend.open()
+        except Exception:
+            backend.close()
+            if self.fail_silently:
+                return False
+            raise
+        self._backend = backend
+        return True
+
+    def close(self):
+        backend, self._backend = self._backend, None
+        if backend is not None:
+            backend.close()
+
+    def send_messages(self, email_messages):
+        if settings.EMAIL_ALLOWED_DOMAINS:
+            email_messages = list(email_messages)
+            check_message_domains(email_messages)
+        if not email_messages:
+            return 0
+        new_connection = self.open()
+        try:
+            return self._backend.send_messages(email_messages) if self._backend is not None else 0
+        finally:
+            if new_connection:
+                self.close()

@@ -15,6 +15,8 @@ cryptography==50.0.2
     #   -r backend/requirements.in
     #   msal
     #   pyjwt
+    #   pyspnego
+    #   smbprotocol
 defusedxml==0.7.1
     # via -r backend/requirements.in
 dj-database-url==3.1.2
@@ -54,12 +56,16 @@ pyjwt==2.15.1
     #   msal
 pypdf==7.0.1
     # via -r backend/requirements.in
+pyspnego==0.13.0
+    # via smbprotocol
 reportlab==5.1.0
     # via -r backend/requirements.in
 requests==2.34.2
     # via
     #   -r backend/requirements.in
     #   msal
+smbprotocol==1.17.0
+    # via -r backend/requirements.in
 sqlparse==0.6.1
     # via django
 urllib3==2.8.0

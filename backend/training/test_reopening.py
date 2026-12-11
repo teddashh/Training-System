@@ -5,7 +5,7 @@ from datetime import timedelta
 from django.db import connection, connections
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
-from rest_framework.test import APIClient
+from ._test_helpers import APIClient
 
 from .models import (
     Attempt,
@@ -17,7 +17,8 @@ from .models import (
     User,
 )
 from .operations import assignment_rows
-from .services import finalize, hash_token, identity_for_user, start_attempt
+from .services import finalize, hash_token, identity_for_user
+from ._test_helpers import start_attempt
 from .tests import make_exam
 
 
@@ -107,10 +108,10 @@ class ReopeningTests(TestCase):
             deadline=timezone.now() - timedelta(seconds=1), answers={self.choice: 1}
         )
         result = self.manager.get(self.detail + "inspection/")
-        self.assertEqual(result.data["status"], "pending_review")
+        self.assertEqual(result.data["status"], "in_progress")
         self.assertEqual(result.data["answers"], {self.choice: 1})
         self.assertEqual(
-            AuditEvent.objects.filter(action="attempt.submitted").count(), 1
+            AuditEvent.objects.filter(action="attempt.submitted").count(), 0
         )
 
     def test_reopening_preserves_evidence_and_budget_and_withdraws_current_completion(
@@ -295,10 +296,14 @@ class ReopeningTests(TestCase):
                 setattr(model, field, True)
             model.save()
         newer = start_attempt(self.exam.pk, self.attempt.identity)
-        self.assertEqual(self.reopen().status_code, 409)
+        self.assertEqual(self.reopen().status_code, 201)
+        self.assertFalse(Attempt.objects.filter(pk=newer.pk).exists())
+        self.attempt.refresh_from_db()
+        finalize(self.attempt)
+        newer = start_attempt(self.exam.pk, self.attempt.identity)
         finalize(newer)
         self.assertEqual(self.reopen().status_code, 409)
-        self.assertFalse(AttemptReopening.objects.exists())
+        self.assertEqual(AttemptReopening.objects.count(), 1)
 
     def test_reopened_guest_resumes_after_closing_without_consuming_limits(self):
         invitation = Invitation.objects.create(
@@ -306,7 +311,7 @@ class ReopeningTests(TestCase):
             identity=self.attempt.identity,
             token_hash=hash_token("reopening-guest"),
             max_attempts=1,
-            used=1,
+            used=0,
             expires_at=timezone.now() + timedelta(days=1),
             created_by=self.owner,
         )
@@ -445,11 +450,13 @@ class ConcurrentReopeningTests(TransactionTestCase):
             started = pool.submit(start)
             status, started_id = grant.result(timeout=10), started.result(timeout=10)
         active = Attempt.objects.get(exam=self.exam, status="in_progress")
-        self.assertEqual(active.pk, started_id)
-        self.assertEqual(
-            AttemptBudget.objects.get(exam=self.exam).used, 1 if status == 201 else 2
-        )
-        self.assertEqual(status, 201 if started_id == self.attempt.pk else 409)
+        self.assertEqual(active.pk, self.attempt.pk)
+        self.assertEqual(status, 201)
+        self.assertEqual(AttemptBudget.objects.get(exam=self.exam).used, 1)
+        self.assertEqual(Attempt.objects.filter(exam=self.exam).count(), 1)
+        if started_id != self.attempt.pk:
+            self.assertFalse(Attempt.objects.filter(pk=started_id).exists())
+            self.assertEqual(AuditEvent.objects.filter(action="attempt.discarded").count(), 1)
 
     def test_grading_racing_reopening_is_preserved_or_rejected_without_deadlock(self):
         with ThreadPoolExecutor(max_workers=2) as pool:

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from './api';
 import { countLabel, t, useLocale } from './i18n';
-import { Empty, ErrorBox, Modal } from './ui';
+import { Empty, ErrorBox, Modal, Pagination } from './ui';
 import { PeoplePagination, PeoplePicker, usePeoplePage } from './PeopleDirectory';
 import { EntraBadge, EntraDialog, EntraStatus, UnlinkEntra } from './EntraGroups';
 import type { EntraResult } from './EntraGroups';
@@ -26,13 +26,8 @@ function useGroups(search: string, page: number, manual = false) {
 }
 
 function GroupPagination({ page, total, loading, onPage }: { page: number; total: number; loading: boolean; onPage: (page: number) => void }) {
-  return <div className="toolbar people-pagination">
-    <span aria-live="polite">{t(countLabel(total, 'Page {page} of {pages} · {count} group', 'Page {page} of {pages} · {count} groups'), { page, pages: Math.max(1, Math.ceil(total / 50)) })}</span>
-    {total > 50 && <>
-      <button type="button" className="btn" disabled={loading || page <= 1} onClick={() => onPage(page - 1)}>{t('Previous')}</button>
-      <button type="button" className="btn" disabled={loading || page * 50 >= total} onClick={() => onPage(page + 1)}>{t('Next')}</button>
-    </>}
-  </div>;
+  return <Pagination page={page} total={total} loading={loading} onPage={onPage}
+    countText={countLabel(total, 'Page {page} of {pages} · {count} group', 'Page {page} of {pages} · {count} groups')} />;
 }
 
 export function GroupPicker({ selected, onChange, single = false, disabled = false, manual = false, onGroup }: { selected: number[]; onChange: (ids: number[]) => void; single?: boolean; disabled?: boolean; manual?: boolean; onGroup?: (group: TrainingGroup) => void }) {

@@ -18,11 +18,11 @@ Course managers may see participant quiz pass status, including training schedul
 2. **Switching:** `enroll` switches before the current session starts, preserving approval status.
    Destination window/capacity and optimistic revision checks still apply. Replay to the same session is harmless.
    Signed-in registration lookup includes only the caller's enrollment; anonymous output stays unchanged.
-3. **Quiz:** links support `immediate` / `after_session`; only the latter course-derived grant is gated.
-   `after_session` is accepted only for courses with scheduled sessions; an existing one on a course that is
-   no longer scheduled acts as `immediate` in every access and mail decision.
-   Someone marked absent gets no after-session grant through that enrollment; unmarked counts as attended.
-   Independent audiences, assignments, invitations and active-attempt resume rules remain unchanged.
+3. **Quiz:** “Allow participants to take the quiz before their session ends” permits immediate starts for approved participants, subject to the quiz's own rules.
+   New trainings default to checked; existing trainings keep waiting for each person's session end until someone ticks the box.
+   Unchecked, absent participants receive no session-derived access; `immediate` links and non-scheduled courses ignore the option.
+   The `after_session` link and mails after the session do not change.
+   Independent audiences, assignments and invitations still apply. Exam and assessment payloads include `style` (`internal` by default or `standard`). A never-submitted internal sitting restarts on entry. A reopened submission or never-submitted standard sitting with time left is returned as `active_attempt_id`; standard sittings count at start and resume saved answers and their running clock.
    Publish-and-link is atomic; an Everyone draft becomes course-only. Published quizzes retain their audience.
 4. **Creation/overview:** one creation transaction includes publication, sessions, key, quiz and roster.
    `(organizer, request_id)` receipts serialize concurrent retries and return the original response.
@@ -38,8 +38,12 @@ Course managers may see participant quiz pass status, including training schedul
    the previous batch. "Session tomorrow" says "Today" when produced on the session day (NOTIFICATION_TIME_ZONE).
    Roster mail is sent only while the course is released (published, release time reached).
    Rescheduling renews tomorrow reminders; cancellation, removal and disabling reminders invalidate queued reminders.
-6. **PDF:** Letter portrait, embedded Noto Sans TC, escaped paragraphs, repeated column headings,
-   34 pt handwriting rows, five numbered walk-in rows and localized “Page x of y”. XLSX remains available.
+6. **Sign-in sheets:** registered people (approved and pending), then numbered blank rows up to session capacity.
+   Blank rows extend the sheet to at most 1,000 rows; registered people are always all listed, even beyond that limit.
+   XLSX columns: No., Name, Email, Department, Job title, Registration, Signature.
+   PDF columns: No., Name, Email, Department, Signature; widths 40 / 102 / 175 / 108 / 115 pt (540 pt total).
+   PDF uses Letter portrait, embedded Noto Sans TC, escaped paragraphs, repeated column headings,
+   at least 34 pt handwriting rows and localized “Page x of y”. Long email addresses and departments wrap inside cells.
    Header: configured organization logo top right, “Sign-in sheet”, title, one localized date line in the requested zone.
 7. **Schema/operations:** one additive migration, `0027_simple_training`; legacy rows retain reminders off
    and immediate quiz release. See [migration and rollback guidance](OPERATIONS.md#migrations-and-rollback).
@@ -97,23 +101,25 @@ plus `enrollment:null|{status,session:<id|null>}` only when signed in. Own activ
 Each public session is `{id,title,starts_at,ends_at,state,seats_remain,seats_left[,location][,registration_opens_at]}`:
 `seats_left` is the free-seat count when five or fewer remain, else null; `registration_opens_at` only while `upcoming`.
 
-`POST /api/courses/{id}/assessments/`: `{exam:15,attach:true,release:"after_session",publish:true}`.
+`POST /api/courses/{id}/assessments/`: `{exam:15,attach:true,release:"after_session",publish:true,allow_before_session_end:true}`.
 `attach` defaults true, `publish` false; omitted release preserves an existing link or defaults to immediate.
-`PATCH /api/courses/{id}/assessments/`: `{exam:15,release:"immediate"}`; release is required and the link must exist.
-Both return `{linked:[QuizOption],available:[QuizOption]}` as before, with `release` added.
-QuizOption is `{id,title,published,audience,available_to_me,question_count,other_courses,can_manage,starts_at,ends_at,window_state,release,gated}`;
-release is null for unlinked options. `gated` is true only when the link is `after_session` on a scheduled course and
-the quiz audience is `course` (nobody gets in before their session). `release:"after_session"` on a course whose
+`PATCH /api/courses/{id}/assessments/`: `{exam:15,release?:"immediate",allow_before_session_end?:false}`; at least one optional key required; existing link required.
+POST option omission: true for new links, unchanged for existing links.
+Both return `{linked:[QuizOption],available:[QuizOption]}`.
+QuizOption is `{id,title,published,audience,available_to_me,question_count,other_courses,can_manage,starts_at,ends_at,window_state,release,gated,gateable,allow_before_session_end}`;
+unlinked defaults: `release:null`, `gateable:false`, `gated:false`, `allow_before_session_end:true`.
+`gateable = release == 'after_session' && delivery_mode == 'scheduled' && audience == 'course'`;
+`gated = gateable && !allow_before_session_end`. `release:"after_session"` on a course whose
 delivery mode is not `scheduled` is 400 `{release:[…]}` (POST, PATCH and publish-and-link).
 Publishing a draft requires exam-management permission and questions.
 `GET /api/exams/link-options/?quizzes=1`: `[{id,title,published,audience,question_count,gated}]` for published
 non-invitation quizzes and the caller's manageable, nonempty own drafts; `gated` is true for a published `course`
-quiz or an Everyone draft (linking turns it course-only). The caller's own quizzes come first, then the others,
+quiz or an Everyone draft (could wait if early access is unchecked; linking turns it course-only). The caller's own quizzes come first, then the others,
 each by title. Without the filter, the existing course chooser is unchanged.
 
 **“Opens for me” uses `starts_at`** in participant exam detail/list/My Exams, course assessment rows and
 `GET /api/exams/{id}/budget/`. It is the later of the exam start and the earliest eligible linked session end,
-unless an independent grant already provides access. An enrollment marked `absent` gives no after-session
+unless early access or an independent grant already provides access. With early access off, an enrollment marked `absent` gives no after-session
 grant (start, list, detail, budget and course assessment rows agree) and no quiz-ready/reminder mail; queued
 ones are canceled at delivery. Correcting the mark restores access; an unmarked person counts as attended. Future participants remain visible with `available_to_me:true`;
 server admission still denies an early start. Management exam editing retains the actual exam window;
@@ -152,13 +158,14 @@ people limit), multipart uses plain field names (`file`, `groups`). Non-course u
 ```
 Requires request_id, title and 1-10 future sessions with starts_at/ends_at/location. Capacity defaults 100;
 blank title becomes localized “Session N”; duration rounds the first session up to whole minutes.
+Creation input: optional boolean `allow_before_session_end`, default `true`.
 Description defaults empty. A non-empty `cover` must be a library ID (`cover` error otherwise); an empty cover
 becomes an illustrated `scene-…` chosen from the title. `exam` is optional; `rosters` is optional (at most 10),
 each `session` a zero-based index (default 0). A person in more than one list gets the first; later occurrences
 are `duplicate`. All lists resolve before the transaction with one deadline and one 500-people limit.
 Top-level notify controls initial roster mail; reminders remain enabled. Validation keys include
 `sessions[1].ends_at`, `rosters[1].session`, `rosters[0].groups`. The singular `roster` key no longer exists.
-Success 201, replay 200: `{course:<id>,registration_url:"/register#…",sessions:[12,13],rosters:[RosterReport],quiz:null|{id,published,release,gated}}`;
+Success 201, replay 200: `{course:<id>,registration_url:"/register#…",sessions:[12,13],rosters:[RosterReport],quiz:null|{id,published,release,gated,gateable,allow_before_session_end}}`;
 `rosters` is in request order and `[]` when none was sent. RosterReport is the roster-import response.
 Registration paths include APP_BASE_PATH when configured. A replay returns the first receipt even if the submitted payload differs.
 
@@ -170,7 +177,7 @@ capacity,reserved,remaining,cancelled,state,counts:{registered,pending,present,a
 MailEvent is `{kind,exam:<id|null>,scheduled_at,produced_at:<time|null>,state,delivery:{<outbox status>:<count>}}`;
 state is `scheduled`, `disabled` (switched off, or outside the 7-day windows above), `produced`, or `superseded`.
 A quiz reminder's `scheduled_at` is the ready batch's production time + 72 h (before that, planned ready + 72 h). Delivery distinguishes `queued`/`sent`/`failed`/`cancelled` messages.
-QuizOverview is `{id,title,published,release,question_count,gated,participation:{started,passed}}` for every course
+QuizOverview is `{id,title,published,release,question_count,gated,gateable,allow_before_session_end,participation:{started,passed}}` for every course
 manager. Participation counts distinct approved participants of this course only: started means any attempt,
 passed means any passed graded attempt. Shared quizzes never contribute people from another course.
 The Overview shows “{passed} of {people} passed” for published quizzes after any pass or the first session ends.
@@ -226,6 +233,7 @@ and writes to server-controlled sections get 409. Audit events are `settings.org
 
 `GET /api/auth/session/` adds `organization: {name, title, logo_url}`, `sign_in: {entra, google}`,
 and `email_enabled`; `entra_enabled` remains. `languages` now reflects the effective request-time list.
+`environment_label` is a public string for anonymous and signed-in callers: empty when unset, otherwise trimmed and limited to 60 characters.
 `logo_url` is null when the pack logo applies. All public entry points and Studio use this session identity.
 
 Google endpoints: `GET /api/auth/google/start/` and `GET /api/auth/google/callback/` use authorization code

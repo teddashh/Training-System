@@ -1,6 +1,11 @@
+import { browserTimeZone } from './datetime';
+import TrainingLinks from './TrainingLinks';
+import ActionMenu from './ActionMenu';
 import { appPath } from "./paths";
 import AddToCalendar from "./AddToCalendar";
-import { zoneName } from "./datetime";
+import TimeDisplay from "./TimeDisplay";
+import VenueTimeZone from "./VenueTimeZone";
+import { zoneName, validTimeZone, localDateTimeToIso, toLocalDateTime } from "./datetime";
 import CourseIntro, {SessionCard, SessionsHeading} from "./CourseIntro";
 export {sessionLabel} from "./CourseIntro";
 import AssessmentBlock from "./AssessmentBlock";
@@ -11,37 +16,37 @@ import {countLabel,t,useLocale} from './i18n';
 import {ErrorBox,Modal} from './ui';
 import type {Course,CourseSession} from './types';
 
-export function localDate(value?:string|null){
-  if(!value)return '';
-  const date=new Date(value);
-  return new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,16);
-}
-const iso=(value:string)=>value?new Date(value).toISOString():null;
+const iso=localDateTimeToIso;
 
 
 export function SessionEditor({course,session,onClose,onSaved}:{course:Course;session:CourseSession|null;onClose:()=>void;onSaved:()=>void}){
   const locale=useLocale();
-  const [title,setTitle]=useState(session?.title||''),[start,setStart]=useState(localDate(session?.starts_at)),[end,setEnd]=useState(localDate(session?.ends_at));
+  const [title,setTitle]=useState(session?.title||''),[start,setStart]=useState(session?.starts_at ? toLocalDateTime(session.starts_at) : ''),[end,setEnd]=useState(session?.ends_at ? toLocalDateTime(session.ends_at) : '');
+  const [venueZone,setVenueZone]=useState(session?.time_zone||'');
   const [location,setLocation]=useState(session?.location||''),[meeting,setMeeting]=useState(session?.meeting_url||'');
-  const [opens,setOpens]=useState(localDate(session?.registration_opens_at)),[closes,setCloses]=useState(localDate(session?.registration_closes_at));
+  const [opens,setOpens]=useState(session?.registration_opens_at ? toLocalDateTime(session.registration_opens_at) : ''),[closes,setCloses]=useState(session?.registration_closes_at ? toLocalDateTime(session.registration_closes_at) : '');
   const [capacity,setCapacity]=useState(session?.capacity||100),[cancelled,setCancelled]=useState(session?.cancelled||false),[busy,setBusy]=useState(false),[error,setError]=useState('');
   async function save(e:React.FormEvent){e.preventDefault();e.stopPropagation();setBusy(true);setError('');try{
-    await api(`courses/${course.id}/sessions/${session?`${session.id}/`:''}`,session?'PATCH':'POST',{title,location:course.venue==='onsite'?location:'',meeting_url:meeting,starts_at:iso(start),ends_at:iso(end),registration_opens_at:iso(opens),registration_closes_at:iso(closes),capacity,cancelled,revision:session?.revision||0});
+    await api(`courses/${course.id}/sessions/${session?`${session.id}/`:''}`,session?'PATCH':'POST',{title,time_zone:course.venue==='onsite'?venueZone:'',location:course.venue==='onsite'?location:'',meeting_url:meeting,starts_at:iso(start,session?.starts_at),ends_at:iso(end,session?.ends_at),registration_opens_at:iso(opens,session?.registration_opens_at),registration_closes_at:iso(closes,session?.registration_closes_at),capacity,cancelled,revision:session?.revision||0});
     onSaved();onClose();
   }catch(e){setError((e as Error).message);}finally{setBusy(false);}}
   return <Modal title={t(session?'Edit session':'Add session')} onClose={onClose} closeDisabled={busy} wide><form className="modal-form" onSubmit={save}>
-    <p className="muted">{t('Times shown in {zone}',{zone:zoneName(locale)})}</p>
+    <p className="muted">{t('Enter dates and times in your computer time zone: {zone}.',{zone:zoneName(locale)})}</p>
     <fieldset className="course-editor-fields" disabled={busy}><div className="form-grid">
       <label className="span-2">{t('Session name')}<input required maxLength={100} value={title} onChange={e=>setTitle(e.target.value)}/></label>
       {course.venue==='onsite'&&<label className="span-2">{t('Location')}<input required maxLength={200} value={location} onChange={e=>setLocation(e.target.value)}/></label>}
+      {course.venue==='onsite'&&<VenueTimeZone value={venueZone} onChange={setVenueZone}/>}
       {course.venue!=='onsite'&&<label className="span-2">{t('Meeting link')}<input type="url" pattern="https://.*" maxLength={2000} placeholder="https://" value={meeting} onChange={e=>setMeeting(e.target.value)}/></label>}
 
       <label>{t('Session starts')}<input type="datetime-local" required value={start} onChange={e=>setStart(e.target.value)}/></label>
       <label>{t('Session ends')}<input type="datetime-local" required value={end} onChange={e=>setEnd(e.target.value)}/></label>
+      {start && end && <div className="span-2"><TimeDisplay start={iso(start,session?.starts_at)!} end={iso(end,session?.ends_at)!} venueZone={validTimeZone(venueZone)}/></div>}
       <label>{t('Seat limit')}<input type="number" min={1} max={10000} required value={capacity} onChange={e=>setCapacity(Number(e.target.value))}/></label>
     </div><details className="course-options"><summary>{t('More options')}</summary><div className="form-grid">
       <label>{t('Registration opens')}<input type="datetime-local" value={opens} onChange={e=>setOpens(e.target.value)}/></label>
+      {opens && <div className="span-2"><TimeDisplay start={iso(opens,session?.registration_opens_at)!}/></div>}
       <label>{t('Registration closes')}<input type="datetime-local" value={closes} onChange={e=>setCloses(e.target.value)}/></label>
+      {closes && <div className="span-2"><TimeDisplay start={iso(closes,session?.registration_closes_at)!}/></div>}
       {course.venue==='onsite'&&<label className="span-2">{t('Meeting link')}<input type="url" pattern="https://.*" maxLength={2000} placeholder="https://" value={meeting} onChange={e=>setMeeting(e.target.value)}/></label>}
     </div>{session&&<label className="checkbox-label"><input type="checkbox" checked={cancelled} onChange={e=>setCancelled(e.target.checked)}/>{t('Cancel this session')}</label>}</details>
     <ErrorBox message={error}/><div className="modal-footer"><button type="button" className="btn" onClick={onClose}>{t('Cancel')}</button><button className="btn primary" disabled={busy}>{t(busy?'Saving…':'Save session')}</button></div></fieldset>
@@ -53,7 +58,7 @@ export function SessionEnrollment({course:initial,onClose,onSaved,onReady,messag
   const [choice,setChoice]=useState<number|null>(initial.sessions.find(s=>s.state==='open'&&s.remaining>0)?.id??null);
   const row=course.enrollment, reserved=row&&['approved','pending'].includes(row.status)&&row.session;
   async function refresh(){const next=await api<Course>(`courses/${course.id}/`);setCourse(next);setChoice(current=>next.sessions.some(s=>s.id===current&&s.state==='open'&&s.remaining>0)?current:next.sessions.find(s=>s.state==='open'&&s.remaining>0)?.id??null);onSaved();return next;}
-  async function change(session?:number){setBusy(true);setError('');try{await api(`courses/${course.id}/${session?'enroll':'cancel-registration'}/`,'POST',{session,revision:row?.revision||0});await refresh();}catch(e){setError((e as Error).message);await refresh().catch(()=>{});}finally{setBusy(false);}}
+  async function change(session?:number){setBusy(true);setError('');try{await api(`courses/${course.id}/${session?'enroll':'cancel-registration'}/`,'POST',{session,revision:row?.revision||0,...(session?{time_zone:browserTimeZone()}:{})});await refresh();}catch(e){setError((e as Error).message);await refresh().catch(()=>{});}finally{setBusy(false);}}
   return <Modal title={t(reserved?'Sessions':'Choose a session')} onClose={onClose} closeDisabled={busy} wide><div className="modal-form"><CourseIntro course={course} dialog/>
     {message&&!reserved&&<p className="notice" role="status">{message}</p>}
     {row?.status==='removed'&&<p className="notice">{t('Enrollment was removed. Contact the course organizer.')}</p>}
@@ -79,20 +84,48 @@ export function SessionEnrollment({course:initial,onClose,onSaved,onReady,messag
   </div></Modal>;
 }
 
-export function RegistrationLink({course}:{course:Course}) {
-  const [link,setLink]=useState(''), [copied,setCopied]=useState(false);
-  const [busy,setBusy]=useState(false), [error,setError]=useState('');
-  async function load(rotate=false) {
-    setBusy(true);setError('');setCopied(false);
-    try { const data=await api<{url:string}>(`courses/${course.id}/registration-link/`,'POST',{rotate});setLink(data.url); }
-    catch(e){setError((e as Error).message);}finally{setBusy(false);}
+/** `registrationUrl` is left out where the page has not read it: the button then shows the link, creating one only if none exists. */
+export function RegistrationShare({ registrationUrl, course, onChanged }: { registrationUrl?: string | null; course: Course; onChanged?: () => void }) {
+  useLocale();
+  const [copied, setCopied] = useState(false), [fallback, setFallback] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const [rotating, setRotating] = useState(false);
+  const [newLink, setNewLink] = useState<string | null>(null);
+  const rawLink = newLink || registrationUrl;
+  const link = rawLink && new URL(rawLink, window.location.origin).href;
+  async function copy() {
+    if (!link) return;
+    setCopied(false);
+    try { await navigator.clipboard.writeText(link); setCopied(true); setFallback(false); }
+    catch { setFallback(true); }
   }
-  if(!course.can_manage || !course.published)return null;
-  return <section className="form-section"><h3>{t('Registration link')}</h3>
-    {link ? <div className="registration-share"><label>{t('Registration link')}<input readOnly value={link} onFocus={e=>e.target.select()}/></label>
-      <button type="button" className="btn" disabled={busy} onClick={()=>{void navigator.clipboard?.writeText(link).then(()=>setCopied(true)).catch(()=>setCopied(false));}}>{t(copied?'Copied':'Copy link')}</button>
-      <button type="button" className="btn" disabled={busy} onClick={()=>{if(window.confirm(t('Create a new registration link? The old link will stop working immediately.')))void load(true);}}>{t('Create new link')}</button>
-    </div> : <button type="button" className="btn" disabled={busy} onClick={()=>void load()}>{t('Show registration link')}</button>}
-    <ErrorBox message={error}/>
+  async function create(rotate = false) {
+    setBusy(true); setError('');
+    try { const result = await api<{ url: string }>(`courses/${course.id}/registration-link/`, 'POST', { rotate }); setNewLink(result.url); setCopied(false); setFallback(false); setRotating(false); onChanged?.(); }
+    catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+    finally { setBusy(false); }
+  }
+  return <section className="training-section" aria-label={t('Registration link')}>
+    <div className="heading-actions training-share">
+      {link ? <button type="button" className="btn primary" disabled={busy} onClick={() => void copy()}>{t(copied ? 'Copied' : 'Copy link')}</button>
+        : <button type="button" className="btn primary" disabled={busy} onClick={() => void create()}>{t(registrationUrl === undefined ? 'Show registration link' : 'Create registration link')}</button>}
+      {link && <><a className="btn" href={link} target="_blank" rel="noopener noreferrer">{t('Open page')}</a>
+        <ActionMenu title={t('Registration link')}>
+          <button type="button" disabled={busy} onClick={() => { setError(''); setRotating(true); }}>{t('Create new link')}</button>
+        </ActionMenu></>}
+      {link && <p className="muted" title={link}>{link}</p>}
+      <div className="training-share-guest"><TrainingLinks courseId={course.id} hasQuiz={!!course.assessments?.length}/></div>
+    </div>
+    {fallback && link && <div className="registration-share"><label>{t('Registration link')}<input readOnly value={link} onFocus={e => e.target.select()} /></label></div>}
+    {!rotating && <ErrorBox message={error} />}
+    {rotating && <Modal title={t('Create new link')} closeDisabled={busy} onClose={() => setRotating(false)}>
+      <div className="modal-form">
+        <p>{t('The old registration link will stop working immediately.')}</p>
+        <ErrorBox message={error} />
+        <div className="modal-footer">
+          <button type="button" className="btn" disabled={busy} onClick={() => setRotating(false)}>{t('Cancel')}</button>
+          <button type="button" className="btn primary" disabled={busy} onClick={() => void create(true)}>{t('Create new link')}</button>
+        </div>
+      </div>
+    </Modal>}
   </section>;
 }

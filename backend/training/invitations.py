@@ -181,23 +181,44 @@ class Invitations(viewsets.ReadOnlyModelViewSet):
             exam_id=OuterRef("exam_id"), identity_id=OuterRef("identity_id")
         )
         active = Attempt.objects.filter(
+            Q(reopen_count__gt=0) | Q(style="standard"),
             exam_id=OuterRef("exam_id"),
             identity_id=OuterRef("identity_id"),
             status="in_progress",
             deadline__gt=now,
         )
-        participant_attempts = Attempt.objects.filter(exam_id=OuterRef('exam_id'), identity_id=OuterRef('identity_id'))
-        current_round = participant_attempts.filter(number__gt=OuterRef('budget_round_start'))
+        participant_attempts = Attempt.objects.filter(exam_id=OuterRef('exam_id'), identity_id=OuterRef('identity_id')).exclude(status='in_progress', reopen_count=0, style='internal')
+        # Round offsets are counts of submissions, not attempt numbers (discarded
+        # unsubmitted rows may leave gaps). Rank only submitted/reopened rows.
+        preceding = (Attempt.objects.filter(
+            exam_id=OuterRef('exam_id'), identity_id=OuterRef('identity_id'),
+            number__lte=OuterRef('number'),
+        ).exclude(status='in_progress', reopen_count=0, style='internal').order_by()
+            .values('exam_id').annotate(total=Count('pk')).values('total'))
+        current_round = participant_attempts.annotate(
+            submission_number=Subquery(preceding[:1]),
+        ).filter(submission_number__gt=OuterRef('budget_round_start'))
         unfinished_round = current_round.exclude(status='graded', passed=False, graded_at__isnull=False)
         round_count = current_round.order_by().values('exam_id').annotate(total=Count('pk')).values('total')
         qs = (
-            Invitation.objects.select_related("exam", "identity", "identity__user")
+            Invitation.objects.select_related("exam", "general", "general__exam", "identity", "identity__user")
+            .annotate(
+                rule_limit=Case(When(general__own_rules=True, then=F('general__max_attempts')),
+                                default=F('exam__max_attempts'), output_field=IntegerField()),
+                rule_reset=Case(When(general__own_rules=True, then=F('general__attempt_reset_minutes')),
+                                default=F('exam__attempt_reset_minutes'), output_field=IntegerField()),
+                effective_expiry=Case(
+                    When(general__own_rules=True, then=Coalesce(
+                        Least('general__expires_at', 'exam__ends_at'), 'general__expires_at', 'exam__ends_at')),
+                    When(general__isnull=False, then=F('exam__ends_at')),
+                    default=F('expires_at'), output_field=DateTimeField()),
+            )
             .annotate(
                 budget_round_start=Coalesce(Subquery(budget.values('round_start_used')[:1]), Value(0)),
                 budget_used=Coalesce(Subquery(budget.values("used")[:1]), Value(0)) - Coalesce(Subquery(budget.values('round_start_used')[:1]), Value(0)),
                 budget_limit=Coalesce(
                     Subquery(budget.values("limit_override")[:1]),
-                    F("exam__max_attempts"),
+                    F("rule_limit"),
                 ),
                 can_resume=Exists(active),
             )
@@ -210,31 +231,31 @@ class Invitations(viewsets.ReadOnlyModelViewSet):
             # SQLite's duration arithmetic recognizes IntegerField, not its
             # PositiveIntegerField subclass. Cast explicitly for both backends.
             .annotate(round_wait=ExpressionWrapper(
-                Cast('exam__attempt_reset_minutes', IntegerField()) * timedelta(minutes=1),
+                Cast('rule_reset', IntegerField()) * timedelta(minutes=1),
                 output_field=DurationField(),
             ))
             .annotate(round_opens=ExpressionWrapper(
                 F('last_graded') + F('round_wait'), output_field=DateTimeField(),
             ))
             .annotate(budget_available=Case(
-                When(exam__attempt_reset_minutes__gt=0, budget_used__gte=F('budget_limit'), round_count=F('budget_used'), round_unfinished=False, has_passed=False, round_opens__lte=now, then=F('budget_limit')),
+                When(rule_reset__gt=0, budget_used__gte=F('budget_limit'), round_count=F('budget_used'), round_unfinished=False, has_passed=False, round_opens__lte=now, then=F('budget_limit')),
                 default=F('budget_limit')-F('budget_used'),
                 output_field=IntegerField(),
             ))
             .annotate(
                 remaining_new_attempts=Greatest(
                     Value(0),
-                    Least(
-                        F("max_attempts") - F("used"),
-                        F('budget_available'),
-                    ),
+                    Case(When(general__isnull=False, then=F('budget_available')),
+                         default=Least(F('max_attempts') - F('used'), F('budget_available')),
+                         output_field=IntegerField()),
                 )
             )
             .annotate(
                 state=Case(
                     When(revoked=True, then=Value("revoked")),
+                    When(general__revoked=True, then=Value("revoked")),
                     When(identity__user__is_active=False, then=Value("blocked")),
-                    When(expires_at__lte=now, then=Value("expired")),
+                    When(effective_expiry__lte=now, then=Value("expired")),
                     When(
                         remaining_new_attempts=0,
                         can_resume=True,
@@ -289,7 +310,7 @@ class Invitations(viewsets.ReadOnlyModelViewSet):
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
         with transaction.atomic():
-            exam = get_object_or_404(Exam.objects.select_for_update(), pk=data["exam"])
+            exam = get_object_or_404(Exam.objects.select_for_update(no_key=True), pk=data["exam"])
             require_invite(request.user, exam)
             identity, email = recipient(
                 request.data.get("key", ""),
@@ -358,7 +379,7 @@ class Invitations(viewsets.ReadOnlyModelViewSet):
             ).encode()
         ).hexdigest()
         with transaction.atomic():
-            exam = get_object_or_404(Exam.objects.select_for_update(), pk=data["exam"])
+            exam = get_object_or_404(Exam.objects.select_for_update(no_key=True), pk=data["exam"])
             require_invite(request.user, exam)
             if not exam.published:
                 raise ValidationError(

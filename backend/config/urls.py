@@ -8,6 +8,7 @@ from training import (
     administration,
     figures,
     email_views,
+    general_invitations,
     invitations,
     marks_import,
     monitoring,
@@ -19,7 +20,7 @@ from training import (
     views,
 )
 
-from training import groups, materials, registration, simple_training
+from training import groups, materials, material_uploads, registration, simple_training, training_links, guest_materials
 
 router = DefaultRouter()
 router.register("groups", groups.TrainingGroups, basename="groups")
@@ -27,11 +28,27 @@ router.register("users", views.Users)
 router.register("courses", views.Courses, basename="courses")
 router.register("exams", views.Exams, basename="exams")
 router.register("invitations", invitations.Invitations, basename="invitations")
+router.register("general-invitations", general_invitations.GeneralInvitations, basename="general-invitations")
 router.register("question-bank", operations.QuestionBank, basename="question-bank")
 router.register("assignments", operations.Assignments, basename="assignments")
 from training import directory_views, settings_views, google_auth
+from training import exam_exports, version_views, results_folder_views
 
 urlpatterns = [
+    path('api/results-folder/', results_folder_views.detail),
+    path('api/results-folder/test/', results_folder_views.test),
+    path('api/results-folder/rules/', results_folder_views.rules),
+    path('api/results-folder/rules/<int:rule_id>/', results_folder_views.remove_rule),
+    path('api/results-folder/rules/<int:rule_id>/write/', results_folder_views.write_again),
+    path('api/courses/<int:course_id>/links/', training_links.links),
+    path('api/courses/<int:course_id>/links/<uuid:link_id>/revoke/', training_links.revoke),
+    path('api/guest/training/exchange/', training_links.exchange),
+    path('api/guest/training/', training_links.training),
+    path('api/guest/training/quiz/', training_links.quiz),
+    path('api/guest/materials/<int:material_id>/download/', guest_materials.download),
+    path('api/guest/materials/<int:material_id>/view/', guest_materials.view),
+    path('api/guest/materials/<int:material_id>/view-status/', guest_materials.view_status),
+    path('api/guest/materials/<int:material_id>/stream/', guest_materials.stream),
     path('api/settings/', settings_views.settings_detail),
     path('api/settings/logo/', settings_views.settings_logo),
     path('api/settings/<str:section>/', settings_views.settings_update),
@@ -46,8 +63,13 @@ urlpatterns = [
     path('api/courses/<int:course_id>/training/', simple_training.training_overview),
     path('api/registration/lookup/', registration.lookup),
     path('api/courses/<int:course_id>/materials/', materials.materials),
+    path('api/courses/<int:course_id>/materials/uploads/', material_uploads.uploads),
+    path('api/courses/<int:course_id>/materials/uploads/part/', material_uploads.upload_part),
     path('api/courses/<int:course_id>/materials/<int:material_id>/', materials.materials),
     path('api/courses/<int:course_id>/materials/<int:material_id>/download/', materials.download_material),
+    path('api/courses/<int:course_id>/materials/<int:material_id>/view/', materials.view_material),
+    path('api/courses/<int:course_id>/materials/<int:material_id>/view-status/', materials.view_status_material),
+    path('api/courses/<int:course_id>/materials/<int:material_id>/stream/', materials.stream_material),
     path("api/question-figures/", figures.upload_figure),
     path("api/question-figures/<str:key>/", figures.serve_figure),
     path("api/directory/status/", directory_views.status),
@@ -70,6 +92,7 @@ urlpatterns = [
     path("api/auth/entra/callback/", auth.entra_callback),
     path("api/guest/exchange/", views.guest_exchange),
     path("api/guest/exam/", views.guest_exam),
+    path("api/guest/end/", views.guest_end),
     path("api/guest/email/request/", views.guest_email_request),
     path("api/guest/email/verify/", views.guest_email_verify),
     path("api/attempts/<uuid:pk>/", views.attempt_detail),
@@ -94,6 +117,9 @@ urlpatterns = [
     path("api/results/", reporting.results),
     path("api/results/<uuid:pk>/review/", views.review),
     path("api/results/export/", reporting.export_results),
+    path("api/exam-exports/", exam_exports.export_exams),
+    path("api/exams/<int:pk>/versions/", version_views.version_history, {"kind": "exam"}),
+    path("api/courses/<int:pk>/versions/", version_views.version_history, {"kind": "course"}),
     path("api/dashboard/", views.dashboard),
     path("api/exams/<int:pk>/insights/", reporting.exam_insights),
     path("api/audit/", views.audit_log),

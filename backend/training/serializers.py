@@ -10,6 +10,7 @@ from .i18n import translate
 from .enrollments import can_learn, enrollment_data, user_enrollment
 from .models import BankQuestion, Course, Exam, Invitation, Question, QuestionFigure, User
 from .question_rules import NUMBER_ERROR, TEXT_MATCHING_MODES, parse_number
+from .runtime_settings import option
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -119,6 +120,23 @@ class UserSerializer(serializers.ModelSerializer):
 
 
 class CourseSerializer(serializers.ModelSerializer):
+    can_duplicate = serializers.SerializerMethodField()
+
+    def get_can_duplicate(self, obj):
+        user = self.context['request'].user
+        exams = getattr(obj, 'linked_assessments', None)
+        if exams is None:
+            exams = obj.assessments.all()
+        return option('duplicate') and manages_course(user, obj) and all(manages_exam(user, exam) for exam in exams)
+
+    record_id = serializers.ReadOnlyField()
+    current_version = serializers.ReadOnlyField()
+    lessons_state = serializers.SerializerMethodField()
+
+    def get_lessons_state(self, obj):
+        from .material_timing import lessons_state
+        return lessons_state(obj, self.context['request'].user)
+
     assessments = serializers.SerializerMethodField()
 
     def get_assessments(self, obj):
@@ -142,20 +160,27 @@ class CourseSerializer(serializers.ModelSerializer):
         return can_learn(self.context["request"].user, obj)
 
     def get_enrollment(self, obj):
-        return enrollment_data(
-            user_enrollment(self.context["request"].user, obj)
-        )
+        from .attendance import effective
+        row = user_enrollment(self.context["request"].user, obj)
+        data = enrollment_data(row)
+        if data is not None:
+            data['attendance'] = effective(row)
+        return data
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
-        if not data["can_learn"]:
+        if not data["can_learn"] or data["lessons_state"] != "open":
             data["blocks"] = []
+        if data["lessons_state"] != "open":
+            data["package"] = None
         return data
 
     class Meta:
         model = Course
         fields = [
             "id",
+            "record_id",
+            "current_version",
             "title",
             "description",
             "category",
@@ -172,6 +197,8 @@ class CourseSerializer(serializers.ModelSerializer):
             "can_learn",
             "enrollment",
             "blocks",
+            "content_timing",
+            "lessons_state",
             "package",
             "progress",
             "progress_known",
@@ -179,6 +206,7 @@ class CourseSerializer(serializers.ModelSerializer):
             "created_at",
             "assessments",
             "can_manage",
+            "can_duplicate",
         ]
 
     def get_can_manage(self, obj):
@@ -474,6 +502,8 @@ class LinkedCoursesField(serializers.Field):
 
 
 class ExamSerializer(serializers.ModelSerializer):
+    record_id = serializers.ReadOnlyField()
+    current_version = serializers.ReadOnlyField()
     course = serializers.PrimaryKeyRelatedField(queryset=Course.objects.all(), required=False, allow_null=True, write_only=True)
     courses = LinkedCoursesField(required=False)
     course_links = serializers.SerializerMethodField()
@@ -505,13 +535,13 @@ class ExamSerializer(serializers.ModelSerializer):
 
     def get_last_result(self, obj):
         from django.utils import timezone
-        # Opening an expired owned attempt runs the existing finalization path.
-        rows = [a for a in self.history(obj) if a.status != 'in_progress' or a.deadline <= timezone.now()]
+        rows = [a for a in self.history(obj) if a.status != 'in_progress'
+                or ((a.reopen_count > 0 or a.style == 'standard') and a.deadline <= timezone.now())]
         if not rows:
             return None
         row = rows[-1]
         # Match public_attempt's release policy: numerical results only after grading.
-        return {'id': str(row.pk), 'status': row.status,
+        return {'id': str(row.pk), 'status': row.status, 'style': row.style,
                 'score': row.score if row.status == 'graded' else None,
                 'passed': row.passed if row.status == 'graded' else None}
 
@@ -545,7 +575,10 @@ class ExamSerializer(serializers.ModelSerializer):
         model = Exam
         fields = [
             "id",
+            "record_id",
+            "current_version",
             "title",
+            "style",
             "description",
             "course",
             "courses",
@@ -644,13 +677,13 @@ class ExamSerializer(serializers.ModelSerializer):
     def get_active_attempt_id(self, obj):
         from django.utils import timezone
 
-        rows = [a for a in self.history(obj) if a.status == 'in_progress' and a.deadline > timezone.now()]
+        rows = [a for a in self.history(obj) if a.status == 'in_progress' and (a.reopen_count > 0 or a.style == 'standard') and a.deadline > timezone.now()]
         return str(rows[-1].pk) if rows else None
 
     def get_next_attempt_at(self, obj):
         from .services import next_attempt_at
 
-        history = self.history(obj)
+        history = [a for a in self.history(obj) if a.status != 'in_progress' or a.reopen_count or a.style == 'standard']
         started_at = history[-1].started_at if history else None
         value = next_attempt_at(obj, started_at)
         renew = self.get_round(obj)['next_round_at']
@@ -715,7 +748,7 @@ class ExamSerializer(serializers.ModelSerializer):
                 translate("Select at least one audience member or department.")
             )
         if (
-            data.get("duration_minutes", 1) < 1
+            data.get("duration_minutes", 1) < 0
             or data.get("max_attempts", 1) < 1
             or data.get("pass_score", 0) > 100
         ):
@@ -796,6 +829,8 @@ class ExamSerializer(serializers.ModelSerializer):
     def save_links(self, exam, courses):
         from .models import CourseAssessment, sync_primary_exam_course
         ids = [course.pk for course in courses]
+        before = set(exam.assessment_links.values_list('course_id', flat=True))
+        exam._version_course_ids = before.symmetric_difference(ids)
         exam.assessment_links.exclude(course_id__in=ids).delete()
         for course in courses:
             CourseAssessment.objects.get_or_create(exam=exam, course=course, defaults={'created_by': self.context['request'].user})
@@ -860,6 +895,15 @@ class InvitationSerializer(serializers.ModelSerializer):
     identity_key = serializers.CharField(source="identity.key", read_only=True)
     exam_title = serializers.CharField(source="exam.title", read_only=True)
 
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if instance.general_id:
+            from .invitation_rules import invitation_rules
+            rules = invitation_rules(instance)
+            data['max_attempts'] = getattr(instance, 'budget_limit', rules.max_attempts)
+            data['expires_at'] = rules.ends_at.isoformat() if rules.ends_at else None
+        return data
+
     class Meta:
         model = Invitation
         fields = [
@@ -868,6 +912,7 @@ class InvitationSerializer(serializers.ModelSerializer):
             "exam_title",
             "identity_key",
             "batch",
+            "general",
             "state",
             "remaining_new_attempts",
             "can_resume",

@@ -1,3 +1,4 @@
+import { formatDateTime } from "./datetime";
 import { useEffect, useState } from "react";
 import { api, ApiError } from "./api";
 import { t, useLocale } from "./i18n";
@@ -69,7 +70,7 @@ export default function AttemptReopening({
   const [saved, setSaved] = useState<Reopening | null>(null);
   const [record, setRecord] = useState<string | null>(null);
   const endpoint = `attempts/${attempt.id}/reopenings/`;
-  const date = (value: string) => new Date(value).toLocaleString(locale);
+  const date = (value: string) => formatDateTime(value, locale);
   useEffect(() => {
     let alive = true;
     api<History>(`${endpoint}?page=${page}&page_size=10`)

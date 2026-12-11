@@ -441,6 +441,7 @@ def movable(row, now, move_started=False):
 def apply_roster(actor, course, session, entries, *, dry_run=False, notify=True, move_started=False):
     """Caller holds course lock. Dry-run simulates seats without writing anything."""
     from .course_sessions import released
+    from .attendance import complete_ended_sessions
     if session.cancelled:
         raise ValidationError(translate('This session is cancelled or has ended.'))
     reserved = session.enrollments.filter(status__in=['approved', 'pending']).count()
@@ -503,6 +504,9 @@ def apply_roster(actor, course, session, entries, *, dry_run=False, notify=True,
                 if outcome == 'added':
                     row.requested_at = now
                 row.save()
+                if course.venue == 'onsite' and course.delivery_mode == 'scheduled':
+                    complete_ended_sessions(Enrollment.objects.filter(pk=row.pk), now)
+                    row.refresh_from_db()
                 audit(actor, 'enrollment.roster_' + outcome, row.pk,
                       {'course': course.pk, 'user': person.pk, 'session': session.pk,
                        'previous_session': old.pk if old else None, **(cleared or {})})

@@ -17,11 +17,12 @@ from django.db import connection
 from django.test import TestCase, SimpleTestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
-from rest_framework.test import APIClient
+from ._test_helpers import APIClient
 
 from .models import (Attempt, AttemptReopening, BankQuestion, Course, CourseSession, Enrollment, Exam,
                      LearningAssignment, OutboundEmail, TrainingGroup, User)
-from .services import finalize, identity_for_user, start_attempt
+from .services import finalize, identity_for_user
+from ._test_helpers import start_attempt
 from .tests import make_exam, package_zip
 
 # Independent acceptance expectations; do not derive these from the implementation.
@@ -156,7 +157,7 @@ class RoleEndpointTests(TestCase):
             response = self.client.get(base)
             self.check(response, allow)
             if allow:
-                self.assertEqual(set(response.data['available'][0]), {'id', 'title', 'published', 'question_count', 'other_courses', 'can_manage', 'starts_at', 'ends_at', 'window_state', 'audience', 'available_to_me', 'release', 'gated'})
+                self.assertEqual(set(response.data['available'][0]), {'id', 'title', 'style', 'published', 'question_count', 'other_courses', 'can_manage', 'starts_at', 'ends_at', 'window_state', 'audience', 'available_to_me', 'release', 'gated', 'gateable', 'allow_before_session_end'})
                 self.assertIn(exam.pk, [e['id'] for e in response.data['available']])
             self.check(self.client.post(base, {'exam': exam.pk}, format='json'), allow)
             if allow:

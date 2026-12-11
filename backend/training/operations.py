@@ -18,6 +18,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 
+from .csv_exports import csv_bytes
 from .i18n import translate
 from .models import (
     Attempt,
@@ -71,6 +72,8 @@ def assignment_rows(queryset):
     users = {a.user_id for a in assignments}
     courses = {a.course_id for a in assignments if a.course_id}
     exams = {a.exam_id for a in assignments if a.exam_id}
+    from .attendance import complete_ended_sessions
+    complete_ended_sessions(Enrollment.objects.filter(user_id__in=users, course_id__in=courses))
     enrollments = {
         (e.user_id, e.course_id): e
         for e in Enrollment.objects.filter(user_id__in=users, course_id__in=courses)
@@ -294,8 +297,6 @@ class Assignments(viewsets.ViewSet):
     @action(detail=False, methods=["get"])
     def export(self, request):
         rows = assignment_rows(assignment_scope(request.user, report=True))
-        output = io.StringIO()
-        writer = csv.writer(output)
         columns = [
             "person",
             "username",
@@ -312,19 +313,9 @@ class Assignments(viewsets.ViewSet):
             "due_at",
             "completed_at",
         ]
-        writer.writerow(columns)
-        for row in rows:
-            values = [str(row[col]) if row[col] is not None else "" for col in columns]
-            writer.writerow(
-                [
-                    "'" + value
-                    if value.startswith(("=", "+", "-", "@", "\t", "\r"))
-                    else value
-                    for value in values
-                ]
-            )
         response = HttpResponse(
-            "\ufeff" + output.getvalue(), content_type="text/csv; charset=utf-8"
+            csv_bytes(columns, ([row[col] for col in columns] for row in rows), quote_all=False),
+            content_type="text/csv; charset=utf-8",
         )
         response["Content-Disposition"] = (
             'attachment; filename="training-completion.csv"'

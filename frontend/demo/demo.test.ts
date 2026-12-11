@@ -9,8 +9,9 @@ import { restoredRoute } from './deepLink.ts';
 import { reloadTarget, reloadApp } from './reload.ts';
 import { demoFetch, blockedLink } from './api.ts';
 import { examLearnerState } from '../src/examLearnerState.ts';
-import { selectNextSteps, type OwnAssignment } from '../src/nextSteps.ts';
-import type { Attempt, Course, Dashboard, Exam, Question, ResultsPage } from '../src/types.ts';
+import { orderMyExams } from '../src/myExamsOrder.ts';
+import { optionDefaults, optionKeys, type OptionValues } from '../src/options.ts';
+import type { Attempt, Course, CourseSession, Dashboard, Exam, GeneralInvitation, Question, ResultsPage } from '../src/types.ts';
 import type { EnrollmentPage, TrainingOverview } from '../src/simpleTraining.ts';
 
 function setup(now = Date.now()) {
@@ -18,11 +19,18 @@ function setup(now = Date.now()) {
   const storage = { getItem: (key: string) => entries.get(key) || null, setItem: (key: string, value: string) => { entries.set(key, value); }, removeItem: (key: string) => { entries.delete(key); } };
   const state = createState(storage, now);
   const route = createRouter(state, { now: () => now, appPath: path => '/Training-System/demo' + path });
+  const runHeaders = new Map<string, Headers>();
+  const revisions = new Map<string, number>();
   async function call<T = Record<string, unknown>>(path: string, method = 'GET', body = {}) {
     const [pathname, search] = path.split('?');
-    const response = route(method, pathname, new URLSearchParams(search), body);
+    const id = /^attempts\/([^/]+)\//.exec(pathname)?.[1];
+    if (id && ['PATCH', 'POST'].includes(method)) body = {answer_revision: revisions.get(id), ...body};
+    const response = route(method, pathname, new URLSearchParams(search), body, id ? runHeaders.get(id) : undefined);
     assert.equal(response.status, 200, `${method} ${path}: ${await response.clone().text()}`);
-    return response.json() as Promise<T>;
+    const result = await response.json();
+    if (typeof result.run === 'string') runHeaders.set(result.id, new Headers({'X-Attempt-Run': result.run}));
+    if (typeof result.answer_revision === 'number') revisions.set(result.id, result.answer_revision);
+    return result as T;
   }
   return { now, state, route, call, storage, entries };
 }
@@ -52,6 +60,75 @@ test('fixtures keep local session and deadline times at every load hour, includi
     for (const assignment of data.assignments) assert.deepEqual(clock(assignment.due_at), [17, 0, 0, 0]);
     assert.ok(data.users.every(u => u.email.endsWith('@example.com')));
   }
+});
+test('exam fixtures default to internal; create and edit keep the style after restoring demo state', async () => {
+  const {state, call, storage, now} = setup();
+  assert.ok(state.data.exams.every(exam => exam.style === 'internal'));
+  assert.ok(state.data.attempts.every(attempt => attempt.style === 'internal'));
+  assert.equal((await call<Exam>('exams/1/')).style, 'internal');
+  await call('guest/exchange/', 'POST', {token: 'demo-exam-link'});
+  assert.equal((await call<Exam>('guest/exam/')).style, 'internal');
+  const created = await call<Exam>('exams/', 'POST', {title: 'Style fixture', style: 'standard'});
+  assert.equal(created.style, 'standard');
+  assert.equal((await call<Exam>(`exams/${created.id}/`)).style, 'standard');
+  await call(`exams/${created.id}/`, 'PATCH', {title: 'Edited fixture'});
+  assert.equal((await call<Exam>(`exams/${created.id}/`)).style, 'standard');
+  assert.equal(createState(storage, now).data.exams.find(exam => exam.id === created.id)?.style, 'standard');
+  await call(`exams/${created.id}/`, 'PATCH', {style: 'internal'});
+  const defaulted = await call<Exam>('exams/', 'POST', {title: 'Default fixture'});
+  assert.equal(defaulted.style, 'internal');
+  const restored = createState(storage, now);
+  assert.equal(restored.data.exams.find(exam => exam.id === created.id)?.style, 'internal');
+  assert.equal(restored.data.exams.find(exam => exam.id === defaulted.id)?.style, 'internal');
+  const started = await call<Attempt>('exams/1/start/', 'POST');
+  assert.equal(started.style, 'internal');
+});
+test('exam detail reads current editor fields independently of an earlier list response', async () => {
+  const {call, route} = setup();
+  const stale = (await call<Exam[]>('exams/'))[0];
+  const settings = {
+    title: 'Current editor fixture', style: 'standard', description: 'Synthetic instructions',
+    courses: [1, 3], duration_minutes: 0, max_attempts: 2,
+    retry_interval_minutes: 60, attempt_reset_minutes: 1440,
+    allow_skip: false, allow_response_review: false, pass_score: 85, published: false,
+    starts_at: '2026-12-09T13:00:00Z', ends_at: '2026-12-19T04:59:00Z',
+    audience: 'people', allowed_users: [3], allowed_groups: [1], allowed_departments: ['Synthetic department'],
+    shuffle_questions: true, shuffle_options: true, questions_per_attempt: 1,
+    questions: [{ description: 'Updated synthetic question', type: 'single',
+      options: ['Report', 'Ignore'], solution: [0], points: 100, position: 0 }],
+  };
+  await call(`exams/${stale.id}/`, 'PATCH', settings);
+  const current = await call<Exam>(`exams/${stale.id}/`);
+  assert.notEqual(stale.title, current.title);
+  assert.equal(current.can_manage, true);
+  for (const [field, value] of Object.entries(settings)) {
+    if (field !== 'questions') assert.deepEqual(current[field as keyof Exam], value, field);
+  }
+  assert.deepEqual(current.questions?.map(({id, ...question}) => question), settings.questions);
+  assert.deepEqual(current.course_links.map(course => course.id), settings.courses);
+  assert.equal(route('GET', 'exams/999999/').status, 404);
+});
+
+test('standard demo sittings charge once, resume without a run and keep their style after the exam changes', async () => {
+  const {call, route} = setup();
+  await call('exams/1/', 'PATCH', {style: 'standard'});
+  const started = await call<Attempt>('exams/1/start/', 'POST');
+  assert.equal(started.style, 'standard');
+  assert.equal(started.run, '');
+  assert.equal((await call<Exam>('exams/1/')).attempts_used, 1);
+  const answers = {[String(started.questions[0].id)]: 1};
+  await call(`attempts/${started.id}/`, 'PATCH', {answers});
+  const reloaded = await route('GET', `attempts/${started.id}/`).json();
+  assert.equal(reloaded.left, undefined);
+  assert.deepEqual(reloaded.answers, answers);
+  await call('exams/1/', 'PATCH', {style: 'internal'});
+  const resumed = await call<Attempt>('exams/1/start/', 'POST');
+  assert.equal(resumed.style, 'standard');
+  assert.equal(resumed.id, started.id);
+  assert.equal(resumed.deadline, started.deadline);
+  assert.deepEqual(resumed.answers, answers);
+  await call(`attempts/${started.id}/`, 'POST', {answers});
+  assert.equal((await call<Exam>('exams/1/')).attempts_used, 1);
 });
 test('same-day reload preserves timestamps and edits; a new local day discards saved state', async () => {
   const now = new Date(2026, 10, 13, 23, 50).getTime();
@@ -84,6 +161,52 @@ test('guest invitation starts with its own empty attempt history regardless of s
       assert.equal(guest.remaining, guest.invitation_remaining);
       assert.equal(guest.remaining, guest.attempts_remaining);
       assert.equal(examLearnerState(guest).state, 'ready');
+    }
+  }
+});
+test('general links list, create, reload, expire and revoke with persistent demo state', async () => {
+  const { state, route, call, storage, now } = setup();
+  const initial = await call<GeneralInvitation[]>('general-invitations/');
+  assert.equal(initial.length, 1);
+  assert.equal(initial[0].state, 'active');
+  assert.equal(initial[0].participants, 0);
+  assert.equal(initial[0].url, '/Training-System/demo/invite#demo-general-link');
+
+  const response = route('POST', 'general-invitations/', undefined, { exam: 2, own_rules: true, max_attempts: 3, ends_at: new Date(now + 2 * day).toISOString(), attempt_reset_minutes: 0, retry_interval_minutes: 0 });
+  assert.equal(response.status, 201);
+  const created = await response.json() as GeneralInvitation;
+  assert.equal(created.exam, 2);
+  assert.equal(created.exam_title, state.data.exams[1].title);
+  assert.equal(created.max_attempts, 3);
+  assert.equal(created.ends_at, new Date(now + 2 * day).toISOString());
+  assert.equal(created.created_at, new Date(now).toISOString());
+  assert.equal(created.participants, 0);
+  assert.equal(created.state, 'active');
+  assert.equal(created.url, `/Training-System/demo/invite#${created.id}`);
+  assert.deepEqual((await call<GeneralInvitation[]>('general-invitations/')).map(r => r.id), [created.id, initial[0].id]);
+  const restored = createState(storage, now);
+  assert.deepEqual(restored.data.generalInvitations, state.data.generalInvitations);
+
+  const expiredRoute = createRouter(restored, { now: () => now + 3 * day });
+  const expired = await expiredRoute('GET', 'general-invitations/').json() as GeneralInvitation[];
+  assert.equal(expired[0].state, 'expired');
+  assert.equal(expired[0].url, null);
+  assert.equal(expired[1].state, 'active');
+  assert.deepEqual(await call(`general-invitations/${created.id}/revoke/`, 'POST'), { ok: true });
+  const disabled = (await call<GeneralInvitation[]>('general-invitations/'))[0];
+  assert.equal(disabled.revoked, true);
+  assert.equal(disabled.state, 'revoked');
+  assert.equal(disabled.url, null);
+  assert.equal(createState(storage, now).data.generalInvitations[0].revoked, true);
+  assert.equal(route('POST', 'general-invitations/missing/revoke/').status, 404);
+  assert.equal(route('POST', 'general-invitations/', undefined, { exam: 2, max_attempts: 0, days: 2 }).status, 400);
+});
+test('general link routes require manager access', async () => {
+  const { state, route } = setup();
+  for (const id of [null, 3]) {
+    state.data.userId = id;
+    for (const [method, path] of [['GET', 'general-invitations/'], ['POST', 'general-invitations/'], ['POST', 'general-invitations/demo-general-link/revoke/']]) {
+      assert.equal(route(method, path).status, 403);
     }
   }
 });
@@ -156,8 +279,76 @@ test('admin roster dry run, add, approve, remove and attendance keep overview co
   assert.equal(route('POST', 'courses/7/sessions/71/attendance/', undefined, { all_present: true, attendance: 'present' }).status, 400);
   await call('courses/8/', 'PATCH', { published: true }); assert.equal(state.data.courses[7].published, true);
 });
+test('demo participant review filters every response field and preserves staff inspection', async () => {
+  const {state, call} = setup();
+  state.data.options.review_all_questions = false;
+  state.switchView('learner');
+  const started = await call<Attempt>('exams/3/start/', 'POST');
+  const attempt = state.data.attempts.find(row => row.id === started.id)!;
+  attempt.questions[0].description = 'ZQ-CORRECT-ONLY-7731';
+  attempt.questions[0].options[1] = 'ZQ-CORRECT-OPTION-7731';
+  const answers = {'1': 1, '2': [0], '3': 'wrong', '4': '4', '5': '0.5', '6': [0, 1, 2], '7': 'Pending written response'};
+  attempt.manual_grades = {'1': {points: 20, feedback: 'ZQ-HIDDEN-FEEDBACK-7731'}, '2': {points: 10, feedback: 'Choose all applicable actions.'}};
+  const result = await call<Attempt>(`attempts/${attempt.id}/`, 'POST', {answers});
+  assert.equal(result.review_available, true);
+  assert.equal(result.question_count, 7);
+  assert.deepEqual(result.questions.map(q => [q.id, q.position]), [[2, 2], [3, 3]]);
+  assert.deepEqual(result.question_results, {'2': 'partial', '3': 'incorrect'});
+  assert.deepEqual(result.answers, {'2': [0], '3': 'wrong'});
+  assert.deepEqual(result.manual_grades, {'2': attempt.manual_grades['2']});
+  for (const hidden of ['ZQ-CORRECT-ONLY-7731', 'ZQ-CORRECT-OPTION-7731', 'ZQ-HIDDEN-FEEDBACK-7731',
+    'Pending written response', '"solution"', '"grading_guide"', '"answer_matching"', '"answer_tolerances"']) {
+    assert.ok(!JSON.stringify(result).includes(hidden), hidden);
+  }
+  state.data.options.review_all_questions = true;
+  const complete = await call<Attempt>(`attempts/${attempt.id}/`);
+  assert.equal(complete.review_available, true);
+  assert.equal(complete.question_count, 7);
+  assert.deepEqual(complete.questions.map(q => [q.id, q.position]), [[1, 1], [2, 2], [3, 3], [4, 4], [5, 5], [6, 6], [7, 7]]);
+  assert.deepEqual(complete.answers, answers);
+  assert.deepEqual(complete.manual_grades, attempt.manual_grades);
+  assert.deepEqual(complete.question_results, {'1': 'correct', '2': 'partial', '3': 'incorrect', '4': 'correct', '5': 'correct', '6': 'correct', '7': 'pending'});
+  for (const field of ['solution', 'grading_guide', 'answer_matching', 'answer_tolerances']) {
+    assert.ok(complete.questions.every(question => !(field in question)), field);
+  }
+  state.data.options.review_all_questions = false;
+  for (const points of [10, 20]) {
+    attempt.manual_grades['7'] = {points, feedback: 'Written feedback'};
+    scoreAttempt(attempt);
+    const graded = await call<Attempt>(`attempts/${attempt.id}/`);
+    assert.deepEqual(graded.questions.map(q => q.position), points === 10 ? [2, 3, 7] : [2, 3]);
+    assert.equal(graded.manual_grades['7']?.feedback, points === 10 ? 'Written feedback' : undefined);
+  }
+  state.data.exams[2].allow_response_review = false;
+  for (const reviewAll of [false, true]) {
+    state.data.options.review_all_questions = reviewAll;
+    state.switchView('learner');
+    const hidden = await call<Attempt>(`attempts/${attempt.id}/`);
+    assert.equal(hidden.review_available, false);
+    assert.deepEqual([hidden.questions, hidden.answers, hidden.manual_grades, hidden.question_results], [[], {}, {}, {}]);
+    state.switchView('admin');
+    const inspected = await call<Attempt>(`results/${attempt.id}/review/`);
+    assert.deepEqual(inspected.questions, attempt.questions);
+    assert.deepEqual(inspected.answers, answers);
+    assert.deepEqual(inspected.manual_grades, attempt.manual_grades);
+    assert.deepEqual(inspected.question_results, {'1': 'correct', '2': 'partial', '3': 'incorrect', '4': 'correct', '5': 'correct', '6': 'correct', '7': 'correct'});
+  }
+  const preview = await call<Attempt>('previews/demo-preview/review/');
+  assert.deepEqual(preview.questions, state.data.attempts[0].questions);
+});
+
+test('demo perfect objective submission returns an available empty review', async () => {
+  const {state, call} = setup();
+  state.switchView('learner');
+  const attempt = await call<Attempt>('exams/1/start/', 'POST');
+  const result = await call<Attempt>(`attempts/${attempt.id}/`, 'POST', {answers: {'1': 1, '2': [0, 1, 3], '3': 'safety'}});
+  assert.equal(result.score, 100);
+  assert.equal(result.review_available, true);
+  assert.deepEqual([result.questions, result.answers, result.question_results, result.manual_grades], [[], {}, {}, {}]);
+});
+
 test('exam objective types score from solutions; essay submissions await review', async () => {
-  const { state, call } = setup(); state.switchView('learner');
+  const { state, call, now } = setup(); state.switchView('learner');
   const all = state.data.exams[2].questions!;
   const correct: Record<string, unknown> = { '1': 1, '2': [3, 0, 1], '3': ' Safety ', '4': '4', '5': '0.505', '6': [0, 1, 2] };
   for (const q of all.filter(q => q.type !== 'essay')) {
@@ -172,9 +363,10 @@ test('exam objective types score from solutions; essay submissions await review'
   for (const original of state.data.attempts) { const copy = structuredClone(original); scoreAttempt(copy); assert.equal(copy.score, original.score); }
   const attempt = await call<Attempt>('exams/1/start/', 'POST');
   assert.ok(attempt.questions.every(q => q.solution === undefined));
-  const resumed = await call<Attempt>('exams/1/start/', 'POST'); assert.equal(resumed.id, attempt.id);
+  const restarted = await call<Attempt>('exams/1/start/', 'POST'); assert.equal(restarted.id, attempt.id);
+  assert.notEqual(restarted.run, attempt.run); assert.deepEqual(restarted.answers, {});
   await call(`attempts/${attempt.id}/`, 'PATCH', { answers: { '1': 1 } });
-  assert.equal((await call<Attempt>(`attempts/${attempt.id}/`)).answer_revision, 1);
+  assert.equal((await call<Attempt>(`attempts/${attempt.id}/`)).answer_revision, 2);
   const result = await call<Attempt>(`attempts/${attempt.id}/`, 'POST', { answers: correct });
   assert.equal(result.score, 100); assert.equal(result.passed, true); assert.equal(result.status, 'graded');
   assert.equal((await call<Exam>('exams/1/')).last_result?.id, result.id);
@@ -185,6 +377,8 @@ test('exam objective types score from solutions; essay submissions await review'
   assert.deepEqual(pendingView.last_result, {id: essay.id, status: 'pending_review', score: null, passed: null});
   assert.equal(pendingView.has_passed, false);
   assert.equal(examLearnerState(pendingView).state, 'retake');
+  const personalExams = (await call<Exam[]>('exams/')).filter(e => e.available_to_me);
+  assert.deepEqual(orderMyExams(personalExams, now).filter(e => e.id === 1 || e.id === 3).map(e => e.id), [3, 1]);
   const pendingAttempt = state.data.attempts.find(a => a.id === essay.id)!;
   state.data.attempts.splice(state.data.attempts.indexOf(pendingAttempt), 0,
     {...structuredClone(pendingAttempt), id: 'older-pass', status: 'graded', passed: true, score: 100});
@@ -192,6 +386,73 @@ test('exam objective types score from solutions; essay submissions await review'
   assert.equal(afterPass.has_passed, true);
   assert.equal(afterPass.last_result?.id, essay.id);
   assert.equal(examLearnerState(afterPass).state, 'completed');
+});
+test('zero-minute exams start without a deadline unless they have a closing time', async () => {
+  for (const closing of [false, true]) {
+    const { state, now } = setup();
+    let clock = now;
+    const exam = state.data.exams[0];
+    exam.duration_minutes = 0;
+    exam.ends_at = closing ? new Date(now + 60000).toISOString() : null;
+    const route = createRouter(state, { now: () => clock });
+    const started = route('POST', `exams/${exam.id}/start/`);
+    assert.equal(started.status, 200);
+    const attempt = await started.json() as Attempt;
+    assert.equal(attempt.deadline, exam.ends_at);
+    clock += closing ? 61000 : 2 * day;
+    const headers = new Headers({'X-Attempt-Run': attempt.run!});
+    const heartbeat = route('POST', `attempts/${attempt.id}/heartbeat/`, undefined, {}, headers);
+    assert.equal(heartbeat.status, 200);
+    const updated = await heartbeat.json() as Attempt;
+    assert.equal(updated.deadline, exam.ends_at);
+    assert.equal(updated.status, closing ? 'graded' : 'in_progress');
+  }
+});
+test('cancelled sessions can be deleted, preserving detached registrations across reload', async () => {
+  const { state, route, call, storage, now } = setup();
+  const course = state.data.courses.find(c => c.id === 7)!;
+  const session = course.sessions.find(s => s.id === 71)!;
+  const rows = state.data.enrollments.filter(row => row.course === 7 && row.session?.id === 71);
+  assert.equal(rows.length, 5);
+  const statuses = ['approved', 'pending', 'cancelled', 'rejected', 'removed'] as const;
+  rows.forEach((row, i) => { row.status = statuses[i]; });
+  const revisions = rows.map(row => row.revision);
+  const total = state.data.enrollments.length;
+  const path = 'courses/7/sessions/71/';
+  let response = route('DELETE', path);
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).detail, 'Cancel the session before deleting it.');
+  session.cancelled = true;
+  course.published = false;
+  session.starts_at = new Date(now - 2 * day).toISOString();
+  session.ends_at = new Date(now - day).toISOString();
+  state.switchView('learner');
+  assert.equal(route('DELETE', path).status, 403);
+  state.switchView('admin');
+  for (const evidence of [{ attendance: 'present' as const }, { attendance: 'absent' as const },
+    { attended_at: new Date(now).toISOString() }, { completed_at: new Date(now).toISOString() }]) {
+    Object.assign(rows[2], { attendance: '', attended_at: null, completed_at: null }, evidence);
+    response = route('DELETE', path);
+    assert.equal(response.status, 400);
+    assert.equal((await response.json()).detail, 'This session has attendance records and cannot be deleted.');
+    assert.ok(rows.every(row => row.session?.id === session.id));
+  }
+  Object.assign(rows[2], { attendance: '', attended_at: null, completed_at: null });
+  response = route('DELETE', path);
+  assert.equal(response.status, 204);
+  assert.equal(await response.text(), '');
+  assert.equal(state.data.enrollments.length, total);
+  rows.forEach((row, i) => {
+    assert.equal(row.session, null);
+    assert.equal(row.status, i < 2 ? 'cancelled' : statuses[i]);
+    assert.equal(row.revision, revisions[i] + 1);
+  });
+  assert.ok(!(await call<CourseSession[]>('courses/7/sessions/')).some(s => s.id === 71));
+  assert.ok(!(await call<TrainingOverview>('courses/7/training/')).sessions.some(s => s.id === 71));
+  assert.equal(route('DELETE', path).status, 404);
+  const restored = createState(storage, now);
+  assert.ok(!restored.data.courses.find(c => c.id === 7)!.sessions.some(s => s.id === 71));
+  assert.ok(restored.data.enrollments.filter(row => rows.some(r => r.id === row.id)).every(row => row.session === null));
 });
 test('unsupported writes and downloads fail normally; only unknown paths warn', async () => {
   const { route } = setup();
@@ -210,9 +471,12 @@ test('all advertised read routes respond; API authored text is translated at res
   for (const language of ['en', 'zh-TW', 'es']) {
     const route = createRouter(state, { t: key => { if (key) assert.ok(catalogue[key]?.[language], `${language}: ${key}`); return catalogue[key]?.[language] || key; } });
     for (const entry of routes.filter(r => r.read)) {
-      const path = entry.pattern.replace(':enrollment', '3').replace(':session', '73').replace(':id', entry.pattern.startsWith('attempts') || entry.pattern.startsWith('results/') ? 'demo-result-1' : entry.pattern.startsWith('courses') ? '7' : '1');
-      const response = route('GET', path);
-      assert.equal(response.status, 200, path);
+      const path = entry.pattern.replace(':material','7').replace(':enrollment', '3').replace(':session', '73').replace(':id', entry.pattern.startsWith('attempts') || entry.pattern.startsWith('results/') ? 'demo-result-1' : entry.pattern.startsWith('courses') ? '7' : '1');
+      const protectedGuest=path==='guest/training/'||path.startsWith('guest/materials/');
+      const response = route('GET', path, undefined, undefined, new Headers({'X-Material-Viewer':'1'}));
+      assert.equal(response.status, protectedGuest?403:path.endsWith('/view-status/')?204:200, path);
+      if(response.status===204){assert.equal(await response.text(),'');continue;}
+      if(response.headers.get('Content-Type')==='application/pdf'){assert.match(await response.text(),/^%PDF/);continue;}
       const body = await response.json();
       assert.notEqual(body?.detail, notAvailable, `missing implementation ${path}`);
     }
@@ -271,6 +535,7 @@ test('fetch shim preserves non-API requests and routes Request bodies, filters a
 // none of the fixtures has one, and figure upload remains an explicit refused action.
 // These conditional reads must also succeed when restoring optional state or deep links.
 const mountReads: [string, string, string, Record<string, unknown>?][] = [
+  ['Invitations: general links', 'GET', 'general-invitations/'],
   ['Course settings /authoring/3?settings=1: materials', 'GET', 'courses/3/materials/'],
   ['Course settings /authoring/3?settings=1: assessments', 'GET', 'courses/3/assessments/'],
   ['Course settings /authoring/7?settings=1: materials', 'GET', 'courses/7/materials/'],
@@ -294,7 +559,7 @@ test('named screen/dialog mount-time reads return 200 without saving changes', a
     assert.equal(response.status, 200, name);
     const data = await response.json();
     assert.equal(data.detail, undefined, name);
-    if (path.endsWith('/materials/')) assert.deepEqual(data, []);
+    if (path.endsWith('/materials/')) { assert.equal(data.length,1); assert.equal(data[0].access,'download'); assert.equal(data[0].timing,'always'); }
     if (path.endsWith('/assessments/')) assert.ok(Array.isArray(data.linked) && Array.isArray(data.available));
     if (path === 'assignments/group-preview/') assert.deepEqual(data, { people: 8, within_limit: true });
     if (path === 'exams/1/marks/imports/demo-marks/') assert.ok(Array.isArray(data.changes) && Array.isArray(data.outcomes) && !data.can_apply);
@@ -432,6 +697,17 @@ test('Forklift quiz attempts, roster quiz statuses, overview counts, and session
   // As the real overview: only approved participants count, and a quiz open to everyone is not gated.
   assert.equal(overview.people, 9);
   assert.equal(overview.quizzes[0].gated, true);
+  // The option on the Training page: on opens the quiz before the session ends, off restores the wait.
+  assert.deepEqual([overview.quizzes[0].gateable, overview.quizzes[0].allow_before_session_end], [true, false]);
+  for (const allow of [true, false]) {
+    await call('courses/7/assessments/', 'PATCH', { exam: overview.quizzes[0].id, allow_before_session_end: allow });
+    const quiz = (await call<TrainingOverview>('courses/7/training/')).quizzes[0];
+    assert.deepEqual([quiz.gateable, quiz.allow_before_session_end, quiz.gated], [true, allow, !allow]);
+    const linked = (await call<Course>('courses/7/')).assessments.find(row => row.id === quiz.id)!;
+    assert.deepEqual([linked.allow_before_session_end, linked.gated], [allow, !allow]);
+  }
+  assert.equal(route('PATCH', 'courses/7/assessments/', new URLSearchParams(), { exam: overview.quizzes[0].id }).status, 400);
+  assert.equal(route('PATCH', 'courses/7/assessments/', new URLSearchParams(), { exam: 999999, allow_before_session_end: true }).status, 400);
   const online = await call<TrainingOverview>('courses/3/training/');
   assert.equal(online.people, 0);
   assert.deepEqual(online.quizzes.map(q => [q.title, q.gated, q.participation]), [['Workplace skills assessment', false, { started: 0, passed: 0 }]]);
@@ -445,9 +721,7 @@ test('Forklift quiz attempts, roster quiz statuses, overview counts, and session
   // Alex Morgan (userId 1, approved for future session 71) and Taylor Lin (userId 3, pending for future session 72)
   for (const userId of [1, 3]) {
     state.data.userId = userId;
-    const courses = await call<Course[]>('courses/'), exams = await call<Exam[]>('exams/'), assignments = await call<OwnAssignment[]>('assignments/');
-    const steps = selectNextSteps(courses, exams, assignments, userId, now);
-    assert.ok(!steps.some(r => r.title === 'Forklift safety quiz' && r.action === 'Take assessment'), `user ${userId} nextSteps`);
+    const exams = await call<Exam[]>('exams/');
     const exam2 = exams.find(e => e.id === 2)!;
     if (userId === 3) assert.equal(exam2.available_to_me, false);
     else assert.notEqual(examLearnerState(exam2, now).state, 'ready');
@@ -479,4 +753,314 @@ test('all router percentages and averages are rounded to whole numbers with Math
       assert.equal(Number.isInteger(q.answer_rate), true);
     }
   }
+});
+
+
+test('on-site completion follows the session end with optional attendance', async () => {
+  const {now,state,call} = setup();
+  state.data.userId = 10;
+  const row = state.data.enrollments.find(e => e.user_id === 10 && e.course === 7)!;
+  const course = state.data.courses.find(c => c.id === 7)!;
+  const session = course.sessions.find(s => s.id === row.session?.id)!;
+  row.attendance = ''; row.completed_at = null; row.progress = 0;
+  session.ends_at = new Date(now - 1000).toISOString();
+  let answer = await call<Course>('courses/7/');
+  assert.equal(answer.progress, 100);
+  assert.equal(answer.enrollment?.completed_at, session.ends_at);
+  row.attendance = 'absent';
+  answer = await call<Course>('courses/7/');
+  assert.equal(answer.progress, 0);
+  assert.equal(answer.enrollment?.completed_at, null);
+  row.attendance = 'present'; session.ends_at = new Date(now + 1000).toISOString();
+  answer = await call<Course>('courses/7/');
+  assert.equal(answer.progress, 0);
+});
+test('starts never charge, restart uses the same row and number, and only submit counts', async () => {
+  const {route, state} = setup();
+  state.switchView('learner');
+  const exam = state.data.exams[0];
+  const call = async (method: string, path: string, body = {}, run = '') => {
+    const response = route(method, path, undefined, body, new Headers({'X-Attempt-Run':run}));
+    return {status: response.status, data: await response.json()};
+  };
+  const before = (await call('GET', `exams/${exam.id}/`)).data;
+  const first = (await call('POST', `exams/${exam.id}/start/`)).data;
+  assert.match(first.run, /^[a-f0-9]{32}$/);
+  assert.equal((await call('GET', `exams/${exam.id}/`)).data.attempts_used, before.attempts_used);
+  await call('PATCH', `attempts/${first.id}/`, {answers:{'1':0}, answer_revision:first.answer_revision}, first.run);
+  const restarted = (await call('POST', `exams/${exam.id}/start/`)).data;
+  assert.equal(restarted.id, first.id); assert.equal(restarted.number, first.number);
+  assert.notEqual(restarted.run, first.run); assert.deepEqual(restarted.answers, {});
+  assert.equal(restarted.answer_revision, first.answer_revision + 2);
+  assert.equal((await call('GET', `exams/${exam.id}/`)).data.active_attempt_id, null);
+  const left = (await call('GET', `attempts/${first.id}/`)).data;
+  assert.deepEqual(Object.keys(left).sort(), ['exam_id','id','left','status','title']);
+  assert.equal(left.left, true);
+  assert.equal((await call('PATCH', `attempts/${first.id}/`, {}, first.run)).data.code, 'run_ended');
+  assert.equal('run' in (await call('GET', `attempts/${first.id}/`, {}, restarted.run)).data, false);
+  await call('POST', `attempts/${first.id}/`, {answers:{'1':1}, answer_revision:restarted.answer_revision}, restarted.run);
+  const after = (await call('GET', `exams/${exam.id}/`)).data;
+  assert.equal(after.attempts_used, before.attempts_used + 1);
+  assert.equal(after.attempts_remaining, before.attempts_remaining - 1);
+  await call('POST', `attempts/${first.id}/`, {}, restarted.run);
+  assert.equal((await call('GET', `exams/${exam.id}/`)).data.attempts_used, after.attempts_used);
+});
+test('only a current run within grace expires into a submission; staff reads never finalize it', async () => {
+  for (const delay of [60001, 180001]) {
+    const {state, now} = setup();
+    state.data.exams[0].duration_minutes = 1;
+    let clock = now;
+    const route = createRouter(state, {now:()=>clock});
+    const started = await route('POST', 'exams/1/start/').json();
+    const headers = new Headers({'X-Attempt-Run':started.run});
+    await route('PATCH', `attempts/${started.id}/`, undefined, {answer_revision:0, answers:{'1':1}}, headers);
+    clock += delay;
+    assert.equal((await route('GET', `attempts/${started.id}/inspection/`).json()).status, 'in_progress');
+    assert.equal((await route('GET', `attempts/${started.id}/`).json()).left, true);
+    const response = route('POST', `attempts/${started.id}/heartbeat/`, undefined, {}, headers);
+    assert.equal(response.status, delay === 60001 ? 200 : 409);
+    const result = await response.json();
+    assert.equal(delay === 60001 ? result.status : result.code, delay === 60001 ? 'graded' : 'run_expired');
+  }
+});
+test('guest restarts without charging, submits once and ends the session idempotently', async () => {
+  const {route, entries} = setup();
+  const first = await route('POST','guest/exam/').json();
+  const second = await route('POST','guest/exam/').json();
+  assert.equal(first.id, second.id); assert.notEqual(first.run,second.run);
+  const before = await route('GET','guest/exam/').json();
+  await route('POST',`attempts/${second.id}/`,undefined,{answer_revision:second.answer_revision,answers:{}},new Headers({'X-Attempt-Run':second.run}));
+  assert.equal((await route('GET','guest/exam/').json()).remaining,before.remaining-1);
+  assert.ok(![...entries.values()].some(value=>value.includes(first.run)||value.includes(second.run)), 'run ids never enter demo storage');
+  for (let i=0;i<2;i++) assert.deepEqual(await route('POST','guest/end/').json(),{ok:true});
+  assert.equal(route('GET','guest/exam/').status,403);
+  assert.equal(route('POST','guest/exchange/').status,200);
+});
+test('reopened submissions resume without a run and resubmission uses no extra attempt', async () => {
+  const {state,call,route,now} = setup();
+  const first = await call<Attempt>('exams/1/start/','POST');
+  await call(`attempts/${first.id}/`,'POST',{answers:{'1':1}});
+  const before = await call<Exam>('exams/1/');
+  const row = state.data.attempts.find(a=>a.id===first.id)!;
+  row.reopen_count = 1; row.status = 'in_progress'; row.deadline = new Date(now+60000).toISOString();
+  const resumed = await call<Attempt>('exams/1/start/','POST');
+  assert.equal(resumed.run,''); assert.deepEqual(resumed.answers,{'1':1});
+  assert.equal((await call<Exam>('exams/1/')).active_attempt_id,first.id);
+  const saved = await route('PATCH',`attempts/${first.id}/`,undefined,{answer_revision:row.answer_revision,answers:{'1':0}}).json();
+  assert.equal(saved.answers['1'],0);
+  assert.equal(route('PATCH',`attempts/${first.id}/`,undefined,{answer_revision:0,answers:{}}).status,409);
+  await route('POST',`attempts/${first.id}/`,undefined,{answer_revision:saved.answer_revision,answers:saved.answers});
+  assert.equal((await call<Exam>('exams/1/')).attempts_used,before.attempts_used);
+});
+
+test('only submitted attempts start a waiting period; an open sitting can restart without waiting', async () => {
+  const {state, route} = setup();
+  state.switchView('learner');
+  state.data.exams[0].retry_interval_minutes = 60;
+  const start = async () => route('POST', 'exams/1/start/').json();
+  const first = await start();
+  assert.ok(first.run);
+  assert.equal((await route('GET', 'exams/1/').json()).next_attempt_at, null);
+  const restarted = await start();
+  assert.equal(restarted.id, first.id);
+  assert.notEqual(restarted.run, first.run);
+  await route('POST', `attempts/${restarted.id}/`, undefined, {answer_revision:restarted.answer_revision, answers:{}}, new Headers({'X-Attempt-Run':restarted.run}));
+  assert.ok((await route('GET', 'exams/1/').json()).next_attempt_at);
+  assert.equal(route('POST', 'exams/1/start/').status, 403);
+});
+
+test('lesson timing patches require a manager and leave unsupported course edits unsaved',async()=>{
+  const {state,route,storage,now}=setup();
+  const course=state.data.courses.find(c=>c.id===3)!;
+  const title=course.title;
+  for(const content_timing of ['always','before','after','outside'] as const){
+    assert.equal(route('PATCH','courses/3/',undefined,{content_timing}).status,200);
+    assert.equal(createState(storage,now).data.courses.find(c=>c.id===3)!.content_timing,content_timing);
+  }
+  for(const body of [{content_timing:'before',title:'Edited title'},{content_timing:'after',published:true}]){
+    const response=route('PATCH','courses/3/',undefined,body);
+    assert.equal(response.status,400);assert.equal((await response.json()).detail,notSaved);
+    assert.equal(course.title,title);assert.equal(course.content_timing,'outside');
+  }
+  assert.equal(route('PATCH','courses/3/',undefined,{content_timing:'unknown'}).status,400);
+  assert.equal(course.content_timing,'outside');
+  state.switchView('learner');
+  const response=route('PATCH','courses/3/',undefined,{content_timing:'always'});
+  assert.equal(response.status,403);assert.equal((await response.json()).detail,'Permission denied.');
+  assert.equal(course.content_timing,'outside');
+});
+test('material order is returned and restored in the requested order, with manager-only writes',async()=>{
+  const {state,route,storage,now}=setup();
+  const added=await route('POST','courses/3/materials/',undefined,{title:'Second material',url:'https://example.test/guide'}).json();
+  const order=[added.id,3];
+  const response=route('POST','courses/3/materials/',undefined,{order});
+  assert.equal(response.status,200);assert.deepEqual((await response.json()).map((row:{id:number})=>row.id),order);
+  const restored=createRouter(createState(storage,now));
+  assert.deepEqual((await restored('GET','courses/3/materials/').json()).map((row:{id:number})=>row.id),order);
+  state.switchView('learner');
+  for(const path of ['courses/3/materials/','courses/3/links/']){
+    const refused=route('POST',path,undefined,{});
+    assert.equal(refused.status,403);assert.equal((await refused.json()).detail,'Permission denied.');
+  }
+});
+test('an untimed quiz in progress closes outside-quiz materials and before-quiz lessons',async()=>{
+  const {state,route}=setup();
+  state.switchView('learner');
+  assert.equal(route('POST','courses/3/enroll/',undefined,{session:31}).status,200);
+  state.data.attempts=state.data.attempts.filter(a=>a.user_id!==state.data.userId);
+  const exam=state.data.exams[0];exam.courses.push(3);exam.style='standard';exam.duration_minutes=0;exam.ends_at=null;
+  state.data.courses.find(c=>c.id===3)!.content_timing='before';
+  state.data.materials.find(m=>m.id===3)!.timing='outside';
+  assert.equal((await route('GET','courses/3/materials/').json())[0].available,true);
+  const started=route('POST','exams/1/start/');
+  assert.equal(started.status,200);assert.equal((await started.json()).deadline,null);
+  const material=(await route('GET','courses/3/materials/').json())[0];
+  assert.equal(material.state,'during');assert.equal(material.available,false);
+  assert.equal((await route('GET','courses/3/').json()).lessons_state,'closed');
+});
+test('leaving an internal quiz keeps its materials and lessons closed until it has a result',async()=>{
+  const {state,now}=setup();
+  let clock=now;
+  const route=createRouter(state,{now:()=>clock,appPath:path=>'/Training-System/demo'+path});
+  state.switchView('learner');
+  assert.equal(route('POST','courses/3/enroll/',undefined,{session:31}).status,200);
+  state.data.attempts=state.data.attempts.filter(a=>a.user_id!==state.data.userId);
+  const exam=state.data.exams[0];exam.courses.push(3);exam.style='internal';exam.duration_minutes=30;exam.ends_at=null;
+  state.data.courses.find(c=>c.id===3)!.content_timing='outside';
+  state.data.materials.find(m=>m.id===3)!.timing='outside';
+  const material=async()=>(await route('GET','courses/3/materials/').json())[0];
+  const lessons=async()=>(await route('GET','courses/3/').json()).lessons_state;
+  assert.equal((await material()).available,true);
+  const started=await route('POST','exams/1/start/').json();
+  assert.equal(started.style,'internal');
+  // Left for three hours, well past the sitting's own time: it was started, so it still counts.
+  clock+=3*3600000;
+  assert.equal((await route('GET',`attempts/${started.id}/`).json()).left,true);
+  assert.deepEqual([(await material()).state,(await material()).available,await lessons()],['during',false,'during']);
+  // The quiz closes without a submission: the sitting can no longer be taken up and stops counting.
+  exam.ends_at=new Date(clock-60000).toISOString();
+  assert.deepEqual([(await material()).state,await lessons()],['open','open']);
+  // Open again: it counts again, until a result exists.
+  exam.ends_at=null;
+  assert.equal((await material()).state,'during');
+  state.data.attempts.find(a=>a.id===started.id)!.status='graded';
+  assert.deepEqual([(await material()).state,await lessons()],['open','open']);
+});
+test('material settings persist and the PDF viewer requires its header',async()=>{
+  const {state,route,storage,now}=setup();
+  let response=route('PATCH','courses/3/materials/3/',undefined,{access:'view',timing:'after'});
+  assert.equal(response.status,200);
+  const rows=await route('GET','courses/3/materials/').json();
+  assert.equal(rows[0].access,'view');assert.equal(rows[0].timing,'after');
+  assert.equal(createState(storage,now).data.materials[0].access,'view');
+  assert.equal(route('GET','courses/3/materials/3/view/').status,403);
+  response=route('GET','courses/3/materials/3/view/',undefined,undefined,new Headers({'X-Material-Viewer':'1'}));
+  assert.equal(response.status,200);assert.equal(response.headers.get('Content-Type'),'application/pdf');assert.match(await response.text(),/^%PDF-1.4/);
+  state.switchView('learner');
+  assert.equal(route('POST','courses/3/enroll/',undefined,{session:31}).status,200);
+  state.data.attempts=state.data.attempts.filter(a=>a.user_id!==state.data.userId);
+  const exam=state.data.exams[0];exam.courses.push(3);
+  state.data.courses[2].content_timing='after';
+  const learnerRows=await route('GET','courses/3/materials/').json();
+  assert.equal(learnerRows.length,1);assert.equal(learnerRows[0].available,false);assert.equal(learnerRows[0].state,'later');assert.equal(learnerRows[0].view_url,'');
+  const before=await route('GET','courses/3/').json();assert.equal(before.lessons_state,'later');assert.deepEqual(before.blocks,[]);
+  state.data.attempts.push({...structuredClone(state.data.attempts[0]),user_id:state.data.userId!,exam_id:exam.id,status:'graded',passed:false});
+  const after=await route('GET','courses/3/materials/').json();assert.equal(after[0].available,true);assert.equal(after[0].download_url,'');assert.ok(after[0].view_url);
+  const lessons=await route('GET','courses/3/').json();assert.equal(lessons.lessons_state,'open');assert.ok(lessons.blocks.length);
+
+});
+test('demo video parts, cancellation, blob playback and status checks follow material access',async()=>{
+  const {state,route}=setup(),base='courses/3/materials/';
+  const file=new File([new Uint8Array(20000)],'synthetic.mp4',{type:'video/mp4'});
+  const started=await route('POST',base+'uploads/',undefined,{filename:file.name,size:file.size}).json();
+  assert.equal(started.part_size,16384);
+  assert.equal(route('POST',base+'uploads/part/',undefined,{upload:started.upload,offset:1,part:file.slice(0,4)}).status,409);
+  for(let offset=0;offset<file.size;offset+=started.part_size){
+    assert.equal(route('POST',base+'uploads/part/',undefined,{upload:started.upload,offset,part:file.slice(offset,offset+started.part_size)}).status,200);
+  }
+  const finished=route('POST',base,undefined,{upload:started.upload,title:'Synthetic video',access:'view',timing:'always'});
+  assert.equal(finished.status,201);const row=await finished.json();assert.match(row.stream_url,/^blob:/);
+  let listed=(await route('GET',base).json()).find((m:{id:number})=>m.id===row.id);
+  assert.match(listed.stream_url,/^blob:/);assert.equal(listed.view_url,'');assert.match(listed.view_status_url,/view-status\/$/);
+  const status=base+row.id+'/view-status/',headers=new Headers({'X-Material-Viewer':'1'});
+  assert.equal(route('GET',status).status,403);assert.equal(route('GET',status,undefined,undefined,headers).status,204);
+  const bytes=await route('GET',base+row.id+'/download/').arrayBuffer();assert.equal(bytes.byteLength,file.size);
+  state.switchView('learner');route('POST','courses/3/enroll/',undefined,{session:31});
+  listed=(await route('GET',base).json()).find((m:{id:number})=>m.id===row.id);
+  assert.equal(listed.download_url,'');assert.match(listed.stream_url,/^blob:/);
+  assert.equal(route('GET',base+row.id+'/download/').status,403);
+  state.switchView('admin');
+  assert.equal(route('PATCH',base+row.id+'/',undefined,{access:'view',timing:'after'}).status,200);
+  state.switchView('learner');
+  listed=(await route('GET',base).json()).find((m:{id:number})=>m.id===row.id);
+  assert.equal(listed.stream_url,'');assert.equal(route('GET',status,undefined,undefined,headers).status,403);
+  state.switchView('admin');assert.equal(route('DELETE',base+row.id+'/').status,204);
+  const cancelled=await route('POST',base+'uploads/',undefined,{filename:file.name,size:file.size}).json();
+  assert.equal(route('DELETE',base+'uploads/',undefined,{upload:cancelled.upload}).status,204);
+  assert.equal(route('POST',base,undefined,{upload:cancelled.upload,title:'Cancelled'}).status,400);
+  assert.equal((await route('GET',base).json()).length,1);
+});
+test('training link verification, quiz selection, reload and disabling work in the demo',async()=>{
+  const {state,route,storage,now}=setup();
+  const response=route('POST','courses/3/links/',undefined,{materials:'always',max_attempts:2,days:90});
+  assert.equal(response.status,201);const link=await response.json();
+  for(const body of [{days:366},{max_attempts:0},{materials:'none'}])assert.equal(route('POST','courses/3/links/',undefined,body).status,400);
+  assert.match(link.url,/\/join#/);assert.equal(link.materials,'always');
+  const quiz=state.data.exams.find(e=>e.published)!;quiz.courses.push(3);
+  assert.equal((await route('POST','guest/training/exchange/',undefined,{token:link.id}).json()).email_required,true);
+  assert.equal(route('POST','guest/email/request/',undefined,{email:'visitor@example.test'}).status,200);
+  const verified=await route('POST','guest/email/verify/',undefined,{code:'123456'}).json();
+  assert.equal(verified.kind,'training');assert.equal(verified.lessons.state,'open');assert.equal(verified.materials.length,1);assert.ok(verified.quizzes.length);assert.equal(state.data.trainingLinks[0].participants,1);
+  const selected=await route('POST','guest/training/quiz/',undefined,{exam:quiz.id}).json();assert.equal(selected.training,true);
+  assert.equal((await route('GET','guest/exam/').json()).exam_id,quiz.id);
+  const restored=createRouter(createState(storage,now));assert.equal((await restored('GET','guest/training/').json()).kind,'training');
+  assert.equal(route('POST',`courses/3/links/${link.id}/revoke/`).status,200);
+  assert.equal(route('GET','guest/training/').status,403);assert.equal(route('GET','guest/exam/').status,403);
+});
+test('general link materials default to per-material settings while existing links hide them',async()=>{
+  const {route,state}=setup();assert.equal(state.data.generalInvitations[0].materials,'none');
+  const result=await route('POST','general-invitations/',undefined,{exam:1}).json();assert.equal(result.materials,'set');
+  const custom=await route('POST','general-invitations/',undefined,{exam:1,materials:'after'}).json();assert.equal(custom.materials,'after');
+});
+
+test('exam duplication follows demo exam creation while course duplication stays unsaved',async()=>{
+  const {state,route,storage,now}=setup();
+  const source=structuredClone(state.data.exams[0]);
+  const response=route('POST',`exams/${source.id}/duplicate/`);
+  assert.equal(response.status,201);
+  const copy=await response.json() as Exam;
+  assert.notEqual(copy.id,source.id);assert.equal(copy.title,'Copy of '+source.title);
+  assert.equal(copy.published,false);assert.deepEqual(copy.courses,[]);
+  assert.equal(copy.attempts_used,0);assert.equal(copy.last_result,null);
+  assert.equal(copy.questions?.length,source.questions?.length);
+  assert.notEqual(copy.questions?.[0].id,source.questions?.[0].id);
+  assert.deepEqual(state.data.exams.find(e=>e.id===source.id),source);
+  assert.equal(createState(storage,now).data.exams.find(e=>e.id===copy.id)?.published,false);
+  if(copy.questions?.[0])copy.questions[0].description='Synthetic edit';
+  assert.deepEqual(state.data.exams.find(e=>e.id===source.id),source);
+  const course=route('POST','courses/1/duplicate/');
+  assert.equal(course.status,400);assert.equal((await course.json()).detail,notSaved);
+  state.switchView('learner');
+  assert.equal(route('POST',`exams/${source.id}/duplicate/`).status,403);
+});
+test('the demo keeps only known site options that are switches, and refuses other settings', async () => {
+  const { call, route } = setup();
+  const saved = await call<{ options: Record<string, boolean> }>('settings/options/', 'PUT', { answer_legend: true, unknown: true, duplicate: 'no' });
+  assert.equal(saved.options.answer_legend, true);
+  assert.equal(saved.options.duplicate, true);
+  assert.ok(!('unknown' in saved.options));
+  assert.equal(route('PUT', 'settings/organization/', undefined, { name: 'Other' }).status, 400);
+});
+test('all nine demo switches save partial changes without replacing other option values', async () => {
+  const { call, storage, now } = setup();
+  const expected = optionDefaults();
+  assert.deepEqual((await call<{ options: OptionValues }>('settings/')).options, expected);
+  for (const key of optionKeys) {
+    expected[key] = !expected[key];
+    const saved = await call<{ options: OptionValues }>('settings/options/', 'PUT', { [key]: expected[key] });
+    assert.deepEqual(saved.options, expected);
+    assert.deepEqual((await call<{ options: OptionValues }>('auth/session/')).options, expected);
+  }
+  const restored = createRouter(createState(storage, now));
+  assert.deepEqual((await restored('GET', 'settings/').json()).options, expected);
 });

@@ -1,3 +1,5 @@
+import TimeDisplay from "./TimeDisplay";
+import ExamSchedule from './ExamSchedule';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Settings, Search } from 'lucide-react';
 import { api, ApiError } from './api';
@@ -7,13 +9,14 @@ import { countLabel, t, useLocale } from './i18n';
 import { Badge, ErrorBox, Modal, Spinner } from './ui';
 import { coverUrl } from './CourseCover';
 import { CourseEditor } from './Courses';
-import { SessionEditor } from './CourseSessions';
+import { RegistrationShare, SessionEditor } from './CourseSessions';
 import { SessionCard } from './CourseIntro';
 import SessionAttendance, { downloadSessionFile, type SessionFile } from './SessionAttendance';
 import { PublishQuiz } from './AssessmentBlock';
 import { EnrollmentDecision, enrollmentLabel, type Decision } from './Enrollments';
 import ActionMenu from './ActionMenu';
-import { CancelTraining, DeleteTraining } from './TrainingLifecycle';
+import DuplicateTraining from './DuplicateTraining';
+import { CancelTraining, DeleteSession, DeleteTraining } from './TrainingLifecycle';
 import TrainingQuiz from './TrainingQuiz';
 import PeopleBox, { SkippedLines, emptyNames, type PeopleNames } from './PeopleBox';
 import { createdKey } from './NewTraining';
@@ -22,6 +25,7 @@ import {
   type EnrollmentPage, type EnrollmentRow, type RosterInput, type RosterReport, type RosterRow, type SessionOverview, type TrainingOverview,
 } from './simpleTraining';
 import type { Course } from './types';
+import RecordHistory, { RecordIdentity } from './RecordHistory';
 
 type Tab = 'overview' | 'people';
 type Created = { notified: number; skipped: RosterRow[] };
@@ -37,6 +41,7 @@ export default function TrainingPage({ id, go, onSaved }: { id: number; go: (pat
   const [tab, setTab] = useState<Tab>(tabFromUrl);
   const [overview, setOverview] = useState<TrainingOverview | null>(null), [course, setCourse] = useState<Course | null>(null);
   const [error, setError] = useState(''), [editing, setEditing] = useState(settingsFromUrl);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [created, setCreated] = useState<Created | null>(() => readCreated(id));
   const [prefill, setPrefill] = useState<string | null>(null), [version, setVersion] = useState(0);
   // Shown once: a reload or a later visit does not repeat the confirmation.
@@ -85,14 +90,17 @@ export default function TrainingPage({ id, go, onSaved }: { id: number; go: (pat
     onClick={event => { event.preventDefault(); openTab(value); }}>{t(label)}</a>;
   return <div className="training-page">
     <div className="page-heading training-heading">
-      <div className="training-title"><img className="training-thumb" src={coverUrl(course.cover)} alt="" /><h1>{overview.title}</h1>{state && <Badge tone="amber">{t(state)}</Badge>}</div>
+      <div className="training-title"><img className="training-thumb" src={coverUrl(course.cover)} alt="" /><div className="training-row-info"><h1>{overview.title}</h1><p><RecordIdentity record={course} /></p></div>{state && <Badge tone="amber">{t(state)}</Badge>}</div>
       <div className="heading-actions"><button type="button" className="btn" onClick={() => setEditing(true)}><Settings size={16} />{t('Course settings')}</button>
         <ActionMenu title={course.title} label={t('More')}>
+          {course.can_manage && <button type="button" onClick={() => setHistoryOpen(true)}>{t('Version history')}</button>}
+          {course.can_duplicate && <DuplicateTraining<Course> kind="course" target={course} onDuplicated={copy => { onSaved(); go(`/authoring/${copy.id}?settings=1`); }} />}
           <CancelTraining course={course} onSaved={() => void refresh()} />
           <DeleteTraining kind="course" target={course} onDeleted={() => { onSaved(); go('/authoring'); }} />
         </ActionMenu>
       </div>
     </div>
+    {historyOpen && <RecordHistory kind="courses" record={course} onClose={() => setHistoryOpen(false)} />}
     {created && <div className="notice training-created" role="status">
       <p>{created.notified ? countLabel(created.notified, 'Training created. {count} person notified.', 'Training created. {count} people notified.') : t('Training created.')}</p>
       {created.skipped.length > 0 && <><p>{t('{count} skipped', { count: created.skipped.length })}</p><SkippedLines rows={created.skipped} />
@@ -108,40 +116,6 @@ export default function TrainingPage({ id, go, onSaved }: { id: number; go: (pat
       else void refresh();
     }} />}
   </div>;
-}
-
-function RegistrationShare({ overview, onChanged }: { overview: TrainingOverview; onChanged: () => void }) {
-  useLocale();
-  const [copied, setCopied] = useState(false), [fallback, setFallback] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState('');
-  const [newLink, setNewLink] = useState<string | null>(null);
-  const rawLink = newLink || overview.registration_url;
-  const link = rawLink && new URL(rawLink, window.location.origin).href;
-  async function copy() {
-    if (!link) return;
-    setCopied(false);
-    try { await navigator.clipboard.writeText(link); setCopied(true); setFallback(false); }
-    catch { setFallback(true); }
-  }
-  async function create(rotate = false) {
-    if (rotate && !window.confirm(t('Create a new registration link? The old link will stop working immediately.'))) return;
-    setBusy(true); setError('');
-    try { const result = await api<{ url: string }>(`courses/${overview.id}/registration-link/`, 'POST', { rotate }); setNewLink(result.url); setCopied(false); setFallback(false); onChanged(); }
-    catch (e) { setError((e as Error).message); }
-    finally { setBusy(false); }
-  }
-  return <section className="training-section" aria-label={t('Registration link')}>
-    <div className="heading-actions training-share">
-      {link ? <button type="button" className="btn primary" disabled={busy} onClick={() => void copy()}>{t(copied ? 'Copied' : 'Copy link')}</button>
-        : <button type="button" className="btn primary" disabled={busy} onClick={() => void create()}>{t('Create link')}</button>}
-      {link && <><a className="btn" href={link} target="_blank" rel="noopener noreferrer">{t('Open page')}</a>
-        <ActionMenu title={t('Registration link')}>
-          <button type="button" disabled={busy} onClick={() => void create(true)}>{t('Create new link')}</button>
-        </ActionMenu></>}
-      {link && <p className="muted" title={link}>{link}</p>}
-    </div>
-    {fallback && link && <div className="registration-share"><label>{t('Registration link')}<input readOnly value={link} onFocus={e => e.target.select()} /></label></div>}
-    <ErrorBox message={error} />
-  </section>;
 }
 
 function sessionFacts(session: SessionOverview) {
@@ -164,7 +138,11 @@ function Sessions({ overview, course, onChanged }: { overview: TrainingOverview;
   return <section className="training-section">
     <h2>{t('Sessions')}</h2>
     <div className="session-list">{overview.sessions.map(session => {
+      // Edit is always in sight. The menu holds only what ends a session and is left out when nothing applies.
+      const endable = session.cancelled || Date.parse(session.ends_at) > Date.now();
       return <SessionCard key={session.id} session={session} seats={sessionFacts(session)}>
+        <button type="button" className="btn small" onClick={() => setEditing(session)}>{t('Edit')}</button>
+        <button type="button" className="btn small" onClick={() => setAttendance(session)}>{t('Attendance')}</button>
         <div className="heading-actions" role="group" aria-label={t('Sign-in sheet')}>
           <span>{t('Sign-in sheet:')}</span>
           <div className="session-file-pair">
@@ -172,11 +150,10 @@ function Sessions({ overview, course, onChanged }: { overview: TrainingOverview;
             <button type="button" className="btn small" disabled={busy} aria-label={t('Sign-in sheet Excel')} onClick={() => void download(session, 'sign-in')}>{t('Excel')}</button>
           </div>
         </div>
-        <button type="button" className="btn small" onClick={() => setAttendance(session)}>{t('Attendance')}</button>
-        <ActionMenu title={session.title}>
-          <button type="button" onClick={() => setEditing(session)}>{t('Edit')}</button>
+        {endable && <ActionMenu title={session.title}>
           <CancelTraining course={course} session={session} onSaved={onChanged} />
-        </ActionMenu>
+          {session.cancelled && <DeleteSession course={course} session={session} onDeleted={onChanged} />}
+        </ActionMenu>}
       </SessionCard>;
     })}</div>
     <ErrorBox message={error} />
@@ -185,21 +162,28 @@ function Sessions({ overview, course, onChanged }: { overview: TrainingOverview;
     {!overview.published && <p className="field-hint">{t('Publish first.')}</p>}
     {editing !== undefined && <SessionEditor course={course} session={editing} onClose={() => setEditing(undefined)} onSaved={onChanged} />}
     {attendance && <Modal title={`${t('Attendance')} · ${attendance.title}`} wide onClose={closeAttendance}>
-      <div className="modal-form"><SessionAttendance heading={false} course={course} session={attendance} refreshKey={0} onSaved={() => {}} />
+      <div className="modal-form">{course.venue === 'onsite' && <p className="muted">{t('Roll call is optional. Training is completed when the session ends unless marked absent.')}</p>}<SessionAttendance heading={false} course={course} session={attendance} refreshKey={0} onSaved={() => {}} />
         <div className="modal-footer"><button type="button" className="btn primary" onClick={closeAttendance}>{t('Done')}</button></div>
       </div>
     </Modal>}
   </section>;
 }
 
-function Quiz({ overview, course, onChanged }: { overview: TrainingOverview; course: Course; onChanged: () => void }) {
+function Quiz({ overview, course, onChanged }: { overview: TrainingOverview; course: Course; onChanged: () => void | Promise<unknown> }) {
   useLocale();
   const [adding, setAdding] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState('');
+  // The box shows the click at once; the stored value takes over when the reload ends (or the save fails).
+  const [choice, setChoice] = useState<{ exam: number; allow: boolean } | null>(null);
   async function link(exam: number | null) {
     if (!exam) return;
     setBusy(true); setError('');
     try { await api(`courses/${course.id}/assessments/`, 'POST', { exam, attach: true, release: 'after_session', publish: true }); setAdding(false); onChanged(); }
     catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+  async function allowEarly(exam: number, allow_before_session_end: boolean) {
+    setBusy(true); setError(''); setChoice({ exam, allow: allow_before_session_end });
+    try { await api(`courses/${course.id}/assessments/`, 'PATCH', { exam, allow_before_session_end }); await onChanged(); }
+    catch (e) { setError((e as Error).message); } finally { setChoice(null); setBusy(false); }
   }
   return <section className="training-section">
     <h2>{t('Quiz')}</h2>
@@ -207,7 +191,10 @@ function Quiz({ overview, course, onChanged }: { overview: TrainingOverview; cou
       const full = course.assessments.find(row => row.id === quiz.id);
       return <div className="assessment-summary training-quiz-row" key={quiz.id}>
         <strong>{quiz.title}</strong>
-        <span className="muted">{t(quiz.release === 'after_session' && gated(quiz) ? 'Opens after each session' : 'Open now')}</span>
+        <ExamSchedule exam={quiz}/>
+        <span className="muted">{t(quiz.release === 'after_session' && gated(quiz) ? 'Also waits until the participant’s session ends.' : 'Does not require the training session to end.')}</span>
+        {full?.can_manage && <a className="text-btn" href={appPath(`/exams?exam=${quiz.id}&action=edit`)}>{t('Edit quiz')}</a>}
+        {quiz.gateable && <label className="checkbox-label setting-switch"><input type="checkbox" checked={choice?.exam === quiz.id ? choice.allow : quiz.allow_before_session_end} disabled={busy} onChange={e => void allowEarly(quiz.id, e.target.checked)} />{t('Allow learners to take the quiz before the session is completed')}</label>}
         {quiz.published && (quiz.participation.passed > 0 || overview.sessions.some(session => Date.parse(session.ends_at) <= Date.now())) &&
           <span className="muted">{t('{passed} of {people} passed', { passed: quiz.participation.passed, people: overview.people })}</span>}
         {!quiz.published && <div className="heading-actions"><Badge tone="amber">{t('Draft: participants cannot take it')}</Badge>
@@ -232,7 +219,7 @@ function Emails({ overview, onChanged }: { overview: TrainingOverview; onChanged
     catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   return <section className="training-section">
-    <label className="checkbox-label training-switch"><input type="checkbox" role="switch" checked={overview.reminders} disabled={busy} onChange={e => void toggle(e.target.checked)} />{t('E-mail reminders')}</label>
+    <label className="checkbox-label setting-switch"><input type="checkbox" role="switch" checked={overview.reminders} disabled={busy} onChange={e => void toggle(e.target.checked)} />{t('E-mail reminders')}</label>
     <p className="muted">{next ? t('Next: {what} · {when}', { what: t(MAIL_KINDS[next.kind] || next.kind), when: shortWhen(next.scheduled_at!, locale) }) : t('Nothing scheduled')}</p>
     <ErrorBox message={error} />
     {events.length > 0 && <details className="course-options">
@@ -248,7 +235,7 @@ function Emails({ overview, onChanged }: { overview: TrainingOverview; onChanged
 
 function Overview(props: { overview: TrainingOverview; course: Course; onChanged: () => void }) {
   return <>
-    <RegistrationShare overview={props.overview} onChanged={props.onChanged} />
+    <RegistrationShare course={props.course} registrationUrl={props.overview.registration_url} onChanged={props.onChanged} />
     <Sessions {...props} />
     <Quiz {...props} />
     <Emails overview={props.overview} onChanged={props.onChanged} />
@@ -402,7 +389,7 @@ function People({ overview, course, version, prefill, onPrefilled, onChanged }: 
         return <tr key={row.id}>
           <td><strong>{row.person}</strong>{!row.active && <small className="muted"> · {t('Inactive')}</small>}</td>
           <td data-label={t('Department')} className={row.department ? undefined : 'is-empty'}>{row.department || '—'}</td>
-          <td data-label={t('Session')}>{row.session ? `${row.session.title} · ${shortWhen(row.session.starts_at, locale)}` : '—'}</td>
+          <td data-label={t('Session')}>{row.session ? <>{row.session.title}<TimeDisplay start={row.session.starts_at} venueZone={row.session.time_zone}/></> : '—'}</td>
           <td data-label={t('Status')} className="training-status">{statusLabel(row)}</td>
           {hasQuiz && <td data-label={t('Quiz')} data-prefix={t('Quiz') + (locale === 'zh-TW' ? '：' : ': ')} className="training-quiz-cell">{row.quiz ? t(row.quiz === 'passed' ? 'Passed' : row.quiz === 'not_passed' ? 'Not passed' : 'Not started') : '—'}</td>}
           <td className="people-row-actions"><ActionMenu title={row.person}>

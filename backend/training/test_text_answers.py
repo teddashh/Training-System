@@ -8,19 +8,14 @@ from pathlib import Path
 from django.core.management import CommandError, call_command
 from django.test import TestCase, override_settings
 from django.utils import timezone
-from rest_framework.test import APIClient
+from ._test_helpers import APIClient
 
 from .management.commands.import_yaksh import convert_question
 from .models import Attempt, BankQuestion, Exam, Invitation, Question, User
 from .reporting import question_analysis, question_variant
 from .serializers import QuestionSerializer
-from .services import (
-    hash_token,
-    identity_for_user,
-    question_points,
-    resolve_identity,
-    start_attempt,
-)
+from .services import hash_token, identity_for_user, question_points, resolve_identity
+from ._test_helpers import start_attempt
 
 
 def text_question(**changes):
@@ -217,24 +212,26 @@ class TextAssessmentTests(TestCase):
             url, {"answers": answer, "answer_revision": 0}, format="json"
         )
         self.assertEqual(saved.status_code, 200)
+        self.assertEqual(Attempt.objects.get(pk=attempt.pk).snapshot, frozen)
         resumed = self.client.post(
             f"/api/exams/{self.exam.pk}/start/", {}, format="json"
         )
         self.assertEqual(resumed.data["id"], str(attempt.pk))
-        self.assertEqual(resumed.data["answers"], answer)
+        self.assertEqual(resumed.data["answers"], {})
         result = self.client.post(
             url,
-            {"answers": {str(self.question.pk): "APPROVED"}, "answer_revision": 1},
+            {"answers": {str(self.question.pk): "Approved"}, "answer_revision": 2},
             format="json",
         )
         self.assertEqual(result.data["score"], 100)
-        self.assertNotIn("answer_matching", result.data["questions"][0])
+        self.assertEqual(result.data["questions"], [])
+        self.assertEqual(result.data["answers"], {})
         attempt.refresh_from_db()
-        self.assertEqual(attempt.snapshot, frozen)
+        self.assertEqual(attempt.snapshot[0]["answer_matching"], ["lower", "exact"])
         self.client.force_authenticate(self.owner)
         review = self.client.get(f"/api/results/{attempt.pk}/review/")
         self.assertEqual(
-            review.data["questions"][0]["answer_matching"], ["exact", "lower"]
+            review.data["questions"][0]["answer_matching"], ["lower", "exact"]
         )
         self.assertEqual(
             question_analysis(Attempt.objects.filter(pk=attempt.pk))[0][

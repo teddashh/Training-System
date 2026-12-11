@@ -66,7 +66,7 @@ export async function previewWorkflow(page: Page) {
   await editor.getByLabel("Caption", { exact: true }).fill("Synthetic topology");
   await editor.getByRole("button", { name: "Save exam", exact: true }).click();
   await expect(editor).toHaveCount(0);
-  await expect(page.getByRole("dialog", {name: "Ready to start?", exact: true})).toHaveCount(0);
+  await expect(page.getByRole("dialog", {name: "Exam instructions", exact: true})).toHaveCount(0);
   await examAction(page, title, "Preview exam");
   const modal = page.getByRole("dialog");
   await expect(modal.locator(".preview-question")).toHaveCount(2);
@@ -176,7 +176,7 @@ export async function previewWorkflow(page: Page) {
     .fill("Local draft after the timing poll");
   await expect(
     page.getByText(
-      "This attempt was updated in another window. Reload saved answers before continuing.",
+      "Your answers were changed in another window. Reload your saved answers to continue.",
       { exact: true },
     ),
   ).toBeVisible();
@@ -207,7 +207,7 @@ export async function previewWorkflow(page: Page) {
   await page
     .getByRole("button", { name: "Back to exams", exact: true })
     .click();
-  await expect(page.getByRole("dialog", {name: "Ready to start?", exact: true})).toHaveCount(0);
+  await expect(page.getByRole("dialog", {name: "Exam instructions", exact: true})).toHaveCount(0);
   await examAction(page, title, "Preview exam");
   await expect(modal.locator(".preview-session")).toHaveCount(1);
   await modal
@@ -267,7 +267,7 @@ export async function previewWorkflow(page: Page) {
   await page
     .getByRole("button", { name: "Back to exams", exact: true })
     .click();
-  await expect(page.getByRole("dialog", {name: "Ready to start?", exact: true})).toHaveCount(0);
+  await expect(page.getByRole("dialog", {name: "Exam instructions", exact: true})).toHaveCount(0);
   await examAction(page, title, "Preview exam");
   await modal
     .getByRole("button", { name: "Delete preview", exact: true })
@@ -286,7 +286,7 @@ export async function previewWorkflow(page: Page) {
   await page
     .getByRole("button", { name: "Back to exams", exact: true })
     .click();
-  await expect(page.getByRole("dialog", {name: "Ready to start?", exact: true})).toHaveCount(0);
+  await expect(page.getByRole("dialog", {name: "Exam instructions", exact: true})).toHaveCount(0);
   await examAction(page, title, "Preview exam");
   await modal
     .getByRole("button", { name: "Delete preview", exact: true })

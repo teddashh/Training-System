@@ -1,4 +1,5 @@
-import { formatDate, formatTimeRange, zoneName } from "./datetime";
+import {validTimeZone} from './datetime';
+import TimeDisplay from "./TimeDisplay";
 export { formatDateTime as sessionDateTime } from "./datetime";
 import { Children, useEffect, useRef, useState, type ReactNode } from 'react';
 import { MapPin } from 'lucide-react';
@@ -8,7 +9,7 @@ import { countLabel, t, useLocale } from './i18n';
 import type { Course } from './types';
 
 export type IntroSession = {
-  id: number; title: string; starts_at: string; ends_at: string; location?: string; state: string; registration_opens_at?: string | null;
+  id: number; title: string; starts_at: string; ends_at: string; location?: string; time_zone?: string; state: string; registration_opens_at?: string | null;
 };
 type IntroCourse = Pick<Course, 'title' | 'description' | 'cover' | 'category' | 'duration_minutes' |
   'delivery_mode' | 'venue' | 'requires_approval'> & {sessions: IntroSession[]};
@@ -44,10 +45,8 @@ export default function CourseIntro({course, dialog = false}: {course: IntroCour
 
 // Dialogs use a "Sessions" sub-heading; the public page's radio group uses its legend instead.
 export function SessionsHeading({legend}: {legend?: string}) {
-  const locale = useLocale();
-  const zone = <p className="muted sessions-zone">{t('Times shown in {zone}', {zone: zoneName(locale)})}</p>;
-  return legend ? <><legend className="sessions-legend">{legend}</legend>{zone}</>
-    : <div className="sessions-heading"><h3>{t('Sessions')}</h3>{zone}</div>;
+  return legend ? <legend className="sessions-legend">{legend}</legend>
+    : <div className="sessions-heading"><h3>{t('Sessions')}</h3></div>;
 }
 
 export function SessionCard({session, selected = false, selection, children, seats, meetingUrl}: {
@@ -59,18 +58,21 @@ export function SessionCard({session, selected = false, selection, children, sea
   const Tag = selection ? 'label' : 'article';
   return <Tag className={`session-row session-card${selected ? ' is-reserved' : ''}`}>
     <div className="session-card-date">{selection}<div className="session-date-tile" aria-hidden="true">
-      <span>{new Intl.DateTimeFormat(locale, {weekday: 'short'}).format(start)}</span>
-      <strong>{new Intl.DateTimeFormat(locale, {day: 'numeric'}).format(start)}</strong>
-      <span>{new Intl.DateTimeFormat(locale, {month: 'short'}).format(start)}</span>
+      <span>{new Intl.DateTimeFormat(locale, {timeZone: validTimeZone(session.time_zone), weekday: 'short'}).format(start)}</span>
+      <strong>{new Intl.DateTimeFormat(locale, {timeZone: validTimeZone(session.time_zone), day: 'numeric'}).format(start)}</strong>
+      <span>{new Intl.DateTimeFormat(locale, {timeZone: validTimeZone(session.time_zone), month: 'short'}).format(start)}</span>
     </div></div>
     <div className="session-card-body">
       <strong>{session.title}</strong>
-      <p><span>{formatDate(session.starts_at, locale)} · </span>{formatTimeRange(session.starts_at, session.ends_at, locale)}</p>
+      <TimeDisplay start={session.starts_at} end={session.ends_at} venueZone={session.time_zone}/>
       {session.location && <p className="session-location"><MapPin size={16} aria-hidden="true"/><span>{session.location}</span></p>}
       {meetingUrl && <a className="btn" href={meetingUrl} target="_blank" rel="noopener noreferrer">{t('Join meeting')}</a>}
       {seats && <p className="session-card-meta">{seats}</p>}
+      {session.state === 'upcoming' && session.registration_opens_at && <p className="muted">
+        {t('Opens at')}<TimeDisplay start={session.registration_opens_at}/>
+      </p>}
       {(session.state !== 'open' || selected) && <div className="heading-actions">
-        {session.state !== 'open' && <Badge tone={session.state === 'upcoming' || session.state === 'full' ? 'amber' : 'neutral'}>{session.state === 'upcoming' && session.registration_opens_at ? t('Opens {date}', {date: formatDate(session.registration_opens_at, locale)}) : sessionLabel(session.state)}</Badge>}
+        {session.state !== 'open' && <Badge tone={session.state === 'upcoming' || session.state === 'full' ? 'amber' : 'neutral'}>{sessionLabel(session.state)}</Badge>}
         {selected && <Badge tone="teal">{t('Your session')}</Badge>}
       </div>}
     </div>

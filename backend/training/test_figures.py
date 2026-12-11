@@ -17,7 +17,7 @@ from django.db.models.deletion import ProtectedError
 from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
-from rest_framework.test import APIClient
+from ._test_helpers import APIClient
 from django.core.files.uploadedfile import SimpleUploadedFile
 
 from .figures import MAX_INPUT, process_figure
@@ -211,7 +211,7 @@ class FigureAPITests(TestCase):
         self.client.force_authenticate(self.admin)
         response = self.upload(b"garbage", HTTP_ACCEPT_LANGUAGE="es")
         self.assertEqual(response.status_code, 400)
-        self.assertIn("Elija", str(response.data))
+        self.assertIn("Elige", str(response.data))
         self.assertEqual(self.client.post("/api/question-figures/", {}).status_code, 400)
         self.assertFalse(AuditEvent.objects.filter(action="question_figure.upload").exists())
 
@@ -334,7 +334,11 @@ class FigureAPITests(TestCase):
         response = self.client.post(f"/api/attempts/{attempt_id}/", {
             "answers": {str(self.question.pk): 0}, "answer_revision": 0}, format="json")
         self.assertEqual(response.status_code, 200, response.content)
-        for url in (f"/api/attempts/{attempt_id}/", f"/api/results/{attempt_id}/review/",
+        participant = self.client.get(f"/api/attempts/{attempt_id}/")
+        self.assertTrue(participant.data["review_available"])
+        self.assertEqual(participant.data["questions"], [])
+        self.assertEqual(participant.data["answers"], {})
+        for url in (f"/api/results/{attempt_id}/review/",
                     f"/api/attempts/{attempt_id}/inspection/"):
             result = self.client.get(url)
             self.assertEqual(result.status_code, 200, result.content)
@@ -570,7 +574,7 @@ class ExamBundleTests(TestCase):
     def test_exam_unknown_published_and_list_audiences_rejected(self):
         for change in ({"published": False}, {"unknown": 1}, {"course": 1}, {"allowed_users": []},
                        {"audience": "people"}, {"audience": "groups"}, {"audience": "departments"},
-                       {"audience": "invalid"}, {"duration_minutes": 0}):
+                       {"audience": "invalid"}, {"duration_minutes": -1}):
             with self.subTest(change=change):
                 bundle = deepcopy(self.bundle)
                 bundle["exam"].update(change)

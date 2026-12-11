@@ -43,7 +43,8 @@ def payload():
                 'languages': config.allowed_languages(), 'languages_server': config.languages_server()},
             'sign_in': {**public_config(config.sign_in_config()),
                 'entra_redirect_uri': settings.ENTRA_REDIRECT_URI, 'google_redirect_uri': settings.GOOGLE_REDIRECT_URI},
-            'email': public_config(config.mail_config())}
+            'email': public_config(config.mail_config()),
+            'options': config.options()}
 
 
 def invalid():
@@ -80,7 +81,7 @@ def settings_detail(request):
 @permission_classes([EmailAdministrator])
 @transaction.atomic
 def settings_update(request, section):
-    if section not in ('organization', 'sign_in', 'email'):
+    if section not in ('organization', 'sign_in', 'email', 'options'):
         raise Http404
     if ((section == 'sign_in' and config.sign_in_server()) or
             (section == 'email' and config.mail_server()) or
@@ -98,6 +99,10 @@ def settings_update(request, section):
                     any(code not in ('en', 'zh-TW', 'es') for code in languages)):
                 raise ValidationError(translate('Choose at least one interface language.'))
             row.languages = list(dict.fromkeys(languages))
+    elif section == 'options':
+        if not isinstance(data, dict) or any(key not in config.OPTIONS or type(value) is not bool for key, value in data.items()):
+            invalid()
+        row.options = {**row.options, **data}
     elif section == 'sign_in':
         provider = data.get('provider')
         if provider not in ('none', 'entra', 'google'):

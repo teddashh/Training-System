@@ -3,6 +3,8 @@ import { api } from './api';
 import { t, useLocale } from './i18n';
 import { ErrorBox, Modal, Spinner } from './ui';
 import { brand } from './brand';
+import SiteOptions from './SiteOptions';
+import type { OptionValues } from './options';
 
 type Provider = {
   provider: string; server: boolean; configured: boolean; secret_required?: boolean;
@@ -14,8 +16,9 @@ type Provider = {
 type Settings = {
   organization: { name: string; organization_name: string; title: string; logo_url: string | null; languages: string[]; languages_server: boolean };
   sign_in: Provider; email: Provider;
+  options: OptionValues;
 };
-type Section = keyof Settings;
+type Section = Exclude<keyof Settings, 'options'>;
 const sectionLabels = { organization: 'Organization', sign_in: 'Sign-in', email: 'Email' };
 const providers: Record<string, string> = { none: 'None', entra: 'Microsoft Entra ID', google: 'Google Workspace', off: 'Off', smtp: 'SMTP server', graph: 'Microsoft 365 mailbox' };
 
@@ -95,6 +98,7 @@ export default function OrganizationSettings() {
       </section>;
     })}
     {notice && <p role="status" className="notice">{notice}</p>}
+    {data && <SiteOptions values={data.options} onChange={options => setData({ ...data, options })} />}
     {section && data && <Modal className="management-dialog" title={t(sectionLabels[section])} onClose={() => {if (!busy) setSection(null);}}>
       <form className="modal-form settings-form" onSubmit={save}>
         {section === 'organization' ? <>

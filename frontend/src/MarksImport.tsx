@@ -1,8 +1,7 @@
-import { appPath } from "./paths";
+import { formatDateTime } from "./datetime";
 import { useEffect, useState } from "react";
 import { Download, Upload } from "lucide-react";
-import { api, ApiError, request, unreachable } from "./api";
-import { readBody } from "./responseBody";
+import { api, ApiError, downloadFile } from "./api";
 import { t, useLocale } from "./i18n";
 import { Badge, ErrorBox, Modal, Spinner, statusLabel } from "./ui";
 
@@ -81,7 +80,7 @@ export default function MarksImport({
   const [changePage, setChangePage] = useState(1);
   const [version, setVersion] = useState(0);
   const [uncertain, setUncertain] = useState(false);
-  const date = (value: string) => new Date(value).toLocaleString(locale);
+  const date = (value: string) => formatDateTime(value, locale);
   const importStatus = (value: string) =>
     ({
       preview: t("Preview ready"),
@@ -148,29 +147,7 @@ export default function MarksImport({
         status: filters.status,
       });
       if (filters.number) params.set("number", filters.number);
-      const response = await request(appPath(`/api/${endpoint}template/?${params}`), {
-        credentials: "same-origin",
-        headers: { "Accept-Language": locale === "zh-TW" ? "zh-hant" : locale },
-      });
-      if (!response.ok) {
-        const data = await readBody(response, unreachable);
-        throw new Error(
-          typeof data === "string"
-            ? data
-            : Array.isArray(data)
-              ? data.join(" ")
-              : data.detail || t("Request failed"),
-        );
-      }
-      const file = await response.blob().catch((reason) => { throw unreachable(reason); });
-      const url = URL.createObjectURL(file);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `exam-${examId}-marks.csv`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      await downloadFile(`${endpoint}template/?${params}`, `exam-${examId}-marks.csv`);
     } catch (e) {
       setError((e as Error).message);
     } finally {

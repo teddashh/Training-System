@@ -8,7 +8,7 @@ from django.core.management import call_command
 from django.db import connection, connections
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
-from rest_framework.test import APIClient
+from ._test_helpers import APIClient
 
 from .models import (
     Attempt,
@@ -21,7 +21,8 @@ from .models import (
     Question,
     User,
 )
-from .services import apply_manual_grades, finalize, identity_for_user, start_attempt
+from .services import apply_manual_grades, finalize, identity_for_user
+from ._test_helpers import start_attempt
 from .operations import assignment_rows
 
 
@@ -288,6 +289,48 @@ class PreviewTests(TestCase):
             "pending_review",
         )
 
+    def test_learner_result_filters_responses_but_inspect_retains_full_paper(self):
+        self.exam.allow_response_review = True
+        self.exam.save()
+        wrong = Question.objects.create(
+            exam=self.exam, position=2, description="Incorrect preview question",
+            options=["First", "Second"], solution=[0], points=10,
+        )
+        preview, _ = self.start("learner")
+        correct, written, incorrect = [str(q["id"]) for q in preview.snapshot]
+        answers = {correct: 0, written: "Preview response", incorrect: 1}
+        result = self.save(preview, answers, submit=True)
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual([(q["id"], q["position"]) for q in result.data["questions"]], [(wrong.pk, 3)])
+        self.assertEqual(result.data["answers"], {incorrect: 1})
+        self.assertEqual(result.data["question_results"], {incorrect: "incorrect"})
+        self.assertEqual(result.data["manual_grades"], {})
+        self.assertNotIn('"solution"', result.content.decode())
+        self.assertNotIn('"Choice"', result.content.decode())
+        self.assertNotIn('"Explanation"', result.content.decode())
+        self.assertEqual(result.data["question_count"], 3)
+        review_url = f"/api/previews/{preview.pk}/review/"
+        inspected = self.client.get(review_url)
+        self.assertEqual(inspected.data["questions"], preview.snapshot)
+        self.assertEqual(inspected.data["answers"], answers)
+        self.assertEqual(inspected.data["question_results"], {
+            correct: "correct", written: "pending", incorrect: "incorrect",
+        })
+        for points in (5, 10):
+            marked = self.client.post(review_url, {"grades": {
+                written: {"points": points, "feedback": "Preview feedback"},
+            }}, format="json")
+            self.assertEqual(marked.status_code, 200)
+            self.assertEqual(marked.data["answers"], answers)
+            self.assertEqual(marked.data["questions"], preview.snapshot)
+            released = self.client.get(f"/api/previews/{preview.pk}/")
+            expected = {written: "partial", incorrect: "incorrect"} if points == 5 else {incorrect: "incorrect"}
+            self.assertEqual(released.data["question_results"], expected)
+            self.assertEqual(set(released.data["answers"]), set(expected))
+            self.assertEqual(set(released.data["manual_grades"]), {written} if points == 5 else set())
+            if points == 5:
+                self.assertEqual(released.data["manual_grades"][written]["feedback"], "Preview feedback")
+
     def test_shared_grading_all_seven_types_and_private_review_release(self):
         self.exam.questions.all().delete()
         kinds = [
@@ -356,10 +399,11 @@ class PreviewTests(TestCase):
         self.exam.allow_response_review = True
         self.exam.save()
         released = self.client.get(f"/api/previews/{preview.pk}/")
-        self.assertEqual(
-            released.data["manual_grades"][key]["feedback"], "Preview feedback"
-        )
-        self.assertNotIn("answer_matching", released.data["questions"][2])
+        self.assertTrue(released.data["review_available"])
+        self.assertEqual(released.data["manual_grades"], {})
+        self.assertEqual(released.data["questions"], [])
+        self.assertEqual(released.data["answers"], {})
+        self.assertEqual(released.data["question_results"], {})
         self.assertEqual(self.client.get(f"/api/results/?exam={self.exam.pk}").data, [])
 
     def test_timeout_uses_saved_answers_and_untimed_test_stays_open(self):
@@ -371,7 +415,9 @@ class PreviewTests(TestCase):
         )
         late = self.save(preview, {first: 1}, submit=True, revision=0)
         self.assertEqual(late.data["status"], "pending_review")
-        self.assertEqual(late.data["answers"], {first: 0})
+        self.assertEqual(late.data["answers"], {})
+        preview.refresh_from_db()
+        self.assertEqual(preview.answers, {first: 0})
         untimed, _ = self.start("unrestricted")
         with patch(
             "training.previews.timezone.now",

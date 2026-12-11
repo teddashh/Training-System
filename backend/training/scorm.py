@@ -223,6 +223,9 @@ def launch(request, package_id):
     )
     course = Course.objects.select_for_update().get(pk=package.course_id)
     check_learning_access(request.user, course)
+    from .material_timing import lessons_state
+    if lessons_state(course, request.user) != 'open':
+        raise PermissionDenied(translate('Lessons are not available now.'))
     enrollment, _ = Enrollment.objects.get_or_create(user=request.user, course=package.course)
     from .enrollments import can_manage_course
     timing = {'server_time': timezone.now(), 'access_ends_at':

@@ -1,4 +1,8 @@
-import { formatDateTime } from "./datetime";
+import QuizRules from "./QuizRules";
+import { setAttemptRun } from "./attemptRun";
+import { examDuration } from "./examDuration";
+import TimeDisplay from "./TimeDisplay";
+import { formatDateTime, zoneName } from "./datetime";
 import { GroupPicker } from "./Groups";
 import { PeoplePicker } from "./PeopleDirectory";
 import { appPath } from "./paths";
@@ -121,6 +125,7 @@ export default function Assignments({
         "POST",
         {},
       );
+      setAttemptRun(attempt.id, attempt.run || "");
       onSaved();
       go("/attempt/" + attempt.id);
     } catch (e) {
@@ -337,7 +342,7 @@ export default function Assignments({
                         : `${row.score}%`}
                     {row.completed_at && (
                       <small className="cell-note">
-                        {new Date(row.completed_at).toLocaleDateString()}
+                        {formatDateTime(row.completed_at, getLocale())}
                       </small>
                     )}
                   </td>
@@ -416,7 +421,7 @@ export default function Assignments({
             {shownExam && (
               <>
                 <p>
-                  {countLabel(shownExam.duration_minutes, "{count} minute", "{count} minutes")} ·{" "}
+                  {examDuration(shownExam.duration_minutes, t)} ·{" "}
                   {t("Passing score")}: {shownExam.pass_score}
                 </p>
                 <ExamBudget exam={shownExam} />
@@ -436,11 +441,7 @@ export default function Assignments({
                 ? t("Checking availability…")
                 : t("Refresh availability")}
             </button>
-            <p>
-              {t(
-                "Starting a new attempt uses one attempt and starts the exam timer. An active attempt resumes with its remaining time.",
-              )}
-            </p>
+            <QuizRules style={shownExam?.style} timed={(shownExam?.duration_minutes ?? 0) > 0 || !!shownExam?.ends_at} />
             <ErrorBox message={error} />
             <div className="modal-footer">
               <button className="btn" onClick={() => setStarting(null)}>
@@ -669,7 +670,7 @@ function AssignmentEditor({
           <div className="form-grid">
             <label className="span-2">
               {t("Due date (optional)")}
-              <input type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} />
+              <input type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} /><span className="field-hint">{t("Enter dates and times in your computer time zone: {zone}.", {zone:zoneName(getLocale())})}</span>{due && <TimeDisplay start={new Date(due).toISOString()}/>}
             </label>
             <label className="span-2">
               {t("Instructions for participants")}

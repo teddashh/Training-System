@@ -1,6 +1,8 @@
+import { Pagination } from "./ui";
+import {formatDateTime} from "./datetime";
 import { useEffect, useState } from 'react';
 import { api } from './api';
-import { countLabel, t, useLocale } from './i18n';
+import { countLabel, t, getLocale, useLocale } from './i18n';
 import { ErrorBox, Modal } from './ui';
 import type { User } from './types';
 
@@ -30,13 +32,8 @@ export function usePeoplePage(path: string, params: Record<string, string | numb
 export function PeoplePagination({ page, total, pageSize = 50, loading, onPage }: {
   page: number; total: number; pageSize?: number; loading: boolean; onPage: (page: number) => void;
 }) {
-  return <div className="toolbar people-pagination" aria-label={t('People pages')}>
-    <span aria-live="polite">{t(countLabel(total, 'Page {page} of {pages} · {count} person', 'Page {page} of {pages} · {count} people'), { page, pages: Math.max(1, Math.ceil(total / pageSize)) })}</span>
-    {total > pageSize && <>
-      <button type="button" className="btn" disabled={loading || page <= 1} onClick={() => onPage(page - 1)}>{t('Previous')}</button>
-      <button type="button" className="btn" disabled={loading || page * pageSize >= total} onClick={() => onPage(page + 1)}>{t('Next')}</button>
-    </>}
-  </div>;
+  return <Pagination page={page} total={total} pageSize={pageSize} loading={loading} onPage={onPage} label={t('People pages')}
+    countText={countLabel(total, 'Page {page} of {pages} · {count} person', 'Page {page} of {pages} · {count} people')} />;
 }
 
 export type PeopleFilters = { search?: string; department?: string; status?: string; signed_in?: string };
@@ -119,7 +116,7 @@ export function DirectorySync({ onApplied }: { onApplied: () => void }) {
       <span className="muted">{status?.interval_hours ? t('Scheduled every {hours} hours', { hours: status.interval_hours }) : t('Manual sync only')}</span>
     </div>
     {status && !status.configured && <p>{t('Directory sync is not configured. Set the directory credentials and matching Entra tenant.')}</p>}
-    {status?.last_run ? <details><summary>{t('Last directory sync')}: {new Date(status.last_run.at).toLocaleString()} · {status.last_run.actor || t('Command line / scheduler')}</summary><SyncCounts counts={status.last_run.counts} /></details> : <p className="muted">{t('No directory sync has been applied yet.')}</p>}
+    {status?.last_run ? <details><summary>{t('Last directory sync')}: {formatDateTime(status.last_run.at, getLocale())} · {status.last_run.actor || t('Command line / scheduler')}</summary><SyncCounts counts={status.last_run.counts} /></details> : <p className="muted">{t('No directory sync has been applied yet.')}</p>}
     {!preview && <ErrorBox message={error} />}
     {preview && <Modal className="management-dialog" title={applied ? t('Directory sync applied') : t('Directory sync preview')} onClose={() => { if (!busy) setPreview(null); }}>
       <div className="modal-form">

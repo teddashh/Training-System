@@ -9,7 +9,7 @@ from django.core.exceptions import ImproperlyConfigured
 from django.core.mail import EmailMessage, EmailMultiAlternatives
 from django.test import SimpleTestCase, override_settings
 
-from .mail import GraphEmailBackend, GraphMailError, NoRedirect, retry_after_seconds
+from .mail import ConfiguredEmailBackend, GraphEmailBackend, GraphMailError, NoRedirect, retry_after_seconds
 
 
 @override_settings(
@@ -88,6 +88,15 @@ class GraphMailTests(SimpleTestCase):
         response.__enter__.return_value.status = 202
         self.backend._opener.open.side_effect = [response, URLError("offline")]
         self.assertEqual(self.backend.send_messages([self.message(), self.message()]), 1)
+
+    def test_configured_silent_authentication_failure_returns_zero(self):
+        config = dict(server=False, provider='graph', configured=True,
+                      tenant_id='11111111-1111-1111-1111-111111111111',
+                      client_id='22222222-2222-2222-2222-222222222222',
+                      client_secret='synthetic-secret', from_email='training@example.test')
+        self.msal.return_value.acquire_token_for_client.return_value = {'error': 'unavailable'}
+        with patch('training.runtime_settings.mail_config', return_value=config):
+            self.assertEqual(ConfiguredEmailBackend(fail_silently=True).send_messages([self.message()]), 0)
 
     def test_http_status_is_available_without_response_body_or_retries(self):
         for status in (400, 401, 403, 404, 429, 503):

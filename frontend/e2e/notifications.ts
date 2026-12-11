@@ -37,8 +37,8 @@ export async function emailWorkflow(page: Page) {
     await expect(page.getByRole("heading", { name: "Delivery log", exact: true })).toBeVisible();
     await page.getByLabel("Email status").selectOption("failed");
     await page.getByRole("button", { name: "Send test email to me" }).click();
-    await expect(page.getByRole("status").filter({ hasText: "Test email accepted. Check your inbox." }))
-      .toContainText("Test email accepted. Check your inbox.");
+    await expect(page.getByRole("status").filter({ hasText: "The email service accepted the test message. Check the recipient inbox to confirm delivery." }))
+      .toContainText("The email service accepted the test message. Check the recipient inbox to confirm delivery.");
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(page.getByRole("button", { name: "Send test email to me" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
@@ -116,11 +116,11 @@ export async function notificationExamLinkWorkflow(page: Page, browser: Browser)
       if (request.method() === "POST" && /\/api\/exams\/\d+\/start\/$/.test(new URL(request.url()).pathname)) starts++;
     });
     await learner.goto(url(`/exams?exam=${exam.id}`));
-    const dialog = learner.getByRole("dialog", { name: "Ready to start?", exact: true });
+    const dialog = learner.getByRole("dialog", { name: "Exam instructions", exact: true });
     await expect(dialog).toContainText(title);
-    await expect(dialog.getByRole("button", { name: "Start / resume attempt", exact: true })).toBeEnabled();
+    await expect(dialog.getByRole("button", { name: "Start exam", exact: true })).toBeEnabled();
     expect((await (await learner.request.get(url(`/api/exams/${exam.id}/`))).json()).attempts_used).toBe(0);
-    await dialog.getByRole("button", { name: "Take it later", exact: true }).click();
+    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
     for (const id of [999999999, draft.id, restricted.id]) {
       await learner.goto(url(`/exams?exam=${id}`));
       await expect(learner.getByRole("heading", { name: "Exams", exact: true })).toBeVisible();

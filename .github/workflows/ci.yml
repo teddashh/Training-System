@@ -68,6 +68,9 @@ jobs:
       EMAIL_BACKEND: django.core.mail.backends.filebased.EmailBackend
       EMAIL_FILE_PATH: /tmp/training-ci-mail
       TEST_EMAIL_DIR: /tmp/training-ci-mail
+      MATERIAL_UPLOAD_PART_BYTES: '16384'
+      # The runner's free space is below the product's 20 GiB reserve.
+      MATERIAL_STORAGE_RESERVE_BYTES: '0'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

@@ -1,5 +1,6 @@
-import type { Access, Attempt, Course, CourseSession, Exam, Question, User } from '../src/types.ts';
+import type { Access, Attempt, Course, CourseSession, Exam, GeneralInvitation, Material, TrainingLink, Question, User } from '../src/types.ts';
 import type { EnrollmentRow } from '../src/simpleTraining.ts';
+import { optionDefaults } from '../src/options.ts';
 export const day = 86400000;
 export const relative = (now: number, days: number) => new Date(now + days * day).toISOString();
 // Calendar arithmetic keeps local wall-clock times stable across daylight-saving changes.
@@ -18,6 +19,7 @@ export type DemoEnrollment = Omit<EnrollmentRow, 'quiz'> & {
 export type DemoAttempt = Attempt & {
   user_id: number;
   submitted_at: string | null;
+  last_seen_at?: string;
   started_at: string;
 };
 export type DemoData = ReturnType<typeof createData>;
@@ -40,7 +42,7 @@ export function createData(now = Date.now()) {
     'Build practical security awareness and protect company and personal information in your daily work.', 'Explore our team culture, workflows and collaboration tools as you start your new role.', 'Practice clear communication and active listening to help every collaboration run smoothly.', 'Use Teams, SharePoint and shared documents to organize your digital workspace.', 'Build sound workplace judgment around confidentiality, conflicts of interest and reporting concerns.', 'Consider the customer perspective and apply practical service methods to improve their experience.', 'Practice equipment checks and safe movement with your instructor.', 'Prepare a clear plan and support your team.'
   ];
   const courses: Course[] = titles.map((title, i) => ({
-    id: i + 1, title, description: descriptions[i], category: i === 1 ? 'Onboarding' : 'Core training', cover: [
+    content_timing: 'always', lessons_state: 'open', id: i + 1, title, description: descriptions[i], category: i === 1 ? 'Onboarding' : 'Core training', cover: [
       'scene-tech-badge-access', 'scene-people-onboarding', 'scene-people-handshake', 'scene-office-video-call', 'ethics-and-conduct', 'scene-office-reception', 'scene-safety-forklift', 'scene-learning-mentoring'
     ][i], duration_minutes: [45, 30, 60, 40, 35, 50, 120, 45][i], published: i !== 7, blocks: [
       { type: 'heading', text: 'Before you begin' }, { type: 'text', text: descriptions[i] }, { type: 'heading', text: 'Put it into practice' }, { type: 'text', text: 'Pause, check the situation and ask your team lead when you are unsure.' }, { type: 'callout', text: 'Choose one action to apply in your next working day.' }
@@ -64,7 +66,7 @@ export function createData(now = Date.now()) {
     },
   ];
   const exams: Exam[] = ['Security & collaboration assessment', 'Forklift safety quiz', 'Workplace skills assessment'].map((title, i) => ({
-    id: i + 1, title, description: 'Check your understanding and review your results.', courses: [i === 1 ? 7 : i + 1], course_links: [{ id: i === 1 ? 7 : i + 1, title: titles[i === 1 ? 6 : i], can_remove: true }], available_to_me: true, assignment_due_at: null, last_result: null, has_passed: false, duration_minutes: 30, max_attempts: 5, retry_interval_minutes: 0, attempt_reset_minutes: 0, next_round_at: null, round_number: 1, round_attempts_used: 0, round_awaiting_grading: false, allow_skip: true, allow_response_review: true, next_attempt_at: null, server_time: relative(now, 0), pass_score: 70, published: true, starts_at: relative(now, -30), ends_at: relative(now, 90), questions: structuredClone(i === 0 ? questions.slice(0, 3) : i === 1 ? questions.slice(3, 6) : questions), question_count: i === 2 ? 7 : 3, attempts_used: 0, effective_attempt_limit: 5, attempts_remaining: 5, active_attempt_id: null, audience: i === 1 ? 'course' : 'all', allowed_departments: [], allowed_users: [], allowed_groups: [], can_manage: true, can_view_results: true, shuffle_questions: false, shuffle_options: false, questions_per_attempt: null
+    id: i + 1, style: 'internal', title, description: 'Check your understanding and review your results.', courses: [i === 1 ? 7 : i + 1], course_links: [{ id: i === 1 ? 7 : i + 1, title: titles[i === 1 ? 6 : i], can_remove: true }], available_to_me: true, assignment_due_at: null, last_result: null, has_passed: false, duration_minutes: 30, max_attempts: 5, retry_interval_minutes: 0, attempt_reset_minutes: 0, next_round_at: null, round_number: 1, round_attempts_used: 0, round_awaiting_grading: false, allow_skip: true, allow_response_review: true, next_attempt_at: null, server_time: relative(now, 0), pass_score: 70, published: true, starts_at: relative(now, -30), ends_at: relative(now, 90), questions: structuredClone(i === 0 ? questions.slice(0, 3) : i === 1 ? questions.slice(3, 6) : questions), question_count: i === 2 ? 7 : 3, attempts_used: 0, effective_attempt_limit: 5, attempts_remaining: 5, active_attempt_id: null, audience: i === 1 ? 'course' : 'all', allowed_departments: [], allowed_users: [], allowed_groups: [], can_manage: true, can_view_results: true, shuffle_questions: false, shuffle_options: false, questions_per_attempt: null
   }));
   const enrollments: DemoEnrollment[] = users.map<DemoEnrollment>((u, i) => ({
     id: i + 1, course: 7, user_id: u.id, person: u.display_name, username: u.username, department: u.department, active: true, status: i === 2 || i === 4 ? 'pending' : 'approved', revision: 1, session: courses[6].sessions[i > 8 ? 2 : i > 5 ? 1 : 0], request_note: '', requested_at: relative(now, -10), review_note: '', reviewed_at: relative(now, -9), progress: i > 8 ? 100 : 0, progress_known: true, completed_at: i > 8 ? relative(now, -7) : null, attendance: i > 8 ? 'present' : '', effective_attendance: i > 8 ? 'present' : '', attended_at: null, attendance_marked_at: i > 8 ? relative(now, -7) : null
@@ -78,7 +80,7 @@ export function createData(now = Date.now()) {
     const score = i >= 7 ? 100 - (i - 7) * 10 : failed ? 60 : exam_id === 1 ? 100 : 90;
     const manual_grades: Attempt['manual_grades'] = exam_id === 2 ? (i === 7 ? {} : { '6': { points: i === 8 ? 7 : 4 } }) : { '7': { points: failed ? 0 : 10 } };
     return {
-      id: `demo-result-${i + 1}`, exam_id, user_id: u.id, title: exams[exam_id - 1].title, person: u.display_name, number: 1, status: 'graded', deadline: relative(now, -i - 1), started_at: relative(now, -i - 1), submitted_at: relative(now, -i - 1 + 1 / 48), extra_time_minutes: 0, server_time: relative(now, 0), answers: {
+      id: `demo-result-${i + 1}`, style: 'internal', exam_id, user_id: u.id, title: exams[exam_id - 1].title, person: u.display_name, number: 1, status: 'graded', deadline: relative(now, -i - 1), started_at: relative(now, -i - 1), submitted_at: relative(now, -i - 1 + 1 / 48), extra_time_minutes: 0, server_time: relative(now, 0), answers: {
         '1': failed ? 0 : 1, '2': [0, 1, 3], '3': 'safety', '4': '4', '5': '0.5', '6': [0, 1, 2], '7': 'Agree on shared goals, then document meeting decisions and responsibilities.'
       }, questions: structuredClone(exams[exam_id - 1].questions!), score, passed: !failed, pass_score: 70, manual_grades, allow_skip: true, review_available: true, question_count: exams[exam_id - 1].question_count, answer_revision: 1, grading_revision: 1
     };
@@ -89,7 +91,14 @@ export function createData(now = Date.now()) {
   const groups = departments.map((name, i) => ({
     id: i + 1, name, description: 'Training group', member_count: 4, active_member_count: 4, entra_group_id: null, entra_display_name: null, entra_last_synced_at: null, entra_sync_result: null, members: users.filter(u => u.department === name).map(u => u.id)
   }));
+  const generalInvitations: GeneralInvitation[] = [{
+    materials: 'none', id: 'demo-general-link', exam: exams[0].id, exam_title: exams[0].title,
+    max_attempts: 1, own_rules: true, starts_at: null, ends_at: relative(now, 7), effective_ends_at: relative(now, 7), attempt_reset_minutes: 0, retry_interval_minutes: 0, revoked: false, created_at: relative(now, -1),
+    state: 'active', participants: 0, url: '/invite#demo-general-link',
+  }];
   return {
-    version: 2, createdAt: now, userId: 1 as number | null, view: 'admin' as 'admin' | 'learner', users, courses, exams, enrollments, attempts, assignments, groups, departments
+    materials: [2,6].map((index): Material & {course:number}=>({id: index+1,course:courses[index].id,title:'Materials',position:0,filename:'material.pdf',size:600,kind:'file',access:'download',timing:'always',state:'open',available:true,url:'',download_url:'',view_url:''})),
+    trainingLinks: [] as (TrainingLink & {course:number})[], guestTrainingLink: '' as string, guestVerified: false, guestEmail: '', guestQuiz: 0, guestGeneral: '', trainingVisitors: [] as string[],
+    version: 6, createdAt: now, options: optionDefaults(), userId: 1 as number | null, view: 'admin' as 'admin' | 'learner', users, courses, exams, enrollments, attempts, assignments, groups, departments, generalInvitations, earlyQuizzes: [] as string[]
   };
 }

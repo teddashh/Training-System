@@ -1,3 +1,4 @@
+import { browserTimeZone } from './datetime';
 import { formatDateTime } from "./datetime";
 import CourseIntro from "./CourseIntro";
 import { useEffect, useState } from "react";
@@ -12,7 +13,6 @@ import { api } from "./api";
 import { t, useLocale, getLocale, countLabel } from "./i18n";
 import { Badge, Empty, ErrorBox, Modal, Spinner } from "./ui";
 import type { Course, Enrollment } from "./types";
-import SessionAttendance from './SessionAttendance';
 import {SessionEnrollment} from './CourseSessions';
 
 export const enrollmentLabel = (status: string) =>
@@ -69,7 +69,7 @@ function ApprovalEnrollment({course:initial,onClose,onSaved,onReady}:{course:Cou
     setError("");
     try {
       await api(`courses/${course.id}/enroll/`, "POST", {
-        note,
+        note, time_zone: browserTimeZone(),
         revision: row?.revision || 0,
       });
       setCourse(await api<Course>(`courses/${course.id}/`));
@@ -241,8 +241,6 @@ export function EnrollmentManager({
 }) {
   useLocale();
   const [status, setStatus] = useState("pending");
-  const [session,setSession]=useState('');
-  const [attendanceView,setAttendanceView]=useState(false);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [version, setVersion] = useState(0);
@@ -264,7 +262,6 @@ export function EnrollmentManager({
         status,
         search,
         page: String(page),
-        session,
       });
       api<Roster>(`courses/${course.id}/enrollments/?${params}`)
         .then((value) => {
@@ -281,7 +278,7 @@ export function EnrollmentManager({
       alive = false;
       clearTimeout(timer);
     };
-  }, [course.id, status, search, page, version, session]);
+  }, [course.id, status, search, page, version]);
   function choose(row: RosterRow, decision: Decision) {
     setSelected({ row, decision });
     setError("");
@@ -309,12 +306,8 @@ export function EnrollmentManager({
             onDone={() => { setMessage("Enrollment decision saved."); setSelected(null); setVersion((v) => v + 1); onSaved(); }} />
         ) : (
           <>
-            {course.delivery_mode==='scheduled'&&<div className="heading-actions">
-              <button type="button" className="btn" aria-pressed={!attendanceView} onClick={()=>setAttendanceView(false)}>{t('Enrollments')}</button>
-              <button type="button" className="btn" aria-pressed={attendanceView} onClick={()=>{setAttendanceView(true);if(!session&&course.sessions.length)setSession(String(course.sessions[0].id));}}>{t('Attendance')}</button>
-            </div>}
             <div className="enrollment-filters">
-              {!attendanceView&&<label>
+              <label>
                 {t("Enrollment status")}
                 <select
                   value={status}
@@ -332,9 +325,8 @@ export function EnrollmentManager({
                     ),
                   )}
                 </select>
-              </label>}
-              {course.delivery_mode==='scheduled'&&<label>{t('Session')}<select value={session} onChange={e=>{setSession(e.target.value);setPage(1);}}><option value="">{t(attendanceView?'Choose a session':'All sessions')}</option>{course.sessions.map(s=><option key={s.id} value={s.id}>{s.title}{s.location?` · ${s.location}`:''}</option>)}</select></label>}
-              {!attendanceView&&<label>
+              </label>
+              <label>
                 {t("Search participants")}
                 <div className="search-field">
                   <Search size={16} />
@@ -346,7 +338,7 @@ export function EnrollmentManager({
                     }}
                   />
                 </div>
-              </label>}
+              </label>
               <button
                 type="button"
                 className="btn"
@@ -357,10 +349,9 @@ export function EnrollmentManager({
                 {t("Refresh")}
               </button>
             </div>
-            {attendanceView&&course.sessions.find(s=>String(s.id)===session)&&<SessionAttendance refreshKey={version} course={course} session={course.sessions.find(s=>String(s.id)===session)!} onSaved={()=>{setVersion(v=>v+1);onSaved();}}/>}
             <div role="status">{message && t(message)}</div>
             <ErrorBox message={error} />
-            {!attendanceView && (loading ? (
+            {loading ? (
               <Spinner />
             ) : (
               data &&
@@ -372,7 +363,6 @@ export function EnrollmentManager({
                         <article className="enrollment-row" key={row.id}>
                           <div className="enrollment-person">
                             <strong>{row.person}</strong>
-                            {row.session&&<span>{row.session.title}{row.session.location?` · ${row.session.location}`:''} · {formatDateTime(row.session.starts_at, getLocale())}</span>}
                             <span className="muted">
                               {row.username}
                               {row.department ? ` · ${row.department}` : ""}
@@ -472,7 +462,7 @@ export function EnrollmentManager({
                   </div>
                 </>
               )
-            ))}
+            )}
           </>
         )}
       </div>
