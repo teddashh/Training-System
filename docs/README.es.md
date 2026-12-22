@@ -2,7 +2,7 @@
 
 Sistema de formación, creación de cursos y evaluación alojado por una organización.
 
-**[Probar la demo](https://teddashh.github.io/Training-System/demo/)**: la interfaz real con datos sintéticos, en el navegador. No se guarda nada.
+**[Probar la demo](https://teddashh.github.io/Training-System/demo/)** · Usa datos simulados. Los cambios se conservan en esta pestaña durante el día. Pulsa **Restablecer** para volver a empezar.
 
 [English](../README.md) · [繁體中文](README.zh-TW.md)
 
@@ -16,6 +16,21 @@ Sistema de formación, creación de cursos y evaluación alojado por una organiz
 - Evaluar: crear exámenes, reutilizar preguntas y corregir respuestas escritas.
 - Consultar informes: ver finalización, resultados y análisis de preguntas; exportar registros.
 - Administrar: gestionar personas, roles, organización, inicio de sesión y correo.
+
+## Empezar con un curso y su examen
+
+[Abre la configuración de la demo](https://teddashh.github.io/Training-System/demo/?route=%2FTraining-System%2Fdemo%2Fsettings) y pulsa **Explorar cursos**. En tu instalación, entra como superadministrador y abre **Configuración → Configuración → Explorar cursos**.
+
+| País | Contenido | Ejemplos de decisiones |
+| --- | --- | --- |
+| Taiwán | 12 cursos en chino tradicional | Entregar una orden al turno siguiente, aislar un lote o atender una consulta sobre facturas electrónicas |
+| Estados Unidos | 12 cursos en inglés | Verificar cambios de pago por ACH, rastrear un envío o corregir un fichaje olvidado |
+
+Despliega un curso para revisar tres lecciones, cinco preguntas y las respuestas explicadas. Selecciona uno o varios cursos y pulsa **Añadir borradores**. Cada curso incluye un examen vinculado. Adapta los procedimientos y publica el curso y el examen por separado. Si repites la importación, se conservan tus cambios.
+
+Los dos catálogos suman **72 lecciones y 120 preguntas**. Cambiar el país mantiene el idioma de la interfaz. Consulta la [vista del catálogo](screenshots/curriculum-es.png), la [API y la actualización](OPERATIONS.md#regional-courses-and-exams) y los [cambios de las fuentes](../UPSTREAMS.md).
+
+Studio admite 33 tipos de bloque, incluidas las tarjetas. En una prueba local con SQLite y 400 versiones, la mediana de la consulta del historial bajó de 46,0 a **16,2 ms** con resultados idénticos. [Método de medición](../UPSTREAMS.md#version-history-measurement)
 
 ## Inicio rápido
 

@@ -2,7 +2,7 @@
 
 Self-hosted training, course authoring and assessment for an organization.
 
-**[Try the demo](https://teddashh.github.io/Training-System/demo/)**: the real interface with synthetic data, in your browser. Nothing is saved.
+**[Try the demo](https://teddashh.github.io/Training-System/demo/)** · Work with synthetic data. Changes stay in this tab for the day. Choose **Reset** to start over.
 
 [繁體中文](docs/README.zh-TW.md) · [Español](docs/README.es.md)
 
@@ -16,6 +16,21 @@ Self-hosted training, course authoring and assessment for an organization.
 - Assess: create exams, reuse questions and review written answers.
 - Report: view completion, exam results and question analysis; export records.
 - Administer: manage people, roles, organization settings, sign-in and e-mail.
+
+## Start with a workplace course and exam
+
+[Open Settings in the demo](https://teddashh.github.io/Training-System/demo/?route=%2FTraining-System%2Fdemo%2Fsettings) and select **Browse courses**. In your own workspace, sign in as a super administrator and open **Settings → Settings → Browse courses**.
+
+| Country | Content | Example decisions |
+| --- | --- | --- |
+| Taiwan | 12 courses in Traditional Chinese | Hand off a work order, quarantine a suspect lot or help a shopper use an e-invoice carrier |
+| United States | 12 courses in English | Verify new ACH instructions, trace a shipment or correct a missed time punch |
+
+Expand a course to review three lessons, five questions, answers and explanations. Select one or more courses and choose **Add drafts**. Each course gets a linked exam. Review local procedures, then publish the course and exam separately. Repeating the import preserves your edits.
+
+The two packs include **72 lessons and 120 questions**. Switching country leaves the interface language unchanged. See the [catalogue screenshot](docs/screenshots/curriculum.png), [administrator API and upgrade steps](docs/OPERATIONS.md#regional-courses-and-exams) and [upstream changes](UPSTREAMS.md).
+
+Studio now supports 33 block types, including Cards. In a local SQLite test with 400 versions, fetching version history took a median **16.2 ms**, down from **46.0 ms** with identical output. [Measurement details](UPSTREAMS.md#version-history-measurement)
 
 ## Quick start
 

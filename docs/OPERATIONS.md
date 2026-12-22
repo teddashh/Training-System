@@ -12,6 +12,33 @@ Choose at least one interface language: English, Traditional Chinese or Spanish.
 
 Save before choosing **Send test email to me**. The test uses your own account address. Server-controlled sections show **Set by the server**. Ask the deployment operator to change those values. See [provider setup and environment rules](DEPLOYMENT.md#configure-environment-variables).
 
+### Regional courses and exams
+
+A **Super administrator** opens **Settings → Settings → Browse courses**. Traditional Chinese starts with Taiwan. English and Spanish start with the United States. Changing the country clears the selection and loads the other catalogue. You can use both packs in one workspace. This does not translate existing lessons or change sign-in, branding or the enabled languages.
+
+1. Expand a title. Read the three lessons, the source link and the five questions with answers and explanations. Compare escalation contacts, approval steps and examples with your own procedures.
+2. Select individual courses or **Select all available**, then **Add drafts**. Each import creates a 15-minute native course and links a 10-minute course exam. Questions are worth 20 points each, options shuffle, and four correct answers meet the 80% pass mark.
+3. Edit the drafts in **Trainings** and **Exams**. Preview the learner experience, then publish each item separately. Importing does not assign learners, schedule sessions or send mail. The [separate starter library](course-library-sources.md) still uses its existing build and import tools.
+
+The administrator API uses the current session. Prefix these paths with the installation mount, for example `/training`. Include the normal same-origin CSRF header on writes. Keep the preview response private because it contains the answer key.
+
+```http
+GET /api/settings/curriculum/?country=TW
+```
+
+```http
+POST /api/settings/curriculum/
+Content-Type: application/json
+
+{"country":"TW","ids":["shift-handover","quality-hold"]}
+```
+
+Use `{"country":"US","ids":["vendor-payments"]}` for a US example. Both methods return `items`, `installed` (IDs for that country) and `created` (a count). A first import of the two Taiwan examples returns `created: 2` on a new workspace. A retry returns `created: 0`. Invalid, unknown or repeated IDs in a request return HTTP 400. The server applies each selection in one transaction, in catalogue order. Parallel requests share the same unique course key. Renaming a course preserves that key. Duplicating it creates an independent draft.
+
+**Upgrade**. Back up the database and media, deploy the matching application and run `python manage.py migrate --noinput` in the API container. Migration `0040` preserves result delivery for installations that already have a configured results account. Migration `0041` adds a nullable unique starter key. Older courses keep their contents. The catalogue is available immediately after upgrade and imports only on request.
+
+The results worker checks the current AS/400 option before each changed file. Turning it off during a batch stops subsequent writes. Files already written remain on the share.
+
 ### Site options
 
 A system administrator changes these switches under **Options** on the Settings page (`/settings`). Each change is saved at once and applies to everyone.

@@ -22,6 +22,8 @@ In **Email → Change**, choose SMTP server, Microsoft 365 mailbox or Off. Save,
 
 You now have the organization identity and access settings. See [Settings limits](OPERATIONS.md#configure-the-organization) and [provider setup](DEPLOYMENT.md#register-microsoft-entra-id-sign-in).
 
+To start with existing material, choose **Browse courses** on the Settings tab. Choose a country, expand a course and select **Add drafts**. You can use this course in step 5. Review the linked exam in Exams and publish it separately. [Course and exam defaults](OPERATIONS.md#regional-courses-and-exams)
+
 ## 4. Add people
 
 Click **People → Import participants**. Follow the CSV format, preview the rows, then import. New people are learners. Use **Edit person** to give managers the appropriate role or set a local password.

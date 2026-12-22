@@ -6,6 +6,8 @@ Administrator is the initial view; use the bar to switch to Taylor Lin's learner
 Sign out to see the sign-in page. Any username and password work; known demo users select that person.
 On the public registration page, use the bar to sign in as Administrator or Learner.
 
+Open [Settings in the demo](https://teddashh.github.io/Training-System/demo/?route=%2FTraining-System%2Fdemo%2Fsettings) as Administrator and select **Browse courses**. Choose Taiwan or the United States, preview the answer explanations and add drafts. Reopening the same catalogue marks imported courses as already added. Use **Reset** to start over. Changes expire when the tab closes or the demo reloads on another day.
+
 ```sh
 cd frontend
 export PATH="$HOME/.local/bin:$PATH"
@@ -22,4 +24,4 @@ Keep the existing project page. In the site's root `404.html`, add this external
 
 The script restores nested routes, queries and fragments; it ignores paths outside the demo.
 Workshop registration: `/Training-System/demo/register#demo-forklift-link`.
-Downloads, Studio and other writes show a short refusal. SCORM is a local lesson preview; essays await review.
+Downloads, Studio and unsupported writes show a short refusal. SCORM is a local lesson preview; essays await review.
