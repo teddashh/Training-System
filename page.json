@@ -15,12 +15,12 @@
     "href": "LICENSE"
   },
   "title": {
-    "en": "Training for an organization",
-    "zh": "組織訓練系統"
+    "en": "Workplace courses and exams",
+    "zh": "職場課程與考試"
   },
   "description": {
-    "en": "Self-hosted training, course authoring and assessment for an organization.",
-    "zh": "供組織自行架設的訓練、課程編輯與評量系統。"
+    "en": "Self-hosted training with editable courses and exams for Taiwan and the United States.",
+    "zh": "自行架設訓練系統，選用台灣與美國的職場課程及配套考試。"
   },
   "hero": {
     "eyebrow": {
@@ -28,18 +28,18 @@
       "zh": "組織訓練系統"
     },
     "headline": {
-      "en": "Prepare courses. Run training. Review results.",
-      "zh": "編寫課程、辦理訓練、查看成果。"
+      "en": "Start with a course your team can use.",
+      "zh": "從工作現場的問題開始上課。"
     },
     "lede": {
-      "en": "Manage learning, sessions and exams in one workspace. Configure your organization, languages, sign-in and e-mail in Settings.",
-      "zh": "在同一個工作區管理學習、梯次與考試。在設定中調整組織資訊、語言、登入方式與電子郵件。"
+      "en": "Choose a Taiwan or US course, adapt the lessons and publish a linked exam. Run sessions, track attendance and review results in one workspace.",
+      "zh": "從台灣的工單交接到美國的匯款查核，選一門課，依公司流程調整教材與考題。接著安排梯次、記錄出席，並查看成績。"
     },
     "primary": {
-      "href": "./demo/",
+      "href": "./demo/?route=%2FTraining-System%2Fdemo%2Fsettings",
       "label": {
-        "en": "Try the demo",
-        "zh": "試用示範"
+        "en": "Explore courses in the demo",
+        "zh": "在示範版選課"
       }
     },
     "secondary": {
@@ -55,8 +55,8 @@
         "zh": "自行架設"
       },
       {
-        "en": "Three interface languages",
-        "zh": "三種介面語言"
+        "en": "English, 繁體中文 and Español",
+        "zh": "繁體中文、英文與西班牙文"
       },
       "BSD-3-Clause"
     ],
@@ -95,8 +95,8 @@
           "zh": "編輯"
         },
         "body": {
-          "en": "Build lessons in Studio, import document text or upload SCORM packages.",
-          "zh": "用 Studio 製作教材、匯入文件文字或上傳 SCORM 套件。"
+          "en": "Arrange lessons into units in Studio. Choose from 33 block types, preview on different screens and export SCORM.",
+          "zh": "在 Studio 依單元編排教材，選用 33 種內容區塊，預覽不同螢幕的畫面並匯出 SCORM。"
         }
       },
       {
@@ -115,8 +115,8 @@
           "zh": "評量"
         },
         "body": {
-          "en": "Create exams, reuse questions and review written answers.",
-          "zh": "建立考試、重複使用題庫並批改文字作答。"
+          "en": "Review sample answers, edit questions and set a pass score. Starter exams use shuffled choices and an 80% pass mark.",
+          "zh": "查看答案解析、修改試題並設定及格分數。入門考試會隨機排列選項，預設 80 分及格。"
         }
       },
       {
@@ -135,8 +135,8 @@
           "zh": "管理"
         },
         "body": {
-          "en": "Manage people, roles, organization settings, sign-in and e-mail.",
-          "zh": "管理人員、角色、組織設定、登入與電子郵件。"
+          "en": "Choose interface languages, sign-in and email providers. Control video uploads, duplication and what learners see after an exam.",
+          "zh": "設定介面語言、登入及郵件服務，管理影片上傳、複製功能及考後可查看的內容。"
         }
       }
     ]
@@ -170,14 +170,14 @@
         }
       },
       {
-        "src": "docs/screenshots/settings.png",
+        "src": "docs/screenshots/curriculum.png",
         "alt": {
-          "en": "Organization settings",
-          "zh": "組織設定"
+          "en": "The US course catalogue with lessons and exams",
+          "zh": "美國職場課程及考試清單"
         },
         "caption": {
-          "en": "Set organization identity and providers.",
-          "zh": "設定組織識別與服務提供者。"
+          "en": "Select a single course or add all available drafts.",
+          "zh": "單選課程或一次加入所有可用草稿。"
         }
       }
     ]
@@ -227,8 +227,8 @@
           "zh": "3. 開啟設定"
         },
         "body": {
-          "en": "Open http://localhost:8080 and sign in. Open Settings in the sidebar, then the Settings tab, to set organization name/logo, interface languages, sign-in and e-mail. Save, then send a test e-mail to yourself if enabled. Follow the deployment guide before production use.",
-          "zh": "開啟 http://localhost:8080 並登入。在側邊欄開啟「設定」，再點「設定」分頁，設定組織名稱與標誌、介面語言、登入方式及電子郵件。儲存後，若已啟用郵件，請寄送測試郵件給自己。正式使用前請依部署指南完成設定。"
+          "en": "Sign in at http://localhost:8080. Open Settings, then the Settings tab. Choose Browse courses, select a country and click Add drafts. Review the deployment guide before inviting learners.",
+          "zh": "登入 http://localhost:8080，開啟「設定」中的「設定」分頁。按「瀏覽課程」，選擇國家並勾選課程，再按「新增草稿」。邀請學員前請閱讀部署指南。"
         }
       }
     ]
@@ -240,16 +240,16 @@
     },
     "works": [
       {
-        "en": "Course authoring, SCORM playback, registration, attendance, exams and reports are implemented.",
-        "zh": "已實作課程編輯、SCORM 播放、報名、出席、考試與報表。"
+        "en": "In a local SQLite benchmark with 400 versions, median history lookup fell from 46.0 ms to 16.2 ms. All 31 measured pairs returned identical results.",
+        "zh": "本機 SQLite 測試讀取 400 筆版本紀錄，耗時中位數從 46.0 毫秒降到 16.2 毫秒。31 組交錯量測的輸出都一致。"
       },
       {
         "en": "Settings supports organization identity, interface languages, Entra ID or Google Workspace sign-in, and SMTP or Microsoft 365 mail. Local password accounts remain available.",
         "zh": "設定支援組織識別、介面語言、Entra ID 或 Google Workspace 登入，以及 SMTP 或 Microsoft 365 郵件。本機密碼帳號仍可使用。"
       },
       {
-        "en": "The original starter library builds 60 courses, 163 scenario lessons and 20 draft exam templates.",
-        "zh": "原創入門課程庫可建置 60 門課程、163 個情境單元與 20 份考試草稿範本。"
+        "en": "The separate starter library builds 60 courses, 163 scenario lessons and 20 draft exam templates. Both regional catalogues are built into Settings.",
+        "zh": "除了設定內建的兩地課程庫，還能用原有工具建置 60 門課程、163 個情境單元及 20 份考試草稿範本。"
       }
     ],
     "limits": [
@@ -284,14 +284,14 @@
         "en": "Backend lockfile",
         "zh": "後端鎖定版本"
       },
-      "value": "Django 5.2.19 · Django REST Framework 3.18.3"
+      "value": "Django 5.2.20 · Django REST Framework 3.18.3"
     },
     {
       "label": {
         "en": "Frontend ranges",
         "zh": "前端版本範圍"
       },
-      "value": "React ^19.2.0 · TypeScript ^5.9.0 · Vite ^7.2.0"
+      "value": "React ^19.2.0 · TypeScript ^5.9.0 · Vite ^7.3.8"
     },
     {
       "label": {
@@ -364,5 +364,119 @@
         "zh": "第三方聲明"
       }
     }
-  ]
+  ],
+  "stats": [
+    {
+      "value": "24",
+      "label": {
+        "en": "Workplace courses",
+        "zh": "職場課程"
+      }
+    },
+    {
+      "value": "72",
+      "label": {
+        "en": "Lessons",
+        "zh": "情境教材"
+      }
+    },
+    {
+      "value": "24",
+      "label": {
+        "en": "Linked exams",
+        "zh": "配套考試"
+      }
+    },
+    {
+      "value": "120",
+      "label": {
+        "en": "Questions",
+        "zh": "情境試題"
+      }
+    }
+  ],
+  "flows": [
+    {
+      "id": "regional-training",
+      "heading": {
+        "en": "From catalogue to classroom",
+        "zh": "從課程庫到學員上課"
+      },
+      "intro": {
+        "en": "Open Settings and choose Browse courses. Each country has 12 courses. Switch catalogues without changing the interface language.",
+        "zh": "開啟「設定」，按「瀏覽課程」。台灣與美國各有 12 門課，切換國家不影響介面語言。"
+      },
+      "spec": {
+        "columns": [
+          [
+            0
+          ],
+          [
+            1
+          ],
+          [
+            2
+          ]
+        ],
+        "core": 1
+      },
+      "steps": [
+        {
+          "title": {
+            "en": "Choose a country",
+            "zh": "選擇國家"
+          },
+          "note": {
+            "en": "Taiwan or US",
+            "zh": "台灣或美國"
+          },
+          "tone": "neutral",
+          "icon": "globe"
+        },
+        {
+          "title": {
+            "en": "Add drafts",
+            "zh": "新增草稿"
+          },
+          "note": {
+            "en": "Course and exam",
+            "zh": "課程與考試"
+          },
+          "tone": "accent",
+          "icon": "doc"
+        },
+        {
+          "title": {
+            "en": "Review and publish",
+            "zh": "審閱後發布"
+          },
+          "note": {
+            "en": "Release each item",
+            "zh": "分別發布"
+          },
+          "tone": "info",
+          "icon": "check"
+        }
+      ],
+      "ticks": [
+        {
+          "en": "Preview lessons and answers",
+          "zh": "預覽教材及答案解析"
+        },
+        {
+          "en": "Add the selected pairs",
+          "zh": "加入選取的課程與考試"
+        },
+        {
+          "en": "Publish when ready",
+          "zh": "確認內容後分別發布"
+        }
+      ],
+      "caption": {
+        "en": "Each course has three lessons and a five-question exam. A repeat import keeps your edits. Learners receive no assignments during import.",
+        "zh": "每門課包含 3 節教材及 5 道考題。重複匯入會保留編輯內容，匯入時不會指派學員。"
+      }
+    }
+  ],
+  "verified": "2026-12-22"
 }
