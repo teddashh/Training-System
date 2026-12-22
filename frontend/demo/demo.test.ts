@@ -1082,3 +1082,28 @@ test('country packs add linked drafts once and protect the question key', async 
   state.data.userId = 3;
   assert.equal(route('GET', 'settings/curriculum/', new URLSearchParams('country=TW')).status, 403);
 });
+
+test('learner and guest views exclude unpublished drafts, editor audiences and solutions', async () => {
+  const { call, state, route } = setup();
+  await call('settings/curriculum/', 'POST', { country: 'TW', ids: ['quality-hold'] });
+  const course = state.data.courses.at(-1)!, exam = state.data.exams.at(-1)!;
+  const guest = await call<Exam>('guest/exam/');
+  assert.equal(guest.questions, undefined);
+  assert.equal(guest.can_manage, false);
+  state.switchView('learner');
+  assert.equal(route('GET', 'question-bank/').status, 403);
+  assert.equal(route('GET', 'exams/link-options/').status, 403);
+  assert.equal(route('GET', 'exams/' + exam.id + '/').status, 404);
+  assert.equal(route('GET', 'courses/' + course.id + '/').status, 404);
+  assert.equal(route('POST', 'courses/' + course.id + '/enroll/').status, 404);
+  const exams = await call<Exam[]>('exams/');
+  assert.ok(exams.length);
+  assert.ok(exams.every(row => row.published && !('questions' in row) && !('allowed_users' in row)));
+  for (const row of await call<Course[]>('courses/')) {
+    for (const linked of row.assessments) assert.equal('questions' in linked, false);
+  }
+  const attempt = state.data.attempts.find(a => a.user_id === state.data.userId)!;
+  for (const url of ['results/' + attempt.id + '/review/', 'attempts/' + attempt.id + '/inspection/', 'previews/1/review/']) {
+    assert.equal(route('GET', url).status, 403);
+  }
+});

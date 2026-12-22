@@ -28,13 +28,19 @@ def catalogue(country):
 @transaction.atomic
 def install(country, items, owner):
     created = 0
-    for item in items:
+    # Skip whole existing packs in one narrow read. A concurrent first import
+    # is still resolved by get_or_create and the database uniqueness constraint.
+    keys = [f"{country}/{item['id']}" for item in items]
+    existing = set(Course.objects.filter(starter_key__in=keys).values_list('starter_key', flat=True))
+    for item, key in zip(items, keys, strict=True):
+        if key in existing:
+            continue
         blocks = [
             block for lesson in item['lessons']
             for block in ({'type': 'heading', 'text': lesson['heading']}, {'type': 'text', 'text': lesson['body']})
         ]
         course, new = Course.objects.get_or_create(
-            starter_key=f"{country}/{item['id']}",
+            starter_key=key,
             defaults={'title': item['title'], 'description': item['summary'], 'owner': owner,
                       'category': '台灣職場' if country == 'TW' else 'US workplace',
                       'blocks': blocks, 'duration_minutes': 15},

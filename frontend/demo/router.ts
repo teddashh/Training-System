@@ -222,14 +222,14 @@ export function createRouter(state: DemoState, options: {
   function examView(exam: typeof state.data.exams[number]) {
     return examViewForAttempts(exam, state.data.attempts.filter(a => a.exam_id === exam.id && a.user_id === state.data.userId));
   }
-  function examViewForAttempts(exam: typeof state.data.exams[number], attempts: DemoAttempt[]) {
+  function examViewForAttempts(exam: typeof state.data.exams[number], attempts: DemoAttempt[], guest = false) {
     for (const attempt of attempts) if (attempt.style === 'standard' && attempt.status === 'in_progress' &&
       ((attempt.deadline && Date.parse(attempt.deadline) <= now()) || (!attempt.deadline && exam.ends_at && Date.parse(exam.ends_at) <= now()))) {
       scoreAttempt(attempt); attempt.submitted_at = relative(now(), 0); attempt.review_available = true; state.save();
     }
     const submitted = attempts.filter(a => a.status !== 'in_progress' || (a.reopen_count || 0) > 0 || a.style === 'standard');
     const last = submitted.filter(a => a.status !== 'in_progress').at(-1);
-    const can_manage = !!current()?.access.exams && current()?.access.exams !== 'none';
+    const can_manage = !guest && !!current()?.access.exams && current()?.access.exams !== 'none';
     const available_to_me = isAvailableToMe(exam);
     const opens = examOpensFor(exam);
     const starts_at = can_manage ? exam.starts_at : opens;
@@ -241,8 +241,9 @@ export function createRouter(state: DemoState, options: {
     const candidates = [opens, retry].filter((time): time is string => !!time && Date.parse(time) > now());
     const next_attempt_at = candidates.sort((a, b) => Date.parse(b) - Date.parse(a))[0] || null;
     const course_links = exam.courses.map(cid => state.data.courses.find(c => c.id === cid)).filter((c): c is Course => !!c).map(c => ({ id: c.id, title: c.title }));
+    const {questions, allowed_users, allowed_groups, allowed_departments, ...summary} = exam;
     return {
-      ...exam, course_links, available_to_me, starts_at, next_attempt_at, can_manage, can_view_results: manager(), active_attempt_id: attempts.find(a => a.status === 'in_progress' && ((a.reopen_count || 0) > 0 || a.style === 'standard') && (!a.deadline || Date.parse(a.deadline||'') > now()))?.id || null, attempts_used: submitted.length, attempts_remaining: Math.max(0, exam.max_attempts - submitted.length), round_attempts_used: submitted.length, has_passed: attempts.some(a => a.status === 'graded' && a.passed === true), last_result: last ? { id: last.id, status: last.status, score: last.status === 'graded' ? last.score : null, passed: last.status === 'graded' ? last.passed : null } : null, server_time: relative(now(), 0)
+      ...(can_manage ? exam : summary), course_links, available_to_me, starts_at, next_attempt_at, can_manage, can_view_results: !guest && manager(), active_attempt_id: attempts.find(a => a.status === 'in_progress' && ((a.reopen_count || 0) > 0 || a.style === 'standard') && (!a.deadline || Date.parse(a.deadline||'') > now()))?.id || null, attempts_used: submitted.length, attempts_remaining: Math.max(0, exam.max_attempts - submitted.length), round_attempts_used: submitted.length, has_passed: attempts.some(a => a.status === 'graded' && a.passed === true), last_result: last ? { id: last.id, status: last.status, score: last.status === 'graded' ? last.score : null, passed: last.status === 'graded' ? last.passed : null } : null, server_time: relative(now(), 0)
     };
   }
   function courseView(course: Course) {
@@ -370,7 +371,7 @@ export function createRouter(state: DemoState, options: {
   function guestInfo(exam: typeof state.data.exams[number]) {
     const general=state.data.generalInvitations.find(row=>row.id===state.data.guestGeneral);
     if(general) exam=generalExam(general);
-    const view=examViewForAttempts(exam,state.data.attempts.filter(a=>a.exam_id===exam.id&&a.user_id===-3));
+    const view=examViewForAttempts(exam,state.data.attempts.filter(a=>a.exam_id===exam.id&&a.user_id===-3), true);
     const link=state.data.trainingLinks.find(l=>l.id===state.data.guestTrainingLink);
     return {...view,exam_id:exam.id,recipient:state.data.guestEmail||state.data.users[2].display_name,remaining:view.attempts_remaining,
       invitation_remaining:general?null:view.attempts_remaining,general:!!general,expires_at:general?exam.ends_at:link?.expires_at||relative(now(),30),training:!!link,materials:guestMaterials()};
@@ -478,6 +479,12 @@ export function createRouter(state: DemoState, options: {
       return error(notAvailable);
     if (!user)
       return error('Sign in to continue.', 403);
+    if (!manager() && (
+      ['previews', 'question-bank', 'settings', 'users', 'groups', 'administration', 'directory', 'email', 'audit', 'readiness', 'invitations'].includes(parts[0])
+      || key === 'results/:id/review/'
+      || (parts[0] === 'attempts' && key !== 'attempts/:id/' && key !== 'attempts/:id/heartbeat/')
+      || (parts[0] === 'exams' && !['exams/', 'exams/:id/', 'exams/:id/start/', 'exams/:id/budget/'].includes(key))
+    )) return error('Permission denied.', 403);
     if (key === 'general-invitations/' || key === 'general-invitations/:id/revoke/') {
       if (!manager()) return error('Permission denied.', 403);
       const view = (row: GeneralInvitation): GeneralInvitation => {
@@ -552,8 +559,12 @@ export function createRouter(state: DemoState, options: {
     }
     if (parts[0] === 'courses' && id > 0) {
       const course = d.courses.find(c => c.id === id);
-      if (!course)
+      if (!manager() && !['courses/:id/', 'courses/:id/content/', 'courses/:id/enroll/', 'courses/:id/complete/',
+          'courses/:id/cancel-registration/', 'courses/:id/materials/', 'courses/:id/sessions/'].includes(key))
+        return error('Permission denied.', 403);
+      if (!course || (!manager() && !course.published))
         return error('Not found.', 404);
+      if (key === 'courses/:id/' && method !== 'GET' && !manager()) return error('Permission denied.', 403);
       const rows = ownRows(id), view = courseView(course);
       if (key === 'courses/:id/' && method === 'GET')
         return json(view);
@@ -797,7 +808,7 @@ export function createRouter(state: DemoState, options: {
       return changed(examView(exam), duplicatingExam ? 201 : 200);
     }
     if (key === 'exams/' && method === 'GET')
-      return json(d.exams.map(examView));
+      return json(d.exams.filter(exam => manager() || exam.published).map(examView));
     if (key === 'exams/link-options/' && method === 'GET')
       return json(query.get('quizzes') === '1'
         ? d.exams.map(e => ({ ...examView(e), gated: e.audience === 'course' || (!e.published && e.audience === 'all') }))
@@ -806,7 +817,7 @@ export function createRouter(state: DemoState, options: {
       return json(people(query));
     if (parts[0] === 'exams' && id > 0) {
       const exam = d.exams.find(e => e.id === id);
-      if (!exam)
+      if (!exam || (!manager() && !exam.published))
         return error('Not found.', 404);
       const view = examView(exam);
       if (key === 'exams/:id/' && method === 'GET')

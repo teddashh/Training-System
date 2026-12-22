@@ -1,6 +1,8 @@
 from unittest.mock import patch
 
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 
 from ._test_helpers import APIClient
 from .models import AuditEvent, Course, Enrollment, Exam, OutboundEmail, User
@@ -89,3 +91,13 @@ class CurriculumTests(TestCase):
         result = self.client.post(f"/api/attempts/{attempt['id']}/", {'answers': answers}, format='json')
         self.assertEqual(result.status_code, 200, result.data)
         self.assertEqual(result.data['score'], 100)
+
+    def test_repeating_a_whole_pack_uses_one_lookup_and_no_writes(self):
+        from .curriculum import catalogue, install
+        items = catalogue('TW')
+        self.assertEqual(install('TW', items, self.owner), 12)
+        with CaptureQueriesContext(connection) as captured:
+            self.assertEqual(install('TW', items, self.owner), 0)
+        verbs = [q['sql'].split()[0] for q in captured]
+        self.assertEqual(verbs.count('SELECT'), 1)
+        self.assertFalse({'INSERT', 'UPDATE', 'DELETE'}.intersection(verbs))
