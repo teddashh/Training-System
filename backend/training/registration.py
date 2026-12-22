@@ -13,7 +13,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from .access import manages_course
-from .course_sessions import released, session_data, selectable_session
+from .course_sessions import released, selectable_session, session_data
 from .i18n import translate
 from .models import Course, CourseSession
 from .services import audit

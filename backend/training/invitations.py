@@ -19,10 +19,10 @@ from django.db.models import (
     Count,
     DateTimeField,
     DurationField,
-    ExpressionWrapper,
-    IntegerField,
     Exists,
+    ExpressionWrapper,
     F,
+    IntegerField,
     OuterRef,
     Q,
     Subquery,
@@ -38,11 +38,11 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
+from .access import can_invite, require_invite, scope_q
 from .i18n import translate
 from .models import Attempt, AttemptBudget, Exam, Invitation, InvitationBatch
 from .serializers import InvitationSerializer
 from .services import audit, hash_token, resolve_identity
-from .access import can_invite, require_invite, scope_q
 
 
 class InvitationOptions(serializers.Serializer):

@@ -1,6 +1,6 @@
 """The organizer's one-call training workflow and overview."""
+import json
 import math
-from datetime import timedelta
 import secrets
 
 from django.conf import settings
@@ -14,15 +14,29 @@ from rest_framework import serializers
 from rest_framework.decorators import api_view
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
-import json
 
 from .access import has_courses, manages_course
 from .assessments import attach_quiz, gateable, gated
 from .course_sessions import session_data
 from .covers import cover_ids, scene_for
 from .i18n import translate
-from .models import Attempt, Course, CourseSession, Exam, OutboundEmail, TrainingRequest, User
-from .roster_import import PeopleInput, Resolution, apply_roster, check_people, import_roster, resolve
+from .models import (
+    Attempt,
+    Course,
+    CourseSession,
+    Exam,
+    OutboundEmail,
+    TrainingRequest,
+    User,
+)
+from .roster_import import (
+    PeopleInput,
+    Resolution,
+    apply_roster,
+    check_people,
+    import_roster,
+    resolve,
+)
 from .services import audit
 from .time_zones import validate_time_zone
 from .versioning import capture_batch, flush_versions
@@ -168,6 +182,7 @@ def people_template(request):
     if not has_courses(request.user):
         raise PermissionDenied()
     from io import BytesIO
+
     from django.http import HttpResponse
     from openpyxl import Workbook
     from openpyxl.styles import Font
@@ -237,8 +252,7 @@ def training_overview(request, course_id):
         all_batches = list(session.reminder_batches.all())
         batches = {batch.key: batch for batch in all_batches}
 
-        def current(exam, kind):
-            seen = session.reminders_seen_at
+        def current(exam, kind, *, seen=session.reminders_seen_at, all_batches=all_batches):
             found = [batch for batch in all_batches if batch.exam_id == exam.pk and batch.kind == kind
                      and seen and batch.produced_at >= seen]
             return max(found, key=lambda batch: batch.produced_at) if found else None

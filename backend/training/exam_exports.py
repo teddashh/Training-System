@@ -4,7 +4,8 @@ The spreadsheet report is deliberately distinct from the invariant IBM i format.
 Neither export calls reporting helpers that finalize attempts or attendance.
 """
 import unicodedata
-from datetime import timezone as datetime_timezone
+from datetime import UTC
+from typing import ClassVar
 
 from django.core.exceptions import ValidationError as InvalidEmail
 from django.core.validators import validate_email
@@ -23,7 +24,6 @@ from .csv_exports import csv_bytes
 from .i18n import translate
 from .models import Attempt, Exam
 from .runtime_settings import option
-
 
 REPORT_COLUMNS = (
     "Exam", "Participant", "Attempts", "Status", "Score", "Passed", "Submitted at", "Department",
@@ -97,7 +97,7 @@ class ExportFilters(serializers.Serializer):
 
 
 def utc(value):
-    return value.astimezone(datetime_timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z") if value else ""
+    return value.astimezone(UTC).isoformat(timespec="microseconds").replace("+00:00", "Z") if value else ""
 
 
 def person_email(attempt):
@@ -168,7 +168,7 @@ class ExportNegotiation(DefaultContentNegotiation):
 
 
 class ExamExports(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes: ClassVar[list[type]] = [IsAuthenticated]
     content_negotiation_class = ExportNegotiation
 
     def get(self, request):

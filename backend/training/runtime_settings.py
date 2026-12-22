@@ -1,8 +1,8 @@
 """Effective configuration. Only this module reads stored values and deployment overrides."""
 import base64
 import json
-from contextvars import ContextVar
 from contextlib import contextmanager
+from contextvars import ContextVar
 from functools import wraps
 from pathlib import Path
 

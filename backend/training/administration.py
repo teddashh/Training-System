@@ -1,7 +1,5 @@
 """Application-level administration using the same records as learner workflows."""
 
-from .access import system_admin
-
 from django.conf import settings
 from django.db.models import Count, Q
 from django.http import HttpResponseRedirect
@@ -10,6 +8,7 @@ from rest_framework.decorators import api_view
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
+from .access import system_admin
 from .models import Attempt, AuditEvent, Course, Enrollment, Exam, User
 
 

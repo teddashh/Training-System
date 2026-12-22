@@ -1,5 +1,5 @@
 from django.urls import path
-from training.scorm import content_launch, content_file
+from training.scorm import content_file, content_launch
 
 urlpatterns = [
     path("launch", content_launch),

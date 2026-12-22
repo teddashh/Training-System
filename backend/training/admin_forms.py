@@ -1,6 +1,6 @@
 """Signed original-value hashes let admin edits survive concurrent directory writes."""
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from django import forms
 from django.contrib.auth.forms import UserChangeForm
@@ -8,8 +8,8 @@ from django.core import signing
 from django.core.serializers.json import DjangoJSONEncoder
 from django.utils.crypto import salted_hmac
 
-from .i18n import translate
 from .access import role_access
+from .i18n import translate
 from .models import Attempt
 from .timing import NO_TIME_LIMIT, public_deadline
 
@@ -35,7 +35,7 @@ def value_digest(field, value):
     if isinstance(value, datetime):
         # GET model values may be UTC while POST values use the admin timezone.
         if value.tzinfo is not None:
-            value = value.astimezone(timezone.utc)
+            value = value.astimezone(UTC)
         if not field.widget.supports_microseconds:
             value = value.replace(microsecond=0)
     if isinstance(value, (list, tuple)):

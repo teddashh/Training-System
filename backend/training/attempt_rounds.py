@@ -1,7 +1,9 @@
 """Read-only allowance calculation; renewal is committed by the locked start path."""
 
 from datetime import timedelta
+
 from django.utils import timezone
+
 from .models import Attempt
 
 

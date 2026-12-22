@@ -1,9 +1,9 @@
 """Inline, table-based email layout. All inputs are plain values, never HTML."""
-from .runtime_settings import organization
-from .brand import BRAND, TOKENS
-
 from html import escape
 from unicodedata import category
+
+from .brand import BRAND, TOKENS
+from .runtime_settings import organization
 
 FOOTER = BRAND["email_footer"]
 TABLE = 'role="presentation" cellpadding="0" cellspacing="0" border="0"'

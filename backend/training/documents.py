@@ -1,19 +1,20 @@
 """Import document text locally; source files are removed after extraction."""
 
-from .access import has_courses, manages_course
-from .models import Course
-from django.shortcuts import get_object_or_404
-
 import json
 import subprocess
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
+
+from django.shortcuts import get_object_or_404
 from rest_framework import serializers
 from rest_framework.decorators import api_view
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
+
+from .access import has_courses, manages_course
 from .i18n import translate
+from .models import Course
 
 
 @api_view(["POST"])
@@ -45,6 +46,7 @@ def convert_document(request):
                     str(source),
                 ],
                 capture_output=True,
+                check=False,
                 text=True,
                 timeout=30,
             )

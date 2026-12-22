@@ -141,8 +141,8 @@ def uploads(request, course_id):
     if shutil.disk_usage(settings.MEDIA_ROOT).free - form.validated_data['size'] < settings.MATERIAL_STORAGE_RESERVE_BYTES:
         raise ValidationError(translate('There is not enough storage for this file.'))
     from .materials import safe_filename
-    data = dict(course=course_id, user=request.user.pk, key=uuid.uuid4().hex,
-                size=form.validated_data['size'], filename=safe_filename(form.validated_data['filename']))
+    data = {'course': course_id, 'user': request.user.pk, 'key': uuid.uuid4().hex,
+                'size': form.validated_data['size'], 'filename': safe_filename(form.validated_data['filename'])}
     with partial_path(data).open('xb') as output:
         os.fchmod(output.fileno(), 0o600)
     return Response({'upload': signing.dumps(data, salt=UPLOAD_SALT), 'offset': 0,

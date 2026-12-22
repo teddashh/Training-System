@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -5,10 +7,25 @@ from django.db.models import QuerySet
 from django.db.models.manager import BaseManager
 from rest_framework import serializers
 
-from .access import access_for, role_access, manages_course, manages_exam, sees_results, can_link_course
-from .i18n import translate
+from .access import (
+    access_for,
+    can_link_course,
+    manages_course,
+    manages_exam,
+    role_access,
+    sees_results,
+)
 from .enrollments import can_learn, enrollment_data, user_enrollment
-from .models import BankQuestion, Course, Exam, Invitation, Question, QuestionFigure, User
+from .i18n import translate
+from .models import (
+    BankQuestion,
+    Course,
+    Exam,
+    Invitation,
+    Question,
+    QuestionFigure,
+    User,
+)
 from .question_rules import NUMBER_ERROR, TEXT_MATCHING_MODES, parse_number
 from .runtime_settings import option
 
@@ -36,7 +53,7 @@ class UserSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = [
+        fields: ClassVar[list[str]] = [
             "id",
             "username",
             "email",
@@ -57,7 +74,7 @@ class UserSerializer(serializers.ModelSerializer):
             "directory_disabled_at",
         ]
 
-        read_only_fields = ["directory_seen_at", "directory_disabled_at"]
+        read_only_fields: ClassVar[list[str]] = ["directory_seen_at", "directory_disabled_at"]
 
     def validate(self, data):
         for field in ("username", "employee_id", "email"):
@@ -177,7 +194,7 @@ class CourseSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Course
-        fields = [
+        fields: ClassVar[list[str]] = [
             "id",
             "record_id",
             "current_version",
@@ -270,8 +287,9 @@ class CourseSerializer(serializers.ModelSerializer):
         return row.progress_known if row else True
 
     def validate_cover(self, value):
-        from pathlib import Path
         import json
+        from pathlib import Path
+
         from django.conf import settings
         catalog = json.loads((Path(settings.LOCALE_ROOT).parent / "brand" / "covers.json").read_text())
         if value and value not in {item["id"] for item in catalog}:
@@ -331,7 +349,7 @@ class QuestionSerializer(serializers.ModelSerializer):
     class Meta:
         model = Question
         list_serializer_class = FigureQuestionListSerializer
-        fields = [
+        fields: ClassVar[list[str]] = [
             "id",
             "description",
             "type",
@@ -369,21 +387,20 @@ class QuestionSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(translate("Invalid option format."))
         if not isinstance(solution, list) or not data.get("points", 10) > 0:
             raise serializers.ValidationError(translate("Invalid answer or points."))
-        if kind in ("single", "multiple"):
-            if (
-                len(options) < 2
-                or len(options) > 20
-                or not solution
-                or (kind == "single" and len(solution) != 1)
-                or any(
-                    type(v) is not int or v < 0 or v >= len(options) for v in solution
+        if kind in ("single", "multiple") and (
+            len(options) < 2
+            or len(options) > 20
+            or not solution
+            or (kind == "single" and len(solution) != 1)
+            or any(
+                type(v) is not int or v < 0 or v >= len(options) for v in solution
+            )
+        ):
+            raise serializers.ValidationError(
+                translate(
+                    "Provide at least two options and valid correct-answer indexes."
                 )
-            ):
-                raise serializers.ValidationError(
-                    translate(
-                        "Provide at least two options and valid correct-answer indexes."
-                    )
-                )
+            )
         if kind == "short":
             if not 1 <= len(solution) <= 20 or not all(
                 isinstance(value, str) and value.strip() and len(value) <= 20000
@@ -469,7 +486,7 @@ class BankQuestionSerializer(QuestionSerializer):
     class Meta:
         model = BankQuestion
         list_serializer_class = FigureQuestionListSerializer
-        fields = [
+        fields: ClassVar[list[str]] = [
             "id",
             "description",
             "type",
@@ -486,7 +503,7 @@ class BankQuestionSerializer(QuestionSerializer):
             "archived",
             "updated_at",
         ]
-        read_only_fields = ["updated_at"]
+        read_only_fields: ClassVar[list[str]] = ["updated_at"]
 
 
 class LinkedCoursesField(serializers.Field):
@@ -573,7 +590,7 @@ class ExamSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Exam
-        fields = [
+        fields: ClassVar[list[str]] = [
             "id",
             "record_id",
             "current_version",
@@ -691,8 +708,9 @@ class ExamSerializer(serializers.ModelSerializer):
             value = max(value, renew) if value else renew
         # Managers also participate in My Exams. Keep their editable exam window
         # intact while the existing personal start/cooldown field enforces the gate.
-        from .services import exam_opens_for
         from django.utils import timezone
+
+        from .services import exam_opens_for
         opens = exam_opens_for(obj, self.context['request'].user, self.context.get('audience_sets'))
         if opens and opens != obj.starts_at and opens > timezone.now():
             value = max(value, opens) if value else opens
@@ -906,7 +924,7 @@ class InvitationSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Invitation
-        fields = [
+        fields: ClassVar[list[str]] = [
             "id",
             "exam",
             "exam_title",

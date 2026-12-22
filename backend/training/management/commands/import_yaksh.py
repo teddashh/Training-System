@@ -1,11 +1,13 @@
-from training.access import has_exams
 import json
 from html import unescape
 from pathlib import Path
+
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils.html import strip_tags
-from training.models import User, Exam, Question
+
+from training.access import has_exams
+from training.models import Exam, Question, User
 from training.serializers import QuestionSerializer
 from training.services import audit
 
@@ -113,7 +115,7 @@ class Command(BaseCommand):
                 raise ValueError("Expected 1–200 questions.")
             questions = [convert_question(row) for row in records]
         except Exception as exc:
-            raise CommandError(f"Import rejected without writing data: {exc}")
+            raise CommandError(f"Import rejected without writing data: {exc}") from exc
         exam = Exam.objects.create(title=options["title"], owner=owner, published=False, style=options["style"])
         for index, question in enumerate(questions):
             Question.objects.create(exam=exam, position=index, **question)

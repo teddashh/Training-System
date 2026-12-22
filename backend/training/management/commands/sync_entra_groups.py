@@ -1,5 +1,7 @@
 import json
+
 from django.core.management.base import BaseCommand, CommandError
+
 from training.entra_groups import sync_all
 from training.models import TrainingGroup
 

@@ -8,9 +8,6 @@ from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from .i18n import translate
-from .runtime_settings import option
-from .timing import NO_TIME_LIMIT, public_deadline
-from .question_rules import numeric_matches, text_matches
 from .models import (
     Attempt,
     AttemptBudget,
@@ -22,6 +19,9 @@ from .models import (
     LearningAssignment,
     User,
 )
+from .question_rules import numeric_matches, text_matches
+from .runtime_settings import option
+from .timing import NO_TIME_LIMIT, public_deadline
 
 
 def audit(actor, action, target, detail=None):
@@ -121,8 +121,9 @@ def check_invite(invitation):
 
 def exam_audience_sets(user, *, refresh_completion=True):
     """Request-local, bounded queries; future grants are visible but cannot start."""
-    from .models import CourseAssessment
     from django.db.models import Q
+
+    from .models import CourseAssessment
     result = {key: set() for key in ('assignments', 'groups', 'people', 'participation')}
     result['participation_opens'] = {}
     result['immediate_participation'] = set()
@@ -438,9 +439,9 @@ def question_points(question, answer, manual_grade=None):
             if answer is not None
             else []
         )
-        if set(str(value) for value in submitted) == set(
+        if {str(value) for value in submitted} == {
             str(value) for value in question["solution"]
-        ):
+        }:
             return question["points"]
     elif question["type"] == "short":
         return question["points"] if text_matches(question, answer) else 0

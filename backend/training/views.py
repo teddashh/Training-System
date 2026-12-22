@@ -1,35 +1,59 @@
 import secrets
 from datetime import timedelta
+from typing import ClassVar
 
 from django.db import transaction
-from django.db.models import Avg, Case, Count, IntegerField, OuterRef, Prefetch, Q, Subquery, Value, When
+from django.db.models import (
+    Avg,
+    Case,
+    Count,
+    IntegerField,
+    Prefetch,
+    Q,
+    Value,
+    When,
+)
 from django.db.models.functions import TruncDate
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.cache import never_cache
+from django.views.decorators.csrf import csrf_protect
 from rest_framework import viewsets
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
-from .runtime_settings import verification_brand, verification_heading, from_email, mail_enabled, option
-from .access import (AdminOnly, has_courses, has_exams, manages_course, manages_exam,
-                     people_access, require_exam, require_results, role_access, scope, scope_q, system_admin)
-from .course_sessions import course_queryset
-from .general_invitations import (
-    check_general, general_info, mailbox_limit, pending_general, personal_for_general,
+from .access import (
+    AdminOnly,
+    has_courses,
+    has_exams,
+    manages_course,
+    manages_exam,
+    people_access,
+    require_exam,
+    require_results,
+    role_access,
+    scope,
+    scope_q,
+    system_admin,
 )
-
-from .i18n import translate
+from .course_sessions import course_queryset
 from .enrollments import (
     check_learning_access,
     enroll,
     enrollment_data,
     roster,
-    review as review_course_enrollment,
 )
+from .enrollments import review as review_course_enrollment
+from .general_invitations import (
+    check_general,
+    general_info,
+    mailbox_limit,
+    pending_general,
+    personal_for_general,
+)
+from .i18n import translate
 from .models import (
     Attempt,
     AttemptBudget,
@@ -42,30 +66,33 @@ from .models import (
     Question,
     User,
 )
+from .runtime_settings import (
+    from_email,
+    mail_enabled,
+    option,
+    verification_brand,
+    verification_heading,
+)
 from .serializers import (
     CourseSerializer,
     ExamSerializer,
     UserSerializer,
 )
 from .services import (
-    audit,
     apply_manual_grades,
+    audit,
     check_invite,
     finalize,
     hash_token,
     identity_for_user,
-    in_exam_audience,
     next_attempt_at,
     public_attempt,
     public_start_attempt,
-    run_gate,
-    resolve_identity,
-    start_attempt,
     record_answers,
+    resolve_identity,
+    run_gate,
+    start_attempt,
 )
-
-
-
 
 
 class DuplicateEnabled(IsAuthenticated):
@@ -76,10 +103,10 @@ class DuplicateEnabled(IsAuthenticated):
 
 
 class Users(viewsets.ModelViewSet):
-    permission_classes = [AdminOnly]
+    permission_classes: ClassVar[list[type]] = [AdminOnly]
     queryset = User.objects.all().order_by("id")
     serializer_class = UserSerializer
-    http_method_names = ["get", "post", "patch", "head", "options"]
+    http_method_names: ClassVar[list[str]] = ["get", "post", "patch", "head", "options"]
 
     @transaction.atomic
     def update(self, request, *args, **kwargs):
@@ -93,7 +120,7 @@ class Users(viewsets.ModelViewSet):
         return filter_people(qs, self.request.query_params) if self.action == 'list' else qs
 
     def list(self, request, *args, **kwargs):
-        from .people import page_people, departments
+        from .people import departments, page_people
         rows, pagination = page_people(self.get_queryset(), request.query_params)
         return Response({**pagination, 'results': self.get_serializer(rows, many=True).data,
                          'departments': departments()})
@@ -122,7 +149,7 @@ class Users(viewsets.ModelViewSet):
 
 class Courses(viewsets.ModelViewSet):
     serializer_class = CourseSerializer
-    http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+    http_method_names: ClassVar[list[str]] = ["get", "post", "patch", "delete", "head", "options"]
 
     @action(detail=True, methods=['post'], permission_classes=[DuplicateEnabled])
     def duplicate(self, request, pk=None):
@@ -281,7 +308,7 @@ class Courses(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['get', 'post'])
     def sessions(self, request, pk=None):
-        from .course_sessions import visible_sessions, save_session
+        from .course_sessions import save_session, visible_sessions
         course = self.get_object()
         if request.method == 'GET':
             return Response(visible_sessions(request.user, course))
@@ -359,7 +386,7 @@ class Courses(viewsets.ModelViewSet):
 
 class Exams(viewsets.ModelViewSet):
     serializer_class = ExamSerializer
-    http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+    http_method_names: ClassVar[list[str]] = ["get", "post", "patch", "delete", "head", "options"]
 
     @action(detail=True, methods=['post'], permission_classes=[DuplicateEnabled])
     @transaction.atomic
@@ -450,7 +477,7 @@ class Exams(viewsets.ModelViewSet):
     def audience_options(self, request):
         if not people_access(request.user):
             raise PermissionDenied()
-        from .people import filter_audience_people, page_people, departments
+        from .people import departments, filter_audience_people, page_people
         rows, pagination = page_people(filter_audience_people(User.objects.filter(is_active=True), request.query_params, request.user)
                                        .order_by('display_name', 'id'), request.query_params)
         return Response({**pagination, 'people': list(rows.values('id', 'display_name', 'username', 'department')),
@@ -599,10 +626,11 @@ def pending_invite(request):
 
 def make_guest_challenge(request, email, **binding):
     """Both guest paths use the same expiring, session-bound challenge and mail."""
-    from .notifications import record_verification
-    from .mail import RecipientDomainError, mail_subject, recipient_domain_detail
     from django.conf import settings
     from django.core.mail import send_mail
+
+    from .mail import RecipientDomainError, mail_subject, recipient_domain_detail
+    from .notifications import record_verification
 
     old = request.session.pop("guest_challenge", None)
     if old:
@@ -625,7 +653,7 @@ def make_guest_challenge(request, email, **binding):
             + code + "\n" + "Valid for 10 minutes.",
             from_email(), [email],
         )
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 - Remove the challenge on every delivery failure.
         challenge.delete()
         request.session.pop("guest_challenge", None)
         record_verification("guest_verification", email, error=error)
@@ -661,6 +689,7 @@ def guest_email_request(request):
         raise ValidationError(translate("Email is off."))
     from django.core.exceptions import ValidationError as InvalidEmail
     from django.core.validators import validate_email
+
     from .auth_views import rate_limit
 
     training = bool(request.session.get('guest_pending_training'))
@@ -677,7 +706,11 @@ def guest_email_request(request):
         except InvalidEmail:
             raise ValidationError(translate("Invalid email format."))
         # A restricted installation says so as soon as the address is entered: no code is made, nothing is logged.
-        from .mail import RecipientDomainError, check_recipient_domains, recipient_domain_detail
+        from .mail import (
+            RecipientDomainError,
+            check_recipient_domains,
+            recipient_domain_detail,
+        )
         try:
             check_recipient_domains([email])
         except RecipientDomainError:

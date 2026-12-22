@@ -1,6 +1,5 @@
 """Create a draft exam atomically from a portable, self-contained JSON bundle."""
 
-from training.access import has_exams
 import base64
 import binascii
 import json
@@ -13,6 +12,7 @@ from django.db import transaction
 from django.db.models import Q
 from rest_framework.exceptions import ValidationError
 
+from training.access import has_exams
 from training.figures import MAX_INPUT, process_figure
 from training.models import Exam, User
 from training.serializers import ExamSerializer, QuestionSerializer

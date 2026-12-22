@@ -1,8 +1,9 @@
 """Shared bounded directory queries for People and training audience pickers."""
 
-from .access import system_admin
 from django.db.models import Q
 from rest_framework.exceptions import ValidationError
+
+from .access import system_admin
 from .i18n import translate
 from .models import User
 

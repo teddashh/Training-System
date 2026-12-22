@@ -1,5 +1,6 @@
 import secrets
 import uuid
+from typing import ClassVar
 
 from django.contrib.auth.models import AbstractUser
 from django.core.validators import RegexValidator
@@ -36,7 +37,7 @@ class User(AbstractUser):
     entra_subject = models.CharField(max_length=200, null=True, blank=True, unique=True)
 
     class Meta:
-        constraints = [
+        constraints: ClassVar[list[models.BaseConstraint]] = [
             models.UniqueConstraint(
                 Lower("email"),
                 condition=~models.Q(email=""),
@@ -69,7 +70,7 @@ class TrainingGroup(models.Model):
     members = models.ManyToManyField(User, through='TrainingGroupMembership', through_fields=('group', 'user'), related_name='training_groups')
 
     class Meta:
-        constraints = [
+        constraints: ClassVar[list[models.BaseConstraint]] = [
             models.UniqueConstraint(Lower('name'), name='unique_training_group_name_ci'),
             models.UniqueConstraint(Lower('entra_group_id'), name='unique_training_group_entra_ci'),
         ]
@@ -82,7 +83,7 @@ class TrainingGroupMembership(models.Model):
     added_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        constraints = [models.UniqueConstraint(fields=['group', 'user'], name='unique_training_group_member')]
+        constraints: ClassVar[list[models.BaseConstraint]] = [models.UniqueConstraint(fields=['group', 'user'], name='unique_training_group_member')]
 
 
 class DirectorySyncState(models.Model):
@@ -160,8 +161,8 @@ class CourseSession(models.Model):
     revision = models.PositiveIntegerField(default=0)
 
     class Meta:
-        ordering = ['starts_at', 'id']
-        constraints = [
+        ordering: ClassVar[list[str]] = ['starts_at', 'id']
+        constraints: ClassVar[list[models.BaseConstraint]] = [
             models.CheckConstraint(condition=models.Q(capacity__gte=1, capacity__lte=10000), name='valid_session_capacity'),
             models.CheckConstraint(condition=models.Q(ends_at__gt=models.F('starts_at')), name='valid_session_window'),
         ]
@@ -217,7 +218,7 @@ class Enrollment(models.Model):
         return super().save(*args, **kwargs)
 
     class Meta:
-        constraints = [
+        constraints: ClassVar[list[models.BaseConstraint]] = [
             models.UniqueConstraint(fields=["user", "course"], name="unique_enrollment")
         ]
 
@@ -236,7 +237,7 @@ class CourseMaterial(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        ordering = ['position', 'id']
+        ordering: ClassVar[list[str]] = ['position', 'id']
 
 
 class ScormState(models.Model):
@@ -246,7 +247,7 @@ class ScormState(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        constraints = [
+        constraints: ClassVar[list[models.BaseConstraint]] = [
             models.UniqueConstraint(
                 fields=["user", "package"], name="unique_scorm_state"
             )
@@ -312,6 +313,7 @@ class Exam(models.Model):
 
     def save(self, *args, **kwargs):
         from django.db import transaction
+
         from .timing import sync_untimed_attempt_deadlines
 
         self._deadline_change_detail = None
@@ -344,7 +346,7 @@ class Exam(models.Model):
                 CourseAssessment.objects.get_or_create(exam=self, course_id=initial_course)
 
     class Meta:
-        constraints = [
+        constraints: ClassVar[list[models.BaseConstraint]] = [
             models.CheckConstraint(
                 condition=models.Q(max_attempts__gte=1), name="positive_attempt_limit"
             ),
@@ -438,7 +440,7 @@ class Question(models.Model):
     position = models.PositiveIntegerField(default=0)
 
     class Meta:
-        ordering = ["position", "id"]
+        ordering: ClassVar[list[str]] = ["position", "id"]
 
 
 class BankQuestion(models.Model):
@@ -477,7 +479,7 @@ class LearningAssignment(models.Model):
     cancelled_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
-        constraints = [
+        constraints: ClassVar[list[models.BaseConstraint]] = [
             models.CheckConstraint(
                 condition=(
                     models.Q(course__isnull=False, exam__isnull=True)
@@ -503,7 +505,7 @@ class AttemptBudget(models.Model):
     round_number = models.PositiveIntegerField(default=1)
 
     class Meta:
-        constraints = [
+        constraints: ClassVar[list[models.BaseConstraint]] = [
             models.UniqueConstraint(
                 fields=["exam", "identity"], name="unique_attempt_budget"
             ),
@@ -559,7 +561,7 @@ class TrainingLinkVisitor(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        constraints = [models.UniqueConstraint(fields=['link', 'identity'], name='unique_training_link_visitor')]
+        constraints: ClassVar[list[models.BaseConstraint]] = [models.UniqueConstraint(fields=['link', 'identity'], name='unique_training_link_visitor')]
 
 
 class Invitation(models.Model):
@@ -590,7 +592,7 @@ class Invitation(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        constraints = [models.UniqueConstraint(
+        constraints: ClassVar[list[models.BaseConstraint]] = [models.UniqueConstraint(
             fields=['training_link', 'identity', 'exam'], condition=models.Q(training_link__isnull=False),
             name='unique_training_link_invitation',
         ), models.UniqueConstraint(
@@ -610,7 +612,7 @@ class GuestEmailChallenge(models.Model):
     failures = models.PositiveSmallIntegerField(default=0)
 
     class Meta:
-        constraints = [models.CheckConstraint(
+        constraints: ClassVar[list[models.BaseConstraint]] = [models.CheckConstraint(
             condition=(models.Q(invitation__isnull=False, general__isnull=True, training_link__isnull=True)
                        | models.Q(invitation__isnull=True, general__isnull=False, training_link__isnull=True)
                        | models.Q(invitation__isnull=True, general__isnull=True, training_link__isnull=False)),
@@ -658,7 +660,7 @@ class Attempt(models.Model):
     reopen_count = models.PositiveIntegerField(default=0)
 
     class Meta:
-        constraints = [
+        constraints: ClassVar[list[models.BaseConstraint]] = [
             models.UniqueConstraint(
                 fields=["exam", "identity", "number"], name="unique_attempt_number"
             ),
@@ -687,8 +689,8 @@ class AttemptTimeExtension(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        ordering = ["-created_at", "-id"]
-        constraints = [
+        ordering: ClassVar[list[str]] = ["-created_at", "-id"]
+        constraints: ClassVar[list[models.BaseConstraint]] = [
             models.CheckConstraint(
                 condition=models.Q(minutes__gte=1, minutes__lte=240),
                 name="bounded_extension_minutes",
@@ -709,8 +711,8 @@ class AttemptReopening(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        ordering = ["-created_at", "-id"]
-        constraints = [
+        ordering: ClassVar[list[str]] = ["-created_at", "-id"]
+        constraints: ClassVar[list[models.BaseConstraint]] = [
             models.CheckConstraint(
                 condition=models.Q(minutes__gte=1, minutes__lte=240),
                 name="bounded_reopening_minutes",
@@ -732,7 +734,7 @@ class MarksImport(models.Model):
     applied_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
-        ordering = ["-created_at", "-id"]
+        ordering: ClassVar[list[str]] = ["-created_at", "-id"]
 
 
 class ExamPreview(models.Model):
@@ -766,7 +768,7 @@ class ExamPreview(models.Model):
         return 1
 
     class Meta:
-        constraints = [
+        constraints: ClassVar[list[models.BaseConstraint]] = [
             models.CheckConstraint(
                 condition=models.Q(
                     unlocked_question_count__gte=1, unlocked_question_count__lte=200
@@ -813,7 +815,7 @@ class EmailQueueState(models.Model):
     active_email = models.ForeignKey("OutboundEmail", null=True, blank=True, on_delete=models.SET_NULL)
 
     class Meta:
-        constraints = [models.CheckConstraint(condition=models.Q(id=1), name="single_email_queue_state")]
+        constraints: ClassVar[list[models.BaseConstraint]] = [models.CheckConstraint(condition=models.Q(id=1), name="single_email_queue_state")]
 
 
 class OutboundEmail(models.Model):
@@ -851,7 +853,7 @@ class OutboundEmail(models.Model):
     dedupe_key = models.CharField(max_length=200, unique=True, null=True, blank=True)
 
     class Meta:
-        indexes = [
+        indexes: ClassVar[list[models.Index]] = [
             models.Index(fields=["status", "next_attempt_at", "id"], name="outbound_queue_idx"),
             models.Index(fields=["status", "sent_at"], name="outbound_accepted_idx"),
         ]
@@ -867,8 +869,8 @@ class CourseAssessment(models.Model):
     created_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL)
 
     class Meta:
-        ordering = ['created_at', 'id']
-        constraints = [models.UniqueConstraint(fields=['course', 'exam'], name='unique_course_assessment')]
+        ordering: ClassVar[list[str]] = ['created_at', 'id']
+        constraints: ClassVar[list[models.BaseConstraint]] = [models.UniqueConstraint(fields=['course', 'exam'], name='unique_course_assessment')]
 
 
 class DefinitionVersionQuerySet(models.QuerySet):
@@ -894,7 +896,7 @@ class DefinitionVersion(models.Model):
 
     class Meta:
         abstract = True
-        ordering = ['-number']
+        ordering: ClassVar[list[str]] = ['-number']
 
     def save(self, *args, **kwargs):
         if not self._state.adding:
@@ -909,7 +911,7 @@ class ExamVersion(DefinitionVersion):
     exam = models.ForeignKey(Exam, on_delete=models.CASCADE, related_name='versions')
 
     class Meta(DefinitionVersion.Meta):
-        constraints = [models.UniqueConstraint(fields=['exam', 'number'], name='unique_exam_version'),
+        constraints: ClassVar[list[models.BaseConstraint]] = [models.UniqueConstraint(fields=['exam', 'number'], name='unique_exam_version'),
                        models.CheckConstraint(condition=models.Q(number__gte=1), name='positive_exam_version')]
 
 
@@ -917,12 +919,12 @@ class CourseVersion(DefinitionVersion):
     course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name='versions')
 
     class Meta(DefinitionVersion.Meta):
-        constraints = [models.UniqueConstraint(fields=['course', 'number'], name='unique_course_version'),
+        constraints: ClassVar[list[models.BaseConstraint]] = [models.UniqueConstraint(fields=['course', 'number'], name='unique_course_version'),
                        models.CheckConstraint(condition=models.Q(number__gte=1), name='positive_course_version')]
 
 
 # Cover ORM deletes (including cascades) and related-manager bulk writes.
-from django.db.models.signals import post_save, post_delete, pre_delete, m2m_changed
+from django.db.models.signals import m2m_changed, post_delete, post_save, pre_delete
 from django.dispatch import receiver
 
 
@@ -964,7 +966,7 @@ class TrainingRequest(models.Model):
     response = models.JSONField(default=dict)
 
     class Meta:
-        constraints = [models.UniqueConstraint(fields=['owner', 'request_id'], name='unique_training_request')]
+        constraints: ClassVar[list[models.BaseConstraint]] = [models.UniqueConstraint(fields=['owner', 'request_id'], name='unique_training_request')]
 
 
 class ReminderBatch(models.Model):
@@ -997,7 +999,7 @@ class SystemSettings(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        constraints = [models.CheckConstraint(condition=models.Q(id=1), name="singleton_system_settings")]
+        constraints: ClassVar[list[models.BaseConstraint]] = [models.CheckConstraint(condition=models.Q(id=1), name="singleton_system_settings")]
 
 
 class ResultsFolderAccount(models.Model):
@@ -1011,7 +1013,7 @@ class ResultsFolderAccount(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        constraints = [models.CheckConstraint(condition=models.Q(id=1), name="singleton_results_folder_account")]
+        constraints: ClassVar[list[models.BaseConstraint]] = [models.CheckConstraint(condition=models.Q(id=1), name="singleton_results_folder_account")]
 
 
 class PassedResultFolder(models.Model):

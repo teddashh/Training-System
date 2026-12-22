@@ -5,6 +5,7 @@ import posixpath
 import sys
 import zipfile
 from pathlib import Path
+
 from defusedxml import ElementTree as ET
 
 MAX_PAGES = 50
@@ -90,7 +91,7 @@ if __name__ == "__main__":
     resource.setrlimit(resource.RLIMIT_CPU, (20, 20))
     try:
         print(json.dumps(extract(sys.argv[1])))
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 - The isolated parser reports errors to its parent as JSON.
         print(
             json.dumps(
                 {

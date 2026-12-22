@@ -1,6 +1,7 @@
 """Give existing courses an illustrated scene cover. Dry run unless --apply; --restore undoes a run."""
 import json
 from pathlib import Path
+from typing import ClassVar
 
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
@@ -13,7 +14,7 @@ from training.services import audit
 class Command(BaseCommand):
     help = ('Print the scene cover each course without one would get, as JSON with ids only. '
             'Nothing is written unless --apply; --restore FILE puts the "from" values of such a JSON back.')
-    requires_system_checks = []
+    requires_system_checks: ClassVar[list[str]] = []
 
     def add_arguments(self, parser):
         modes = parser.add_mutually_exclusive_group()

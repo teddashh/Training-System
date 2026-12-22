@@ -1,5 +1,6 @@
 """Local deployment checks. Never return secrets or claim tenant connectivity."""
 
+import os
 import shutil
 import tempfile
 from urllib.parse import urlparse
@@ -8,8 +9,8 @@ from django.conf import settings
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 
-from .runtime_settings import mail_config, sign_in_config
 from .access import system_admin_users
+from .runtime_settings import mail_config, sign_in_config
 
 
 def deployment_readiness():
@@ -29,7 +30,7 @@ def deployment_readiness():
         "production",
         "Production configuration",
         not settings.DEBUG
-        and not __import__("os").getenv("DEMO_MODE", "false").lower() == "true",
+        and os.getenv("DEMO_MODE", "false").lower() != "true",
         "Set DEBUG=false and DEMO_MODE=false for company deployment.",
     )
     app, content = urlparse(settings.APP_ORIGIN), urlparse(settings.SCORM_ORIGIN)
@@ -64,7 +65,7 @@ def deployment_readiness():
             system_admin_users().exists(),
             "Provision at least one administrator and a separate operator recovery account.",
         )
-    except Exception:
+    except Exception:  # noqa: BLE001 - Keep the other probes available when migration loading fails.
         add(
             "migrations",
             "Database migrations",

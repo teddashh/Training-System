@@ -14,13 +14,12 @@ from openpyxl.styles import Alignment, Border, Font, Side
 from openpyxl.utils import get_column_letter
 from rest_framework.exceptions import ValidationError
 
-from .runtime_settings import organization, option
 from .access import sees_results
 from .attendance import complete_ended_sessions, effective, session_for_manager
-from .i18n import translate as t
 from .brand import pdf_logo
+from .i18n import translate as t
 from .models import Attempt
-
+from .runtime_settings import option, organization
 
 # Cap padding only; registered people are always included in full.
 SIGN_IN_ROW_LIMIT = 1000
@@ -178,19 +177,28 @@ def attachment(session, kind, extension):
 
 # TTFont registration is shared by requests and protected against first-use races.
 import threading
+
 _FONT_LOCK = threading.Lock()
 
 
 def sign_in_pdf(session, rows, zone, by_email, padded_rows):
     from html import escape
     from pathlib import Path
+
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import letter
     from reportlab.lib.styles import ParagraphStyle
     from reportlab.pdfbase import pdfmetrics
     from reportlab.pdfbase.ttfonts import TTFont
     from reportlab.pdfgen import canvas
-    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
+    from reportlab.platypus import (
+        Paragraph,
+        SimpleDocTemplate,
+        Spacer,
+        Table,
+        TableStyle,
+    )
+
     from .i18n import format_when
 
     font = 'TrainingNotoSansTC'

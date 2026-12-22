@@ -3,22 +3,22 @@ import hashlib
 import warnings
 from io import BytesIO
 
-from PIL import Image, ImageOps, UnidentifiedImageError
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.http import Http404, HttpResponse, HttpResponseNotModified
 from django.shortcuts import get_object_or_404
 from django.utils.http import parse_etags
+from PIL import Image, ImageOps, UnidentifiedImageError
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
+from .access import has_exams
 from .i18n import translate
 from .models import QuestionFigure
 from .services import audit
 from .views import session_invite
-from .access import has_exams
 
 MAX_INPUT = 5 * 1024 * 1024
 MAX_SIDE = 4096

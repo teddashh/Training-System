@@ -38,6 +38,7 @@ def _pdf_artwork():
     """Decode the pack's horizontal logo once: ('png', bytes, width, height) or ('svg', root)."""
     import base64
     from io import BytesIO
+
     from defusedxml import ElementTree as ET
     from PIL import Image
 
@@ -71,9 +72,10 @@ def pdf_logo(width):
 
 def _pdf_drawing(width):
     from io import BytesIO
-    from reportlab.lib.colors import HexColor
+
     from reportlab.graphics.shapes import Drawing, Group, String
     from reportlab.graphics.svgpath import SvgPath
+    from reportlab.lib.colors import HexColor
     from reportlab.platypus import Image as PdfImage
 
     from .runtime_settings import stored

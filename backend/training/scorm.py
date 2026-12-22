@@ -20,8 +20,8 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
 from .access import scorm_source, scorm_upload
-from .i18n import translate
 from .enrollments import check_learning_access
+from .i18n import translate
 from .models import Course, Enrollment, ScormPackage, ScormState, User
 from .services import audit
 
@@ -121,11 +121,11 @@ def inspect_package(upload):
     except ValidationError:
         archive.close()
         raise
-    except Exception:
+    except Exception as error:
         archive.close()
         raise ValidationError(
             translate("Cannot parse imsmanifest.xml. Check the package format.")
-        )
+        ) from error
 
 
 @api_view(["POST"])
@@ -178,13 +178,13 @@ def upload_package(request, course_id):
                 with archive.open(info) as src, target.open("wb") as output:
                     shutil.copyfileobj(src, output, 64 * 1024)
         package.save()
-    except Exception:
+    except Exception as error:
         if dest.exists():
             shutil.rmtree(dest)
         source_path.unlink(missing_ok=True)
         raise ValidationError(
             translate("Package extraction failed. No content version was created.")
-        )
+        ) from error
     finally:
         archive.close()
     audit(

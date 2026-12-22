@@ -112,8 +112,8 @@ def due_batches(now, kind):
     exams = Exam.objects.filter(published=True).exclude(audience='invitation').filter(
         Q(starts_at=None) | Q(starts_at__lte=now)).filter(Q(ends_at=None) | Q(ends_at__gt=now))
     # One filter() call: every link condition applies to the same link row.
-    links = dict(course__delivery_mode='scheduled', course__assessment_links__release='after_session',
-                 course__assessment_links__exam_id__in=exams, reminders_seen_at__lte=F('ends_at') + WINDOW)
+    links = {'course__delivery_mode': 'scheduled', 'course__assessment_links__release': 'after_session',
+                 'course__assessment_links__exam_id__in': exams, 'reminders_seen_at__lte': F('ends_at') + WINDOW}
     if kind == 'quiz_ready':
         base = base.filter(Q(ends_at__gte=now - WINDOW) | Q(course__assessment_links__exam__starts_at__gte=now - WINDOW),
                            ends_at__lte=now, course__assessment_links__created_at__lte=F('ends_at') + WINDOW, **links)
@@ -140,7 +140,7 @@ def produce_reminders():
     CourseSession.objects.filter(course__reminders=True, course__published=True, cancelled=False,
         ends_at__lte=now, reminders_seen_at=None).filter(
         Q(course__release_at=None) | Q(course__release_at__lte=now)).update(reminders_seen_at=now)
-    for kind in KINDS:
+    for kind, event in KINDS.items():
         # Bound work on a busy tick as well as on an idle tick.
         for candidate in due_batches(now, kind)[:100]:
             with transaction.atomic():
@@ -176,7 +176,7 @@ def produce_reminders():
                     if exam:
                         queue_quiz(row, exam, kind, now, automatic=True)
                     else:
-                        enqueue(kind=kind, user=row.user, target=course, session=session, event=KINDS[kind],
+                        enqueue(kind=kind, user=row.user, target=course, session=session, event=event,
                                 dedupe_key=batch.key + f':{row.user_id}', expires_at=session.starts_at,
                                 context={'course_id': course.pk, 'session_id': session.pk, 'enrollment_id': row.pk,
                                          'event_at': session.starts_at.isoformat(), 'event_end': session.ends_at.isoformat()})

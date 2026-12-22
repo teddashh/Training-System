@@ -11,12 +11,12 @@ from rest_framework.decorators import api_view
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
+from .access import require_results
 from .i18n import translate
-from .timing import public_deadline
 from .models import Attempt, AttemptReopening, AttemptTimeExtension, Exam
 from .monitoring import ExtensionInput, MonitorFilters, page_data
 from .services import audit, check_invite, finalize_if_expired
-from .access import require_results
+from .timing import public_deadline
 
 
 class ReopeningInput(ExtensionInput):

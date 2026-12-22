@@ -1,27 +1,32 @@
-from training.curriculum import curriculum
-from training.documents import convert_document
 from django.contrib import admin
 from django.http import JsonResponse
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
-from training import auth_views as auth
 from training import (
     administration,
-    figures,
     email_views,
+    figures,
     general_invitations,
+    groups,
+    guest_materials,
     invitations,
     marks_import,
+    material_uploads,
+    materials,
     monitoring,
     operations,
     previews,
-    reporting,
+    registration,
     reopening,
+    reporting,
     scorm,
+    simple_training,
+    training_links,
     views,
 )
-
-from training import groups, materials, material_uploads, registration, simple_training, training_links, guest_materials
+from training import auth_views as auth
+from training.curriculum import curriculum
+from training.documents import convert_document
 
 router = DefaultRouter()
 router.register("groups", groups.TrainingGroups, basename="groups")
@@ -32,8 +37,14 @@ router.register("invitations", invitations.Invitations, basename="invitations")
 router.register("general-invitations", general_invitations.GeneralInvitations, basename="general-invitations")
 router.register("question-bank", operations.QuestionBank, basename="question-bank")
 router.register("assignments", operations.Assignments, basename="assignments")
-from training import directory_views, settings_views, google_auth
-from training import exam_exports, version_views, results_folder_views
+from training import (
+    directory_views,
+    exam_exports,
+    google_auth,
+    results_folder_views,
+    settings_views,
+    version_views,
+)
 
 urlpatterns = [
     path('api/results-folder/', results_folder_views.detail),

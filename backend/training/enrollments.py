@@ -8,13 +8,11 @@ from rest_framework import serializers
 from rest_framework.exceptions import APIException, PermissionDenied, ValidationError
 from rest_framework.response import Response
 
+from .access import manages_course as can_manage_course
 from .i18n import translate
 from .models import Attempt, Course, Enrollment, User
 from .services import audit
 from .time_zones import validate_time_zone
-
-
-from .access import manages_course as can_manage_course
 
 
 def can_learn(user, course, enrollment=None):
@@ -44,6 +42,7 @@ def check_learning_access(user, course, save_progress=False):
     # closes. This does not grant content access or bypass revoked admission.
     if save_progress and user.is_active and course.delivery_mode == 'scheduled':
         from datetime import timedelta
+
         from .course_sessions import released
         row = Enrollment.objects.select_related('session').filter(user=user, course=course, status='approved').first()
         if (released(course) and row and row.session_id and not row.session.cancelled
@@ -108,7 +107,7 @@ class ReviewInput(serializers.Serializer):
 @transaction.atomic
 def enroll(user, course_id, data):
     course = get_object_or_404(Course.objects.select_for_update(), pk=course_id)
-    from .course_sessions import released, check_seat
+    from .course_sessions import check_seat, released
     if not released(course) and not can_manage_course(user, course):
         raise PermissionDenied()
     form = RequestInput(data=data)

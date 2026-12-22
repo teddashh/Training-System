@@ -22,7 +22,14 @@ from .general_invitations import identity_for_email
 from .i18n import translate
 from .material_timing import effective, phase, state
 from .materials import material_data
-from .models import Course, Exam, Invitation, LINK_MATERIALS, TrainingLink, TrainingLinkVisitor
+from .models import (
+    LINK_MATERIALS,
+    Course,
+    Exam,
+    Invitation,
+    TrainingLink,
+    TrainingLinkVisitor,
+)
 from .runtime_settings import mail_enabled
 from .services import audit, check_invite, hash_token
 

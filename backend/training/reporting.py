@@ -1,7 +1,5 @@
 """Scoped assessment reporting, with shared filters for pages and exports."""
 
-from .access import sees_results
-
 import hashlib
 import json
 from datetime import timedelta
@@ -16,6 +14,7 @@ from rest_framework import serializers
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
+from .access import require_results, sees_results
 from .csv_exports import csv_bytes
 from .exam_exports import REPORT_COLUMNS, person_email
 from .i18n import translate
@@ -23,7 +22,6 @@ from .models import Attempt, Enrollment, Exam
 from .question_rules import text_matching_modes
 from .services import finalize_if_expired, question_points
 from .views import scoped_attempts
-from .access import require_results
 
 
 class ReportFilters(serializers.Serializer):

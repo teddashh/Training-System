@@ -16,8 +16,8 @@ from rest_framework.response import Response
 
 from .access import manages_course, views_materials
 from .i18n import translate
-from .models import Course, CourseMaterial, MATERIAL_ACCESS, MATERIAL_TIMING
-from .material_timing import phase, state, effective
+from .material_timing import effective, phase, state
+from .models import MATERIAL_ACCESS, MATERIAL_TIMING, Course, CourseMaterial
 from .services import audit
 
 MAX_BYTES = 100 * 1024 * 1024
@@ -34,7 +34,7 @@ def https_url(value):
         parts = urlsplit(value)
         valid = parts.scheme == 'https' and parts.hostname and not parts.username and not parts.password
         valid = valid and not any(ord(c) < 33 for c in value) and '\\' not in value
-        parts.port
+        _ = parts.port  # Access validates the port syntax and range.
     except ValueError:
         valid = False
     if not valid:

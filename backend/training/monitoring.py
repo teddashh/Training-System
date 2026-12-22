@@ -14,12 +14,12 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
+from .access import require_results
 from .i18n import translate
-from .timing import NO_TIME_LIMIT, public_deadline
 from .models import Attempt, AttemptTimeExtension, Exam
 from .services import answer_provided, audit, finalize_if_expired, run_gate
+from .timing import NO_TIME_LIMIT, public_deadline
 from .views import accessible_attempt
-from .access import require_results
 
 
 class MonitorFilters(serializers.Serializer):

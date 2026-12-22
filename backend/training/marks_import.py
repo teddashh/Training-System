@@ -20,12 +20,12 @@ from rest_framework.decorators import api_view
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
+from .access import require_results
+from .csv_exports import csv_bytes
 from .i18n import translate
 from .models import Attempt, Exam, MarksImport
 from .monitoring import MonitorFilters, page_data
-from .csv_exports import csv_bytes
 from .services import audit, grade, question_points
-from .access import require_results
 
 MAX_BYTES = 256 * 1024
 MAX_ROWS = 500

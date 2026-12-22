@@ -87,8 +87,8 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
-from training.languages import parse_interface_languages, DJANGO_CODES, LABELS
 from training.brand import BRAND_PATH
+from training.languages import DJANGO_CODES, LABELS, parse_interface_languages
 
 INTERFACE_LANGUAGES_SERVER = bool(os.getenv("INTERFACE_LANGUAGES", "").strip())
 ENVIRONMENT_LABEL = os.getenv("ENVIRONMENT_LABEL", "").strip()[:60]

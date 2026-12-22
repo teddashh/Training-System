@@ -2,22 +2,23 @@
 
 import csv
 import io
+from typing import ClassVar
 
 from django.conf import settings
 from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
-from django.db.models import Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import serializers, viewsets
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.exceptions import PermissionDenied, ValidationError
-from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
 
+from .access import AdminOnly, can_assign, has_exams, scope_q
 from .csv_exports import csv_bytes
 from .i18n import translate
 from .models import (
@@ -31,12 +32,11 @@ from .models import (
 )
 from .serializers import BankQuestionSerializer, UserSerializer
 from .services import audit, identity_for_user
-from .access import AdminOnly, has_exams, can_assign, scope_q
 
 
 class QuestionBank(viewsets.ModelViewSet):
     serializer_class = BankQuestionSerializer
-    http_method_names = ["get", "post", "patch", "head", "options"]
+    http_method_names: ClassVar[list[str]] = ["get", "post", "patch", "head", "options"]
 
     def get_queryset(self):
         if not has_exams(self.request.user):
@@ -211,7 +211,7 @@ class Assignments(viewsets.ViewSet):
             if not ids or people.count() != len(ids):
                 raise ValidationError(translate("Select active participants."))
         elif audience == "groups":
-            from .groups import lock_groups, active_group_people
+            from .groups import active_group_people, lock_groups
             ids = data.get('groups', [])
             lock_groups(ids)
             people = active_group_people(ids).select_for_update()
@@ -268,7 +268,7 @@ class Assignments(viewsets.ViewSet):
     def group_preview(self, request):
         if not can_assign(request.user):
             raise PermissionDenied()
-        from .groups import lock_groups, active_group_people
+        from .groups import active_group_people, lock_groups
         class PreviewInput(serializers.Serializer):
             groups = serializers.ListField(child=serializers.IntegerField(min_value=1), min_length=1, max_length=1000)
         serializer = PreviewInput(data=request.data)

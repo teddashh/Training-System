@@ -10,10 +10,11 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 
+from . import results_folder as folders
+from . import runtime_settings as config
 from .access import system_admin
 from .i18n import translate
 from .models import Exam, PassedResultFolder, ResultsFolderAccount
-from . import results_folder as folders, runtime_settings as config
 from .services import audit
 
 
@@ -25,18 +26,18 @@ class ResultsFolderAdministrator(BasePermission):
 
 
 def rule_payload(rule):
-    return dict(id=rule.pk, exam=dict(id=rule.exam_id, title=rule.exam.title, record_id=rule.exam.record_id),
-                folder=rule.folder, file_name=rule.file_name, rows=rule.rows,
-                written_at=rule.written_at, error=translate(folders.MESSAGES[rule.error]) if rule.error else '',
-                retry_at=rule.retry_at)
+    return {'id': rule.pk, 'exam': {'id': rule.exam_id, 'title': rule.exam.title, 'record_id': rule.exam.record_id},
+                'folder': rule.folder, 'file_name': rule.file_name, 'rows': rule.rows,
+                'written_at': rule.written_at, 'error': translate(folders.MESSAGES[rule.error]) if rule.error else '',
+                'retry_at': rule.retry_at}
 
 
 def payload():
     row = ResultsFolderAccount.objects.filter(pk=1).first()
     # A password that can no longer be read (the encryption key changed) counts as not saved.
-    return dict(account=row.account if row else '', password_set=bool(row and config.decrypt(row.password)),
-                refused=bool(row and row.refused),
-                rules=[rule_payload(rule) for rule in PassedResultFolder.objects.select_related('exam').order_by('pk')])
+    return {'account': row.account if row else '', 'password_set': bool(row and config.decrypt(row.password)),
+                'refused': bool(row and row.refused),
+                'rules': [rule_payload(rule) for rule in PassedResultFolder.objects.select_related('exam').order_by('pk')]}
 
 
 @api_view(['GET', 'PUT'])

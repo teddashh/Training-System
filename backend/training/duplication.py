@@ -9,20 +9,22 @@ from django.conf import settings
 from rest_framework.exceptions import ValidationError
 
 from .i18n import translate
-from .models import Course, CourseAssessment, CourseMaterial, Exam, Question, ScormPackage
+from .models import (
+    Course,
+    CourseAssessment,
+    CourseMaterial,
+    Exam,
+    Question,
+    ScormPackage,
+)
 from .services import audit
 from .versioning import capture_course_version, capture_exam_version
 
-
-COURSE_FIELDS = ('description category cover duration_minutes venue delivery_mode requires_approval '
-                 'release_at reminders content_timing blocks').split()
-EXAM_FIELDS = ('description style duration_minutes max_attempts retry_interval_minutes attempt_reset_minutes '
-               'allow_skip allow_response_review pass_score shuffle_questions shuffle_options questions_per_attempt '
-               'starts_at ends_at audience allowed_departments').split()
-QUESTION_FIELDS = ('description type options solution answer_tolerances answer_matching figure_id '
-                   'figure_alt figure_caption grading_guide points position').split()
-MATERIAL_FIELDS = 'title position access timing filename size url'.split()
-PACKAGE_FIELDS = 'version launch_path title has_source'.split()
+COURSE_FIELDS = ['description', 'category', 'cover', 'duration_minutes', 'venue', 'delivery_mode', 'requires_approval', 'release_at', 'reminders', 'content_timing', 'blocks']
+EXAM_FIELDS = ['description', 'style', 'duration_minutes', 'max_attempts', 'retry_interval_minutes', 'attempt_reset_minutes', 'allow_skip', 'allow_response_review', 'pass_score', 'shuffle_questions', 'shuffle_options', 'questions_per_attempt', 'starts_at', 'ends_at', 'audience', 'allowed_departments']
+QUESTION_FIELDS = ['description', 'type', 'options', 'solution', 'answer_tolerances', 'answer_matching', 'figure_id', 'figure_alt', 'figure_caption', 'grading_guide', 'points', 'position']
+MATERIAL_FIELDS = ['title', 'position', 'access', 'timing', 'filename', 'size', 'url']
+PACKAGE_FIELDS = ['version', 'launch_path', 'title', 'has_source']
 
 
 def values(row, names):

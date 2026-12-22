@@ -1,25 +1,26 @@
 import functools
+from typing import ClassVar
 
-from .i18n import translate
+from django.conf import settings
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
-from django.conf import settings
 from django.db import transaction
 from django.http import HttpResponseRedirect
-from .brand import BRAND
-from .admin_forms import AttemptAdminForm, DirectoryUserChangeForm
-from .models import (
-    User,
-    Course,
-    Exam,
-    Question,
-    AttemptBudget,
-    Invitation,
-    Attempt,
-    AuditEvent,
-)
 
 from .access import system_admin
+from .admin_forms import AttemptAdminForm, DirectoryUserChangeForm
+from .brand import BRAND
+from .i18n import translate
+from .models import (
+    Attempt,
+    AttemptBudget,
+    AuditEvent,
+    Course,
+    Exam,
+    Invitation,
+    Question,
+    User,
+)
 
 
 def has_system_admin_permission(request):
@@ -188,7 +189,7 @@ for model in [AttemptBudget, Invitation]:
 
 @admin.register(AuditEvent)
 class AuditAdmin(admin.ModelAdmin):
-    readonly_fields = ["actor", "action", "target", "detail", "created_at"]
+    readonly_fields: ClassVar[list[str]] = ["actor", "action", "target", "detail", "created_at"]
 
     def has_add_permission(self, request):
         return False

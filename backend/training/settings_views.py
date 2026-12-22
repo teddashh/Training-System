@@ -4,21 +4,21 @@ import re
 from io import BytesIO
 from uuid import UUID
 
-from PIL import Image, UnidentifiedImageError
 from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.validators import validate_email
 from django.db import transaction
-from django.http import HttpResponse, Http404
+from django.http import Http404, HttpResponse
+from PIL import Image, UnidentifiedImageError
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
+from . import runtime_settings as config
 from .email_views import EmailAdministrator
 from .i18n import translate
 from .models import SystemSettings
-from . import runtime_settings as config
 from .services import audit
 
 

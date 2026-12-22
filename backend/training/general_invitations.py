@@ -4,6 +4,7 @@ import hashlib
 import math
 import secrets
 from datetime import timedelta
+from typing import ClassVar
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
@@ -18,9 +19,17 @@ from rest_framework.response import Response
 
 from .access import can_invite, require_invite, scope_q
 from .i18n import translate
-from .models import AuthRate, Exam, GeneralInvitation, Identity, Invitation, User, LINK_MATERIALS
-from .runtime_settings import mail_enabled
 from .invitation_rules import general_rules
+from .models import (
+    LINK_MATERIALS,
+    AuthRate,
+    Exam,
+    GeneralInvitation,
+    Identity,
+    Invitation,
+    User,
+)
+from .runtime_settings import mail_enabled
 from .serializers import ExamSerializer
 from .services import audit, hash_token, identity_for_user
 
@@ -147,7 +156,7 @@ class GeneralInvitationSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = GeneralInvitation
-        fields = ["id", "materials", "exam", "exam_title", "own_rules", "starts_at", "ends_at",
+        fields: ClassVar[list[str]] = ["id", "materials", "exam", "exam_title", "own_rules", "starts_at", "ends_at",
                   "max_attempts", "attempt_reset_minutes", "retry_interval_minutes", "effective_ends_at", "revoked",
                   "created_at", "state", "participants", "url"]
 

@@ -1,9 +1,8 @@
 """Untimed attempt deadlines and their public representation."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
-
-NO_TIME_LIMIT = datetime(9999, 1, 1, tzinfo=timezone.utc)
+NO_TIME_LIMIT = datetime(9999, 1, 1, tzinfo=UTC)
 
 
 def sync_untimed_attempt_deadlines(exam_id, old, new, duration_minutes):

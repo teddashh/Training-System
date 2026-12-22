@@ -10,6 +10,7 @@ from rest_framework.decorators import api_view
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
+from .access import require_exam
 from .i18n import translate
 from .models import Exam, ExamPreview
 from .services import (
@@ -21,7 +22,6 @@ from .services import (
     record_answers,
     start_deadline,
 )
-from .access import require_exam
 
 
 def finish_preview(preview):

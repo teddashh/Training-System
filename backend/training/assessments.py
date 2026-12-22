@@ -1,9 +1,10 @@
 """Assessment listing and safe course-side summaries; no question content."""
 from django.db.models import Count, F, Prefetch
 from django.utils import timezone
+
 from .access import manages_exam
 from .models import Attempt, AttemptBudget, CourseAssessment, Exam
-from .services import visible_exam, exam_opens_for
+from .services import exam_opens_for, visible_exam
 
 
 def exam_queryset(user):
@@ -29,6 +30,7 @@ def gated(link, course=None):
 
 def require_release(course, release):
     from rest_framework.exceptions import ValidationError
+
     from .i18n import translate
     if release == 'after_session' and course.delivery_mode != 'scheduled':
         raise ValidationError({'release': [translate('Only a course with scheduled sessions can open a quiz after the session.')]})
@@ -89,6 +91,7 @@ def course_assessments(course, context):
 def attach_quiz(user, course, exam, *, release=None, publish=False, allow_before_session_end=None):
     """Caller locks course then exam. Publication and linking share the transaction."""
     from rest_framework.exceptions import ValidationError
+
     from .i18n import translate
     from .services import audit
     require_release(course, release)

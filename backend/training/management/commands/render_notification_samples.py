@@ -1,24 +1,23 @@
 """Render synthetic notification previews without database access or delivery."""
-from training.brand import BRAND
-
-
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import ClassVar
 
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.test.utils import override_settings
 
+from training.brand import BRAND
 from training.email_layout import render_email
-from training.models import Course, CourseSession, Exam, User, SystemSettings
-from training.runtime_settings import settings_snapshot
+from training.models import Course, CourseSession, Exam, SystemSettings, User
 from training.notifications import message_content
+from training.runtime_settings import settings_snapshot
 
 
 @settings_snapshot(SystemSettings())
 def sample_messages():
     actor = User(username="sample.organizer", display_name="Alex Morgan")
-    start = datetime(2026, 12, 8, 15, 0, tzinfo=timezone.utc)
+    start = datetime(2026, 12, 8, 15, 0, tzinfo=UTC)
     description = "Practice planning your work, sharing updates and preparing a clear handoff with your team."
     course = Course(pk=101, title="Planning and team handoffs", description=description,
                     delivery_mode="scheduled", duration_minutes=60, category="Workplace skills")
@@ -87,7 +86,7 @@ def sample_messages():
 
 class Command(BaseCommand):
     help = "Write synthetic notification .html/.txt previews, only when DEBUG=true; never query or send mail."
-    requires_system_checks = []
+    requires_system_checks: ClassVar[list[str]] = []
 
     def add_arguments(self, parser):
         parser.add_argument("output_dir", type=Path)

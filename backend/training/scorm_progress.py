@@ -1,6 +1,6 @@
 """Progress is independent of assessment scores and completion status."""
 
-from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 
 def progress_percent(cmi):
@@ -11,4 +11,4 @@ def progress_percent(cmi):
         return None
     if not measure.is_finite() or not 0 <= measure <= 1:
         return None
-    return int((measure * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+    return int((measure * 100).quantize(Decimal(1), rounding=ROUND_HALF_UP))

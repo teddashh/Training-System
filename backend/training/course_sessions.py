@@ -1,13 +1,16 @@
 """Scheduled admission, serialized with every course enrollment writer."""
 
+from typing import ClassVar
+
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied, ValidationError
-from .models import Course, CourseSession, Enrollment
-from .i18n import translate
+
 from .access import views_meeting
+from .i18n import translate
+from .models import Course, CourseSession, Enrollment
 from .time_zones import validate_time_zone
 
 
@@ -55,7 +58,7 @@ class SessionInput(serializers.ModelSerializer):
 
     class Meta:
         model = CourseSession
-        fields = ['title', 'registration_opens_at', 'registration_closes_at',
+        fields: ClassVar[list[str]] = ['title', 'registration_opens_at', 'registration_closes_at',
                   'starts_at', 'ends_at', 'capacity', 'cancelled', 'revision', 'location', 'meeting_url', 'time_zone']
 
     def validate_meeting_url(self, value):
@@ -84,7 +87,7 @@ class SessionInput(serializers.ModelSerializer):
 
 @transaction.atomic
 def save_session(user, course_id, data, session_id=None):
-    from .enrollments import can_manage_course, EnrollmentConflict
+    from .enrollments import EnrollmentConflict, can_manage_course
     from .services import audit
     course = get_object_or_404(Course.objects.select_for_update(), pk=course_id)
     if not can_manage_course(user, course):raise PermissionDenied()
@@ -132,6 +135,7 @@ def save_session(user, course_id, data, session_id=None):
 @transaction.atomic
 def delete_session(user, course_id, session_id):
     from django.db.models import Case, F, Q, Value, When
+
     from .enrollments import can_manage_course
     from .models import OutboundEmail
     from .services import audit
@@ -178,7 +182,7 @@ def check_seat(course, session_id, row=None, admission=True):
 
 @transaction.atomic
 def cancel_registration(user, course_id, data):
-    from .enrollments import enrollment_data, EnrollmentConflict
+    from .enrollments import EnrollmentConflict, enrollment_data
     from .services import audit
     course = get_object_or_404(Course.objects.select_for_update(), pk=course_id)
     row = get_object_or_404(Enrollment.objects.select_related('session'), course=course, user=user)
@@ -196,9 +200,10 @@ def cancel_registration(user, course_id, data):
 def course_queryset(user, *, refresh_completion=True):
     """Bounded queries for sessions, seat counts, packages and personal admission."""
     from django.db.models import Count, Prefetch, Q
-    from .models import ScormPackage
+
     from .assessments import exam_queryset
     from .attendance import complete_ended_sessions
+    from .models import ScormPackage
     from .versioning import annotate_current_version
     if refresh_completion:
         complete_ended_sessions(Enrollment.objects.filter(user=user))

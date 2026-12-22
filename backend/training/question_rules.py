@@ -1,7 +1,7 @@
 """Shared numeric and text rules for assessment configuration and grading."""
 
-from decimal import Decimal, InvalidOperation, localcontext
 import re
+from decimal import Decimal, InvalidOperation, localcontext
 
 NUMBER = re.compile(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?\Z")
 INTEGER = re.compile(r"[+-]?[0-9]+\Z")

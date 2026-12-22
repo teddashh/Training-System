@@ -33,7 +33,11 @@ def deletion_preview(user, model, pk):
 
 @transaction.atomic
 def delete_training(user, model, pk, data):
-    from .versioning import capture_course_version, check_exam_link_courses, lock_exam_link_courses
+    from .versioning import (
+        capture_course_version,
+        check_exam_link_courses,
+        lock_exam_link_courses,
+    )
     linked_course_ids = lock_exam_link_courses(pk) if model is Exam else set()
     target = managed(user, model, pk, lock=True)
     if model is Exam:
