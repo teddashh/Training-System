@@ -102,7 +102,7 @@ def settings_update(request, section):
     elif section == 'options':
         if not isinstance(data, dict) or any(key not in config.OPTIONS or type(value) is not bool for key, value in data.items()):
             invalid()
-        row.options = {**row.options, **data}
+        row.options = {**config.saved_options(row), **data}
     elif section == 'sign_in':
         provider = data.get('provider')
         if provider not in ('none', 'entra', 'google'):

@@ -113,9 +113,13 @@ def allowed_languages():
     return settings.INTERFACE_LANGUAGES if languages_server() else (stored().languages or settings.INTERFACE_LANGUAGES)
 
 
+def saved_options(row):
+    return row.options if isinstance(row.options, dict) else {}
+
+
 @request_cached
 def options():
-    saved = stored().options
+    saved = saved_options(stored())
     return {key: saved[key] if type(saved.get(key)) is bool else meta['default'] for key, meta in OPTIONS.items()}
 
 
