@@ -473,7 +473,8 @@ test('all advertised read routes respond; API authored text is translated at res
     for (const entry of routes.filter(r => r.read)) {
       const path = entry.pattern.replace(':material','7').replace(':enrollment', '3').replace(':session', '73').replace(':id', entry.pattern.startsWith('attempts') || entry.pattern.startsWith('results/') ? 'demo-result-1' : entry.pattern.startsWith('courses') ? '7' : '1');
       const protectedGuest=path==='guest/training/'||path.startsWith('guest/materials/');
-      const response = route('GET', path, undefined, undefined, new Headers({'X-Material-Viewer':'1'}));
+      const query = path === 'settings/curriculum/' ? new URLSearchParams('country=US') : undefined;
+      const response = route('GET', path, query, undefined, new Headers({'X-Material-Viewer':'1'}));
       assert.equal(response.status, protectedGuest?403:path.endsWith('/view-status/')?204:200, path);
       if(response.status===204){assert.equal(await response.text(),'');continue;}
       if(response.headers.get('Content-Type')==='application/pdf'){assert.match(await response.text(),/^%PDF/);continue;}
@@ -1063,4 +1064,21 @@ test('all nine demo switches save partial changes without replacing other option
   }
   const restored = createRouter(createState(storage, now));
   assert.deepEqual((await restored('GET', 'settings/').json()).options, expected);
+});
+
+test('country packs add linked drafts once and protect the question key', async () => {
+  const { call, route, state } = setup();
+  const pack = await call<{items: {id:string}[]}>('settings/curriculum/?country=TW');
+  assert.equal(pack.items.length, 12);
+  const selection = {country: 'TW', ids: [pack.items[0].id]};
+  assert.equal((await call('settings/curriculum/', 'POST', selection)).created, 1);
+  assert.equal((await call('settings/curriculum/', 'POST', selection)).created, 0);
+  const course = state.data.courses.at(-1)!;
+  const exam = state.data.exams.at(-1)!;
+  assert.deepEqual(exam.courses, [course.id]);
+  assert.equal(course.published, false);
+  assert.equal(exam.published, false);
+  assert.equal(exam.questions?.length, 5);
+  state.data.userId = 3;
+  assert.equal(route('GET', 'settings/curriculum/', new URLSearchParams('country=TW')).status, 403);
 });

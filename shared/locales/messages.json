@@ -17318,5 +17318,75 @@
     "en": "Stay",
     "es": "Quedarme",
     "zh-TW": "留在專案"
+  },
+  "Starter courses and exams": {
+    "en": "Starter courses and exams",
+    "zh-TW": "入門課程與考試",
+    "es": "Cursos y exámenes iniciales"
+  },
+  "Choose a country to preview lessons, questions and answers.": {
+    "en": "Choose a country to preview lessons, questions and answers.",
+    "zh-TW": "選擇國家，預覽教材、試題與解答。",
+    "es": "Elija un país para consultar las lecciones, preguntas y respuestas."
+  },
+  "Browse courses": {
+    "en": "Browse courses",
+    "zh-TW": "瀏覽課程",
+    "es": "Explorar cursos"
+  },
+  "Country": {
+    "en": "Country",
+    "zh-TW": "國家",
+    "es": "País"
+  },
+  "Taiwan · Traditional Chinese": {
+    "en": "Taiwan · Traditional Chinese",
+    "zh-TW": "台灣 · 繁體中文",
+    "es": "Taiwán · Chino tradicional"
+  },
+  "United States · English": {
+    "en": "United States · English",
+    "zh-TW": "美國 · 英文",
+    "es": "Estados Unidos · Inglés"
+  },
+  "Each course includes a linked exam. Review and publish each draft separately. Existing courses stay unchanged.": {
+    "en": "Each course includes a linked exam. Review and publish each draft separately. Existing courses stay unchanged.",
+    "zh-TW": "每門課程都附有一份已連結的考試。請分別審閱並發布課程與考試草稿。現有課程不會變更。",
+    "es": "Cada curso incluye un examen vinculado. Revise y publique cada borrador por separado. Los cursos existentes no cambiarán."
+  },
+  "Added {count} courses with linked exams. Review the drafts in Trainings and Exams.": {
+    "en": "Added {count} courses with linked exams. Review the drafts in Trainings and Exams.",
+    "zh-TW": "已新增 {count} 組課程與考試草稿。請前往課程和考試頁面審閱。",
+    "es": "Se añadieron {count} cursos con examen como borradores. Revíselos en Capacitaciones y Exámenes."
+  },
+  "Select all available ({count})": {
+    "en": "Select all available ({count})",
+    "zh-TW": "全選可加入的課程（{count}）",
+    "es": "Seleccionar todos los disponibles ({count})"
+  },
+  "Adding drafts…": {
+    "en": "Adding drafts…",
+    "zh-TW": "正在新增草稿…",
+    "es": "Añadiendo borradores…"
+  },
+  "Add drafts ({count})": {
+    "en": "Add drafts ({count})",
+    "zh-TW": "新增草稿（{count}）",
+    "es": "Añadir borradores ({count})"
+  },
+  "Already added": {
+    "en": "Already added",
+    "zh-TW": "已加入",
+    "es": "Ya añadido"
+  },
+  "{lessons} lessons · {questions} questions": {
+    "en": "{lessons} lessons · {questions} questions",
+    "zh-TW": "{lessons} 節教材 · {questions} 道試題",
+    "es": "{lessons} lecciones · {questions} preguntas"
+  },
+  "Further reading": {
+    "en": "Further reading",
+    "zh-TW": "延伸閱讀",
+    "es": "Lectura complementaria"
   }
 }

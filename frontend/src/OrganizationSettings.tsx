@@ -1,3 +1,4 @@
+import Curriculum from './Curriculum';
 import { useEffect, useState } from 'react';
 import { api } from './api';
 import { t, useLocale } from './i18n';
@@ -99,6 +100,7 @@ export default function OrganizationSettings() {
     })}
     {notice && <p role="status" className="notice">{notice}</p>}
     {data && <SiteOptions values={data.options} onChange={options => setData({ ...data, options })} />}
+    {data && <Curriculum />}
     {section && data && <Modal className="management-dialog" title={t(sectionLabels[section])} onClose={() => {if (!busy) setSection(null);}}>
       <form className="modal-form settings-form" onSubmit={save}>
         {section === 'organization' ? <>

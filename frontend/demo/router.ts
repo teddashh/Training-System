@@ -1,16 +1,19 @@
+import taiwan from '../../shared/curriculum/TW.json' with { type: 'json' };
+import usa from '../../shared/curriculum/US.json' with { type: 'json' };
 import {trainingLinkOptions,quizLinkOptions,timingOptions,materialIsVideo} from '../src/materialSettings.ts';
 import {materialPdf} from './materialPdf.ts';
 import type {Material, MaterialTiming, LinkMaterials} from '../src/types.ts';
 import type { Attempt, Course, GeneralInvitation, Question, ResultsPage } from '../src/types.ts';
 import type { EnrollmentRow } from '../src/simpleTraining.ts';
 import type { DemoAttempt, DemoEnrollment } from './data.ts';
-import { relative } from './data.ts';
+import { createData, relative } from './data.ts';
 import { optionKeys } from '../src/options.ts';
 import type { DemoState } from './state.ts';
 export const notSaved = 'This demo does not save this change.';
 export const notAvailable = 'Not available in this demo.';
 // This is the router's actual dispatch table, also checked against frontend call sites.
 const reads = [
+  'settings/curriculum/',
   'auth/session/', 'courses/', 'courses/mine/', 'courses/:id/', 'courses/:id/training/',
   'courses/:id/enrollments/', 'courses/:id/sessions/', 'courses/:id/sessions/:session/attendance/',
   'courses/:id/assessments/', 'courses/:id/materials/', 'courses/:id/deletion-preview/',
@@ -26,6 +29,7 @@ const reads = [
   'attempts/:id/reopenings/:record/', 'exams/:id/marks/imports/:record/',
 ];
 const writes = [
+  'settings/curriculum/',
   'courses/:id/materials/uploads/', 'courses/:id/materials/uploads/part/',
   'courses/:id/links/', 'courses/:id/links/:link/revoke/', 'courses/:id/materials/', 'courses/:id/materials/:material/', 'guest/training/exchange/', 'guest/training/quiz/', 'guest/email/request/', 'guest/email/verify/',
   'exams/', 'exams/:id/', 'exams/:id/duplicate/', 'general-invitations/', 'general-invitations/:id/revoke/',
@@ -132,6 +136,7 @@ export function createRouter(state: DemoState, options: {
     'title', 'exam_title', 'description', 'text', 'category', 'department', 'user__department', 'departments', 'name', 'location', 'notes', 'options', 'grading_guide', 'course__title', 'detail'
   ]);
   function localize(value: unknown, key = ''): unknown {
+    if (key === 'items' && Array.isArray(value) && value[0]?.lessons) return value;
     if (typeof value === 'string')
       return fields.has(key) ? t(value) : value;
     if (Array.isArray(value))
@@ -901,6 +906,48 @@ export function createRouter(state: DemoState, options: {
         answer_tolerances: [], answer_matching: [], grading_guide: '', figure: null, figure_alt: '', figure_caption: '',
         ...q, category: 'Core training', archived: false, owner_name: d.users[0].display_name, can_manage: manager(), updated_at: relative(now(), 0)
       })));
+    if (key === 'settings/curriculum/') {
+      if (!user.access.system_admin) return error('Permission denied.', 403);
+      const country = method === 'GET' ? query.get('country') : body.country;
+      if (country !== 'TW' && country !== 'US') return error('Invalid country.');
+      const items = country === 'TW' ? taiwan : usa;
+      const installed = d.starters[country];
+      if (method === 'GET') return json({ items, installed: Object.keys(installed), created: 0 });
+      const ids = body.ids;
+      if (!Array.isArray(ids) || !ids.length || method !== 'POST') return error('Invalid selection.');
+      const selected = items.filter(item => ids.includes(item.id));
+      if (selected.length !== ids.length) return error('Invalid selection.');
+      let created = 0;
+      const defaults = createData(now());
+      for (const item of selected) {
+        if (installed[item.id]) continue;
+        const course = Math.max(...d.courses.map(row => row.id)) + 1;
+        const exam = Math.max(...d.exams.map(row => row.id)) + 1;
+        const question = Math.max(0, ...d.exams.flatMap(row => row.questions?.map(q => q.id || 0) || []));
+        const blocks = item.lessons.flatMap(lesson => [
+          { type: 'heading' as const, text: lesson.heading }, { type: 'text' as const, text: lesson.body },
+        ]);
+        d.courses.push({
+          ...defaults.courses[0], id: course, title: item.title, description: item.summary,
+          category: country === 'TW' ? '台灣職場' : 'US workplace', created_at: relative(now(), 0),
+          blocks, duration_minutes: 15, cover: 'learning-skills', assessments: [], published: false,
+        });
+        const questions = item.questions.map((q, index): Question => ({
+          id: question + index + 1, type: 'single', description: q.prompt, options: q.choices,
+          solution: [q.answer], points: 20, position: index,
+        }));
+        d.exams.push({
+          ...defaults.exams[0], id: exam, title: item.title + (country === 'TW' ? '測驗' : ' quiz'),
+          courses: [course], course_links: [{ id: course, title: item.title, can_remove: true }],
+          description: '', audience: 'course', questions, question_count: questions.length, published: false,
+          starts_at: null, ends_at: null, max_attempts: 2, pass_score: 80, duration_minutes: 10,
+          attempts_remaining: 2, effective_attempt_limit: 2, available_to_me: false, shuffle_options: true,
+        });
+        installed[item.id] = course;
+        created++;
+      }
+      return changed({ items, installed: Object.keys(installed), created });
+    }
     if (key === 'settings/:section/') {
       for (const name of optionKeys) if (typeof body[name] === 'boolean') d.options[name] = body[name];
       return changed(siteSettings());

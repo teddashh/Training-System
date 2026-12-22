@@ -4901,3 +4901,27 @@ input:focus, select:focus, textarea:focus { border-color: var(--focus); box-shad
   .general-link-rules .form-grid .span-2 { grid-column: auto; }
   .general-link-rules input, .general-link-rules select { min-width: 0; max-width: 100%; font-size: 16px; }
 }
+
+.curriculum-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.curriculum article {
+  border-top: 1px solid var(--stroke);
+  padding-top: 16px;
+  overflow-wrap: anywhere;
+}
+.curriculum article p, .curriculum label { font-size: 14px; }
+.curriculum summary, .curriculum .checkbox-label {
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
+}
+.curriculum summary { color: var(--brand-blue); font-weight: 600; }
+.curriculum details li { margin: 8px 0; }
+.curriculum details ol { padding-inline-start: 24px; }
+.curriculum details p { margin: 8px 0 16px; }
+.curriculum select { font-size: 16px; min-height: 44px; }
