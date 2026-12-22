@@ -1,5 +1,6 @@
 """Title collision checks do not modify the remote catalogue."""
 import unittest
+
 from import_original_library import create_if_no_title, refuse_existing_title
 
 
@@ -8,7 +9,7 @@ class ImportTitleTests(unittest.TestCase):
         for endpoint in ('courses/', 'exams/'):
             with self.subTest(endpoint=endpoint):
                 calls = []
-                def request(path):
+                def request(path, *, calls=calls):
                     calls.append(path)
                     return [{'id': 42, 'title': 'Existing'}, {'id': 43, 'title': 'Other'}]
                 with self.assertRaisesRegex(SystemExit, "Existing.*42.*review"):
@@ -19,7 +20,7 @@ class ImportTitleTests(unittest.TestCase):
         for endpoint in ('courses/', 'exams/'):
             with self.subTest(endpoint=endpoint):
                 rows = []
-                def request(path, method='GET', data=None):
+                def request(path, method='GET', data=None, *, rows=rows):
                     if method == 'GET':
                         return rows
                     rows.append({'id': 42, 'title': data['title']})

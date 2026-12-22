@@ -9,12 +9,12 @@ import argparse
 import hashlib
 import json
 import os
-from pathlib import Path
 import re
 import subprocess
 import sys
 import tarfile
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SERVICES = ["web", "scheduler", "api", "content"]
@@ -119,7 +119,7 @@ def backup(folder, project):
         ).stdout.strip()
         manifest = {
             "format": 1,
-            "created_at": datetime.now(timezone.utc).isoformat(),
+            "created_at": datetime.now(UTC).isoformat(),
             "revision": revision,
             "database": "PostgreSQL 17",
             "files": {
@@ -162,6 +162,7 @@ def restore(folder, project):
     for volume in (f"{project}_postgres", f"{project}_media"):
         probe = subprocess.run(
             ["docker", "volume", "inspect", volume],
+            check=False,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )

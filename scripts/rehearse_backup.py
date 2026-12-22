@@ -2,10 +2,10 @@
 """Rehearse database/media recovery using disposable synthetic Compose projects."""
 
 import contextlib
-from pathlib import Path
 import subprocess
 import tempfile
 import uuid
+from pathlib import Path
 
 from backup import backup, compose, restore, run
 

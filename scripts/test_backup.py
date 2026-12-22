@@ -3,10 +3,10 @@
 import importlib.util
 import io
 import json
-from pathlib import Path
 import tarfile
 import tempfile
 import unittest
+from pathlib import Path
 
 spec = importlib.util.spec_from_file_location(
     "training_backup", Path(__file__).with_name("backup.py")

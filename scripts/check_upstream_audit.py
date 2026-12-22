@@ -7,15 +7,15 @@ Use --require-complete to enforce the separate feature-parity acceptance gate.
 
 import argparse
 import ast
-from collections import Counter
 import hashlib
 import json
-from pathlib import Path
 import re
 import subprocess
 import sys
-from urllib.parse import quote
 import warnings
+from collections import Counter
+from pathlib import Path
+from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / "docs/audit/upstream-features.json"

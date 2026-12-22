@@ -5,8 +5,8 @@ import hashlib
 import html
 import json
 import re
-import zipfile
 import sys
+import zipfile
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -130,7 +130,7 @@ def build(output, collection="original", source=None, references=None):
     output.mkdir(parents=True, exist_ok=True)
     notice = NOTICE if collection == 'original' else 'Original operations curriculum, authored 2026-11-10.\nBased on user-supplied SOPs and the official references identified in each course.\nHistorical source limitations are stated in the source-and-scope lesson.\nNew courses and assessments require owner review and remain unpublished on import.\nPlayer: scormly, MIT; see PLAYER-LICENSE.txt. Brand artwork rights remain with its owner.\n'
     awareness, developer, workplace = [read_groups(n) for n in ('awareness', 'developer', 'workplace')]
-    items = awareness + [dict(title=t['title'], category=g['category'], topics=[t]) for g in developer for t in g['topics']] + workplace
+    items = awareness + [{'title': t['title'], 'category': g['category'], 'topics': [t]} for g in developer for t in g['topics']] + workplace
     assert len(items) == 60 and sum(len(g['topics']) for g in awareness) == 108 and sum(len(g['topics']) for g in developer) == 40
     if collection == 'operations':
         if source is None or references is None:
