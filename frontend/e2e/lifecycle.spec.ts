@@ -376,6 +376,7 @@ test('failed rounds display the retry wait and unlock Retake when the wait ends'
 });
 
 test('a pending assessment offers Retake across personal work until it is exhausted or already passed', async ({ page }) => {
+  test.setTimeout(120000); // This scenario reloads the app for each availability state.
   const state = await setup(page);
   Object.assign(state.exam, {can_manage: false, can_view_results: false, has_passed: false, attempts_used: 1,
     attempts_remaining: 1, retry_interval_minutes: 0, next_attempt_at: null, next_round_at: null,

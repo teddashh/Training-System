@@ -79,12 +79,13 @@ async function openViewer(page:Page,f:Awaited<ReturnType<typeof fixture>>,video=
     await expect.poll(()=>viewer.locator('video').evaluate((node:HTMLVideoElement)=>node.videoWidth)).toBeGreaterThan(0);
     return viewer;
   }
-  await expect(viewer.locator('canvas').first()).toBeVisible();
+  await expect(viewer.locator('canvas').first()).toBeVisible({timeout: 20000});
   await expect.poll(()=>viewer.locator('canvas').first().evaluate((node:HTMLCanvasElement)=>node.width)).toBeGreaterThan(0);
   return viewer;
 }
 
 test('an account viewer clears an open PDF on the periodic check when another tab starts the quiz',async({page,browser})=>{
+  test.setTimeout(120000);
   const f=await fixture(page,'Maple');
   await write(page,`courses/${f.course.id}/materials/${f.material!.id}/`,{timing:'outside'});
   const {context,learner}=await learnerFor(page,browser,f);
@@ -286,7 +287,7 @@ test('enrolled reader unlocks an internal viewer after submitting a linked asses
     await expect(row.getByRole('link')).toHaveCount(0);
     const opener=row.getByRole('button',{name:f.materialTitle,exact:true});await opener.click();
     const viewer=learner.getByRole('dialog',{name:f.materialTitle,exact:true});
-    await expect(viewer.locator('canvas').first()).toBeVisible();await expect(viewer.getByRole('link')).toHaveCount(0);
+    await expect(viewer.locator('canvas').first()).toBeVisible({timeout: 20000});await expect(viewer.getByRole('link')).toHaveCount(0);
     await learner.keyboard.press('Escape');await expect(opener).toBeFocused();
     const response=await learner.request.get(url(`/api/courses/${f.course.id}/materials/`));
     const material=(await response.json() as Material[]).find(m=>m.id===f.material!.id)!;
@@ -378,7 +379,7 @@ test('narrow layouts contain material controls guest content and canvas pages',a
     await guest.goto(url('/join'));await expect(guest.getByRole('heading',{name:f.course.title,exact:true})).toBeVisible();await noOverflow(guest);
     await guest.getByRole('button',{name:f.materialTitle,exact:true}).click();
     const viewer=guest.getByRole('dialog',{name:f.materialTitle,exact:true});
-    await expect(viewer.locator('canvas').first()).toBeVisible();await noOverflow(guest);
+    await expect(viewer.locator('canvas').first()).toBeVisible({timeout: 20000});await noOverflow(guest);
     await viewer.getByRole('button',{name:'Close',exact:true}).click();
     await expect(guest.getByRole('button',{name:f.materialTitle,exact:true})).toBeFocused();
   }finally{

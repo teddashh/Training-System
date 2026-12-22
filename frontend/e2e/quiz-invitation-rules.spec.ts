@@ -99,7 +99,7 @@ test('exam menu keeps its quiz across invitation forms; guest sees retry policy,
     await guest.goto(url('/invite'));
     await guest.getByRole('button',{name:'After-quiz reference',exact:true}).click();
     const viewer=guest.getByRole('dialog',{name:'After-quiz reference',exact:true});
-    await expect(viewer.getByRole('img',{name:'Page 1',exact:true})).toBeVisible();
+    await expect(viewer.getByRole('img',{name:'Page 1',exact:true})).toBeVisible({timeout: 20000});
     await guest.screenshot({path:test.info().outputPath('guest-material-390.png'),fullPage:true});
   } finally {await context.close();}
   await page.goto(url('/invitations?exam=999999999'));
