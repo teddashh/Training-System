@@ -1,6 +1,8 @@
 import secrets
+from typing import ClassVar
 
 from django.db import migrations
+from django.db.migrations.operations.base import Operation
 from django.db.models import F, Value
 from django.db.models.functions import Greatest
 
@@ -38,5 +40,5 @@ def charge_unsubmitted(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-    dependencies = [('training', '0031_attempt_run')]
-    operations = [migrations.RunPython(refund_unsubmitted, charge_unsubmitted)]
+    dependencies: ClassVar[list[tuple[str, str]]] = [('training', '0031_attempt_run')]
+    operations: ClassVar[list[Operation]] = [migrations.RunPython(refund_unsubmitted, charge_unsubmitted)]

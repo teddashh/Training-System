@@ -1,6 +1,8 @@
 from datetime import timedelta
+from typing import ClassVar
 
 from django.db import migrations, models
+from django.db.migrations.operations.base import Operation
 
 
 def forwards(apps, schema_editor):
@@ -22,8 +24,8 @@ def backwards(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-    dependencies = [('training', '0037_definition_versions')]
-    operations = [
+    dependencies: ClassVar[list[tuple[str, str]]] = [('training', '0037_definition_versions')]
+    operations: ClassVar[list[Operation]] = [
         migrations.AddField('generalinvitation', 'own_rules', models.BooleanField(default=False, db_default=True)),
         migrations.AddField('generalinvitation', 'starts_at', models.DateTimeField(blank=True, null=True)),
         migrations.AddField('generalinvitation', 'attempt_reset_minutes', models.PositiveIntegerField(default=0, db_default=0)),

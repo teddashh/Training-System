@@ -1,6 +1,8 @@
 import secrets
+from typing import ClassVar
 
 from django.db import migrations, models
+from django.db.migrations.operations.base import Operation
 from django.db.models import F, Value
 from django.db.models.functions import Greatest
 
@@ -22,8 +24,8 @@ def refund_standard_starts(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-    dependencies = [('training', '0032_refund_unsubmitted_attempts')]
-    operations = [
+    dependencies: ClassVar[list[tuple[str, str]]] = [('training', '0032_refund_unsubmitted_attempts')]
+    operations: ClassVar[list[Operation]] = [
         migrations.AddField(
             model_name='exam', name='style',
             field=models.CharField(max_length=16,

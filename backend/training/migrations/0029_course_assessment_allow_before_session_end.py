@@ -1,10 +1,13 @@
+from typing import ClassVar
+
 from django.db import migrations, models
+from django.db.migrations.operations.base import Operation
 
 
 class Migration(migrations.Migration):
-    dependencies = [('training', '0028_system_settings')]
+    dependencies: ClassVar[list[tuple[str, str]]] = [('training', '0028_system_settings')]
 
-    operations = [
+    operations: ClassVar[list[Operation]] = [
         migrations.AddField(
             model_name='courseassessment',
             name='allow_before_session_end',

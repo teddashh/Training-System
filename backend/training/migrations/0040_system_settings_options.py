@@ -1,13 +1,16 @@
+from typing import ClassVar
+
 from django.db import migrations, models
+from django.db.migrations.operations.base import Operation
 
 
 class Migration(migrations.Migration):
 
-    dependencies = [
+    dependencies: ClassVar[list[tuple[str, str]]] = [
         ('training', '0039_results_folders'),
     ]
 
-    operations = [
+    operations: ClassVar[list[Operation]] = [
         migrations.AddField(
             model_name='systemsettings',
             name='options',

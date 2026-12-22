@@ -1,6 +1,9 @@
+from typing import ClassVar
+
+import django.db.models.deletion
 from django.conf import settings
 from django.db import migrations, models
-import django.db.models.deletion
+from django.db.migrations.operations.base import Operation
 from django.db.models.functions import Lower
 
 
@@ -9,8 +12,8 @@ def seed_lock(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-    dependencies = [('training', '0018_outbound_email')]
-    operations = [
+    dependencies: ClassVar[list[tuple[str, str]]] = [('training', '0018_outbound_email')]
+    operations: ClassVar[list[Operation]] = [
         migrations.AddField(model_name='user', name='job_title', field=models.CharField(max_length=200, blank=True)),
         migrations.AddField(model_name='user', name='directory_seen_at', field=models.DateTimeField(null=True, blank=True)),
         migrations.AddField(model_name='user', name='directory_disabled_at', field=models.DateTimeField(null=True, blank=True)),
