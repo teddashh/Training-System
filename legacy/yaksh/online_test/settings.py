@@ -77,6 +77,10 @@ ROOT_URLCONF = 'online_test.urls'
 
 WSGI_APPLICATION = 'online_test.wsgi.application'
 
+# notifications-plugin (from pip) has no migrations; keep them here.
+MIGRATION_MODULES = {
+    'notifications_plugin': 'online_test.notifications_migrations',
+}
 
 # Database
 # https://docs.djangoproject.com/en/1.6/ref/settings/#databases
@@ -104,8 +108,6 @@ LANGUAGE_CODE = 'en-us'
 TIME_ZONE = 'UTC'
 
 USE_I18N = True
-
-USE_L10N = True
 
 USE_TZ = True
 
@@ -237,6 +239,9 @@ CELERY_ACCEPT_CONTENT = ['json']
 CELERY_TIMEZONE = 'Asia/Kolkata'
 CELERY_BROKER_URL = 'redis://localhost'
 CELERY_RESULT_BACKEND = 'django-db'
+# Celery 5.3+ warns unless this is set; True keeps Celery 4's behaviour of
+# retrying the broker connection when the worker starts.
+CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
 
 REST_FRAMEWORK = {
     # Use Django's standard `django.contrib.auth` permissions,
@@ -252,7 +257,7 @@ REST_FRAMEWORK = {
     'TEST_REQUEST_DEFAULT_FORMAT': 'json'
 }
 
-CORS_ORIGIN_ALLOW_ALL = True
+CORS_ALLOW_ALL_ORIGINS = True
 CORS_ALLOW_CREDENTIALS = True
 
 
@@ -270,9 +275,25 @@ if USE_AWS:
 
     # Static Location
     AWS_STATIC_LOCATION = 'static'
-    STATICFILES_STORAGE = 'yaksh.storage_backends.StaticStorage'
     STATIC_URL = f"https://{AWS_S3_CUSTOM_DOMAIN}/{AWS_STATIC_LOCATION}/"
     # Media Public
     AWS_PUBLIC_MEDIA_LOCATION = 'media/public'
-    DEFAULT_FILE_STORAGE = 'yaksh.storage_backends.PublicMediaStorage'
+    # Django 4.2+: the STORAGES setting replaces STATICFILES_STORAGE and
+    # DEFAULT_FILE_STORAGE (removed in Django 5.1).
+    STORAGES = {
+        "default": {
+            "BACKEND": "yaksh.storage_backends.PublicMediaStorage",
+        },
+        "staticfiles": {
+            "BACKEND": "yaksh.storage_backends.StaticStorage",
+        },
+    }
+
+# Django 3.2+: keep 32-bit integer ids for models without an explicit
+# primary keys (as before 3.2), so no migrations change existing id columns.
+DEFAULT_AUTO_FIELD = 'django.db.models.AutoField'
+
+# django-taggit 3.0+ keeps Unicode characters in tag slugs by default.
+# Keep the old behaviour (strip them) so existing tag slugs stay the same.
+TAGGIT_STRIP_UNICODE_WHEN_SLUGIFYING = True
 

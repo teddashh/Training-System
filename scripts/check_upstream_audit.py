@@ -59,7 +59,7 @@ def routes():
         for node in ast.walk(tree):
             if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Name):
                 continue
-            if node.func.id not in ("url", "path") or len(node.args) < 2:
+            if node.func.id not in ("url", "path", "re_path") or len(node.args) < 2:
                 continue
             target = node.args[1]
             if isinstance(target, ast.Call) and isinstance(target.func, ast.Attribute) and target.func.attr == "as_view":

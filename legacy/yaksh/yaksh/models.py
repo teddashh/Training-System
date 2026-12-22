@@ -1,6 +1,7 @@
 # Python Imports
 from __future__ import unicode_literals, division
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone as dt_timezone
+import io
 import uuid
 import json
 import random
@@ -150,6 +151,11 @@ def get_upload_dir(instance, filename):
     ))
 
 
+def safe_load_all_yaml(stream):
+    """same as the old ruamel.yaml.safe_load_all"""
+    return ruamel.yaml.YAML(typ='safe', pure=True).load_all(stream)
+
+
 def dict_to_yaml(dictionary):
     for k, v in dictionary.items():
         if isinstance(v, list):
@@ -158,10 +164,13 @@ def dict_to_yaml(dictionary):
                     dict_to_yaml(nested_v)
         elif v and isinstance(v, str):
             dictionary[k] = PreservedScalarString(v)
-    return ruamel.yaml.round_trip_dump(dictionary, explicit_start=True,
-                                       default_flow_style=False,
-                                       allow_unicode=True,
-                                       )
+    yaml = ruamel.yaml.YAML()
+    yaml.explicit_start = True
+    yaml.default_flow_style = False
+    yaml.allow_unicode = True
+    stream = io.StringIO()
+    yaml.dump(dictionary, stream)
+    return stream.getvalue()
 
 
 def get_file_dir(instance, filename):
@@ -444,7 +453,7 @@ class QuizManager(models.Manager):
                 trial_quiz.active = True
                 trial_quiz.start_date_time = timezone.now()
                 trial_quiz.end_date_time = datetime(
-                    2199, 1, 1, 0, 0, 0, 0, tzinfo=pytz.utc
+                    2199, 1, 1, 0, 0, 0, 0, tzinfo=dt_timezone.utc
                 )
             trial_quiz.save()
 
@@ -489,10 +498,7 @@ class Quiz(models.Model):
     # The end date and time of the quiz
     end_date_time = models.DateTimeField(
         "End Date and Time of the quiz",
-        default=datetime(
-            2199, 1, 1,
-            tzinfo=pytz.timezone(timezone.get_current_timezone_name())
-        ),
+        default=datetime(2199, 1, 1, tzinfo=dt_timezone.utc),
         null=True
     )
 
@@ -610,7 +616,10 @@ class Quiz(models.Model):
         return False
 
     def _create_quiz_copy(self, user):
-        question_papers = self.questionpaper_set.all()
+        # list(): read the question papers now. A lazy queryset would run
+        # after self.id is changed below and find the new quiz's papers (none)
+        # instead of the original's.
+        question_papers = list(self.questionpaper_set.all())
         new_quiz = self
         new_quiz.id = None
         new_quiz.creator = user
@@ -945,10 +954,7 @@ class Course(models.Model):
     # The end date and time of the course enrollment
     end_enroll_time = models.DateTimeField(
         "End Date and Time for enrollment of course",
-        default=datetime(
-            2199, 1, 1,
-            tzinfo=pytz.timezone(timezone.get_current_timezone_name())
-        ),
+        default=datetime(2199, 1, 1, tzinfo=dt_timezone.utc),
         null=True
     )
 
@@ -1314,7 +1320,7 @@ class Profile(models.Model):
     is_moderator = models.BooleanField(default=False)
     timezone = models.CharField(
         max_length=64,
-        default=pytz.utc.zone,
+        default='UTC',
         choices=[(tz, tz) for tz in pytz.common_timezones]
     )
     is_email_verified = models.BooleanField(default=False)
@@ -1440,6 +1446,10 @@ class Question(models.Model):
         ]
     }
 
+    def has_stdio_test_cases(self):
+        return self.testcase_set.filter(type='stdiobasedtestcase').exists()
+
+
     def consolidate_answer_data(self, user_answer, user=None, regrade=False):
         question_data = {}
         metadata = {}
@@ -1508,7 +1518,7 @@ class Question(models.Model):
     def load_questions(self, questions_list, user, file_path=None,
                        files_list=None):
         try:
-            questions = ruamel.yaml.safe_load_all(questions_list)
+            questions = safe_load_all_yaml(questions_list)
             msg = "Questions Uploaded Successfully"
             for question in questions:
                 question['user'] = user
@@ -2435,8 +2445,11 @@ class AnswerPaper(models.Model):
         """Updates the percent gained by the student for this paper."""
         total_marks = self.question_paper.total_marks
         if self.marks_obtained is not None:
-            percent = self.marks_obtained/total_marks*100
-            self.percent = round(percent, 2)
+            if total_marks:
+                percent = self.marks_obtained/total_marks*100
+                self.percent = round(percent, 2)
+            else:
+                self.percent = 0.0
 
     def _update_passed(self):
         """
