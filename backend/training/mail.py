@@ -1,25 +1,24 @@
 """Microsoft Graph mail transport for an Exchange-scoped application identity."""
 
 import base64
-from email import policy
-from email.errors import HeaderParseError
-from email.utils import parseaddr, parsedate_to_datetime
-from datetime import datetime, timezone
 import math
 import re
 import threading
+from datetime import UTC, datetime
+from email import policy
+from email.errors import HeaderParseError
+from email.utils import parseaddr, parsedate_to_datetime
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from uuid import UUID
 
+import msal
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.core.mail.backends.base import BaseEmailBackend
 from django.core.mail.message import sanitize_address
 from django.core.validators import validate_email
-import msal
-
 
 RECIPIENT_DOMAIN_REASON = "Recipient is outside the allowed domains."
 
@@ -97,7 +96,7 @@ def retry_after_seconds(value):
             date = parsedate_to_datetime(value)
             if date.tzinfo is None:
                 return None
-            seconds = math.ceil((date - datetime.now(timezone.utc)).total_seconds())
+            seconds = math.ceil((date - datetime.now(UTC)).total_seconds())
         return seconds if 1 <= seconds <= 86400 else None
     except (TypeError, ValueError, OverflowError):
         return None
@@ -111,7 +110,7 @@ class NoRedirect(HTTPRedirectHandler):
 class GraphEmailBackend(BaseEmailBackend):
     def __init__(self, fail_silently=False, *, tenant_id=None, client_id=None, client_secret=None, sender=None, **kwargs):
         super().__init__(fail_silently=fail_silently, **kwargs)
-        self._configuration = dict(tenant_id=tenant_id, client_id=client_id, client_secret=client_secret, sender=sender)
+        self._configuration = {"tenant_id": tenant_id, "client_id": client_id, "client_secret": client_secret, "sender": sender}
         self._lock = threading.RLock()
         self._token = None
         self._opener = build_opener(NoRedirect())
@@ -130,7 +129,7 @@ class GraphEmailBackend(BaseEmailBackend):
             validate_email(self.sender)
             if not self.client_secret:
                 raise ValueError()
-        except Exception:
+        except (AttributeError, TypeError, ValueError, ValidationError):
             raise ImproperlyConfigured("Graph mail configuration is incomplete.") from None
         try:
             client = msal.ConfidentialClientApplication(
@@ -145,7 +144,7 @@ class GraphEmailBackend(BaseEmailBackend):
             self._token = result.get("access_token")
             if not self._token:
                 raise GraphMailError("Graph mail authentication failed.")
-        except Exception:
+        except Exception:  # noqa: BLE001 - Do not surface credentials or MSAL response bodies.
             raise GraphMailError("Graph mail authentication failed.") from None
         return True
 
@@ -224,6 +223,7 @@ class ConfiguredEmailBackend(BaseEmailBackend):
             return False
         from django.core.mail import get_connection
         from django.core.mail.backends.smtp import EmailBackend
+
         from .runtime_settings import mail_config
         config = mail_config()
         if config['server']:

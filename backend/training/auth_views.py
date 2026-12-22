@@ -16,14 +16,23 @@ from rest_framework.exceptions import Throttled, ValidationError
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
-from .runtime_settings import verification_brand, verification_heading, sign_in_config, organization, allowed_languages, from_email, mail_enabled, options
+from . import directory
 from .access import access_for
 from .i18n import translate
-from .models import AuthRate, EmailCode, User
-from .services import audit, find_user, identity_for_user
-from .notifications import record_verification
 from .mail import mail_subject
-from . import directory
+from .models import AuthRate, EmailCode, User
+from .notifications import record_verification
+from .runtime_settings import (
+    allowed_languages,
+    from_email,
+    mail_enabled,
+    options,
+    organization,
+    sign_in_config,
+    verification_brand,
+    verification_heading,
+)
+from .services import audit, find_user, identity_for_user
 
 
 def user_data(user):
@@ -170,7 +179,7 @@ def email_request(request):
                 from_email(),
                 [email],
             )
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001 - A mail backend failure must not disclose account existence.
             EmailCode.objects.filter(email=email, digest=digest).delete()
             record_verification("sign_in_code", email, user=user, error=error)
             # Same response prevents disclosing whether the account exists.

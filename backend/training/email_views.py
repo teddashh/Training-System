@@ -1,9 +1,5 @@
 """Administrator-only delivery operations. Never expose message bodies or credentials."""
 
-from .runtime_settings import organization, from_email, mail_enabled, mail_config
-from .access import system_admin
-from .brand import BRAND
-
 from datetime import timedelta
 
 from django.conf import settings
@@ -16,11 +12,20 @@ from rest_framework.exceptions import Throttled, ValidationError
 from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 
+from .access import system_admin
+from .brand import BRAND
 from .email_layout import render_email
 from .i18n import translate
 from .mail import RecipientDomainError
 from .models import EmailQueueState, OutboundEmail, User
-from .notifications import accepted_last_day, logger, outcome_error, record_outcome, send_message
+from .notifications import (
+    accepted_last_day,
+    logger,
+    outcome_error,
+    record_outcome,
+    send_message,
+)
+from .runtime_settings import from_email, mail_config, mail_enabled, organization
 from .services import audit
 
 NOTIFICATION_KINDS = {
@@ -133,7 +138,7 @@ def test_email(request):
     transport = get_connection(fail_silently=False)
     try:
         send_message(row, transport)
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 - Record a sanitized result for every configured delivery backend.
         failure = error
         row.status = "cancelled" if isinstance(error, RecipientDomainError) else "failed"
         row.last_error = outcome_error(error)

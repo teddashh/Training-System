@@ -3,11 +3,11 @@ import json
 import logging
 import math
 import re
-import time
 import threading
-from functools import partial
-from datetime import datetime, timedelta, timezone as dt_timezone
+import time
+from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
+from functools import partial
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
@@ -22,8 +22,8 @@ from django.db import DatabaseError, IntegrityError, transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from .runtime_settings import sign_in_config
 from .models import AuditEvent, DirectorySyncState, Identity, User
+from .runtime_settings import sign_in_config
 from .services import audit
 
 GRAPH_USER_FIELDS = 'id,displayName,mail,userPrincipalName,department,jobTitle,employeeId,employeeType,accountEnabled,userType,assignedLicenses'
@@ -108,7 +108,7 @@ def retry_delay(value):
         return max(0, seconds) if math.isfinite(seconds) else 31
     except (ValueError, TypeError):
         try:
-            return max(0, (parsedate_to_datetime(value) - datetime.now(dt_timezone.utc)).total_seconds())
+            return max(0, (parsedate_to_datetime(value) - datetime.now(UTC)).total_seconds())
         except (ValueError, TypeError, OverflowError):
             return 1
 
@@ -155,7 +155,7 @@ def graph_fetch(url, *, path, opener=None, token=None, sleep=time.sleep,
                 raise DirectoryError('not_configured')
         except DirectoryError:
             raise
-        except Exception:
+        except Exception:  # noqa: BLE001 - Never propagate MSAL or proxy diagnostics.
             raise DirectoryError('network') from None
     opener = opener or build_opener(NoRedirect())  # uses the environment's proxy configuration
     records, visited = [], set()
@@ -284,7 +284,7 @@ def graph_email_lookup(email, *, opener=None, sleep=time.sleep):
                 delay = float(value)
             except (TypeError, ValueError):
                 try:
-                    delay = (parsedate_to_datetime(value) - datetime.now(dt_timezone.utc)).total_seconds()
+                    delay = (parsedate_to_datetime(value) - datetime.now(UTC)).total_seconds()
                 except (TypeError, ValueError, OverflowError):
                     raise exc from None
             if not math.isfinite(delay) or delay > 5 or delay < 0:
@@ -337,7 +337,7 @@ def provision_email_user(email, *, records=None, dry_run=False, source='email_co
             user.save(force_insert=True)
             audit(None, 'directory.provision', user.pk, {'source': source})
         return user
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - Provisioning fails closed on Graph and database failures.
         # Includes unique-constraint races: never adopt, replace or reactivate here.
         # No provider body, SQL, address, name or token may reach the log.
         logging.getLogger(__name__).warning('%s', type(exc).__name__)
@@ -350,7 +350,7 @@ _signin_lookups = threading.BoundedSemaphore(4)
 
 
 def graph_user_lookup(oid):
-    from queue import Queue, Empty
+    from queue import Empty, Queue
     oid = str(UUID(oid))
     deadline = time.monotonic() + 4.5
     if not _signin_lookups.acquire(blocking=False):
@@ -364,7 +364,7 @@ def graph_user_lookup(oid):
                 'https://graph.microsoft.com' + path + '?' + urlencode({'$select': GRAPH_USER_FIELDS}),
                 path=path, single=True, deadline=deadline,
             )))
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - Forward worker failures through the result queue.
             result.put((False, exc))
         finally:
             _signin_lookups.release()
@@ -414,19 +414,20 @@ def refresh_signin_profile(user):
             for field, value in values.items():
                 if not value:
                     continue
-                if field in ('email', 'employee_id'):
-                    if (len(value) > User._meta.get_field(field).max_length
-                            or User.objects.exclude(pk=user.pk).filter(
-                                Q(email__iexact=value) | Q(employee_id__iexact=value) | Q(username__iexact=value)).exists()
-                            or Identity.objects.exclude(user_id=None).exclude(user_id=user.pk).filter(
-                                Q(key__iexact='email:' + value) | Q(key__iexact='account:' + value)).exists()):
-                        continue
+                if field in ('email', 'employee_id') and (
+                    len(value) > User._meta.get_field(field).max_length
+                        or User.objects.exclude(pk=user.pk).filter(
+                            Q(email__iexact=value) | Q(employee_id__iexact=value) | Q(username__iexact=value)).exists()
+                        or Identity.objects.exclude(user_id=None).exclude(user_id=user.pk).filter(
+                            Q(key__iexact='email:' + value) | Q(key__iexact='account:' + value)).exists()
+                ):
+                    continue
                 setattr(current, field, value)
             current.directory_seen_at = now
             current.save(update_fields=[*PROFILE_FIELDS, 'email', 'directory_seen_at'])
         user.refresh_from_db()
         return user.is_active
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - An optional profile refresh cannot interrupt an existing sign-in.
         logging.getLogger(__name__).warning('%s', type(exc).__name__)
         return True
 
@@ -655,13 +656,13 @@ def _sync_directory(*, apply=False, from_file=None, allow_mass_deactivation=Fals
                     })
                     state.last_run_at = timezone.now()
                     state.save(update_fields=['last_run_at'])
-                    def sync_linked_groups():
+                    def sync_linked_groups(summary=summary):
                         from .entra_groups import sync_all
                         try:
                             summary['groups'] = sync_all(actor=actor, deadline=group_deadline)
-                        except Exception:
+                        except Exception:  # noqa: BLE001 - A group failure cannot undo a committed directory sync.
                             logging.getLogger(__name__).warning('Entra group sync failed: failed')
-                            summary['groups'] = dict(synced=0, unchanged=0, failed=1, guarded=0, deferred=0)
+                            summary['groups'] = {'synced': 0, 'unchanged': 0, 'failed': 1, 'guarded': 0, 'deferred': 0}
                     transaction.on_commit(sync_linked_groups)
                     return summary
             except IntegrityError as exc:
@@ -703,7 +704,7 @@ def sync_directory(**kwargs):
         return _sync_directory(**kwargs)
     except DirectoryError:
         raise
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - Replace unexpected provider and database diagnostics with a public code.
         # The apply transaction has already rolled back; never log SQL, exception
         # messages, Graph bodies, credentials or personal data, even in DEBUG.
         logging.getLogger(__name__).error('%s', type(exc).__name__)
@@ -732,7 +733,7 @@ def scheduled_sync():
             state.save(update_fields=['next_scheduled_attempt_at'])
         sync_directory(apply=True, due=True)
         DirectorySyncState.objects.filter(pk=1).update(next_scheduled_attempt_at=None)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - Unscheduled exceptions must still set the retry delay.
         retry_at = timezone.now() + timedelta(hours=1)
         if isinstance(exc, DirectoryError):
             if exc.code != 'failed':  # unexpected failures were logged by sync_directory

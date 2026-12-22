@@ -4,6 +4,7 @@ import json
 import logging
 import re
 import time
+from contextlib import suppress
 from urllib.parse import urlencode
 from uuid import UUID
 
@@ -243,22 +244,21 @@ def sync_one(group, *, actor=None, dry_run=False, deadline=None, **transport):
                 locked.entra_display_name = info['name']
                 save_result(locked, status, counts, actor)
             return 'guarded' if guarded else 'synced' if current != desired else 'unchanged'
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - Keep provider and SQL details out of a single group’s failure record.
         if isinstance(exc, directory.GraphDeadlineExceeded) and deadline is not None and exc.deadline == deadline:
             return 'deferred'
         code = exc.code if isinstance(exc, directory.DirectoryError) else 'conflict' if isinstance(exc, LinkConflict) else 'failed'
         # Do not log exceptions or provider/SQL messages, even in DEBUG.
         if not dry_run:
-            try:
+            # Recording the failure is best effort if the database is unavailable.
+            with suppress(Exception):
                 record_failure(group, before, actor, code)
-            except Exception:
-                pass  # A broken database must not fail the directory run.
         logging.getLogger(__name__).warning('Entra group sync failed: %s', code)
         return 'failed'
 
 
 def sync_all(*, actor=None, group_ids=None, dry_run=False, deadline=None, **transport):
-    counts = dict(synced=0, unchanged=0, failed=0, guarded=0, deferred=0)
+    counts = {'synced': 0, 'unchanged': 0, 'failed': 0, 'guarded': 0, 'deferred': 0}
     try:
         groups = TrainingGroup.objects.exclude(entra_group_id=None).select_related('created_by').order_by(F('entra_last_synced_at').asc(nulls_first=True), 'pk')
         if group_ids is not None:
@@ -268,7 +268,7 @@ def sync_all(*, actor=None, group_ids=None, dry_run=False, deadline=None, **tran
                 counts['deferred'] += 1
                 continue
             counts[sync_one(group, actor=actor, dry_run=dry_run, deadline=deadline, **transport)] += 1
-    except Exception:
+    except Exception:  # noqa: BLE001 - Report partial counts if group enumeration stops early.
         counts['failed'] += 1
         logging.getLogger(__name__).warning('Entra group sync failed: failed')
     return counts

@@ -1,6 +1,8 @@
 """Reusable training groups. Membership affects targeting, never existing records."""
 import hashlib
 import logging
+from contextlib import suppress
+from typing import ClassVar
 
 from django.core import signing
 from django.db import IntegrityError, transaction
@@ -13,18 +15,18 @@ from rest_framework.exceptions import APIException, PermissionDenied, Validation
 from rest_framework.response import Response
 
 from . import directory, entra_groups
+from .access import people_access, system_admin
 from .i18n import translate
 from .models import TrainingGroup, TrainingGroupMembership, User
 from .people import departments, filter_people, page_people
 from .serializers import UserSerializer
 from .services import audit
-from .access import people_access, system_admin
 
 
 class GroupInput(serializers.ModelSerializer):
     class Meta:
         model = TrainingGroup
-        fields = ['name', 'description']
+        fields: ClassVar[list[str]] = ['name', 'description']
 
     def validate_name(self, value):
         value = value.strip()
@@ -223,7 +225,7 @@ class TrainingGroups(viewsets.ViewSet):
             return Response({'results': entra_groups.search_groups(request.query_params.get('search', ''))})
         except directory.DirectoryError as exc:
             return self.entra_error(exc)
-        except Exception:
+        except Exception:  # noqa: BLE001 - Hide upstream directory details on search failure.
             logging.getLogger(__name__).warning('Entra group search failed: failed')
             return self.entra_error(directory.DirectoryError('failed'))
 
@@ -254,12 +256,11 @@ class TrainingGroups(viewsets.ViewSet):
             raise entra_groups.LinkConflict() from None
         except APIException:
             raise
-        except Exception:
+        except Exception:  # noqa: BLE001 - Preserve sync failure evidence without exposing provider data.
             logging.getLogger(__name__).warning('Entra group sync failed: failed')
-            try:
+            # Recording the failure is best effort if the database is unavailable.
+            with suppress(Exception):
                 entra_groups.record_failure(group, entra_groups.revision(group), request.user, 'failed')
-            except Exception:
-                pass
             return self.entra_error(directory.DirectoryError('failed'))
 
     @action(detail=False, methods=['post'], url_path='entra-create')

@@ -1,9 +1,7 @@
 """Transactional notification snapshots and bounded, non-duplicating delivery."""
-from .runtime_settings import organization, from_email, mail_enabled
-
 import logging
-from time import monotonic, sleep
 from datetime import timedelta
+from time import monotonic, sleep
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.conf import settings
@@ -13,9 +11,15 @@ from django.db import connection, transaction
 from django.utils import timezone
 
 from .email_layout import description_excerpt, render_email
-from .mail import (GraphMailError, RecipientDomainError, RECIPIENT_DOMAIN_REASON,
-                   check_recipient_domains, mail_subject)
+from .mail import (
+    RECIPIENT_DOMAIN_REASON,
+    GraphMailError,
+    RecipientDomainError,
+    check_recipient_domains,
+    mail_subject,
+)
 from .models import EmailQueueState, OutboundEmail
+from .runtime_settings import from_email, mail_enabled, organization
 
 logger = logging.getLogger("training.notifications")
 UNKNOWN = "delivery result unknown"
@@ -353,7 +357,7 @@ def record_verification(kind, to_email, *, user=None, error=None):
                 last_error=outcome_error(error) if error else "",
                 sent_at=None if error else timezone.now(),
             )
-    except Exception:
+    except Exception:  # noqa: BLE001 - Evidence storage must not change the authentication response.
         logger.warning("verification evidence unavailable id=none kind=%s", kind)
 
 
@@ -562,7 +566,7 @@ def deliver(row, transport):
     failure = None
     try:
         send_message(row, transport)
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 - Persist the delivery outcome even for an unexpected backend failure.
         failure = error
         row.status = "cancelled" if isinstance(error, RecipientDomainError) else "queued" if mailbox_failure(error) else "failed"
         row.last_error = outcome_error(error)

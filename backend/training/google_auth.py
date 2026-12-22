@@ -95,7 +95,7 @@ def callback(request):
             raise ValueError()
         email = claims['email'].strip().casefold()
         validate_email(email)
-    except Exception:
+    except Exception:  # noqa: BLE001 - Replace all provider and malformed claim errors with the same sign-in response.
         raise ValidationError(translate('SSO sign-in failed or the tenant did not match.')) from None
     rate_limit(request, email)
     try:

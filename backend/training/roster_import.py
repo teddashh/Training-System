@@ -3,9 +3,9 @@ import csv
 import io
 import re
 import threading
-from time import monotonic
 from collections import Counter, OrderedDict
 from queue import Empty, Queue
+from time import monotonic
 from zipfile import ZipFile
 
 from django.db import transaction
@@ -129,7 +129,7 @@ def file_rows(upload):
             book.close()
     except OverflowError:
         raise too_many_lines() from None
-    except Exception:
+    except Exception:  # noqa: BLE001 - Workbook parsers may expose cell contents in their diagnostics.
         raise ValidationError({'file': translate('The roster file could not be read.')}) from None
 
 
@@ -333,7 +333,7 @@ def lookup_many(emails, deadline):
                 continue
             try:
                 records = directory.graph_email_lookup(email)
-            except Exception:
+            except Exception:  # noqa: BLE001 - Failed lookups must remain retryable and uncached.
                 answers.put((email, None, 'not_checked'))  # errors and timeouts are not remembered
             else:
                 remember(email, records)
@@ -440,8 +440,8 @@ def movable(row, now, move_started=False):
 
 def apply_roster(actor, course, session, entries, *, dry_run=False, notify=True, move_started=False):
     """Caller holds course lock. Dry-run simulates seats without writing anything."""
-    from .course_sessions import released
     from .attendance import complete_ended_sessions
+    from .course_sessions import released
     if session.cancelled:
         raise ValidationError(translate('This session is cancelled or has ended.'))
     reserved = session.enrollments.filter(status__in=['approved', 'pending']).count()

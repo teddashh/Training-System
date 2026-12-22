@@ -98,7 +98,7 @@ def _process_rule(rule_id):
                     rule.save(update_fields=['error', 'failures', 'retry_at'])
                 return True
             name, secondary = writer.write(rule.folder, account.account, password, rule.exam_id, body)
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001 - Account for every failed delivery in the retry schedule.
             code = error.code if isinstance(error, writer.FolderError) else 'failed'
             rule.error = code
             rule.failures += 1
