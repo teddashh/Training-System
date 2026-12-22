@@ -1,8 +1,8 @@
 from unittest.mock import patch
 
 from django.test import TestCase
-from rest_framework.test import APIClient
 
+from ._test_helpers import APIClient
 from .models import AuditEvent, Course, Enrollment, Exam, OutboundEmail, User
 
 URL = '/api/settings/curriculum/'
@@ -66,3 +66,26 @@ class CurriculumTests(TestCase):
         self.assertFalse(Course.objects.exists())
         self.assertFalse(Exam.objects.exists())
         self.assertFalse(AuditEvent.objects.filter(action='course.created').exists())
+
+    def test_learner_takes_a_published_quiz_with_shuffled_choices(self):
+        self.install('TW', ['shift-handover'])
+        course, exam = Course.objects.get(), Exam.objects.get()
+        learner = User.objects.create_user('trainee')
+        url = f'/api/exams/{exam.pk}/'
+        course_url = f'/api/courses/{course.pk}/'
+        for path in (course_url, url):
+            published = self.client.patch(path, {'published': True}, format='json')
+            self.assertEqual(published.status_code, 200, published.data)
+        self.client.force_authenticate(learner)
+        self.assertEqual(self.client.post(url + 'start/').status_code, 404)
+        self.assertEqual(self.client.post(course_url + 'enroll/').status_code, 200)
+        self.assertEqual(self.client.get(course_url).data['blocks'], course.blocks)
+        attempt = self.client.post(url + 'start/', {}, format='json').data
+        key = {q.pk: q.options[q.solution[0]] for q in exam.questions.all()}
+        answers = {}
+        for q in attempt['questions']:
+            self.assertNotIn('solution', q)
+            answers[str(q['id'])] = q['options'].index(key[q['id']])
+        result = self.client.post(f"/api/attempts/{attempt['id']}/", {'answers': answers}, format='json')
+        self.assertEqual(result.status_code, 200, result.data)
+        self.assertEqual(result.data['score'], 100)
