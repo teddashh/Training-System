@@ -218,7 +218,7 @@ def training_overview(request, course_id):
         raise PermissionDenied()
     from .attendance import complete_ended_sessions
     complete_ended_sessions(course.enrollments.all(), now)
-    links = list(course.assessment_links.select_related('exam').annotate(question_count=Count('exam__questions')).order_by('created_at', 'id'))
+    links = list(course.assessment_links.select_related('exam').annotate(fixed_count=Count('exam__questions', filter=Q(exam__questions__pool=''))).order_by('created_at', 'id'))
     participants = course.enrollments.filter(status='approved').values('user_id')
     participation = {item['exam_id']: {'started': item['started'], 'passed': item['passed']}
         for item in Attempt.objects.filter(exam_id__in=[link.exam_id for link in links],
@@ -229,7 +229,7 @@ def training_overview(request, course_id):
     for link in links:
         item = {'id': link.exam_id, 'title': link.exam.title, 'published': link.exam.published,
                 'starts_at': link.exam.starts_at, 'ends_at': link.exam.ends_at,
-                'release': link.release, 'question_count': link.question_count, 'gated': gated(link, course),
+                'release': link.release, 'question_count': link.exam.paper_size(link.fixed_count), 'gated': gated(link, course),
                 'gateable': gateable(link, course), 'allow_before_session_end': link.allow_before_session_end}
         item['participation'] = participation.get(link.exam_id, {'started': 0, 'passed': 0})
         quizzes.append(item)

@@ -18,6 +18,7 @@
   };
   let initialized = false, terminated = false, error = '0', sequence = 0, timer;
   let dirty = true, pending = false, explicitProgress = false;
+  let nav = CONFIG.navigation, request = '_none_';
   const decimal = /^[+-]?(?:\d+\.?\d*|\.\d+)$/;
   const span = /^(?:P(?=\d|T\d)(?:\d+Y)?(?:\d+M)?(?:\d+D)?(?:T(?=\d)(?:\d+H)?(?:\d+M)?(?:\d+(?:\.\d{1,2})?S)?)?)$/;
   const clock = /^\d{2,4}:[0-5]\d:[0-5]\d(?:\.\d{1,2})?$/;
@@ -259,6 +260,14 @@
       if (!initialized || terminated) return fail(state(122, 123), '');
       error = '0';
       if (typeof key !== 'string' || key.includes('#')) return fail(201, '');
+      if (modern && nav && key.startsWith('adl.nav.')) {
+        if (key === 'adl.nav.request') return request;
+        if (key === 'adl.nav.request_valid.continue') return String(Boolean(nav.next));
+        if (key === 'adl.nav.request_valid.previous') return String(Boolean(nav.previous));
+        const choice = /^adl\.nav\.request_valid\.choice\.\{target=([^}]+)\}$/.exec(key);
+        if (choice) return String(nav.items.some(item => item.id === choice[1] && item.available));
+        return fail(401, '');
+      }
       const path = schema(key);
       if (path.endsWith('._count')) {
         return arrays.has(path.slice(0, -7)) ? String(count(key.slice(0, -7))) : fail(modern ? 401 : 203, '');
@@ -278,6 +287,16 @@
     function set(key, value) {
       if (!initialized || terminated) return fail(state(132, 133));
       if (typeof key !== 'string' || key.includes('#') || !['string', 'number', 'boolean'].includes(typeof value)) return fail(201);
+      if (modern && nav && key.startsWith('adl.nav.')) {
+        if (key.startsWith('adl.nav.request_valid.')) return fail(404);
+        if (key !== 'adl.nav.request') return fail(401);
+        const match = /^\{target=([^}]+)\}choice$/.exec(value);
+        if (match ? !nav.items.some(item => item.id === match[1])
+          : !['_none_', 'continue', 'previous', 'exit', 'exitAll', 'suspendAll'].includes(value)) return fail(406);
+        request = value;
+        error = '0';
+        return 'true';
+      }
       const path = schema(key);
       if (/\._(?:count|children)$/.test(path)) return fail(modern ? 404 : 402);
       const rule = fields.get(path);
@@ -338,7 +357,9 @@
         terminated = true;
         clearInterval(timer);
         if (limitTimer !== undefined) clearTimeout(limitTimer);
-        flush(); error = '0'; return 'true';
+        if (request === 'suspendAll') cmi['cmi.exit'] = 'suspend';
+        flush(undefined, false, request === '_none_' ? undefined : request);
+        error = '0'; return 'true';
       },
       GetLastError: () => error,
       GetErrorString: code => errors[code] || 'Unknown error',
@@ -364,7 +385,7 @@
       }
     } catch { /* Other packages keep their standard SCORM reporting. */ }
   }
-  function flush(closeRequest, automatic = false) {
+  function flush(closeRequest, automatic = false, navigationRequest) {
     const before = cmi['cmi.progress_measure'];
     samplePackageProgress();
     evaluateStatus();
@@ -375,7 +396,7 @@
     }
     dirty = false;
     pending = true;
-    parent.postMessage({ type: 'scorm.commit', nonce: CONFIG.nonce, sequence: ++sequence, close_request: closeRequest, cmi: { ...cmi } }, CONFIG.origin);
+    parent.postMessage({ type: 'scorm.commit', nonce: CONFIG.nonce, sequence: ++sequence, close_request: closeRequest, navigation_request: navigationRequest, cmi: { ...cmi } }, CONFIG.origin);
   }
   window.API_1484_11 = model(true);
   window.API = Object.fromEntries(Object.entries(model(false)).map(([key, value]) =>
@@ -390,6 +411,7 @@
     }
     if (event.data.type === 'scorm.ack' && event.data.sequence === sequence) {
       pending = false;
+      if (event.data.ok && nav && event.data.navigation) nav = event.data.navigation;
       if (!event.data.ok) { dirty = true; error = '101'; }
     }
   });

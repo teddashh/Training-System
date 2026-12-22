@@ -411,7 +411,7 @@
       "id": "Y16",
       "repository": "yaksh",
       "feature": "Course completion/progress reporting and CSV",
-      "status": "partial",
+      "status": "implemented",
       "source": [
         {
           "path": "yaksh/views.py",
@@ -420,12 +420,16 @@
       ],
       "implementation": [
         "backend/training/operations.py",
-        "frontend/src/Assignments.tsx"
+        "frontend/src/Assignments.tsx",
+        "backend/training/course_grades.py",
+        "frontend/src/CourseGrades.tsx"
       ],
       "verification": [
-        "backend/training/test_operations.py::test_completion_export_scopes_and_escapes_spreadsheet_formulas"
+        "backend/training/test_operations.py::test_completion_export_scopes_and_escapes_spreadsheet_formulas",
+        "backend/training/test_course_grades.py::test_multi_activity_modules_follow_manifest_order_and_keep_unstarted_units",
+        "frontend/e2e/course-grades.spec.ts"
       ],
-      "assessment": "Assignment completion CSV exists; unit/module progress and native course grade exports are absent.",
+      "assessment": "CSV reports include ordered native material and package activity progress. A missing record stays unknown. Course managers only see authorized exam results.",
       "priority": 2,
       "routes": [
         "yaksh:course_status",
@@ -532,7 +536,7 @@
       "id": "Y21",
       "repository": "yaksh",
       "feature": "Named grade ranges and weighted course grade",
-      "status": "missing",
+      "status": "implemented",
       "source": [
         {
           "path": "grades/models.py",
@@ -543,9 +547,15 @@
           "line": 536
         }
       ],
-      "implementation": [],
-      "verification": [],
-      "assessment": "Exam percentage and pass threshold exist; weighted course grades, grade range systems and course grade visibility are absent.",
+      "implementation": [
+        "backend/training/course_grades.py",
+        "frontend/src/CourseGrades.tsx"
+      ],
+      "verification": [
+        "backend/training/test_course_grades.py::test_hidden_policy_never_leaks_and_boundary_uses_best_graded_score",
+        "frontend/e2e/course-grades.spec.ts"
+      ],
+      "assessment": "Managers configure weights, named ranges and learner visibility. Grades use the best graded result of each required assessment. Copies default to private.",
       "priority": 1,
       "routes": [
         "grades:grading_systems",
@@ -1018,16 +1028,22 @@
       "id": "Y38",
       "repository": "yaksh",
       "feature": "Untimed practice exercises with per-question timers/solutions",
-      "status": "missing",
+      "status": "implemented",
       "source": [
         {
           "path": "yaksh/documentation/moderator_docs/creating_quiz.rst",
           "line": 42
         }
       ],
-      "implementation": [],
-      "verification": [],
-      "assessment": "Independent exams are timed and budgeted. Scormly quiz blocks do not reproduce the native exercise workflow.",
+      "implementation": [
+        "backend/training/practice.py",
+        "frontend/src/Practice.tsx"
+      ],
+      "verification": [
+        "backend/training/test_practice.py::test_private_retry_and_resume_dont_touch_the_official_paper_or_budget",
+        "frontend/e2e/practice.spec.ts"
+      ],
+      "assessment": "Learners practice from authorized bank snapshots with per-item elapsed time, immediate feedback and personal resume. Practice does not change official scores or attempt counters.",
       "priority": 1,
       "routes": [
         "yaksh:add_exercise"
@@ -1037,7 +1053,7 @@
       "id": "Y39",
       "repository": "yaksh",
       "feature": "Fixed plus multiple random question pools",
-      "status": "partial",
+      "status": "implemented",
       "source": [
         {
           "path": "yaksh/models.py",
@@ -1046,12 +1062,15 @@
       ],
       "implementation": [
         "backend/training/services.py",
-        "frontend/src/Exams.tsx"
+        "frontend/src/Exams.tsx",
+        "frontend/src/questionPools.ts"
       ],
       "verification": [
-        "backend/training/test_operations.py::test_invalid_random_pool_is_rejected_without_charging_attempt"
+        "backend/training/test_operations.py::test_invalid_random_pool_is_rejected_without_charging_attempt",
+        "backend/training/test_question_pools.py",
+        "frontend/e2e/question-pools.spec.ts"
       ],
-      "assessment": "Question/option shuffling and one random subset work. Fixed questions combined with multiple separately weighted pools are absent.",
+      "assessment": "Fixed items and independently sized pools produce a single paper. Each pool defines points per draw. Preview totals and scoring use the same configuration, and attempts retain their original draws.",
       "priority": 2,
       "routes": [
         "yaksh:design_questionpaper"
@@ -1071,12 +1090,16 @@
       "implementation": [
         "backend/training/services.py",
         "frontend/src/Attempt.tsx",
-        "frontend/src/useAttemptSession.ts"
+        "frontend/src/useAttemptSession.ts",
+        "backend/training/practice.py",
+        "frontend/src/Practice.tsx"
       ],
       "verification": [
-        "backend/training/test_reliability.py::test_stale_save_and_submission_preserve_newer_answers"
+        "backend/training/test_reliability.py::test_stale_save_and_submission_preserve_newer_answers",
+        "backend/training/test_practice.py::test_private_retry_and_resume_dont_touch_the_official_paper_or_budget",
+        "frontend/e2e/practice.spec.ts"
       ],
-      "assessment": "Autosave, revision protection and submission work. Immediate evaluation/check-again semantics for coding/practice questions are absent.",
+      "assessment": "Learners can check, revise and retry practice answers with revision protection. Executable programming exercises remain unverified.",
       "priority": 2,
       "routes": [
         "yaksh:start",
@@ -1923,7 +1946,7 @@
       "id": "S21",
       "repository": "scorm",
       "feature": "Full SCORM 2004 sequencing",
-      "status": "upstream_incomplete",
+      "status": "partial",
       "source": [
         {
           "path": "OpenSourceSCORMLMS/Helpers/SCORMUploadHelper.cs",
@@ -1931,10 +1954,22 @@
         }
       ],
       "implementation": [
-        "backend/training/scorm.py"
+        "backend/training/scorm.py",
+        "backend/training/scorm_sequence.py",
+        "backend/training/scorm_tracking.py",
+        "backend/training/scorm_runtime.js",
+        "frontend/src/Courses.tsx"
       ],
-      "verification": [],
-      "assessment": "Not delivered by the source demo either. Generated schema classes do not implement runtime sequencing. Current importer explicitly rejects multi-SCO packages.",
+      "verification": [
+        "backend/training/test_scorm_sequence.py::test_hierarchy_objective_barrier_navigation_and_feedback",
+        "backend/training/test_scorm_sequence.py::test_choice_is_scoped_to_eligible_activities_and_default_resumes_unfinished_work",
+        "backend/training/test_scorm_sequence.py::test_edition_mismatch_cannot_open_a_gated_item_and_bad_json_is_rejected",
+        "frontend/src/scormRuntime.test.ts::2004 navigation reports authenticated choices",
+        "frontend/e2e/scorm-sequence.spec.ts::multi-SCO launch",
+        "backend/training/tests.py::test_scorm_manifest_and_zip_security",
+        "backend/training/test_scorm_sequence.py::test_forward_only_flow_never_strands_a_learner_beyond_a_failed_required_objective"
+      ],
+      "assessment": "Ordered packages support per-activity snapshots, previous/continue, scoped choice, forward-only progress, legacy AND prerequisites, mapped primary-objective satisfaction gates and equal-weight completion. Unsupported rule sets and ambiguous structures fail import. Full SCORM 2004 rollup, random selection, remediation and arbitrary sequencing trees remain outside this subset.",
       "priority": 2,
       "routes": []
     },
@@ -3532,7 +3567,7 @@
       "id": "D12",
       "repository": "dashboard",
       "feature": "Lesson schedules and week/day/calendar views",
-      "status": "partial",
+      "status": "implemented",
       "source": [
         {
           "path": "src/app/components/BigCalendarContainer.tsx",
@@ -3544,12 +3579,16 @@
         }
       ],
       "implementation": [
-        "backend/training/course_sessions.py"
+        "backend/training/course_sessions.py",
+        "frontend/src/TrainingSchedule.tsx",
+        "frontend/src/trainingCalendar.ts"
       ],
       "verification": [
-        "backend/training/test_rounds_sessions.py::test_release_registration_learning_and_end_boundaries"
+        "backend/training/test_rounds_sessions.py::test_release_registration_learning_and_end_boundaries",
+        "frontend/src/trainingCalendar.test.ts",
+        "frontend/e2e/training-calendar.spec.ts"
       ],
-      "assessment": "Scheduled training sessions have dates, registration windows and capacity; full week/day calendar views remain absent.",
+      "assessment": "Switch between local day, week and month in the course manager or personal training schedule. Selecting a date filters the visible sessions.",
       "priority": 1,
       "routes": []
     },
@@ -3557,7 +3596,7 @@
       "id": "D13",
       "repository": "dashboard",
       "feature": "Event calendar and date-filtered events",
-      "status": "missing",
+      "status": "implemented",
       "source": [
         {
           "path": "src/app/components/EventList.tsx",
@@ -3568,9 +3607,15 @@
           "line": 1
         }
       ],
-      "implementation": [],
-      "verification": [],
-      "assessment": "Scheduled training events exist, but a full calendar and audience-scoped event listing remain absent.",
+      "implementation": [
+        "frontend/src/TrainingSchedule.tsx",
+        "frontend/src/trainingCalendar.ts"
+      ],
+      "verification": [
+        "frontend/src/trainingCalendar.test.ts",
+        "frontend/e2e/training-calendar.spec.ts"
+      ],
+      "assessment": "Calendar events follow existing course visibility and link to organizer edits and participant registration for the selected session.",
       "priority": 1,
       "routes": []
     },

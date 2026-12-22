@@ -8,6 +8,7 @@ export function createState(storage?: Storage, now = Date.now()) {
     if (saved?.version === data.version && Array.isArray(saved.users) && Array.isArray(saved.attempts) && Array.isArray(saved.generalInvitations) && Array.isArray(saved.earlyQuizzes)
       && new Date(saved.createdAt).toDateString() === new Date(now).toDateString()) {
       if (!Array.isArray(saved.questionBank)) saved.questionBank = data.questionBank;
+      saved.practice ??= {};
       data = saved;
     } else if (saved) {
       storage?.removeItem(storageKey);

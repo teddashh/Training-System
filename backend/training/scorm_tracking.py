@@ -7,6 +7,7 @@ from rest_framework.exceptions import ValidationError
 
 from .i18n import translate
 from .models import ScormSession, ScormState
+from .scorm_progress import progress_percent
 
 _DURATION = re.compile(
     r'P(?=\d|T\d)(?:(\d{1,4})Y)?(?:(\d{1,6})M)?(?:(\d{1,7})D)?'
@@ -83,9 +84,9 @@ def _evaluate(cmi, policy):
                 cmi.pop('cmi.completion_status', None)
 
 
-def time_budget(package, learner):
+def time_budget(package, learner, *, activity='', policy=None):
     # Only suspended attempts carry elapsed time into a new SCO launch.
-    launch = package.manifest.get('launch', {})
+    launch = package.manifest.get('launch', {}) if policy is None else policy
     modern = package.version != '1.2'
     limit = launch.get('cmi.max_time_allowed' if modern else 'cmi.student_data.max_time_allowed')
     if not limit:
@@ -94,7 +95,7 @@ def time_budget(package, learner):
     if not maximum:
         return None, 0
     previous = ScormSession.objects.filter(
-        package=package, user=learner, saved_at__isnull=False,
+        package=package, user=learner, activity=activity, saved_at__isnull=False,
     ).order_by('-saved_at', '-pk').first()
     used = 0
     if previous and previous.results.get('cmi.exit' if modern else 'cmi.core.exit') == 'suspend':
@@ -118,16 +119,25 @@ def save_session(session, incoming, sequence, policy):
     session.saved_at = timezone.now()
     session.sequence = sequence
     session.save(update_fields=['sequence', 'centiseconds', 'results', 'saved_at'])
-    ScormState.objects.update_or_create(
-        user_id=session.user_id, package_id=session.package_id, defaults={'cmi': cmi},
+    state, _ = ScormState.objects.select_for_update().get_or_create(
+        user_id=session.user_id, package_id=session.package_id, activity=session.activity,
     )
+    state.cmi = cmi
+    if session.activity:
+        legacy = cmi.get('cmi.core.lesson_status')
+        completed = legacy in ('completed', 'passed') or cmi.get('cmi.completion_status') == 'completed'
+        amount = 100 if completed else min(99, progress_percent(cmi) or 0)
+        state.progress = max(state.progress, amount)
+        if legacy == 'passed' or cmi.get('cmi.success_status') == 'passed':
+            state.satisfied = True
+    state.save(update_fields=['cmi', 'progress', 'satisfied', 'updated_at'])
     return cmi
 
 
-def launch_context(package, learner, language):
-    state = ScormState.objects.filter(package=package, user=learner).first()
+def launch_context(package, learner, language, *, activity='', policy=None):
+    state = ScormState.objects.filter(package=package, user=learner, activity=activity).first()
     cmi = _saved(state.cmi) if state else {}
-    total = ScormSession.objects.filter(user=learner, package=package).aggregate(
+    total = ScormSession.objects.filter(user=learner, package=package, activity=activity).aggregate(
         value=Sum('centiseconds', default=0),
     )['value']
     cmi.update(_times(total))
@@ -146,7 +156,7 @@ def launch_context(package, learner, language):
         'cmi.entry': entry,
         'cmi.launch_data': '',
         'cmi.comments_from_lms': state.feedback if state else '',
-        **package.manifest.get('launch', {}),
+        **(package.manifest.get('launch', {}) if policy is None else policy),
     })
     if state and state.feedback:
         cmi['cmi.comments_from_lms.0.comment'] = state.feedback

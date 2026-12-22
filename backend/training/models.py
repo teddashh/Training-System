@@ -100,6 +100,8 @@ MATERIAL_ACCESS = [('download', 'View and download'), ('view', 'View only')]
 
 
 class Course(models.Model):
+    grade_policy = models.JSONField(blank=True, default=dict, db_default={})
+    grade_revision = models.PositiveIntegerField(default=0, db_default=0)
     starter_key = models.CharField(max_length=70, unique=True, null=True, editable=False)
     content_timing = models.CharField(max_length=8, choices=MATERIAL_TIMING, default='always', db_default='always')
     reminders = models.BooleanField(default=False, db_default=False)
@@ -189,6 +191,7 @@ class CourseSession(models.Model):
 
 
 class Enrollment(models.Model):
+    completed_modules = models.JSONField(blank=True, default=dict, db_default={})
     # Pre-versioning records remain unknown; later progress/review never rebinds.
     course_version = models.ForeignKey('CourseVersion', null=True, blank=True, default=None, db_default=None, editable=False,
                                       on_delete=models.PROTECT, related_name='enrollments')
@@ -262,6 +265,7 @@ class CourseMaterial(models.Model):
 
 class ScormSession(models.Model):
     """One launch, updated only by a commit from that launch."""
+    activity = models.CharField(max_length=200, default='', db_default='', blank=True)
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     package = models.ForeignKey(ScormPackage, on_delete=models.CASCADE)
     started_at = models.DateTimeField(auto_now_add=True)
@@ -279,6 +283,10 @@ class ScormSession(models.Model):
 
 class ScormState(models.Model):
     feedback = models.TextField(blank=True, default='', db_default='')
+    # The empty identifier preserves existing single-SCO snapshots.
+    activity = models.CharField(max_length=200, default='', db_default='', blank=True)
+    progress = models.PositiveSmallIntegerField(default=0, db_default=0)
+    satisfied = models.BooleanField(default=False, db_default=False)
     feedback_at = models.DateTimeField(null=True)
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     package = models.ForeignKey(ScormPackage, on_delete=models.CASCADE)
@@ -288,7 +296,7 @@ class ScormState(models.Model):
     class Meta:
         constraints: ClassVar[list[models.BaseConstraint]] = [
             models.UniqueConstraint(
-                fields=["user", "package"], name="unique_scorm_state"
+                fields=["user", "package", "activity"], name="unique_scorm_activity_state"
             )
         ]
 
@@ -311,6 +319,8 @@ class Exam(models.Model):
     attempt_reset_minutes = models.PositiveIntegerField(default=0)
     allow_skip = models.BooleanField(default=True)
     allow_response_review = models.BooleanField(default=True)
+    practice = models.JSONField(default=list, db_default=[], blank=True)
+    practice_version = models.UUIDField(null=True, editable=False)
     pass_score = models.PositiveSmallIntegerField(default=70)
     published = models.BooleanField(default=False)
     audience = models.CharField(
@@ -339,6 +349,17 @@ class Exam(models.Model):
     shuffle_questions = models.BooleanField(default=False)
     shuffle_options = models.BooleanField(default=False)
     questions_per_attempt = models.PositiveSmallIntegerField(null=True, blank=True)
+    question_pools = models.JSONField(default=list, db_default=[], blank=True)
+
+    def paper_size(self, fixed=None):
+        if self.questions_per_attempt is not None:
+            return self.questions_per_attempt
+        if fixed is None:
+            fixed = getattr(self, 'fixed_count', None)
+        if fixed is None:
+            fixed = self.questions.filter(pool='').count()
+        return fixed + sum(rule['count'] for rule in self.question_pools)
+
 
     @property
     def record_id(self):
@@ -451,6 +472,7 @@ class QuestionFigure(models.Model):
 
 
 class Question(models.Model):
+    pool = models.CharField(max_length=60, blank=True, default='', db_default='')
     # Based on Yaksh Question's description / points / type / solution model.
     exam = models.ForeignKey(Exam, related_name="questions", on_delete=models.CASCADE)
     description = models.TextField()
@@ -538,6 +560,19 @@ class LearningAssignment(models.Model):
             models.UniqueConstraint(
                 fields=["user", "exam"], name="unique_exam_assignment"
             ),
+        ]
+
+
+class PracticeProgress(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    exam = models.ForeignKey(Exam, on_delete=models.CASCADE)
+    version = models.UUIDField()
+    revision = models.UUIDField(default=uuid.uuid4)
+    answers = models.JSONField(default=dict)
+
+    class Meta:
+        constraints: ClassVar = [
+            models.UniqueConstraint(fields=["user", "exam"], name="one_practice_record_per_user"),
         ]
 
 

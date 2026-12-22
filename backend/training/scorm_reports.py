@@ -48,6 +48,8 @@ def _row(session):
             interactions.setdefault(int(index), {})[field] = value
     return {
         'id': session.pk, 'learner': session.user.display_name or session.user.username,
+        'activity': next((item['title'] for item in session.package.manifest.get('activities', [])
+                          if item['id'] == session.activity), ''),
         'package': session.package.title, 'version': session.package.version,
         'started_at': session.started_at, 'saved_at': session.saved_at,
         'centiseconds': session.centiseconds, 'feedback': session.feedback or '',
@@ -82,6 +84,7 @@ def sessions(request, course_id):
             session = get_object_or_404(rows, pk=values['session'], saved_at__isnull=False)
             state = get_object_or_404(
                 ScormState.objects.select_for_update(), package_id=session.package_id, user_id=session.user_id,
+                activity=session.activity,
             )
             state.feedback = values['feedback']
             state.feedback_at = timezone.now()
@@ -97,7 +100,8 @@ def sessions(request, course_id):
         rows = rows.filter(user__display_name__icontains=values['search']) | rows.filter(
             user__username__icontains=values['search'],
         )
-    feedback = ScormState.objects.filter(user_id=OuterRef('user_id'), package_id=OuterRef('package_id'))
+    feedback = ScormState.objects.filter(user_id=OuterRef('user_id'), package_id=OuterRef('package_id'),
+                                         activity=OuterRef('activity'))
     page = list(rows.select_related('user', 'package').annotate(feedback=Subquery(feedback.values('feedback')[:1]))
                 .order_by('-pk')[:PAGE_SIZE + 1])
     return Response({

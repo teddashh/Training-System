@@ -1,4 +1,4 @@
-import type { Access, Attempt, Course, CourseSession, Exam, GeneralInvitation, Material, TrainingLink, Question, User } from '../src/types.ts';
+import type { Access, Attempt, GradingPolicy, Course, CourseSession, Exam, GeneralInvitation, Material, TrainingLink, Question, User } from '../src/types.ts';
 import type { EnrollmentRow } from '../src/simpleTraining.ts';
 import { optionDefaults } from '../src/options.ts';
 export const day = 86400000;
@@ -17,6 +17,7 @@ export type DemoEnrollment = Omit<EnrollmentRow, 'quiz'> & {
   course: number;
 };
 export type DemoAttempt = Attempt & {
+  unlocked?: number;
   user_id: number;
   submitted_at: string | null;
   last_seen_at?: string;
@@ -100,17 +101,25 @@ export function createData(now = Date.now()) {
     max_attempts: 1, own_rules: true, starts_at: null, ends_at: relative(now, 7), effective_ends_at: relative(now, 7), attempt_reset_minutes: 0, retry_interval_minutes: 0, revoked: false, created_at: relative(now, -1),
     state: 'active', participants: 0, url: '/invite#demo-general-link',
   }];
+  const questionBank = structuredClone(questions).map((q): DemoBankQuestion => ({
+      answer_tolerances: [], answer_matching: [], grading_guide: '', figure: null, figure_alt: '', figure_caption: '',
+      ...q, id: q.id!, category: 'Core training', archived: false, topic: '', language: 'en', tags: [], updated_at: relative(now, 0),
+    }));
   return {
+    registrationKeys: {7: 'demo-forklift-link'} as Record<number, string>,
     materials: [2,6].map((index): Material & {course:number}=>({id: index+1,course:courses[index].id,title:'Materials',position:0,filename:'material.pdf',size:600,kind:'file',access:'download',timing:'always',state:'open',available:true,url:'',download_url:'',view_url:''})),
     trainingLinks: [] as (TrainingLink & {course:number})[], guestTrainingLink: '' as string, guestVerified: false, guestEmail: '', guestQuiz: 0, guestGeneral: '', trainingVisitors: [] as string[],
     scormActivity: [] as { id: number; course: number; user: number; started_at: string;
       saved_at: string | null; status: string; feedback: string }[],
     starters: { TW: {}, US: {} } as Record<'TW' | 'US', Record<string, number>>,
-    questionBank: structuredClone(questions).map((q): DemoBankQuestion => ({
-      answer_tolerances: [], answer_matching: [], grading_guide: '', figure: null, figure_alt: '', figure_caption: '',
-      ...q, id: q.id!, category: 'Core training', archived: false, topic: '', language: 'en', tags: [], updated_at: relative(now, 0),
-    })),
-    registrationKeys: {7: 'demo-forklift-link'} as Record<number, string>,
+    practice: {1: {questions: structuredClone(questionBank.slice(3, 5)), progress: {}}} as Record<number, {
+      questions: DemoBankQuestion[];
+      progress: Record<number, {revision:string; results:Record<string, {tries:number; seconds:number; answer:unknown}>}>;
+    }>,
+    questionBank,
+    previews: [] as (DemoAttempt & {preview_mode: 'learner'|'unrestricted'; preview_expires_at: string})[],
+    gradePolicies: {} as Record<number, {revision:number;policy:GradingPolicy|null}>,
+    sectionDates: {} as Record<number, Record<string,string>>,
     version: 7, createdAt: now, options: optionDefaults(), userId: 1 as number | null, view: 'admin' as 'admin' | 'learner', users, courses, exams, enrollments, attempts, assignments, groups, departments, generalInvitations, earlyQuizzes: [] as string[]
   };
 }

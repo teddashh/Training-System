@@ -1,3 +1,5 @@
+import CourseGrades from "./CourseGrades";
+import TrainingCalendar from './TrainingSchedule';
 import { MapPin } from "lucide-react";
 import TimeDisplay from "./TimeDisplay";
 import AddToCalendar from "./AddToCalendar";
@@ -20,6 +22,7 @@ export default function MyTraining({refreshKey, onSaved, go}: {refreshKey: numbe
   const [courses, setCourses] = useState<Course[]>([]), [loading, setLoading] = useState(true), [error, setError] = useState("");
   const [joining, setJoining] = useState(false);
   const [report, setReport] = useState<Course | null>(null);
+  const [grades, setGrades] = useState<Course | null>(null);
   const [session, setSession] = useState<Course | null>(null);
   useEffect(() => {
     let alive = true, timer: ReturnType<typeof setTimeout>;
@@ -35,7 +38,8 @@ export default function MyTraining({refreshKey, onSaved, go}: {refreshKey: numbe
   }, [refreshKey]);
   const rows = orderMyTraining(courses, courseNow);
   return <>
-    <div className="page-heading"><h1>{t("My Training")}</h1>
+    <div className="page-heading calendar-heading"><h1>{t("My Training")}</h1>
+      {!loading && <TrainingCalendar courses={courses} scope="mine" onSaved={onSaved} go={go}/>}
       <button type="button" className="btn" onClick={() => setJoining(true)}>{t('Join by code')}</button>
     </div>
     {joining && <Modal title={t('Join by code')} onClose={() => setJoining(false)}>
@@ -70,6 +74,7 @@ export default function MyTraining({refreshKey, onSaved, go}: {refreshKey: numbe
                 <div className="course-actions">
                   {running && c.can_learn && <button type="button" className="btn primary" onClick={() => go(`/courses?course=${c.id}&action=learn&from=my-training`)}>{t("Start learning")}</button>}
                   {c.delivery_mode === "scheduled" ? <button type="button" className={`btn${(ownSession?.cancelled || absent) ? " primary" : ""}`} onClick={() => setSession(c)}>{t(ownSession?.cancelled || absent ? "Choose another session" : "View sessions")}</button> : <button className="btn" disabled={!c.published} onClick={() => go(`/courses?course=${c.id}&from=my-training`)}>{t(progressLabels.action)}</button>}
+                  {c.enrollment?.status === 'approved' && <button className="btn" type="button" onClick={() => setGrades(c)}>{t('My course progress')}</button>}
                   <AddToCalendar course={c}/>
                 </div>
                 {c.package && c.can_learn && <button className="text-btn" type="button" onClick={() => setReport(c)}>{t("My SCORM activity")}</button>}
@@ -80,6 +85,7 @@ export default function MyTraining({refreshKey, onSaved, go}: {refreshKey: numbe
         </div>
       </div>}
     {report && <ScormReport course={report} mine onClose={() => setReport(null)} />}
+    {grades && <CourseGrades course={grades} personal onClose={() => setGrades(null)}/>}
     {session && <SessionEnrollment course={session} onClose={() => setSession(null)} onSaved={onSaved} onReady={c => go(`/courses?course=${c.id}&action=learn&from=my-training`)}/>}
   </>;
 }

@@ -55,6 +55,8 @@ export function saveCourse(courses: Course[], original: Course | undefined, body
     if (seen.has(id)) return 'A course cannot require itself, even through another course.';
     seen.add(id);
   }
+  if (original && JSON.stringify(original.blocks) !== JSON.stringify(course.blocks))
+    course.current_version = (original.current_version || 1) + 1;
   if (original) Object.assign(original, course);
   else courses.push(course);
   return course;

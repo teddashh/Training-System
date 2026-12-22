@@ -367,7 +367,7 @@ test('exam objective types score from solutions; essay submissions await review'
   assert.notEqual(restarted.run, attempt.run); assert.deepEqual(restarted.answers, {});
   await call(`attempts/${attempt.id}/`, 'PATCH', { answers: { '1': 1 } });
   assert.equal((await call<Attempt>(`attempts/${attempt.id}/`)).answer_revision, 2);
-  const result = await call<Attempt>(`attempts/${attempt.id}/`, 'POST', { answers: correct });
+  const result = await call<Attempt>(`attempts/${attempt.id}/`, 'POST', { answers: { '1':correct['1'], '2':correct['2'], '3':correct['3'] } });
   assert.equal(result.score, 100); assert.equal(result.passed, true); assert.equal(result.status, 'graded');
   assert.equal((await call<Exam>('exams/1/')).last_result?.id, result.id);
   const essay = await call<Attempt>('exams/3/start/', 'POST');
@@ -1046,6 +1046,9 @@ test('course duplication isolates exams, attachments and roster and obeys the fe
   if(copy.questions?.[0])copy.questions[0].description='Synthetic edit';
   assert.deepEqual(state.data.exams.find(e=>e.id===source.id),source);
   const original=structuredClone(state.data.courses[6]);
+  const weights = [{id:state.data.exams[1].id, weight:60}];
+  state.data.gradePolicies[7] = {revision:1,policy:{name:'Scale',visible:true,ranges:[{minimum:0,label:'Band'}],
+    course_weight:40, exams:weights}};
   const course=route('POST','courses/7/duplicate/');
   assert.equal(course.status,201);
   const draft=await course.json();
@@ -1057,6 +1060,8 @@ test('course duplication isolates exams, attachments and roster and obeys the fe
   const saved=createState(storage,now).data;
   const exam=saved.exams.find(e=>e.id===draft.copied_exams[0].id)!;
   assert.deepEqual(exam.courses,[draft.id]);
+  assert.equal(saved.gradePolicies[draft.id].policy?.visible,false);
+  assert.deepEqual(saved.gradePolicies[draft.id].policy?.exams,[{id:exam.id,weight:60}]);
   assert.equal(exam.published,false);
   assert.notEqual(exam.questions![0].id,saved.exams[1].questions![0].id);
   assert.notEqual(saved.materials.find(m=>m.course===draft.id)!.id,saved.materials.find(m=>m.course===7)!.id);
@@ -1259,4 +1264,165 @@ test('CSV enrollment in the demo is previewable, atomic, admin-only and never se
   assert.equal(row.status, 'removed');
   state.switchView('learner');
   assert.equal(route('POST', path, undefined, body).status, 403);
+});
+
+test('practice checks separate bank copies with no official grades or learner leakage',async()=>{
+  const {call,state,route}=setup();
+  const exam=await call<Exam>('exams/1/','PATCH',{title:'Review',practice_ids:[4]});
+  assert.equal(exam.practice_count,1);
+  state.switchView('learner');
+  const attempts=state.data.attempts.length;
+  const path='exams/1/practice/';
+  const exercise=await call<{questions:Question[]; revision:string}>(path);
+  assert.equal(exercise.questions[0].solution,undefined);
+  const check={revision:exercise.revision,question:4,answer:'4',seconds:5};
+  const result=await call<{results:Record<string,{points:number}>}>(path,'POST',check);
+  assert.equal(result.results['4'].points,10);
+  assert.equal(route('POST',path,undefined,check).status,409);
+  assert.equal(state.data.attempts.length,attempts);
+  state.data.userId=4;
+  assert.deepEqual((await call(path)).results,{});
+  state.data.exams[0].published=false;
+  assert.equal(route('GET',path).status,404);
+});
+
+test('demo gradebook honors publication, scoped enrollment, policy revisions, evidence and CSV', async () => {
+  const {call, route, state} = setup();
+  const course = await call<Course>('courses/', 'POST', {title:'Evidence', hidden:false, published:true,
+    blocks:[{type:'heading', text:'One'}, {type:'heading', text:'Two'}]});
+  const path = `courses/${course.id}/`;
+  const grades = path + 'grades/';
+  const policy = {name:'Readiness', visible:false, course_weight:100, exams:[],
+    ranges:[{minimum:0, label:'Practice'}, {minimum:50, label:'Ready'}]};
+  const saved = await call<{revision:number}>(grades, 'POST', {revision:0, policy});
+  assert.equal(saved.revision, 1);
+  assert.equal(route('POST', grades, undefined, {revision:0, policy}).status, 409);
+  assert.equal(route('POST', grades, undefined, {revision:1, policy:{...policy, course_weight:0}}).status, 400);
+  state.switchView('learner');
+  assert.equal(route('GET', grades).status, 403);
+  assert.equal(route('GET', grades, new URLSearchParams('mine=1')).status, 403);
+  await call(path + 'enroll/', 'POST');
+  const modules = (await call<Course>(path + 'content/', 'POST')).modules!;
+  await call(path + 'complete/', 'POST', {module:modules[0].id});
+  type Report = {policy:unknown;rows:{grade:string|null;progress:number}[]};
+  const hidden = await call<Report>(grades + '?mine=1');
+  assert.equal(hidden.policy, null);
+  assert.equal(hidden.rows[0].grade, null);
+  assert.equal(hidden.rows[0].progress, 50);
+  assert.equal(route('GET', grades, new URLSearchParams('mine=1&csv=1')).status, 403);
+  state.switchView('admin');
+  await call(grades, 'POST', {revision:1, policy:{...policy, visible:true}});
+  const csv = await route('GET', grades, new URLSearchParams('csv=1')).text();
+  assert.match(csv, /One/);
+  assert.match(csv, /Ready/);
+  state.switchView('learner');
+  const shown = await call<Report>(grades + '?mine=1');
+  assert.equal(shown.rows[0].grade, 'Ready');
+});
+
+function poolDraft() {
+  return {
+    title: 'Pool test', style: 'standard', published: true, audience: 'all', allow_skip: true,
+    shuffle_options: false, shuffle_questions: false, questions_per_attempt: null,
+    question_pools: [{name: 'Safety', count: 1, points: 40}, {name: '維修', count: 1, points: 50}],
+    questions: ['', 'Safety', 'Safety', '維修', '維修'].map((pool, index) => ({
+      pool, type:'single', options:['A','B'], description:'Step ' + index, solution:[0], points:10,
+    })),
+  };
+}
+
+test('named pools in the demo validate changes atomically, copy and freeze graded points', async () => {
+  const {state, route, call} = setup();
+  const draft = poolDraft();
+  const exam = await call<Exam>('exams/', 'POST', draft);
+  const path = 'exams/' + exam.id + '/';
+  assert.equal(exam.question_count, 3);
+  assert.deepEqual(exam.question_pools, draft.question_pools);
+  assert.equal(route('PATCH', path, undefined, {title:'Invalid', questions_per_attempt:2, practice_ids:[state.data.questionBank[0].id]}).status, 400);
+  assert.equal(state.data.practice[exam.id], undefined);
+  assert.equal(route('PATCH', path, undefined, {question_pools:[draft.question_pools[0]]}).status, 400);
+  assert.equal((await call<Exam>(path)).title, draft.title);
+  const duplicate = route('POST', path + 'duplicate/');
+  assert.equal(duplicate.status, 201);
+  const copy = await duplicate.json();
+  assert.deepEqual(copy.question_pools, draft.question_pools);
+  assert.notEqual(copy.questions[0].id, exam.questions![0].id);
+  state.switchView('learner');
+  const seen = await call<Exam>(path);
+  assert.equal(seen.question_pools, undefined);
+  assert.equal(seen.questions, undefined);
+  const attempt = await call<Attempt>(path + 'start/', 'POST');
+  assert.deepEqual(attempt.questions.map(q => q.points), [10,40,50]);
+  assert.ok(attempt.questions.every(q => !('solution' in q) && !('pool' in q)));
+  state.switchView('admin');
+  await call<Exam>(path, 'PATCH', {question_pools:draft.question_pools.map(rule => ({...rule,points:1}))});
+  state.switchView('learner');
+  assert.deepEqual((await call<Attempt>(path + 'start/', 'POST')).questions, attempt.questions);
+  const graded = await call<Attempt>('attempts/' + attempt.id + '/', 'POST', {answers:{[attempt.questions[2].id!]:0}});
+  assert.equal(graded.score, 50);
+});
+
+test('private preview keeps separate scores, unlocks progressively and can be reviewed and removed', async () => {
+  const {state, route, call} = setup();
+  const draft = poolDraft();
+  const exam = await call<Exam>('exams/', 'POST', {...draft, published:false, allow_skip:false,
+    questions:draft.questions.map(q => q.pool === '維修' ? {...q,type:'essay',options:[],solution:[]} : q)});
+  const link = 'exams/' + exam.id + '/previews/';
+  const attempts = structuredClone(state.data.attempts);
+  assert.equal(route('POST', link, undefined, {mode:'learner'}).status, 403);
+  const start = route('POST', link, undefined, {mode:'unrestricted'});
+  assert.equal(start.status, 201);
+  let trial: Attempt = await start.json();
+  const path = 'previews/' + trial.id + '/';
+  assert.equal(trial.deadline, null);
+  assert.equal(trial.questions.length, 1);
+  assert.equal(trial.question_count, 3);
+  assert.equal(route('GET', path + 'review/').status, 400);
+  assert.equal(route('POST', path, undefined, {answers:{},answer_revision:0}).status, 400);
+  assert.equal(route('PATCH', path, undefined, {answers:{'999':0},answer_revision:0}).status, 400);
+  for (let i = 0; i < 2; i++) {
+    const body = {answers:{...trial.answers,[trial.questions[i].id!]:0}, answer_revision:i};
+    trial = await call<Attempt>(path, 'PATCH', body);
+    assert.equal(trial.questions.length, i+2);
+    assert.equal(route('PATCH',path,undefined,body).status,409);
+  }
+  const essay = String(trial.questions[2].id);
+  assert.deepEqual(trial.questions.map(q => q.points), [10,40,50]);
+  trial = await call<Attempt>(path, 'POST', {answers:{...trial.answers,[essay]:'Practice'},answer_revision:2});
+  assert.equal(trial.status, 'pending_review');
+  assert.equal(route('POST', path + 'review/', undefined, {grades:{[essay]:{points:51}}}).status,400);
+  const graded = await call<Attempt>(path + 'review/', 'POST', {grades:{[essay]:{points:50}},grading_revision:0});
+  assert.equal(graded.score,100);
+  assert.equal(graded.status,'graded');
+  assert.equal((await call<Attempt[]>(link))[0].id, trial.id);
+  assert.deepEqual(state.data.attempts, attempts);
+  state.switchView('learner');
+  assert.equal(route('GET',path).status,403);
+  assert.equal(route('POST',link,undefined,{mode:'unrestricted'}).status,403);
+  state.switchView('admin');
+  assert.equal(route('DELETE',path).status,204);
+  assert.equal(route('GET',path).status,404);
+  assert.deepEqual(await call(link),[]);
+});
+
+test('learner preview uses the live window and deadline without consuming exam attempts', async () => {
+  const {state, now, call} = setup();
+  const exam = await call<Exam>('exams/', 'POST', {...poolDraft(), duration_minutes:1});
+  let clock = now;
+  const route = createRouter(state, {now:() => clock});
+  const link = 'exams/' + exam.id + '/previews/';
+  const start = route('POST', link, undefined, {mode:'learner'});
+  assert.equal(start.status,201);
+  const trial = await start.json() as Attempt;
+  const path = 'previews/' + trial.id + '/';
+  assert.equal(Date.parse(trial.deadline!), now + 60000);
+  assert.deepEqual(trial.questions.map(q => q.points), [10,40,50]);
+  assert.ok(trial.questions.every(q => !q.solution && !q.pool));
+  clock += 60001;
+  assert.equal((await route('GET', path).json()).status, 'graded');
+  assert.deepEqual((await route('GET', path).json()).answers, {});
+  assert.equal((await call<Exam>('exams/' + exam.id + '/')).attempts_used, 0);
+  clock += 7 * day;
+  assert.equal(route('GET', path).status, 404);
+  assert.deepEqual(await route('GET', link).json(), []);
 });

@@ -367,10 +367,19 @@ class Courses(viewsets.ModelViewSet):
         course = self.get_object()
         check_learning_access(request.user, course)
         from .material_timing import lessons_state
+        data = self.get_serializer(course).data
         if lessons_state(course, request.user) == 'open' and course.blocks and not course.packages.exists():
             from .attendance import record_content_access
+            from .course_grades import module_summary, native_modules
+            from .enrollments import user_enrollment
             record_content_access(request.user, course)
-        return Response(self.get_serializer(course).data)
+            data['modules'] = module_summary(native_modules(course.blocks), user_enrollment(request.user, course))
+        return Response(data)
+
+    @action(detail=True, methods=['get', 'post'])
+    def grades(self, request, pk=None):
+        from .course_grades import grade_report
+        return grade_report(request, pk)
 
     @action(detail=True, methods=['get', 'post'], url_path=r'sessions/(?P<session_id>\d+)/attendance')
     def attendance(self, request, pk=None, session_id=None):
@@ -399,12 +408,8 @@ class Courses(viewsets.ModelViewSet):
                     "SCORM completion must be reported by the player. Empty content cannot be completed."
                 )
             )
-        Enrollment.objects.update_or_create(
-            user=request.user,
-            course=course,
-            defaults={"progress": 100, "progress_known": True, "completed_at": timezone.now()},
-        )
-        return Response({"progress": 100})
+        from .course_grades import complete_modules
+        return Response(complete_modules(course, request.user, request.data))
 
 
 class Exams(viewsets.ModelViewSet):
@@ -482,13 +487,16 @@ class Exams(viewsets.ModelViewSet):
         if request.query_params.get('quizzes') == '1':
             if not has_courses(request.user):
                 raise PermissionDenied()
-            qs = Exam.objects.annotate(question_count=Count('questions')).exclude(audience='invitation').filter(
+            qs = Exam.objects.annotate(question_count=Count('questions'),
+                fixed_count=Count('questions', filter=Q(questions__pool=''))).exclude(audience='invitation').filter(
                 Q(published=True) | (Q(owner=request.user, published=False, question_count__gt=0) if has_exams(request.user) else Q(pk__in=[])))
             # Picker capability: these quizzes would wait if early access is turned off (drafts become course-only).
             # The organizer's own quizzes come first: in a long company list those are the ones they are looking for.
             qs = qs.annotate(other=Case(When(owner=request.user, then=Value(0)), default=Value(1), output_field=IntegerField()))
-            return Response([{**row, 'gated': row['audience'] == 'course' or (not row['published'] and row['audience'] == 'all')}
-                             for row in qs.order_by('other', 'title', 'id').values('id', 'title', 'published', 'audience', 'question_count', 'starts_at', 'ends_at')])
+            return Response([{'id': row.pk, 'title': row.title, 'audience': row.audience, 'published': row.published,
+                              'starts_at': row.starts_at, 'ends_at': row.ends_at, 'question_count': row.paper_size(),
+                              'gated': row.audience == 'course' or (not row.published and row.audience == 'all')}
+                             for row in qs.order_by('other', 'title', 'id')])
         if not has_exams(request.user):
             raise PermissionDenied()
         qs = Course.objects.all()
@@ -532,6 +540,11 @@ class Exams(viewsets.ModelViewSet):
         exam.__dict__.pop('current_version_number', None)
         from .versioning import capture_exam_link_versions
         capture_exam_link_versions(exam, self.request.user)
+
+    @action(detail=True, methods=["get", "post"])
+    def practice(self, request, pk=None):
+        from .practice import practice
+        return practice(request, pk)
 
     @action(detail=True, methods=["post"])
     def start(self, request, pk=None):

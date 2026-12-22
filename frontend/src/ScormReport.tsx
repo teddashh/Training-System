@@ -7,7 +7,7 @@ import { Empty, ErrorBox, Modal, Spinner } from './ui';
 
 type Interaction = { id?: string; description?: string; response?: string; type?: string; result?: string; latency?: string };
 type Session = {
-  id: number; learner: string; package: string; version: string; started_at: string; saved_at: string | null;
+  id: number; learner: string; activity?: string; package: string; version: string; started_at: string; saved_at: string | null;
   centiseconds: number; feedback: string; status: string | null; success: string | null;
   score: string | null; scaled: boolean; interactions: Interaction[]; comments: string[];
 };
@@ -78,7 +78,7 @@ export default function ScormReport({ course, mine = false, onClose }: {
       {!page && !error && <Spinner />}
       {page && !page.items.length && <Empty />}
       {page?.items.map(row => <details key={row.id} open={saved === row.id}>
-        <summary>{row.learner} · {formatDateTime(row.started_at, locale)} · {row.saved_at ? outcome(row.status) : t('Not saved')}</summary>
+        <summary>{row.learner} · {row.activity && row.activity + ' · '}{formatDateTime(row.started_at, locale)} · {row.saved_at ? outcome(row.status) : t('Not saved')}</summary>
         <p>{row.package} (SCORM {row.version})</p>
         <p>{t('Duration')} · {(row.centiseconds / 100).toLocaleString(locale)} {t('seconds')}
           {row.saved_at && <> · {t('Last saved')} {formatDateTime(row.saved_at, locale)}</>}</p>
@@ -93,7 +93,7 @@ export default function ScormReport({ course, mine = false, onClose }: {
         {!mine && row.saved_at ? <form onSubmit={e => {
           e.preventDefault(); void submit(row.id, String(new FormData(e.currentTarget).get('feedback') || ''));
         }}>
-          <label>{t('Feedback for this learner and package')}
+          <label>{row.activity ? t('Feedback for this learner and lesson') : t('Feedback for this learner and package')}
             <textarea disabled={saving} name="feedback" rows={3} maxLength={4000} defaultValue={row.feedback} onChange={() => setSaved(null)} />
           </label>
           <button type="submit" disabled={saving}>{t('Save feedback')}</button>

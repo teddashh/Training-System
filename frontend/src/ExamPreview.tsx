@@ -1,3 +1,4 @@
+import { paperSummary } from './questionPools';
 import TimeDisplay from "./TimeDisplay";
 import { formatDateTime } from "./datetime";
 import { GradingGuide } from "./GradingGuide";
@@ -86,6 +87,12 @@ export default function ExamPreview({
         ) : (
           <>
             <h3>{exam.title}</h3>
+            {!!exam.question_pools?.length && <>
+              <p>{paperSummary(exam.questions || [], exam.question_pools)}</p>
+              {exam.question_pools.map(pool => <p key={pool.name}>
+                <strong>{pool.name}</strong> · {t('Draw {count} at {points} points each', {count:pool.count, points:pool.points})}
+              </p>)}
+            </>}
             {exam.starts_at && <p className="muted">{t('Exam opens at')}: <TimeDisplay start={exam.starts_at}/></p>}
             {exam.ends_at && <p className="muted">{t('Exam closes at')}: <TimeDisplay start={exam.ends_at}/></p>}
             <p className="notice exam-policy-notice">
@@ -191,7 +198,8 @@ export default function ExamPreview({
                   <Badge tone="neutral">
                     {i + 1} ·{" "}
                     {questionTypes().find(([value]) => value === q.type)?.[1]} ·{" "}
-                    {q.points} {t("points")}
+                    {exam.question_pools?.find(pool => pool.name === q.pool)?.points ?? q.points} {t("points")}
+                    {!!exam.question_pools?.length && <> · {q.pool || t('Fixed question')}</>}
                   </Badge>
                   <QuestionContent question={q} headingClassName="review-answer" />
                   {showKey && <GradingGuide question={q} />}

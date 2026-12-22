@@ -117,7 +117,7 @@ def _record(kind, pk, actor, baseline=None):
 def capture_audited_change(actor, action, target, detail):
     if action in ('exam.created', 'exam.updated', 'exam.import', 'yaksh.imported'):
         _record('exam', target, actor, False if action in ('exam.created', 'exam.import', 'yaksh.imported') else None)
-    elif action in ('course.created', 'course.updated', 'course.materials_reordered',
+    elif action in ('course.created', 'course.updated', 'course.grade_policy', 'course.materials_reordered',
                     'course.assessment_linked', 'course.assessment_detached', 'course.assessment_release',
                     'course.session_deleted', 'course.training_cancelled', 'course.cover_scene', 'course.cover_restored'):
         _record('course', target, actor, False if action == 'course.created' else None)

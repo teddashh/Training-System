@@ -23,6 +23,16 @@ from .access import scorm_source, scorm_upload
 from .enrollments import check_learning_access
 from .i18n import translate
 from .models import Course, Enrollment, ScormPackage, ScormSession, User
+from .scorm_sequence import (
+    activity_data,
+    child,
+    invalid_sequence,
+    navigation,
+    ordered_items,
+    select_activity,
+    tag,
+    text,
+)
 from .scorm_tracking import duration, launch_context, measure, save_session, time_budget
 from .services import audit
 
@@ -44,43 +54,7 @@ def safe_path(path):
     return p.as_posix()
 
 
-def _manifest(root, files):
-    """Resolve local paths and the selected organization's launch data without network access."""
-    def tag(node):
-        return node.tag.rsplit('}', 1)[-1].lower()
-
-    def child(node, name):
-        if node is not None:
-            return next((e for e in node if tag(e) == name), None)
-        return None
-
-    def text(node):
-        return ''.join(node.itertext()).strip() if node is not None else ''
-
-    listing = child(root, 'resources')
-    resources = [
-        r for r in (listing if listing is not None else [])
-        if tag(r) == 'resource' and any(
-            k.rsplit('}', 1)[-1].lower() == 'scormtype' and v.strip().lower() == 'sco'
-            for k, v in r.attrib.items()
-        )
-    ]
-    if len(resources) != 1:
-        raise ValidationError(translate(
-            "Only single-SCO packages are supported. Re-export multi-SCO or SCORM 2004 sequencing packages as a single SCO."
-        ))
-    resource = resources[0]
-    organizations = child(root, 'organizations')
-    organization = child(organizations, 'organization')
-    if organizations is not None and organizations.get('default'):
-        selected = organizations.get('default')
-        organization = next(e for e in organizations if tag(e) == 'organization' and e.get('identifier') == selected)
-    item = None
-    if organization is not None:
-        items = [e for e in organization.iter() if tag(e) == 'item' and e.get('identifierref')]
-        if items:
-            item = next(e for e in items if e.get('identifierref') == resource.get('identifier'))
-
+def _launch_path(root, listing, resource, item, files):
     # Validate every segment before joining. A URL resolver may otherwise silently
     # turn an absolute path or a parent traversal into a different package file.
     base = PurePosixPath()
@@ -100,18 +74,10 @@ def _manifest(root, files):
     if len(href) > 500:
         raise ValidationError(translate("The package contains an unsafe file path."))
 
-    meta = child(root, 'metadata')
-    version = text(child(meta, 'schemaversion')).casefold()
-    modern = '2004' in version or version.startswith(('1.3', 'cam 1.3'))
-    general = child(child(meta, 'lom'), 'general')
-    title = (text(child(organization, 'title')) or text(child(item, 'title'))
-             or text(child(general, 'title')) or 'SCORM course')
-    metadata = {
-        'description': text(child(general, 'description'))[:2000],
-        'language': text(child(general, 'language'))[:100],
-        'organization': organization.get('identifier', '')[:200] if organization is not None else '',
-        'resource': resource.get('identifier', '')[:200],
-    }
+    return href
+
+
+def _launch_settings(item, modern):
     launch = {'cmi.launch_data': text(child(item, 'datafromlms'))}
     if len(launch['cmi.launch_data']) > 64000:
         raise ValidationError(translate("The manifest is too large."))
@@ -157,6 +123,80 @@ def _manifest(root, files):
         if maximum:
             duration(maximum, False)
             launch['cmi.student_data.max_time_allowed'] = maximum
+    return launch
+
+
+def _manifest(root, files):
+    listing = child(root, 'resources')
+    resources = {}
+    ids = set()
+    for element in listing if listing is not None else []:
+        if tag(element) != 'resource':
+            continue
+        key = element.get('identifier')
+        if key in ids:
+            invalid_sequence()
+        ids.add(key)
+        if any(k.rsplit('}', 1)[-1].lower() == 'scormtype' and v.strip().lower() == 'sco'
+               for k, v in element.attrib.items()):
+            resources[key] = element
+    if not resources:
+        invalid_sequence()
+
+    organizations = child(root, 'organizations')
+    options = [org for org in organizations if tag(org) == 'organization'] if organizations is not None else []
+    selected = organizations.get('default') if organizations is not None else None
+    if selected:
+        options = [org for org in options if org.get('identifier') == selected]
+    if (selected and not options) or len(options) > 1:
+        invalid_sequence()
+    organization = options[0] if options else None
+    items = [e for e in organization.iter() if tag(e) == 'item' and e.get('identifierref')] if options else []
+    if len(resources) == 1 and items:
+        # Older packages list a manual or other non-SCO asset beside the lesson.
+        items = [item for item in items if item.get('identifierref') in resources]
+        if not items:
+            invalid_sequence()
+    meta = child(root, 'metadata')
+    version = text(child(meta, 'schemaversion')).casefold()
+    modern = '2004' in version or version.startswith(('1.3', 'cam 1.3'))
+
+    activities = []
+    if len(resources) > 1 or len(items) > 1:
+        if organization is None or None in resources or child(root, 'sequencingcollection') is not None:
+            invalid_sequence()
+        # Include unselected SCOs in the private launch-file guard as well.
+        paths = [_launch_path(root, listing, r, None, files) for r in resources.values()]
+        for node, details in ordered_items(organization):
+            resource = resources.get(details['resource'])
+            if resource is None:
+                invalid_sequence()
+            activities.append({
+                **details, 'path': _launch_path(root, listing, resource, node, files),
+                'launch': _launch_settings(node, modern),
+            })
+        first = activities[0]
+        resource = resources[first['resource']]
+        item, href, launch = items[0], first['path'], first['launch']
+    else:
+        resource = next(iter(resources.values()))
+        item = items[0] if items else None
+        if item is not None and item.get('identifierref') != resource.get('identifier'):
+            invalid_sequence()
+        href = _launch_path(root, listing, resource, item, files)
+        launch = _launch_settings(item, modern)
+    general = child(child(meta, 'lom'), 'general')
+    title = (text(child(organization, 'title')) or text(child(item, 'title'))
+             or text(child(general, 'title')) or 'SCORM course')
+    metadata = {
+        'description': text(child(general, 'description'))[:2000],
+        'language': text(child(general, 'language'))[:100],
+        'organization': organization.get('identifier', '')[:200] if organization is not None else '',
+        'resource': resource.get('identifier', '')[:200],
+    }
+    if activities:
+        metadata['activities'] = activities
+        metadata['sco_paths'] = sorted({unquote(urlsplit(path).path) for path in paths})
     return '2004' if modern else '1.2', href, title[:200], {**metadata, 'launch': launch}
 
 
@@ -296,6 +336,8 @@ def download_source(request, course_id):
 @api_view(["POST"])
 @transaction.atomic
 def launch(request, package_id):
+    if not isinstance(request.data, dict):
+        raise ValidationError(translate('Invalid SCORM data format.'))
     package = get_object_or_404(
         ScormPackage.objects.select_related("course"), pk=package_id
     )
@@ -312,12 +354,21 @@ def launch(request, package_id):
 
     nonce = secrets.token_urlsafe(24)
     launches = request.session.get("scorm_launches", {})
-    remaining, used = time_budget(package, request.user)
+    activity = ''
+    if package.manifest.get('activities'):
+        previous = launches.get(str(package.id))
+        nav = select_activity(package, request, previous if isinstance(previous, dict) else None)
+        activity = nav['current']
+        timing['navigation'] = nav
+    elif 'activity' in request.data or 'navigation' in request.data:
+        raise PermissionDenied(translate('Invalid player session.'))
+    settings_for_item = activity_data(package, activity)['launch']
+    remaining, used = time_budget(package, request.user, activity=activity, policy=settings_for_item)
     session = ScormSession.objects.create(
-        package=package, user=request.user, results={'_before_cs': used} if used else {},
+        package=package, user=request.user, activity=activity, results={'_before_cs': used} if used else {},
     )
     launches.pop(str(package.id), None)
-    launches[str(package.id)] = {'nonce': nonce, 'session': session.pk}
+    launches[str(package.id)] = {'nonce': nonce, 'session': session.pk, 'activity': activity}
     request.session["scorm_launches"] = dict(list(launches.items())[-20:])
     ticket = signing.dumps(
         {
@@ -325,6 +376,7 @@ def launch(request, package_id):
             "user": request.user.id,
             "nonce": nonce,
             "time_limit_ms": remaining,
+            "activity": activity,
             "language": "zh-TW" if get_language() == "zh-hant" else get_language(),
         },
         salt="scorm-launch",
@@ -349,6 +401,8 @@ def launch(request, package_id):
 @api_view(["POST"])
 @transaction.atomic
 def commit(request, package_id):
+    if not isinstance(request.data, dict):
+        raise ValidationError(translate('Invalid SCORM data format.'))
     package = get_object_or_404(
         ScormPackage.objects.select_related("course"), pk=package_id
     )
@@ -391,18 +445,36 @@ def commit(request, package_id):
     enrollment = get_object_or_404(
         Enrollment.objects.select_for_update(), user=request.user, course=course,
     )
+    extra = {}
     if sequence == session.sequence:
+        if session.activity:
+            extra['navigation'] = navigation(package, request.user, session.activity)
         return Response({
+            **extra,
             'saved_at': session.saved_at, 'completed': enrollment.progress == 100,
             'progress': enrollment.progress, 'progress_known': enrollment.progress_known,
         })
-    cmi = save_session(session, cmi, sequence, package.manifest.get('launch', {}))
+    if session.activity:
+        # A wrapper may emit defaults for both APIs. Only the package's own
+        # edition can mark a prerequisite completed or satisfied.
+        cmi = cmi.copy()
+        if package.version == '2004':
+            cmi.pop('cmi.core.lesson_status', None)
+        else:
+            cmi.pop('cmi.completion_status', None)
+            cmi.pop('cmi.success_status', None)
+    cmi = save_session(session, cmi, sequence, activity_data(package, session.activity)['launch'])
     complete = (
         cmi.get("cmi.core.lesson_status") in ("passed", "completed")
         or cmi.get("cmi.completion_status") == "completed"
     )
     from .scorm_progress import progress_percent
     measured = progress_percent(cmi)
+    if session.activity:
+        nav = navigation(package, request.user, session.activity)
+        extra['navigation'] = nav
+        measured = nav['progress']
+        complete = measured == 100
     if complete:
         enrollment.progress_known = True
         enrollment.progress = 100
@@ -417,7 +489,7 @@ def commit(request, package_id):
             enrollment.progress_known = False
     enrollment.save()
     return Response(
-        {"saved_at": timezone.now(), "completed": enrollment.progress == 100, "progress": enrollment.progress, "progress_known": enrollment.progress_known}
+        {**extra, "saved_at": timezone.now(), "completed": enrollment.progress == 100, "progress": enrollment.progress, "progress_known": enrollment.progress_known}
     )
 
 
@@ -447,14 +519,17 @@ def content_launch(request):
         check_learning_access(learner, package.course)
     except PermissionDenied:
         return HttpResponseForbidden("Content access denied.")
-    cmi = launch_context(package, learner, payload.get('language', 'en'))
+    activity = payload.get('activity', '')
+    selected = activity_data(package, activity)
+    cmi = launch_context(package, learner, payload.get('language', 'en'), activity=activity, policy=selected['launch'])
     config = json.dumps(
         {
             "cmi": cmi,
             "origin": settings.APP_ORIGIN,
             "nonce": payload["nonce"],
             "time_limit_ms": payload.get("time_limit_ms"),
-            "src": settings.SCORM_BASE_PATH + "/packages/" + str(package.id) + "/" + package.launch_path,
+            "navigation": navigation(package, learner, activity) if activity else None,
+            "src": settings.SCORM_BASE_PATH + "/packages/" + str(package.id) + "/" + selected['path'],
         }
     ).replace("<", "\\u003c")
     runtime = (Path(__file__).parent / "scorm_runtime.js").read_text()
@@ -465,7 +540,7 @@ def content_launch(request):
         '<iframe id="sco" title="Course content" sandbox="allow-scripts allow-same-origin allow-forms allow-downloads"></iframe>'
         '<script>document.getElementById("sco").src=CONFIG.src;</script></body></html>'
     )
-    cookie = signing.dumps({"package": str(package.id), "user": learner.pk}, salt="scorm-content")
+    cookie = signing.dumps({"package": str(package.id), "user": learner.pk, "activity": activity}, salt="scorm-content")
     response.set_cookie(
         "scorm_access_" + str(package.id),
         cookie,
@@ -493,6 +568,10 @@ def content_file(request, package_id, path):
             raise signing.BadSignature()
         check_learning_access(learner, package.course)
         relative = safe_path(path)
+        if relative in package.manifest.get('sco_paths', []):
+            active_path = activity_data(package, payload.get('activity', ''))['path']
+            if relative != unquote(urlsplit(active_path).path):
+                raise PermissionDenied()
     except (signing.BadSignature, PermissionDenied, ValidationError, KeyError):
         return HttpResponseForbidden("Content access denied.")
     root = (settings.MEDIA_ROOT / "packages" / str(package_id)).resolve()

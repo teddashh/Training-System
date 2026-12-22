@@ -1,5 +1,6 @@
 import { browserTimeZone, localDateTimeToIso } from './datetime';
 import ScormReport from './ScormReport';
+import TrainingCalendar from './TrainingSchedule';
 import {timingOptions, showTiming, lessonsMessage} from './materialSettings';
 import TimeDisplay from "./TimeDisplay";
 import { formatDateTime, zoneName, toLocalDateTime } from "./datetime";
@@ -13,7 +14,7 @@ import CourseAssessments from "./CourseAssessments";
 import {SessionEnrollment,RegistrationShare} from './CourseSessions';
 import { appPath } from "./paths";
 import { countLabel, getLocale, t, useLocale } from "./i18n";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import {
   Plus,
   Search,
@@ -354,24 +355,46 @@ function CourseEditorForm({
     </Modal>
   );
 }
+interface ActivityNavigation {
+  current: string;
+  previous: string | null;
+  next: string | null;
+  items: { id: string; title: string; trail: string[]; available: boolean; completed: boolean }[];
+}
+
+interface ActivityMove {
+  activity: string;
+  navigation: 'continue' | 'previous' | 'choice';
+  nonce: string;
+}
+
+interface ScormLaunch {
+  url: string;
+  nonce: string;
+  origin: string;
+  ticket?: string;
+  access_ends_at?: string | null;
+  server_time?: string;
+  navigation?: ActivityNavigation;
+}
+
 export function ScormPlayer({
   course,
   onClose,
   onSaved,
+  move,
+  onMove,
 }: {
   course: Course;
   onClose: () => void;
   onSaved: () => void;
+  move?: ActivityMove;
+  onMove?: (target: ActivityMove) => void;
 }) {
   useLocale();
-  const [launch, setLaunch] = useState<{
-      url: string;
-      nonce: string;
-      origin: string;
-      ticket?: string;
-      access_ends_at?: string | null;
-      server_time?: string;
-    } | null>(null),
+  const [navigation, setNavigation] = useState<ActivityNavigation>();
+  const destination = useRef<ActivityMove | null>(null);
+  const [launch, setLaunch] = useState<ScormLaunch | null>(null),
     [error, setError] = useState(""),
     [closing, setClosing] = useState(false),
     [timeLimit, setTimeLimit] = useState<'continue' | 'exit' | null>(null),
@@ -389,7 +412,8 @@ export function ScormPlayer({
   const finishClose = useRef(onClose);
   finishClose.current = () => {
     savedToLeave.current = true;
-    if (assessmentDestination.current) window.location.assign(assessmentDestination.current);
+    if (destination.current && onMove) onMove(destination.current);
+    else if (assessmentDestination.current) window.location.assign(assessmentDestination.current);
     else onClose();
   };
   function cancelClose() {
@@ -426,6 +450,11 @@ export function ScormPlayer({
       );
     }, 15000);
   }
+  function changeActivity(activity: string | null, direction: ActivityMove['navigation']) {
+    if (!launch || !activity || closeRequest.current) return;
+    destination.current = { activity, nonce: launch.nonce, navigation: direction };
+    requestClose();
+  }
   const scheduledClose = useRef(requestClose);
   scheduledClose.current = requestClose;
   useEffect(() => {
@@ -450,7 +479,7 @@ export function ScormPlayer({
   }, []);
   const pendingLaunch = useRef<{
     packageId: string;
-    promise: Promise<{ url: string; nonce: string; origin: string; ticket?: string }>;
+    promise: Promise<ScormLaunch>;
   } | null>(null);
   useEffect(() => {
     let alive = true;
@@ -460,13 +489,14 @@ export function ScormPlayer({
     if (pendingLaunch.current?.packageId !== packageId) {
       pendingLaunch.current = {
         packageId,
-        promise: api(`scorm/${packageId}/launch/`, "POST", {}),
+        promise: api(`scorm/${packageId}/launch/`, "POST", move || {}, 20000),
       };
     }
     pendingLaunch.current.promise
       .then((v) => {
         if (alive) {
           setLaunch(v);
+          setNavigation(v.navigation);
           setStatus("Your learning progress saves automatically");
         }
       })
@@ -474,7 +504,7 @@ export function ScormPlayer({
     return () => {
       alive = false;
     };
-  }, [course.package?.id]);
+  }, [course.package?.id, move]);
   const submittedLaunch = useRef<typeof launch>(null);
   useEffect(() => {
     if (!launch?.ticket || submittedLaunch.current === launch || !frame.current) return;
@@ -522,17 +552,20 @@ export function ScormPlayer({
             completed: boolean;
             progress: number;
             progress_known: boolean;
+            navigation?: ActivityNavigation;
           }>(`scorm/${course.package!.id}/commit/`, "POST", {
             nonce: launch.nonce,
             sequence: message.sequence,
             cmi: message.cmi,
-          });
+          }, 15000);
+          if (result.navigation) setNavigation(result.navigation);
           frame.current?.contentWindow?.postMessage(
             {
               type: "scorm.ack",
               nonce: launch.nonce,
               sequence: message.sequence,
               ok: true,
+              navigation: result.navigation,
             },
             launch.origin,
           );
@@ -544,6 +577,20 @@ export function ScormPlayer({
               : "Learning progress saved",
           );
           onSaved();
+          // A SCO can request a transition while setting its final status. Use
+          // the navigation returned by that commit, never a stale permissions list.
+          const nav = result.navigation;
+          const requested = message.navigation_request;
+          if (nav && typeof requested === 'string' && !closeRequest.current) {
+            const choice = /^\{target=([^}]+)\}choice$/.exec(requested);
+            const target = requested === 'continue' ? nav.next : requested === 'previous' ? nav.previous :
+              nav.items.find(item => item.id === choice?.[1] && item.available)?.id;
+            if (target) destination.current = {
+              nonce: launch.nonce, activity: target,
+              navigation: requested === 'continue' || requested === 'previous' ? requested : 'choice',
+            };
+            if (target || ['exit', 'exitAll', 'suspendAll'].includes(requested)) finishClose.current();
+          }
           if (
             message.close_request &&
             message.close_request === closeRequest.current
@@ -577,6 +624,20 @@ export function ScormPlayer({
   return (
     <Modal title={course.title} onClose={requestClose} closeDisabled={closing} fullViewport className="learning-player">
       <ErrorBox message={error} />
+      {navigation && timeLimit !== 'exit' && <nav aria-label={t("Lessons")}
+        style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '8px 12px', flexWrap: 'wrap' }}>
+        <button type="button" className="btn small" disabled={closing || !navigation.previous}
+          onClick={() => changeActivity(navigation.previous, 'previous')}>{t("Previous")}</button>
+        <select aria-label={t("Lesson")} value={navigation.current} disabled={closing}
+          style={{flex: '1 1 100px', minWidth: 0, width: 'auto'}}
+          onChange={event => changeActivity(event.target.value, 'choice')}>
+          {navigation.items.map(item => <option key={item.id} value={item.id} disabled={!item.available}>
+            {item.completed ? '✓ ' : ''}{[...item.trail, item.title].join(' / ')}
+          </option>)}
+        </select>
+        <button type="button" className="btn small" disabled={closing || !navigation.next}
+          onClick={() => changeActivity(navigation.next, 'continue')}>{t("Next")}</button>
+      </nav>}
       {timeLimit && <p role="alert">{t("Time is up")}</p>}
       {launch && (
         <iframe
@@ -645,6 +706,7 @@ export default function Courses({
     [playing, setPlaying] = useState<Course | null>(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
+  const [activityMove, setActivityMove] = useState<ActivityMove>();
   const [opening, setOpening] = useState(false);
   const [categoryFilter,setCategoryFilter]=useState('');
   const manage = user.access.courses !== "none";
@@ -656,7 +718,7 @@ export default function Courses({
   function closeLearning() {
     const from = new URLSearchParams(window.location.search).get("from");
     clearLink();
-    setViewing(null); setPlaying(null); setEnrolling(null);
+    setViewing(null); setPlaying(null); setEnrolling(null); setActivityMove(undefined);
     if (from === "assignments") go("/assignments", true);
     else if (bare || from === "my-training") go("/my-training", true);
   }
@@ -743,13 +805,14 @@ export default function Courses({
       setError((e as Error).message);
     } finally { setOpening(false); }
   }
-  async function complete() {
+  const sections = new Map(viewing?.modules?.map((item, i) => [item.end, {...item, number:i+1}]));
+  async function complete(module?: string) {
     if (!viewing) return;
     setBusy(true);
     setError("");
     try {
-      await api(`courses/${viewing.id}/complete/`, "POST", {});
-      setViewing({ ...viewing, progress: 100 });
+      const result = await api<Pick<Course, 'progress' | 'modules'>>(`courses/${viewing.id}/complete/`, "POST", {module});
+      setViewing({ ...viewing, ...result });
       onSaved();
     } catch (e) {
       setError((e as Error).message);
@@ -766,22 +829,24 @@ export default function Courses({
   }
   return (
     <>
-      {!bare && (studio ? <div className="page-heading">
+      {!bare && (studio ? <div className="page-heading calendar-heading">
         <h1>{t("Training")}</h1>
         <div className="heading-actions">
+          <TrainingCalendar courses={available} scope="manage" onSaved={onSaved} go={go}/>
           <ActionMenu title={t("Training")} label={t("More")}>
             <button type="button" onClick={() => setEditing(null)}><Plus size={16} />{t("Create course")}</button>
             {user.access.scorm_upload && <a href={appPath("/studio/#/app")}><Pencil size={16} />{t("Open Studio")}</a>}
           </ActionMenu>
           <a className="btn primary" href={appPath("/authoring/new")} onClick={event => { event.preventDefault(); go("/authoring/new"); }}><Plus size={17} />{t("New training")}</a>
         </div>
-      </div> : <div className="page-heading">
+      </div> : <div className="page-heading calendar-heading">
         <div>
           <h1>{t("Courses")}</h1>
 
         </div>
         {manage && (
           <div className="heading-actions">
+          <TrainingCalendar courses={available} scope="catalogue" onSaved={onSaved} go={go}/>
           <a className="btn" href={appPath("/authoring")}>{t("Open library")}</a>
           <button className="btn primary" onClick={() => setEditing(null)}>
             <Plus size={17} />
@@ -955,7 +1020,7 @@ export default function Courses({
             <h3>{uploading.title}</h3>
             <p className="muted">
               {t(
-                "Single-SCO SCORM 1.2 / 2004 packages, up to 100 MB. Uploading a new version preserves previous learning records.",
+                "Upload a SCORM 1.2 or 2004 ZIP up to 100 MB. Multiple lessons need an ordered organization. Earlier records are preserved.",
               ) + " "}
             </p>
             <label className="upload-zone">
@@ -987,18 +1052,18 @@ export default function Courses({
               {viewing.category} · {countLabel(viewing.duration_minutes, "{count} minute", "{count} minutes")}
             </div>
             {lessonsMessage(viewing.lessons_state) ? <p className="muted">{t(lessonsMessage(viewing.lessons_state))}</p> : viewing.blocks.length ? (
-              viewing.blocks.map((b, i) =>
-                b.type === "heading" ? (
-                  <h2 key={i}>{b.text}</h2>
-                ) : (
-                  <p
-                    key={i}
-                    className={b.type === "callout" ? "lesson-callout" : ""}
-                  >
-                    {b.text}
-                  </p>
-                ),
-              )
+              viewing.blocks.map((b, i) => {
+                const section = sections.get(i);
+                return <Fragment key={i}>
+                  {b.type === 'heading' ? <h2>{b.text}</h2>
+                    : <p className={b.type === 'callout' ? 'lesson-callout' : ''}>{b.text}</p>}
+                  {sections.size > 1 && section && (section.completed || viewing.progress === 100
+                    ? <p className="muted">{t('Section {number} completed', {number:section.number})}</p>
+                    : <button type="button" className="btn" disabled={busy} onClick={() => void complete(section.id)}>
+                        {t('Complete section {number}', {number:section.number})}
+                      </button>)}
+                </Fragment>;
+              })
             ) : (
               <Empty
                 title={t("Content is being prepared")}
@@ -1011,7 +1076,7 @@ export default function Courses({
               <button
                 className="btn primary"
                 disabled={busy || viewing.progress === 100}
-                onClick={complete}
+                onClick={() => void complete()}
               >
                 <CheckCircle2 size={16} />
                 {viewing.progress === 100
@@ -1025,6 +1090,9 @@ export default function Courses({
       {report && <ScormReport course={report} mine onClose={() => setReport(null)} />}
       {playing && (
         <ScormPlayer
+          key={activityMove?.nonce}
+          move={activityMove}
+          onMove={setActivityMove}
           course={playing}
           onClose={closeLearning}
           onSaved={onSaved}

@@ -1,3 +1,4 @@
+import Practice from "./Practice";
 import ChoiceOptions from "./ChoiceOptions";
 import { ExamWindowFields, AttemptRuleFields } from './ExamRuleFields';
 import ExamSchedule from './ExamSchedule';
@@ -14,6 +15,7 @@ import { AssessmentWindow, ExamLearnerActions } from "./AssessmentBlock";
 import { examLearnerState, isRetake } from "./examLearnerState";
 import { GradingGuideEditor } from "./GradingGuide";
 import QuestionFigureEditor from "./QuestionFigureEditor";
+import { paperSummary } from './questionPools';
 import { questionPayload } from "./QuestionFigure";
 import { GroupPicker } from "./Groups";
 import { PeoplePicker } from "./PeopleDirectory";
@@ -86,9 +88,12 @@ function ExamEditorForm({
   const [shuffleOptions, setShuffleOptions] = useState(
     exam?.shuffle_options || false,
   );
+  const [practice, setPractice] = useState(exam?.practice_items || []);
   const [sample, setSample] = useState(
     exam?.questions_per_attempt?.toString() || "",
   );
+  // A stable key keeps assignments intact while the organizer renames pools.
+  const [pools, setPools] = useState(() => (exam?.question_pools || []).map(item => ({...item, key:item.name})));
   const [renew, setRenew] = useState(!!exam?.attempt_reset_minutes);
   const [renewUnit, setRenewUnit] = useState(!exam?.attempt_reset_minutes || exam.attempt_reset_minutes % 1440 === 0 ? 1440 : exam.attempt_reset_minutes % 60 === 0 ? 60 : 1);
   const [renewValue, setRenewValue] = useState(exam?.attempt_reset_minutes ? exam.attempt_reset_minutes / renewUnit : 1);
@@ -134,10 +139,15 @@ function ExamEditorForm({
   function patch(i: number, p: Partial<Question>) {
     setQuestions(current => current.map((q, j) => (i === j ? { ...q, ...p } : q)));
   }
+  const poolByKey = new Map(pools.map(pool => [pool.key, pool]));
+  const sizes = new Map<string, number>();
+  for (const q of questions) if (q.pool) sizes.set(q.pool, (sizes.get(q.pool) || 0) + 1);
+  const insufficient = pools.some(pool => pool.count > (sizes.get(pool.key) || 0));
+  const duplicate = new Set(pools.map(pool => pool.name.trim().toLowerCase())).size !== pools.length;
   const [optionsOpen, setOptionsOpen] = useState(() => !!initialCourseId || !!exam && (
     exam.duration_minutes !== 30 || exam.max_attempts !== 2 || !!exam.retry_interval_minutes || !!exam.attempt_reset_minutes ||
     !!exam.starts_at || !!exam.ends_at || !exam.allow_skip || !exam.allow_response_review || exam.audience !== 'all' ||
-    exam.shuffle_questions || exam.shuffle_options || !!exam.questions_per_attempt || !!exam.description || !!exam.courses.length
+    !!exam.practice_count || exam.shuffle_questions || exam.shuffle_options || !!exam.questions_per_attempt || !!exam.question_pools?.length || !!exam.description || !!exam.courses.length
   ));
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -169,11 +179,14 @@ function ExamEditorForm({
           allowed_groups: groups,
           shuffle_questions: shuffleQuestions,
           shuffle_options: shuffleOptions,
+          practice_ids: practice.map(q => q.id),
           questions_per_attempt: sample ? Number(sample) : null,
+          question_pools: pools.map(({name, count, points}) => ({name:name.trim(), count, points})),
           starts_at: localDateTimeToIso(start, exam?.starts_at),
           ends_at: localDateTimeToIso(end, exam?.ends_at),
           questions: questions.map((q, i) => ({
             ...questionPayload(q),
+            pool: q.pool ? poolByKey.get(q.pool)?.name.trim() : '',
             id: undefined,
             position: i,
           })),
@@ -375,6 +388,20 @@ function ExamEditorForm({
         {audience === "people" && <PeoplePicker selected={people} onChange={setPeople} />}
         {audience === 'groups' && <><GroupPicker selected={groups} onChange={setGroups} /><p className="muted">{t('Active group members and assigned people can take this exam.')}</p></>}
 
+        <div className="form-section">
+          <h3>{t("Practice")}</h3>
+          <p className="notice">{t("Practice answers are revealed after each check. Select questions separate from the exam.")}</p>
+          <BankPicker onPractice={items => setPractice(current => [
+            ...current, ...items.filter(item => !current.some(q => q.id === item.id))
+              .map(({id, description}) => ({id, description})),
+          ])} />
+          {practice.map(item => <div key={item.id} className="question-toolbar">
+            <span className="preserve-lines">{item.description}</span>
+            <button type="button" className="text-btn" onClick={() => setPractice(items => items.filter(q => q !== item))}>
+              {t("Remove")}
+            </button>
+          </div>)}
+        </div>
         <div className="exam-randomization">
           <h3>{t("Exam variation")}</h3>
           <label className="checkbox-label">
@@ -399,15 +426,44 @@ function ExamEditorForm({
               type="number"
               min={1}
               max={questions.length}
+              disabled={!!pools.length}
               value={sample}
               onChange={(e) => setSample(e.target.value)}
             />
           </label>
-          <p className="notice">
+          {pools.length ? <>
+            <p>{t('Every attempt includes all fixed questions. Assign questions below. Removing a pool makes its questions fixed again and restores their original points.')}</p>
+            {pools.map((pool, i) => <section key={pool.key} className="form-section">
+              <div className="heading-actions">
+                <strong>{t('Pool {number}', {number:i+1})}</strong>
+                <span>{t('{count} assigned', {count:sizes.get(pool.key) || 0})}</span>
+                <button type="button" className="text-btn" onClick={() => {
+                  setPools(pools.filter(item => item.key !== pool.key));
+                  setQuestions(current => current.map(q => q.pool === pool.key ? {...q, pool:''} : q));
+                }}>{t('Remove pool')}</button>
+              </div>
+              <div className="form-grid">
+                <label>{t('Pool name')}<input required maxLength={60} value={pool.name} onChange={e =>
+                  setPools(pools.map(item => item === pool ? {...item, name:e.target.value} : item))}/></label>
+                <label>{t('Draw count')}<input required type="number" min={1} max={200} value={pool.count} onChange={e =>
+                  setPools(pools.map(item => item === pool ? {...item, count:Number(e.target.value)} : item))}/></label>
+                <label>{t('Points per selected question')}<input required type="number" min={1} max={1000} value={pool.points} onChange={e =>
+                  setPools(pools.map(item => item === pool ? {...item, points:Number(e.target.value)} : item))}/></label>
+              </div>
+            </section>)}
+            {insufficient && <p className="notice">{t('A pool cannot draw more questions than it contains.')}</p>}
+            {duplicate && <p className="notice">{t('Give each pool a different name, up to 60 characters.')}</p>}
+            {!insufficient && <p role="status">{paperSummary(questions, pools)}</p>}
+          </> : <p className="notice">
             {t(
               style === "standard" ? "Leave blank for all questions; resumed attempts keep their order." : "Leave blank for all questions; reopened submissions keep their order.",
             )}
-          </p>
+          </p>}
+          <button type="button" className="btn" disabled={!!sample || pools.length >= 200}
+            onClick={() => setPools([...pools, {name:t('Pool {number}', {number:pools.length+1}), key:crypto.randomUUID(), count:1, points:10}])}>
+            <Plus size={16}/>{t('Add question pool')}
+          </button>
+          {sample && <p className="field-hint">{t('Clear Questions per attempt before using named pools.')}</p>}
         </div>
         </details>
         <div className="form-section">
@@ -460,7 +516,8 @@ function ExamEditorForm({
                   type="number"
                   min={1}
                   max={1000}
-                  value={q.points}
+                  disabled={!!q.pool}
+                  value={(q.pool && poolByKey.get(q.pool)?.points) || q.points}
                   onChange={(e) => patch(i, { points: Number(e.target.value) })}
                 />
               </label>
@@ -476,6 +533,12 @@ function ExamEditorForm({
                 <Trash2 size={16} />
               </button>
             </div>
+            {!!pools.length && <label>{t('Question {number} pool', {number:i+1})}
+              <select value={q.pool || ''} onChange={e => patch(i, {pool:e.target.value})}>
+                <option value="">{t('Fixed question')}</option>
+                {pools.map(item => <option key={item.key} value={item.key}>{item.name}</option>)}
+              </select>
+            </label>}
             <textarea
               required
               aria-label={t("Question {v0} content", { v0: i + 1 })}
@@ -534,7 +597,7 @@ function ExamEditorForm({
           <button type="button" className="btn" onClick={onClose}>
             {t("Cancel") + " "}
           </button>
-          <button className="btn primary" disabled={busy || uploads > 0}>
+          <button className="btn primary" disabled={busy || uploads > 0 || duplicate || insufficient}>
             {busy ? t("Saving\u2026") : t("Save exam")}
           </button>
         </div>
@@ -562,6 +625,7 @@ export default function Exams({
     [editing, setEditing] = useState<Exam | null | undefined>(),
     [previewing, setPreviewing] = useState<number | null>(null),
     [monitoring, setMonitoring] = useState<number | null>(null),
+    [practicing, setPracticing] = useState<Exam | null>(null),
     [starting, setStarting] = useState<Exam | null>(null),
     [budget, setBudget] = useState<Exam | null>(null),
     [key, setKey] = useState(""),
@@ -712,6 +776,9 @@ export default function Exams({
                   {!manage && exam.available_to_me && <RetryMessage value={exam} status={status}/>}
                 </div>
                 <div className="exam-actions">
+                  {!!exam.practice_count && exam.available_to_me &&
+                    (!exam.starts_at || Date.parse(exam.starts_at) <= now) && (!exam.ends_at || now < Date.parse(exam.ends_at)) &&
+                    <button className="btn" onClick={() => setPracticing(exam)}>{t("Practice")}</button>}
                   {!manage && exam.available_to_me && <ExamLearnerActions exam={exam} status={status} personal showWindow={false}/>}
                   {exam.can_manage && <button className="btn" aria-label={t("Edit ") + exam.title} onClick={() => setEditing(exam)}>{t('Edit')}</button>}
                   {(exam.can_manage || (canExport && exam.can_view_results)) && <>
@@ -749,6 +816,7 @@ export default function Exams({
           onClose={() => { setEditing(undefined); closeLink(); }}
         />
       )}{" "}
+      {practicing && <Practice exam={practicing} close={() => setPracticing(null)} />}
       {starting && (
         <Modal title={t("Ready to start?")} onClose={() => { setStarting(null); closeLink(); }}>
           <div className="modal-form">

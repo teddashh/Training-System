@@ -1,3 +1,4 @@
+import uuid
 from typing import ClassVar
 
 from django.conf import settings
@@ -391,6 +392,7 @@ class QuestionSerializer(serializers.ModelSerializer):
             "grading_guide",
             "explanation",
             "points",
+            "pool",
             "position",
         ]
 
@@ -618,6 +620,28 @@ class ExamSerializer(serializers.ModelSerializer):
             ).values_list('exam_id', 'due_at'))
         return self.context['exam_due_dates'].get(obj.pk)
 
+    practice_ids = serializers.ListField(child=serializers.IntegerField(min_value=1, max_value=2**63-1),
+                                         max_length=50, required=False, write_only=True)
+
+    def validate_practice_ids(self, ids):
+        from .access import scope_q
+        if len(ids) != len(set(ids)):
+            raise serializers.ValidationError(translate("Select distinct practice questions."))
+        # Keep the author's original copies on unrelated edits, even if a source is archived.
+        previous = {q["id"]:q for q in self.instance.practice} if self.instance else {}
+        missing = set(ids) - previous.keys()
+        if missing:
+            rows = BankQuestion.objects.filter(scope_q(self.context["request"].user, "exams"),
+                                               pk__in=missing, archived=False)
+            for row in BankQuestionSerializer(rows, many=True).data:
+                previous[row["id"]] = {key: row[key] for key in (
+                    "id", "description", "type", "options", "points", "figure", "figure_alt", "figure_caption",
+                    "solution", "answer_matching", "answer_tolerances", "explanation",
+                )}
+        if set(ids) - previous.keys():
+            raise serializers.ValidationError(translate("Choose active questions from your bank."))
+        return [previous[key] for key in ids]
+
     questions = QuestionSerializer(many=True, required=False)
     question_count = serializers.SerializerMethodField()
     attempts_used = serializers.SerializerMethodField()
@@ -664,6 +688,7 @@ class ExamSerializer(serializers.ModelSerializer):
             "starts_at",
             "ends_at",
             "questions",
+            "practice_ids",
             "question_count",
             "attempts_used",
             "effective_attempt_limit",
@@ -680,6 +705,7 @@ class ExamSerializer(serializers.ModelSerializer):
             "shuffle_questions",
             "shuffle_options",
             "questions_per_attempt",
+            "question_pools",
         ]
 
     def get_can_manage(self, obj):
@@ -690,7 +716,7 @@ class ExamSerializer(serializers.ModelSerializer):
         return sees_results(self.context["request"].user, obj)
 
     def get_question_count(self, obj):
-        return obj.questions_per_attempt or (obj.question_total if hasattr(obj, "question_total") else obj.questions.count())
+        return obj.paper_size()
 
     def get_budget(self, obj):
         from .models import AttemptBudget
@@ -824,6 +850,11 @@ class ExamSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 translate("The closing time must be after the opening time.")
             )
+        if "practice_ids" in data:
+            items = data.pop("practice_ids")
+            if items != getattr(self.instance, "practice", []):
+                data["practice"] = items
+                data["practice_version"] = uuid.uuid4() if items else None
         questions = data.get("questions")
         pool_size = (
             len(questions)
@@ -834,6 +865,12 @@ class ExamSerializer(serializers.ModelSerializer):
             "questions_per_attempt",
             getattr(self.instance, "questions_per_attempt", None),
         )
+        if questions is not None or 'question_pools' in data or 'questions_per_attempt' in data:
+            from .services import pool_members
+            rules = data.get('question_pools', getattr(self.instance, 'question_pools', []))
+            names = ([q.get('pool', '') for q in questions] if questions is not None
+                     else self.instance.questions.values_list('pool', flat=True) if self.instance else [])
+            pool_members(rules, names, selected)
         if selected is not None and not 1 <= selected <= pool_size:
             raise serializers.ValidationError(
                 translate(
@@ -921,6 +958,7 @@ class ExamSerializer(serializers.ModelSerializer):
             self.save_links(instance, links)
         if questions is not None:
             instance.questions.all().delete()
+            vars(instance).pop('fixed_count', None)
             for q in questions:
                 Question.objects.create(exam=instance, **q)
             if hasattr(instance, "_prefetched_objects_cache"):
@@ -931,7 +969,7 @@ class ExamSerializer(serializers.ModelSerializer):
         # Do not even load restricted content for learner representations.
         hidden = {}
         if not self.get_can_manage(obj):
-            for key in ('questions', 'allowed_users', 'allowed_departments', 'allowed_groups'):
+            for key in ('questions', 'question_pools', 'allowed_users', 'allowed_departments', 'allowed_groups'):
                 if key in self.fields:
                     hidden[key] = self.fields[key].write_only
                     self.fields[key].write_only = True
@@ -940,7 +978,10 @@ class ExamSerializer(serializers.ModelSerializer):
         finally:
             for key, write_only in hidden.items():
                 self.fields[key].write_only = write_only
-        if not self.get_can_manage(obj):
+        data["practice_count"] = len(obj.practice)
+        if self.get_can_manage(obj):
+            data["practice_items"] = [{"id": q["id"], "description": q["description"]} for q in obj.practice]
+        else:
             from .services import exam_opens_for
             opens = exam_opens_for(obj, self.context['request'].user, self.context.get('audience_sets'))
             data['starts_at'] = opens.isoformat() if opens else None

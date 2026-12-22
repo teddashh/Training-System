@@ -53,9 +53,9 @@ export function SessionEditor({course,session,onClose,onSaved}:{course:Course;se
   </form></Modal>;
 }
 
-export function SessionEnrollment({course:initial,onClose,onSaved,onReady,message}:{message?:string;course:Course;onClose:()=>void;onSaved:()=>void;onReady:(course:Course)=>void}){
+export function SessionEnrollment({course:initial,initialSessionId,onClose,onSaved,onReady,message}:{initialSessionId?:number;message?:string;course:Course;onClose:()=>void;onSaved:()=>void;onReady:(course:Course)=>void}){
   useLocale();const [course,setCourse]=useState(initial),[busy,setBusy]=useState(false),[error,setError]=useState('');
-  const [choice,setChoice]=useState<number|null>(initial.sessions.find(s=>s.state==='open'&&s.remaining>0)?.id??null);
+  const [choice,setChoice]=useState<number|null>(initial.sessions.find(s=>(initialSessionId===undefined||s.id===initialSessionId)&&s.state==='open'&&s.remaining>0)?.id??null);
   const row=course.enrollment, reserved=row&&['approved','pending'].includes(row.status)&&row.session;
   async function refresh(){const next=await api<Course>(`courses/${course.id}/`);setCourse(next);setChoice(current=>next.sessions.some(s=>s.id===current&&s.state==='open'&&s.remaining>0)?current:next.sessions.find(s=>s.state==='open'&&s.remaining>0)?.id??null);onSaved();return next;}
   async function change(session?:number){setBusy(true);setError('');try{await api(`courses/${course.id}/${session?'enroll':'cancel-registration'}/`,'POST',{session,revision:row?.revision||0,...(session?{time_zone:browserTimeZone()}:{})});await refresh();}catch(e){setError((e as Error).message);await refresh().catch(()=>{});}finally{setBusy(false);}}

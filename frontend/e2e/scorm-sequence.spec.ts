@@ -1,0 +1,66 @@
+import { expect, test } from '@playwright/test';
+import { login, post } from './exam-helpers';
+
+test('multi-SCO launch, completion, sequential navigation and resume', async ({ page }) => {
+  test.setTimeout(90000);
+  await login(page);
+  const title = 'Structured SCORM ' + Date.now();
+  const course = await post<{id: number}>(page, 'courses/', {title, published: true, blocks: []});
+  const {default: JSZip} = await import('../../vendor/scormly/node_modules/jszip/lib/index.js');
+  const zip = new JSZip();
+  zip.file('imsmanifest.xml', `<manifest xmlns:adlcp="urn:adl" xmlns:imsss="urn:seq">
+    <metadata><schemaversion>2004 4th Edition</schemaversion></metadata>
+    <organizations default="org"><organization identifier="org">
+      <item identifier="unit"><title>Safety</title>
+        <item identifier="first" identifierref="a"><title>Overview</title></item>
+        <item identifier="second" identifierref="b"><title>Lab</title></item>
+        <imsss:sequencing><imsss:controlMode choice="false" flow="true"/></imsss:sequencing>
+      </item>
+    </organization></organizations>
+    <resources>
+      <resource identifier="b" adlcp:scormType="sco" href="lab.html"/>
+      <resource identifier="a" adlcp:scormType="sco" href="overview.html"/>
+    </resources></manifest>`);
+  for (const file of ['overview', 'lab']) {
+    zip.file(file + '.html', `<!doctype html><body><h1>${file}</h1>
+      <p id="bookmark"></p><button id="done">Complete</button><button id="move">Advance</button>
+      <script>const api=parent.API_1484_11;api.Initialize('');
+      document.getElementById('bookmark').textContent=api.GetValue('cmi.location')||'New activity';
+      document.getElementById('done').onclick=()=>{
+        api.SetValue('cmi.location','${file} bookmark');
+        api.SetValue('cmi.completion_status','completed');api.Commit('');
+      };
+      document.getElementById('move').onclick=()=>{api.SetValue('adl.nav.request','continue');api.Terminate('')};
+      </script></body>`);
+  }
+  const buffer = await zip.generateAsync({type: 'nodebuffer'});
+  await page.goto('/authoring');
+  const row = page.locator('.training-row').filter({hasText: title});
+  await row.locator('summary').click();
+  await row.getByRole('button', {name: 'Upload SCORM', exact: true}).click();
+  const uploaded = page.waitForResponse(r => r.url().endsWith('/api/courses/' + course.id + '/upload/'));
+  await page.locator('input[type=file]').setInputFiles({name: 'multi.zip', mimeType: 'application/zip', buffer});
+  expect((await uploaded).ok()).toBeTruthy();
+  await page.goto('/courses?course=' + course.id + '&action=learn');
+  const player = page.frameLocator('iframe[title="SCORM course player"]').frameLocator('#sco');
+  const next = page.getByRole('button', {name: 'Next', exact: true});
+  const previous = page.getByRole('button', {name: 'Previous', exact: true});
+  await expect(player.getByRole('heading')).toHaveText('overview');
+  await expect(next).toBeDisabled();
+  await expect(page.getByRole('combobox', {name: 'Lesson', exact: true})).toContainText('Safety / Lab');
+  await player.getByRole('button', {name: 'Complete'}).click();
+  await expect(next).toBeEnabled();
+  await next.click();
+  await expect(player.getByRole('heading')).toHaveText('lab');
+  await expect(player.locator('#bookmark')).toHaveText('New activity');
+  await previous.click();
+  await expect(player.locator('#bookmark')).toHaveText('overview bookmark');
+  await player.getByRole('button', {name: 'Advance'}).click();
+  await expect(player.getByRole('heading')).toHaveText('lab');
+  await page.setViewportSize({width: 390, height: 844});
+  await player.getByRole('button', {name: 'Complete'}).click();
+  await expect(page.getByText('Course completed and progress saved', {exact: true})).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  await page.getByRole('button', {name: 'Save and close', exact: true}).click();
+  await expect(page.locator('iframe[title="SCORM course player"]')).toHaveCount(0);
+});

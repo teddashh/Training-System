@@ -1820,7 +1820,7 @@ class SimpleTrainingMigrationTests(TransactionTestCase):
         latest = executor.loader.graph.leaf_nodes()
         leaves = executor.loader.graph.leaf_nodes('training')
         self.assertEqual(len(leaves), 1)
-        self.assertIn(('training', '0043_bank_metadata'), executor.loader.graph.forwards_plan(leaves[0]))
+        self.assertIn(('training', '0049_question_pools'), executor.loader.graph.forwards_plan(leaves[0]))
         try:
             executor.migrate(before)
             old = executor.loader.project_state(before).apps

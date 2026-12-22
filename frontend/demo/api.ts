@@ -30,7 +30,7 @@ export function installApi(state: DemoState, { appPath, t }: { appPath: (path: s
   const unavailable = () => window.dispatchEvent(new CustomEvent(unavailableEvent, { detail: t(notAvailable) }));
   const blocked = (link: HTMLAnchorElement) => blockedLink(link, window.location.href, prefix, appPath('/studio/'));
   const nativeClick=HTMLAnchorElement.prototype.click;
-  async function downloadMaterial(href:string) {
+  async function downloadAttachment(href:string) {
     try {
       const response=await window.fetch(href);if(!response.ok)throw new Error('unavailable');
       const blobUrl=URL.createObjectURL(await response.blob()),anchor=document.createElement('a');
@@ -41,8 +41,10 @@ export function installApi(state: DemoState, { appPath, t }: { appPath: (path: s
   const intercept = (event: MouseEvent) => {
     const link = event.target instanceof Element ? event.target.closest('a') : null;
     if(link){const target=new URL(link.href,window.location.href);
-      if(target.origin===window.location.origin&&target.pathname.startsWith(prefix)&&/\/materials\/\d+\/download\/$/.test(target.pathname)){
-        event.preventDefault();event.stopImmediatePropagation();void downloadMaterial(link.href);return;
+      if(target.origin===window.location.origin&&target.pathname.startsWith(prefix)&&
+          (/\/materials\/\d+\/download\/$/.test(target.pathname) ||
+           (/\/courses\/\d+\/grades\/$/.test(target.pathname) && target.searchParams.get('csv') === '1'))){
+        event.preventDefault();event.stopImmediatePropagation();void downloadAttachment(link.href);return;
       }
     }
     if (link && blocked(link)) { event.preventDefault(); event.stopImmediatePropagation(); unavailable(); }

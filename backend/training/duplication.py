@@ -23,8 +23,8 @@ from .versioning import capture_course_version, capture_exam_version
 COURSE_FIELDS = ['description', 'category', 'cover', 'duration_minutes', 'venue', 'delivery_mode', 'requires_approval',
                  'enrollment_opens_at', 'enrollment_closes_at', 'prerequisite_id', 'require_exam_pass',
                  'hidden', 'release_at', 'reminders', 'content_timing', 'blocks']
-EXAM_FIELDS = ['description', 'style', 'duration_minutes', 'max_attempts', 'retry_interval_minutes', 'attempt_reset_minutes', 'allow_skip', 'allow_response_review', 'pass_score', 'shuffle_questions', 'shuffle_options', 'questions_per_attempt', 'starts_at', 'ends_at', 'audience', 'allowed_departments']
-QUESTION_FIELDS = ['description', 'type', 'options', 'solution', 'answer_tolerances', 'answer_matching', 'figure_id', 'figure_alt', 'figure_caption', 'grading_guide', 'explanation', 'points', 'position']
+EXAM_FIELDS = ['description', 'style', 'duration_minutes', 'max_attempts', 'retry_interval_minutes', 'attempt_reset_minutes', 'allow_skip', 'allow_response_review', 'practice', 'practice_version', 'pass_score', 'shuffle_questions', 'shuffle_options', 'questions_per_attempt', 'question_pools', 'starts_at', 'ends_at', 'audience', 'allowed_departments']
+QUESTION_FIELDS = ['pool', 'description', 'type', 'options', 'solution', 'answer_tolerances', 'answer_matching', 'figure_id', 'figure_alt', 'figure_caption', 'grading_guide', 'explanation', 'points', 'position']
 MATERIAL_FIELDS = ['title', 'position', 'access', 'timing', 'filename', 'size', 'url']
 PACKAGE_FIELDS = ['version', 'launch_path', 'title', 'has_source', 'manifest']
 
@@ -108,6 +108,7 @@ def duplicate_course(source, exams, actor, paths):
                       root / 'sources' / (str(new.pk) + '.zip'), paths)
         new.save()
     copied = []
+    exam_ids = {}
     for link in source.assessment_links.order_by('created_at', 'id'):
         original = exams[link.exam_id]
         exam = duplicate_exam(original, actor, record=False)
@@ -116,7 +117,12 @@ def duplicate_course(source, exams, actor, paths):
         # Maintain the legacy mirror as linking does, without touching the source.
         exam.save(update_fields=['course'])
         finish_exam(original, exam, actor)
+        exam_ids[original.pk] = exam.pk
         copied.append({'id': exam.pk, 'title': exam.title})
+    if source.grade_policy and all(item['id'] in exam_ids for item in source.grade_policy['exams']):
+        course.grade_policy = {**source.grade_policy, 'visible': False, 'exams': [
+            {**item, 'id': exam_ids[item['id']]} for item in source.grade_policy['exams']]}
+        course.save(update_fields=['grade_policy'])
     capture_course_version(course, actor, baseline=False)
     audit(actor, 'course.duplicated', course.pk, {'source': source.pk, 'copy': course.pk})
     return course, copied

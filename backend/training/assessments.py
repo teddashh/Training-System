@@ -1,5 +1,5 @@
 """Assessment listing and safe course-side summaries; no question content."""
-from django.db.models import Count, F, Prefetch
+from django.db.models import Count, F, Prefetch, Q
 from django.utils import timezone
 
 from .access import manages_exam
@@ -9,7 +9,7 @@ from .services import exam_opens_for, visible_exam
 
 def exam_queryset(user):
     from .versioning import annotate_current_version
-    return annotate_current_version(Exam.objects.all()).annotate(question_total=Count('questions', distinct=True)).prefetch_related(
+    return annotate_current_version(Exam.objects.all()).annotate(fixed_count=Count('questions', filter=Q(questions__pool=''), distinct=True)).prefetch_related(
         Prefetch('assessment_links', queryset=CourseAssessment.objects.select_related('course')),
         Prefetch('attemptbudget_set', queryset=AttemptBudget.objects.filter(identity__user=user), to_attr='user_budgets'),
         Prefetch('attempt_set', queryset=Attempt.objects.filter(identity__user=user).only(
@@ -48,7 +48,7 @@ def option(exam, user, course_id, membership):
         'gated': bool(link) and gated(link),
         'id': exam.pk, 'title': exam.title, 'style': exam.style, 'published': exam.published, 'audience': exam.audience,
         'available_to_me': exam.published and visible_exam(exam, user, membership),
-        'question_count': exam.questions_per_attempt or exam.question_total,
+        'question_count': exam.paper_size(),
         'other_courses': sum(link.course_id != course_id for link in links),
         'can_manage': manages_exam(user, exam),
         'starts_at': starts, 'ends_at': exam.ends_at,

@@ -376,11 +376,41 @@ def start_deadline(exam, now, extra_minutes=0, *, rules=None):
             if deadline != NO_TIME_LIMIT else deadline)
 
 
+def pool_members(rules, names, sample):
+    """Validate both editor writes and persisted papers before any attempt charge."""
+    if not isinstance(rules, list) or len(rules) > 200:
+        raise ValidationError(translate('Invalid question pool settings.'))
+    if rules and sample is not None:
+        raise ValidationError(translate('Clear Questions per attempt before using named pools.'))
+    members = {}
+    seen = set()
+    for rule in rules:
+        if not isinstance(rule, dict) or set(rule) != {'name', 'count', 'points'}:
+            raise ValidationError(translate('Invalid question pool settings.'))
+        name = rule['name']
+        if (not isinstance(name, str) or not 1 <= len(name) <= 60 or name != name.strip()
+                or not name.isprintable() or name.casefold() in seen):
+            raise ValidationError(translate('Give each pool a different name, up to 60 characters.'))
+        if (type(rule['points']) is not int or not 1 <= rule['points'] <= 1000 or
+                type(rule['count']) is not int or not 1 <= rule['count'] <= 200):
+            raise ValidationError(translate('Use a positive whole number for the draw count and 1 to 1000 points per question.'))
+        members[name] = []
+        seen.add(name.casefold())
+    for index, name in enumerate(names):
+        if name:
+            if name not in members:
+                raise ValidationError(translate('Assign every question to an existing pool or mark it fixed.'))
+            members[name].append(index)
+    if any(rule['count'] > len(members[rule['name']]) for rule in rules):
+        raise ValidationError(translate('A pool cannot draw more questions than it contains.'))
+    return members
+
+
 def question_snapshot(exam):
     """Freeze one randomized paper for participant and instructor trials alike."""
     fields = ("id", "description", "type", "options", "solution",
               "answer_tolerances", "answer_matching", "grading_guide", "points")
-    questions = []
+    questions, names = [], []
     for question in exam.questions.select_related("figure").defer("figure__data"):
         row = {field: getattr(question, field) for field in fields}
         if question.explanation:
@@ -390,10 +420,19 @@ def question_snapshot(exam):
                           "alt": question.figure_alt, "caption": question.figure_caption}
                          if figure else None)
         questions.append(row)
+        names.append(question.pool)
     if not questions:
         raise ValidationError(translate("This exam has no questions yet."))
     random = secrets.SystemRandom()
-    if exam.questions_per_attempt is not None:
+    if exam.question_pools != [] or any(names):
+        members = pool_members(exam.question_pools, names, exam.questions_per_attempt)
+        selected = {i for i, name in enumerate(names) if not name}
+        for rule in exam.question_pools:
+            for i in random.sample(members[rule['name']], rule['count']):
+                questions[i]['points'] = rule['points']
+                selected.add(i)
+        questions = [row for i, row in enumerate(questions) if i in selected]
+    elif exam.questions_per_attempt is not None:
         if not 1 <= exam.questions_per_attempt <= len(questions):
             raise ValidationError(
                 translate(

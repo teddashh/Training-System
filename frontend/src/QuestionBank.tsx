@@ -72,9 +72,11 @@ function TryQuestion({ q, close }: { q: BankQuestion; close: () => void }) {
 
 export function BankPicker({
   onAdd,
+  onPractice,
   disabled = false,
 }: {
-  onAdd: (questions: Question[]) => void;
+  onAdd?: (questions: Question[]) => void;
+  onPractice?: (questions: BankQuestion[]) => void;
   disabled?: boolean;
 }) {
   useLocale();
@@ -100,11 +102,11 @@ export function BankPicker({
     <section className="bank-picker">
       <button type="button" className="btn" onClick={load} disabled={disabled}>
         <LibraryBig size={16} />
-        {t("Add from question bank")}
+        {t(onPractice ? "Select practice questions" : "Add from question bank")}
       </button>
       {open && (
         <Modal
-          title={t("Add from question bank")}
+          title={t(onPractice ? "Select practice questions" : "Add from question bank")}
           onClose={close}
           wide
         >
@@ -154,7 +156,8 @@ export function BankPicker({
               className="btn primary"
               disabled={!selected.length}
               onClick={() => {
-                onAdd(
+                if (onPractice) onPractice(rows.filter(q => selected.includes(q.id)));
+                onAdd?.(
                   rows
                     .filter((q) => selected.includes(q.id))
                     .map((q) => ({
@@ -179,6 +182,7 @@ export function BankPicker({
             </button>
             <p className="notice">
               {t(
+                onPractice ? "Practice answers are revealed after each check. Select questions separate from the exam." :
                 "Questions are copied into this exam. Later bank edits do not change existing exams or attempts.",
               )}
             </p>

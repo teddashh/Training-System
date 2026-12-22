@@ -38,6 +38,10 @@ def exam_snapshot_v1(exam):
                   'allowed_departments starts_at ends_at shuffle_questions shuffle_options questions_per_attempt')
     data.update(schema=1, allowed_users=list(exam.allowed_users.order_by('pk').values_list('pk', flat=True)),
                 allowed_groups=list(exam.allowed_groups.order_by('pk').values_list('pk', flat=True)))
+    if getattr(exam, 'practice', None):
+        data['practice'] = safe_content(exam.practice)
+    if getattr(exam, 'question_pools', None):
+        data['question_pools'] = safe_content(exam.question_pools)
     data['questions'] = []
     # Question PKs are replaced by the editor even on a no-op save. Content and
     # order identify a definition; attempt snapshots retain the actual PKs.
@@ -47,6 +51,8 @@ def exam_snapshot_v1(exam):
         # Historical models used by the version baseline predate explanations.
         if getattr(question, 'explanation', ''):
             item['explanation'] = question.explanation
+        if getattr(question, 'pool', ''):
+            item['pool'] = question.pool
         item['figure'] = fields(question.figure, 'sha256 content_type width height size') if question.figure else None
         data['questions'].append(item)
     return json.loads(json.dumps(data, cls=DjangoJSONEncoder))
@@ -83,4 +89,6 @@ def course_snapshot_v2(course):
     # A no-op save of an existing unrestricted definition must not create a new version.
     if any(policy.values()):
         data.update(schema=2, admission=json.loads(json.dumps(policy, cls=DjangoJSONEncoder)))
+    if course.grade_policy:
+        data.update(schema=3, grade_policy=course.grade_policy)
     return data

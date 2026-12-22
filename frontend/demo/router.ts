@@ -1,6 +1,9 @@
 import taiwan from '../../shared/curriculum/TW.json' with { type: 'json' };
 import usa from '../../shared/curriculum/US.json' with { type: 'json' };
 import {trainingLinkOptions,quizLinkOptions,timingOptions,materialIsVideo} from '../src/materialSettings.ts';
+import { courseSections, gradeCsv, gradeRow, normalizePolicy } from './courseGrades.ts';
+import { availableQuestions, markPreview, recordAnswers } from './paperAnswers.ts';
+import { planPaper } from './questionPools.ts';
 import { importParticipants } from './participantImport.ts';
 import { missingRequirement, registrationWindow, saveCourse } from './admission.ts';
 import {materialPdf} from './materialPdf.ts';
@@ -16,11 +19,12 @@ export const notAvailable = 'Not available in this demo.';
 // This is the router's actual dispatch table, also checked against frontend call sites.
 const reads = [
   'courses/:id/scorm-sessions/',
+  'courses/:id/grades/',
   'settings/curriculum/',
   'auth/session/', 'courses/', 'courses/prerequisite-options/', 'courses/mine/', 'courses/:id/', 'courses/:id/training/',
   'courses/:id/enrollments/', 'courses/:id/sessions/', 'courses/:id/sessions/:session/attendance/',
   'courses/:id/assessments/', 'courses/:id/materials/', 'courses/:id/deletion-preview/',
-  'exams/', 'exams/:id/', 'exams/link-options/', 'exams/audience-options/', 'exams/:id/insights/',
+  'exams/:id/practice/', 'exams/', 'exams/:id/', 'exams/link-options/', 'exams/audience-options/', 'exams/:id/insights/',
   'exams/:id/monitor/', 'exams/:id/previews/', 'exams/:id/budget/', 'exams/:id/deletion-preview/',
   'exams/:id/marks/imports/', 'attempts/:id/', 'attempts/:id/inspection/',
   'attempts/:id/extensions/', 'attempts/:id/reopenings/', 'results/', 'results/:id/review/',
@@ -32,17 +36,19 @@ const reads = [
   'attempts/:id/reopenings/:record/', 'exams/:id/marks/imports/:record/',
 ];
 const writes = [
+  'courses/:id/grades/',
   'courses/', 'users/import/',
   'courses/:id/scorm-sessions/',
   'settings/curriculum/',
   'courses/:id/materials/uploads/', 'courses/:id/materials/uploads/part/',
   'courses/:id/links/', 'courses/:id/links/:link/revoke/', 'courses/:id/materials/', 'courses/:id/materials/:material/', 'guest/training/exchange/', 'guest/training/quiz/', 'guest/email/request/', 'guest/email/verify/',
   'question-bank/', 'question-bank/:id/', 'question-bank/:id/check/',
-  'courses/:id/duplicate/', 'exams/', 'exams/:id/', 'exams/:id/duplicate/', 'general-invitations/', 'general-invitations/:id/revoke/',
+  'exams/:id/practice/', 'courses/:id/duplicate/', 'exams/', 'exams/:id/', 'exams/:id/duplicate/', 'general-invitations/', 'general-invitations/:id/revoke/',
   'auth/login/', 'auth/logout/', 'guest/exam/', 'guest/end/', 'courses/:id/', 'courses/:id/assessments/', 'courses/:id/enroll/', 'courses/:id/cancel-registration/',
   'courses/:id/enrollments/:enrollment/review/', 'courses/:id/roster/', 'courses/:id/complete/',
   'courses/:id/sessions/:session/attendance/', 'scorm/:id/commit/', 'exams/:id/start/', 'attempts/:id/',
   'courses/:id/sessions/:session/', 'settings/:section/',
+  'exams/:id/previews/', 'previews/:id/', 'previews/:id/review/',
 ];
 const postReads = ['registration/lookup/', 'trainings/check-people/', 'courses/:id/content/', 'courses/:id/registration-link/', 'attempts/:id/heartbeat/', 'scorm/:id/launch/', 'guest/exchange/', 'assignments/group-preview/'];
 const unavailable = [
@@ -129,13 +135,6 @@ export function summary(attempts: DemoAttempt[]): ResultsPage['summary'] {
   };
 }
 type Body = Record<string, unknown>;
-function shuffle(indices: number[]) {
-  for (let i = indices.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [indices[i], indices[j]] = [indices[j], indices[i]];
-  }
-}
-
 export function createRouter(state: DemoState, options: {
   appPath?: (path: string) => string;
   t?: (key: string) => string;
@@ -148,6 +147,7 @@ export function createRouter(state: DemoState, options: {
     'title', 'exam_title', 'description', 'text', 'category', 'department', 'user__department', 'departments', 'name', 'location', 'notes', 'options', 'grading_guide', 'course__title', 'detail'
   ]);
   function localize(value: unknown, key = ''): unknown {
+    if (key === 'question_pools') return value;
     if (key === 'items' && Array.isArray(value) && value[0]?.lessons) return value;
     if (typeof value === 'string')
       return fields.has(key) ? t(value) : value;
@@ -264,9 +264,12 @@ export function createRouter(state: DemoState, options: {
     const candidates = [opens, retry].filter((time): time is string => !!time && Date.parse(time) > now());
     const next_attempt_at = candidates.sort((a, b) => Date.parse(b) - Date.parse(a))[0] || null;
     const course_links = exam.courses.map(cid => state.data.courses.find(c => c.id === cid)).filter((c): c is Course => !!c && visible(c)).map(c => ({ id: c.id, title: c.title }));
-    const {questions, allowed_users, allowed_groups, allowed_departments, ...summary} = exam;
+    const {questions, question_pools, allowed_users, allowed_groups, allowed_departments, ...summary} = exam;
     return {
-      ...(can_manage ? exam : summary), courses: course_links.map(c => c.id), course_links, available_to_me, starts_at, next_attempt_at, can_manage, can_view_results: !guest && manager(), active_attempt_id: attempts.find(a => a.status === 'in_progress' && ((a.reopen_count || 0) > 0 || a.style === 'standard') && (!a.deadline || Date.parse(a.deadline||'') > now()))?.id || null, attempts_used: submitted.length, attempts_remaining: Math.max(0, exam.max_attempts - submitted.length), round_attempts_used: submitted.length, has_passed: attempts.some(a => a.status === 'graded' && a.passed === true), last_result: last ? { id: last.id, status: last.status, score: last.status === 'graded' ? last.score : null, passed: last.status === 'graded' ? last.passed : null } : null, server_time: relative(now(), 0)
+      ...(can_manage ? exam : summary),
+      practice_count: state.data.practice[exam.id]?.questions.length || 0,
+      practice_items: can_manage ? state.data.practice[exam.id]?.questions.map(({id,description}) => ({id,description})) : undefined,
+      courses: course_links.map(c => c.id), course_links, available_to_me, starts_at, next_attempt_at, can_manage, can_view_results: !guest && manager(), active_attempt_id: attempts.find(a => a.status === 'in_progress' && ((a.reopen_count || 0) > 0 || a.style === 'standard') && (!a.deadline || Date.parse(a.deadline||'') > now()))?.id || null, attempts_used: submitted.length, attempts_remaining: Math.max(0, exam.max_attempts - submitted.length), round_attempts_used: submitted.length, has_passed: attempts.some(a => a.status === 'graded' && a.passed === true), last_result: last ? { id: last.id, status: last.status, score: last.status === 'graded' ? last.score : null, passed: last.status === 'graded' ? last.passed : null } : null, server_time: relative(now(), 0)
     };
   }
   function copyExam(source: typeof state.data.exams[number], course?: Course) {
@@ -284,6 +287,8 @@ export function createRouter(state: DemoState, options: {
     copy.round_number = 1;
     copy.round_awaiting_grading = copy.has_passed = false;
     for (const q of copy.questions || []) q.id = ++questionId;
+    const exercises = state.data.practice[source.id];
+    if (exercises) state.data.practice[copy.id] = {questions:structuredClone(exercises.questions), progress:{}};
     exams.push(copy);
     return copy;
   }
@@ -341,6 +346,34 @@ export function createRouter(state: DemoState, options: {
     }
     return row;
   }
+  function drawAttempt(exam: typeof state.data.exams[number], owner: {id:number;display_name:string},
+      deadline: number, id: string, number: number, active?: DemoAttempt): DemoAttempt | string {
+    const plan = planPaper(exam);
+    if (typeof plan === 'string') return plan;
+    if (!plan.count) return 'This exam has no questions yet.';
+    const questions = plan.draw();
+    return {
+      id, user_id: owner.id, exam_id: exam.id, title: exam.title, person: owner.display_name,
+      style: exam.style ?? 'internal', number, status: 'in_progress', reopen_count: 0,
+      deadline: Number.isFinite(deadline) ? new Date(deadline).toISOString() : null, started_at: relative(now(), 0), submitted_at: null,
+      server_time: relative(now(), 0), extra_time_minutes: active?.extra_time_minutes || 0, answers: {}, questions, score: null, passed: null,
+      pass_score: exam.pass_score, manual_grades: {}, allow_skip: exam.allow_skip, review_available: false, question_count: questions.length,
+      answer_revision: active ? active.answer_revision + 1 : 0, grading_revision: 0, unlocked: 1,
+    };
+  }
+  function submitAnswers(attempt: DemoAttempt, body: Body, method: string) {
+    if (attempt.status === 'in_progress' && (method === 'PATCH' || method === 'POST')) {
+      if (!Number.isInteger(body.answer_revision)) return error('Invalid answer revision.');
+      if (body.answer_revision !== attempt.answer_revision)
+        return json({code: 'answer_conflict', detail: 'This attempt was updated in another window. Reload saved answers before continuing.'}, 409);
+      const issue = recordAnswers(attempt, 'answers' in body ? body.answers : attempt.answers, method === 'POST');
+      if (issue === 'Answer every question before submitting this exam.') return json({code:'answers_required', detail:issue},400);
+      if (issue) return error(issue);
+      if (method === 'POST') { scoreAttempt(attempt); attempt.submitted_at = relative(now(), 0); attempt.review_available = true; }
+      state.save();
+    }
+    return json(publicAttempt(attempt));
+  }
   function startAttempt(exam: typeof state.data.exams[number], owner: {id: number; display_name: string}, guest = false): Response {
     const attempts = state.data.attempts.filter(a => a.exam_id === exam.id && a.user_id === owner.id);
     let active = attempts.find(a => a.status === 'in_progress');
@@ -360,30 +393,10 @@ export function createRouter(state: DemoState, options: {
     const deadline = closed && extended ? Date.parse(active!.deadline!) : Math.min(
       exam.duration_minutes === 0 ? Infinity : now() + (exam.duration_minutes + (active?.extra_time_minutes || 0)) * 60000,
       exam.ends_at ? Date.parse(exam.ends_at) : Infinity);
-    const pool = exam.questions || [];
-    const count = exam.questions_per_attempt ?? pool.length;
-    if (!Number.isInteger(count) || count < 1 || count > pool.length)
-      return error('Questions per attempt must be between 1 and the question pool size.');
-    const order = pool.map((_, i) => i);
-    if (exam.shuffle_questions || count < pool.length) shuffle(order);
-    order.length = count;
-    if (!exam.shuffle_questions && count < pool.length) order.sort((a,b) => a - b);
-    const questions = structuredClone(order.map(index => pool[index]));
-    for (const q of questions) {
-      if (q.type !== 'ordering' && !(exam.shuffle_options && ['single','multiple'].includes(q.type))) continue;
-      const indices = q.options.map((_, i) => i);
-      shuffle(indices);
-      q.options = indices.map(index => q.options[index]);
-      q.solution = q.solution?.map(index => indices.indexOf(Number(index)));
-    }
-    const attempt: DemoAttempt = {
-      id: active?.id || `demo-attempt-${state.data.attempts.length + 1}`, user_id: owner.id, exam_id: exam.id, title: exam.title, person: owner.display_name,
-      style: exam.style ?? 'internal', number: active?.number || Math.max(0, ...attempts.map(a => a.number)) + 1, status: 'in_progress', reopen_count: 0,
-      deadline: Number.isFinite(deadline) ? new Date(deadline).toISOString() : null, started_at: relative(now(), 0), submitted_at: null,
-      server_time: relative(now(), 0), extra_time_minutes: active?.extra_time_minutes || 0, answers: {}, questions, score: null, passed: null,
-      pass_score: exam.pass_score, manual_grades: {}, allow_skip: exam.allow_skip, review_available: false, question_count: questions.length,
-      answer_revision: active ? active.answer_revision + 1 : 0, grading_revision: 0,
-    };
+    const attempt = drawAttempt(exam, owner, deadline,
+      active?.id || `demo-attempt-${state.data.attempts.length + 1}`,
+      active?.number || Math.max(0, ...attempts.map(a => a.number)) + 1, active);
+    if (typeof attempt === 'string') return error(attempt);
     if (active) Object.assign(active, attempt); else state.data.attempts.push(attempt);
     const run = attempt.style === 'standard' ? '' : crypto.randomUUID().replaceAll('-', '');
     runs.set(attempt.id, run);
@@ -541,7 +554,8 @@ export function createRouter(state: DemoState, options: {
       : key === 'courses/:id/sessions/:session/' ? method === 'DELETE'
       : key === 'question-bank/:id/' ? method === 'PATCH'
       : key === 'settings/:section/' ? method === 'PUT' && parts[1] === 'options'
-      : key === 'exams/:id/' ? method === 'PATCH' && ('title' in body || 'style' in body)
+      : key === 'exams/:id/' ? method === 'PATCH' && ['title','style','questions','question_pools','questions_per_attempt'].some(field => field in body)
+      : key === 'previews/:id/' ? ['PATCH','POST','DELETE'].includes(method)
       : key === 'courses/:id/materials/uploads/' ? ['POST','DELETE'].includes(method)
       : key === 'courses/:id/materials/:material/' ? ['PATCH','DELETE'].includes(method) : key === 'attempts/:id/' ? ['PATCH', 'POST'].includes(method) : method === 'POST');
     if (method !== 'GET' && !supportedWrite && !(route.postRead && method === 'POST'))
@@ -554,7 +568,7 @@ export function createRouter(state: DemoState, options: {
       ['previews', 'question-bank', 'settings', 'users', 'groups', 'administration', 'directory', 'email', 'audit', 'readiness', 'invitations'].includes(parts[0])
       || key === 'results/:id/review/'
       || (parts[0] === 'attempts' && key !== 'attempts/:id/' && key !== 'attempts/:id/heartbeat/')
-      || (parts[0] === 'exams' && !['exams/', 'exams/:id/', 'exams/:id/start/', 'exams/:id/budget/'].includes(key))
+      || (parts[0] === 'exams' && !['exams/', 'exams/:id/', 'exams/:id/start/', 'exams/:id/practice/', 'exams/:id/budget/'].includes(key))
     )) return error('Permission denied.', 403);
     if (key === 'general-invitations/' || key === 'general-invitations/:id/revoke/') {
       if (!manager()) return error('Permission denied.', 403);
@@ -623,10 +637,57 @@ export function createRouter(state: DemoState, options: {
       });
       return json(Array.isArray(body.rosters) ? { rosters } : rosters[0]);
     }
-    // Opening a saved preview is read-only; use an existing synthetic completed submission.
-    if (parts[0] === 'previews' && method === 'GET') {
-      return json({ ...publicAttempt(d.attempts[0], key === 'previews/:id/review/'), id: parts[1], preview_mode: 'unrestricted',
-        preview_expires_at: relative(now(), 1) });
+    if (parts[0] === 'previews' || key === 'exams/:id/previews/') {
+      if (user.access.exams !== 'all') return error('Permission denied.', 403);
+      // Old read-only demo links still point to a completed fixture.
+      if (parts[0] === 'previews' && method === 'GET' && ['1','demo-preview'].includes(parts[1]))
+        return json({ ...publicAttempt(d.attempts[0], key === 'previews/:id/review/'), id: parts[1],
+          preview_mode: 'unrestricted', preview_expires_at: relative(now(), 1) });
+      const live = (d.previews || []).filter(row => Date.parse(row.preview_expires_at) > now());
+      const owned = live.filter(row => row.user_id === user.id);
+      if (key === 'exams/:id/previews/') {
+        const exam = d.exams.find(e => e.id === id);
+        if (!exam) return error('Not found.', 404);
+        const saved = owned.filter(row => row.exam_id === id);
+        if (method === 'GET') return json(saved.map(row => ({
+          id: row.id, mode: row.preview_mode, status: row.status, started_at: row.started_at, expires_at: row.preview_expires_at,
+        })));
+        const mode = body.mode;
+        if (mode !== 'learner' && mode !== 'unrestricted') return error('Choose learner simulation or untimed test.');
+        if (mode === 'learner' && (!exam.published || (exam.starts_at && Date.parse(exam.starts_at) > now()) ||
+          (exam.ends_at && Date.parse(exam.ends_at) <= now())))
+          return error('Learner simulation requires an open, published exam. Use an untimed test for drafts or closed exams.', 403);
+        if (saved.length >= 20) return error('You have 20 saved previews for this exam. Delete a preview before starting another.');
+        const deadline = mode === 'unrestricted' ? Infinity : Math.min(
+          exam.duration_minutes ? now() + exam.duration_minutes * 60000 : Infinity, exam.ends_at ? Date.parse(exam.ends_at) : Infinity);
+        const trial = drawAttempt(exam, user, deadline, crypto.randomUUID(), 1);
+        if (typeof trial === 'string') return error(trial);
+        const preview: typeof live[number] = {...trial, preview_mode:mode, preview_expires_at:relative(now(),7)};
+        d.previews = [preview, ...live];
+        return changed(publicAttempt(preview), 201);
+      }
+      const preview = owned.find(row => row.id === parts[1]);
+      if (!preview || !d.exams.some(e => e.id === preview.exam_id)) return error('Not found.', 404);
+      if (method === 'DELETE') {
+        d.previews = live.filter(row => row !== preview);
+        return changed(null, 204);
+      }
+      if (preview.status === 'in_progress' && preview.deadline && Date.parse(preview.deadline) <= now()) {
+        scoreAttempt(preview); preview.submitted_at = relative(now(),0); state.save();
+      }
+      if (key === 'previews/:id/review/') {
+        if (preview.status === 'in_progress') return error('This attempt has not been submitted.');
+        if (method === 'POST') {
+          if ('grading_revision' in body && body.grading_revision !== preview.grading_revision)
+            return error('The grades have changed. Reopen the review before saving.',409);
+          const issue = markPreview(preview, body.grades);
+          if (issue) return error(issue);
+          scoreAttempt(preview);
+          state.save();
+        }
+        return json(publicAttempt(preview,true));
+      }
+      return submitAnswers(preview,body,method);
     }
     if (key === 'courses/prerequisite-options/' && method === 'GET') {
       if (!manager()) return error('Permission denied.', 403);
@@ -644,7 +705,7 @@ export function createRouter(state: DemoState, options: {
     }
     if (parts[0] === 'courses' && id > 0) {
       const course = d.courses.find(c => c.id === id);
-      if (!manager() && !['courses/:id/', 'courses/:id/content/', 'courses/:id/enroll/', 'courses/:id/complete/',
+      if (!manager() && !['courses/:id/grades/', 'courses/:id/', 'courses/:id/content/', 'courses/:id/enroll/', 'courses/:id/complete/',
           'courses/:id/cancel-registration/', 'courses/:id/materials/', 'courses/:id/sessions/', 'courses/:id/scorm-sessions/'].includes(key))
         return error('Permission denied.', 403);
       if (!course || (!visible(course) && !invited(course)))
@@ -677,11 +738,18 @@ export function createRouter(state: DemoState, options: {
           d.materials.push(newItem);
         }
         d.courses.push(copy);
+        const ids = new Map<number,number>();
         const copied_exams = d.exams.filter(e => e.courses.includes(id)).map(source => {
           const exam = copyExam(source, copy);
+          ids.set(source.id, exam.id);
           if (early(id, source.id)) d.earlyQuizzes.push(copy.id + ':' + exam.id);
           return {id: exam.id, title: exam.title};
         });
+        const policy = d.gradePolicies?.[id]?.policy;
+        if (policy && policy.exams.every(item => ids.has(item.id))) {
+          const exams = policy.exams.map(item => ({...item, id:ids.get(item.id)!}));
+          d.gradePolicies[copy.id] = {revision:0, policy:{...structuredClone(policy), exams, visible:false}};
+        }
         return changed({...courseView(copy), copied_exams}, 201);
       }
       const rows = ownRows(id), view = courseView(course);
@@ -714,18 +782,65 @@ export function createRouter(state: DemoState, options: {
       }
       if (key === 'courses/:id/' && method === 'GET')
         return json(view);
-      if (key === 'courses/:id/content/' && method === 'POST')
-        return view.can_learn ? json(view) : error('Course enrollment approval is required.', 403);
+      if (key === 'courses/:id/grades/') {
+        const mine = query.get('mine') === '1', download = query.get('csv') === '1';
+        if (mine ? method !== 'GET' || download || !released(course) || view.enrollment?.status !== 'approved'
+          : !manager() || user.access.results !== 'all') return error('Permission denied.', 403);
+        const linked = d.exams.filter(exam => exam.courses.includes(id));
+        const changes = d.gradePolicies ??= {};
+        const revision = changes[id]?.revision || 0;
+        if (method === 'POST') {
+          if (body.revision !== revision) return error('The grading policy changed. Reload before saving.', 409);
+          const next = normalizePolicy(body.policy, linked.map(e => e.id));
+          if (typeof next === 'string') return error(next);
+          if (JSON.stringify(next) !== JSON.stringify(changes[id]?.policy ?? null))
+            changes[id] = {revision: revision+1, policy: next};
+        }
+        let policy = changes[id]?.policy ?? null;
+        const stale = !!policy?.exams.some(e => !linked.some(exam => exam.id === e.id));
+        if (mine && (!policy?.visible || stale || policy.exams.some(e =>
+            !linked.some(exam => exam.id === e.id && exam.published && examView(exam).available_to_me)))) policy = null;
+        const exams = linked.filter(e => !mine || policy?.exams.some(item => item.id === e.id))
+          .map(({id, title, published}) => ({id, title, published}));
+        const approved = rows.filter(e => e.status === 'approved' && (!mine || e.user_id === user.id));
+        const page = Math.min(Math.max(Number(query.get('page')) || 1, 1), Math.ceil(approved.length/25) || 1);
+        const results = (download ? approved : approved.slice((page-1)*25, page*25)).map(row => {
+          const scores: Record<number, number> = {};
+          if (policy && !stale) for (const item of policy.exams) {
+            const completed = d.attempts.filter(a => a.user_id === row.user_id && a.exam_id === item.id && a.status === 'graded' && a.score != null);
+            if (completed.length) scores[item.id] = Math.max(...completed.map(a => a.score!));
+          }
+          const modules = !mine || view.lessons_state === 'open' ? courseSections(course, d.sectionDates?.[row.id]) : [];
+          return gradeRow(enrollmentView(row), stale ? null : policy, modules, scores);
+        });
+        if (download) return gradeCsv(id, results, stale ? null : policy);
+        const report = {policy, revision:mine ? 0 : changes[id]?.revision || 0, stale:!mine && stale, page, count:approved.length, exams, rows:results};
+        return method === 'POST' ? changed(report) : json(report);
+      }
+      if (key === 'courses/:id/content/' && method === 'POST') {
+        if (!view.can_learn) return error('Course enrollment approval is required.', 403);
+        const dates = view.enrollment && d.sectionDates?.[view.enrollment.id];
+        return json({...view, modules:courseSections(view, dates || {})});
+      }
       if (key === 'courses/:id/complete/' && method === 'POST') {
         if (!view.can_learn)
           return error('Course enrollment approval is required.', 403);
         if (course.package || !course.blocks.length)
           return error('SCORM completion must be reported by the player. Empty content cannot be completed.');
+        if (view.lessons_state !== 'open') return error('Lessons are not available now.', 403);
+        const modules = courseSections(course);
+        if ('module' in body && !modules.some(m => m.id === body.module)) return error('This section changed. Open the course again.');
         const row = register(course, user.id, view.enrollment?.session?.id || null, true);
-        row.progress = 100;
-        row.progress_known = true;
-        row.completed_at = row.completed_at || relative(now(), 0);
-        return changed({ progress: 100 });
+        d.sectionDates ??= {};
+        const dates = d.sectionDates[row.id] ??= {};
+        for (const m of modules) if (!('module' in body) || m.id === body.module) dates[m.id] ??= relative(now(), 0);
+        const evidence = courseSections(course, dates);
+        if (!row.completed_at) {
+          row.progress = Math.floor(100 * evidence.filter(m => m.completed).length / evidence.length);
+          row.progress_known = true;
+          if (row.progress === 100) row.completed_at = relative(now(), 0);
+        }
+        return changed({progress: row.progress, ...('module' in body && {modules:evidence})});
       }
       if (key === 'courses/:id/enroll/' && method === 'POST') {
         if (!manager() && (view.enrollment_block || registrationWindow(course, now()) || view.enrollment?.status === 'removed'))
@@ -945,19 +1060,32 @@ export function createRouter(state: DemoState, options: {
       if ('style' in body && !['internal', 'standard'].includes(String(body.style))) return json({style: ['Invalid exam style.']}, 400);
       const existing = key === 'exams/:id/' ? d.exams.find(e => e.id === id) : undefined;
       if (key === 'exams/:id/' && !existing) return error('Not found.', 404);
-      const exam = existing || {...structuredClone(d.exams[0]), id: Math.max(...d.exams.map(e => e.id)) + 1,
-        title: '', style: 'internal' as const, description: '', courses: [], questions: [], published: false,
+      const exam = existing ? structuredClone(existing) : {...structuredClone(d.exams[0]), id: Math.max(...d.exams.map(e => e.id)) + 1,
+        title: '', style: 'internal' as const, description: '', courses: [], questions: [], question_pools: [], questions_per_attempt: null, published: false,
         starts_at: null, ends_at: null};
       const fields = ['title', 'style', 'description', 'courses', 'duration_minutes', 'max_attempts',
         'retry_interval_minutes', 'attempt_reset_minutes', 'allow_skip', 'allow_response_review', 'pass_score',
         'published', 'audience', 'allowed_departments', 'allowed_users', 'allowed_groups', 'shuffle_questions',
-        'shuffle_options', 'questions_per_attempt', 'starts_at', 'ends_at', 'questions'] as const;
+        'shuffle_options', 'questions_per_attempt', 'question_pools', 'starts_at', 'ends_at', 'questions'] as const;
       for (const field of fields) if (field in body) Object.assign(exam, {[field]: structuredClone(body[field])});
+      const plan = planPaper(exam);
+      if (typeof plan === 'string') return error(plan);
+      if ('practice_ids' in body) {
+        const ids = body.practice_ids;
+        if (!Array.isArray(ids) || new Set(ids).size !== ids.length || ids.length > 50)
+          return error('Select distinct practice questions.');
+        const prior = d.practice[exam.id]?.questions || [];
+        const rows = ids.map(id => prior.find(q => q.id === id) || d.questionBank.find(q => !q.archived && q.id === id));
+        if (!rows.every((q): q is typeof d.questionBank[number] => !!q))
+          return error('Choose active questions from your bank.');
+        if (prior.length !== ids.length || prior.some((q,i) => ids[i] !== q.id))
+          d.practice[exam.id] = {questions:structuredClone(rows), progress:{}};
+      }
       const questionId = Math.max(0, ...d.exams.flatMap(e => e.questions || []).map(q => q.id || 0));
       exam.questions = exam.questions?.map((q, index) => ({...q, id: q.id || questionId + index + 1}));
       exam.effective_attempt_limit = exam.max_attempts;
-      exam.question_count = exam.questions?.length || 0;
-      if (!existing) d.exams.push(exam);
+      exam.question_count = plan.count;
+      if (existing) Object.assign(existing, exam); else d.exams.push(exam);
       return changed(examView(exam));
     }
     if (key === 'exams/' && method === 'GET')
@@ -973,13 +1101,37 @@ export function createRouter(state: DemoState, options: {
       if (!exam || (!manager() && !exam.published))
         return error('Not found.', 404);
       const view = examView(exam);
+      if (key === 'exams/:id/practice/') {
+        const paper = d.practice[exam.id];
+        const opens = examOpensFor(exam);
+        if (!paper?.questions.length || !view.available_to_me || (opens && Date.parse(opens) > now()) ||
+            (exam.ends_at && Date.parse(exam.ends_at) <= now())) return error('Permission denied.', 403);
+        const saved = paper.progress[user.id] ??= {revision:crypto.randomUUID(), results:{}};
+        if (method === 'POST') {
+          if (body.revision !== saved.revision) return error('Practice changed. Reopen the exercise to continue.',409);
+          const q = paper.questions.find(item => item.id === body.question);
+          const seconds = Number(body.seconds ?? 0);
+          const answer = body.answer;
+          if (!q || !Number.isInteger(seconds) || seconds < 0 || seconds > 86400 || answer == null)
+            return error('Invalid answer format.');
+          const old = saved.results[q.id];
+          saved.results[q.id] = {tries:(old?.tries || 0)+1, seconds:(old?.seconds || 0)+seconds, answer};
+          saved.revision = crypto.randomUUID();
+        }
+        const questions = paper.questions.map(({id,description,options,type,points,figure,figure_alt,figure_caption}) =>
+          ({id,description,options,type,points,figure,figure_alt,figure_caption}));
+        const results = Object.fromEntries(paper.questions.filter(q => saved.results[q.id]).map(q => {
+          const row = saved.results[q.id];
+          return [q.id, {...row, points:questionPoints(q,row.answer), solution:q.solution,
+            answer_matching:q.answer_matching, answer_tolerances:q.answer_tolerances, explanation:q.explanation}];
+        }));
+        return changed({revision:saved.revision,questions,results});
+      }
       if (key === 'exams/:id/' && method === 'GET')
         return json(view);
       if (key === 'exams/:id/start/' && method === 'POST') {
         return startAttempt(exam, user!);
       }
-      if (key === 'exams/:id/previews/' && method === 'GET')
-        return json([]);
       if (key === 'exams/:id/budget/' && method === 'GET')
         return json({ ...view, starts_at: examOpensFor(exam) });
       if (key === 'exams/:id/deletion-preview/' && method === 'GET')
@@ -1051,15 +1203,7 @@ export function createRouter(state: DemoState, options: {
         if (!neverSubmitted || playerCall) { scoreAttempt(attempt); attempt.submitted_at = relative(now(), 0); attempt.review_available = true; state.save(); }
       }
       if(playerCall&&method!=='GET'&&attempt.status==='in_progress')attempt.last_seen_at=relative(now(),0);
-      if (key === 'attempts/:id/' && ['PATCH', 'POST'].includes(method)) {
-        if (attempt.status === 'in_progress') {
-          if (body.answer_revision !== attempt.answer_revision) return json({code: 'answer_conflict', detail: 'This attempt was updated in another window. Reload saved answers before continuing.'}, 409);
-          if (body.answers && typeof body.answers === 'object') attempt.answers = body.answers as DemoAttempt['answers'];
-          attempt.answer_revision++;
-          if (method === 'POST') { scoreAttempt(attempt); attempt.submitted_at = relative(now(), 0); attempt.review_available = true; }
-        }
-        return changed(publicAttempt(attempt));
-      }
+      if (key === 'attempts/:id/' && ['PATCH', 'POST'].includes(method)) return submitAnswers(attempt,body,method);
       if ((['attempts/:id/', 'attempts/:id/inspection/', 'results/:id/review/'].includes(key) && method === 'GET') || key === 'attempts/:id/heartbeat/' && method === 'POST') return json(publicAttempt(attempt, key === 'results/:id/review/' || key === 'attempts/:id/inspection/'));
       if (['attempts/:id/extensions/', 'attempts/:id/reopenings/'].includes(key) && method === 'GET')
         return json(paginate([], query));
@@ -1255,7 +1399,7 @@ export function createRouter(state: DemoState, options: {
       if (forReview || d.options.review_all_questions || result === 'incorrect' || result === 'partial') results[String(q.id)] = result;
     }
     const visible = (key: string) => active || forReview || key in results;
-    const questions = attempt.questions.flatMap((q, index) => {
+    const questions = availableQuestions(attempt).flatMap((q, index) => {
       if (!visible(String(q.id))) return [];
       if (forReview) return [q];
       const {solution, answer_tolerances, answer_matching, grading_guide, explanation, ...question} = q;

@@ -58,7 +58,16 @@ export type LinkMaterials = 'set' | MaterialTiming;
 export type Material = {id: number; title: string; position: number; filename: string; size: number; url: string; download_url: string; view_url?: string; stream_url?: string; view_status_url?: string; kind?: 'file' | 'link'; access?: 'download' | 'view'; timing?: MaterialTiming; available?: boolean; state?: MaterialState; training?: string};
 export type TrainingLink = {id: string; materials?: LinkMaterials; max_attempts: number; expires_at: string; revoked: boolean; created_at: string; state: 'active' | 'expired' | 'revoked'; participants: number; url: string | null};
 export type GuestTraining = {kind: 'training'; title: string; description: string; recipient: string; expires_at: string; server_time: string; lessons: {state: MaterialState | 'none'; blocks: Block[]; interactive: boolean}; materials: Material[]; quizzes: Guest[]};
+export type GradingPolicy = {
+  name: string;
+  visible: boolean;
+  course_weight: number;
+  exams: {id:number; weight:number}[];
+  ranges: {label:string; minimum:number}[];
+};
+export type CourseSection = {title:string; completed:boolean; completed_at:string|null};
 export type Course = {
+  modules?: (CourseSection & {id:string; end:number})[];
   can_duplicate?: boolean;
   record_id?: string;
   current_version?: number | null;
@@ -102,7 +111,9 @@ export type Course = {
   created_at?: string;
 };
 export type Figure = { key: string; width: number; height: number; alt?: string; caption?: string };
+export type QuestionPool = {name:string; count:number; points:number};
 export type Question = {
+  pool?: string;
   grading_guide?: string;
   explanation?: string;
   figure?: Figure | null;
@@ -134,6 +145,7 @@ export type Exam = {
   shuffle_questions: boolean;
   shuffle_options: boolean;
   questions_per_attempt: number | null;
+  question_pools?: QuestionPool[];
   id: number;
   title: string;
   description: string;
@@ -153,6 +165,8 @@ export type Exam = {
   round_awaiting_grading: boolean;
   allow_skip: boolean;
   allow_response_review: boolean;
+  practice_count?: number;
+  practice_items?: { id: number; description: string }[];
   next_attempt_at: string | null;
   server_time: string;
   pass_score: number;

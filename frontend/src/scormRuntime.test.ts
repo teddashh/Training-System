@@ -5,9 +5,9 @@ import { runInNewContext } from 'node:vm';
 
 const source = readFileSync(new URL('../../backend/training/scorm_runtime.js', import.meta.url), 'utf8');
 
-function launch(cmi: Record<string, string> = {}, limit?: number) {
+function launch(cmi: Record<string, string> = {}, limit?: number, navigation?: unknown) {
   const events: Record<string, (event?: unknown) => void> = {};
-  const messages: { type: string; exited?: boolean; notify?: boolean; cmi: typeof cmi, close_request?: string }[] = [];
+  const messages: { type: string; navigation_request?: string; exited?: boolean; notify?: boolean; cmi: typeof cmi, close_request?: string }[] = [];
   const parent = { postMessage: (message: typeof messages[number]) => messages.push(message) };
   const window = {} as Record<string, Record<string, (...values: string[]) => string>>;
   let timer: (() => void) | undefined;
@@ -22,7 +22,7 @@ function launch(cmi: Record<string, string> = {}, limit?: number) {
     }
   };
   runInNewContext(source, {
-    window, parent, CONFIG: { cmi, time_limit_ms: limit, origin: 'https://example.test', nonce: 'test' },
+    window, parent, CONFIG: { cmi, navigation, time_limit_ms: limit, origin: 'https://example.test', nonce: 'test' },
     document: { getElementById: () => removed ? null : { remove: () => { removed = true; } } },
     performance: { now: () => now },
     setTimeout: (callback: () => void, delay: number) => { timeout = {callback, at: now + delay}; return 1; },
@@ -258,4 +258,33 @@ test('attempt deadlines honor both message modes, request close and stop callbac
   early.advance(1001);
   assert.equal(early.removed(), false);
   assert.equal(early.messages.length, 1);
+});
+
+test('2004 navigation reports authenticated choices and defers transitions until termination', () => {
+  const navigation = {current: 'a', next: null, previous: null,
+    items: [{id: 'a', available: true}, {id: 'b', available: false}]};
+  const { modern: api, messages, events, parent } = launch({}, undefined, navigation);
+  api.Initialize('');
+  assert.equal(api.GetValue('adl.nav.request'), '_none_');
+  assert.equal(api.GetValue('adl.nav.request_valid.continue'), 'false');
+  assert.equal(api.GetValue('adl.nav.request_valid.choice.{target=b}'), 'false');
+  assert.equal(api.SetValue('adl.nav.request_valid.previous', 'true'), 'false');
+  assert.equal(api.GetLastError(), '404');
+  assert.equal(api.SetValue('adl.nav.request', '{target=other}choice'), 'false');
+  assert.equal(api.GetLastError(), '406');
+  api.SetValue('cmi.completion_status', 'completed');
+  api.Commit('');
+  const ack = {nonce: 'test', type: 'scorm.ack', sequence: 1, ok: true,
+    navigation: {...navigation, next: 'b', items: [{id: 'b', available: true}]}};
+  events.message({source: parent, origin: 'https://other.test', data: ack});
+  assert.equal(api.GetValue('adl.nav.request_valid.continue'), 'false');
+  events.message({source: parent, origin: 'https://example.test', data: ack});
+  assert.equal(api.GetValue('adl.nav.request_valid.continue'), 'true');
+  assert.equal(api.GetValue('adl.nav.request_valid.choice.{target=b}'), 'true');
+  assert.equal(api.SetValue('adl.nav.request', '{target=b}choice'), 'true');
+  api.Commit('');
+  assert.equal(messages.at(-1)?.navigation_request, undefined);
+  api.Terminate('');
+  assert.equal(messages.at(-1)?.navigation_request, '{target=b}choice');
+  assert.equal(messages.at(-1)?.cmi['adl.nav.request'], undefined);
 });

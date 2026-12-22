@@ -1035,9 +1035,9 @@
     "es": "Cargar contenido SCORM"
   },
   "Single-SCO SCORM 1.2 / 2004 packages, up to 100 MB. Uploading a new version preserves previous learning records.": {
-    "en": "SCORM 1.2 or 2004 package with a single SCO, up to 100 MB. Earlier learning records are kept when you upload a new version.",
-    "zh-TW": "SCORM 1.2 或 2004 套件（單一 SCO），上限 100 MB。上傳新版本時將保留先前的學習紀錄。",
-    "es": "Paquete SCORM 1.2 o 2004 con un solo SCO, hasta 100 MB. Se conservan los registros de aprendizaje anteriores al subir una nueva versión."
+    "en": "Upload a SCORM 1.2 or 2004 ZIP up to 100 MB. Multiple lessons need an ordered organization. Earlier records are preserved.",
+    "zh-TW": "上傳 100 MB 以內的 SCORM 1.2 或 2004 ZIP。多單元教材須在資訊清單中指定單元順序。上傳新版會保留原學習紀錄。",
+    "es": "Sube un ZIP SCORM 1.2 o 2004 de hasta 100 MB. Los paquetes con varias lecciones necesitan una organización ordenada. Se conservan los registros anteriores."
   },
   "Validating and uploading…": {
     "en": "Validating and uploading…",
@@ -2280,9 +2280,9 @@
     "zh-TW": "Manifest 過大。"
   },
   "Only single-SCO packages are supported. Re-export multi-SCO or SCORM 2004 sequencing packages as a single SCO.": {
-    "en": "Only single-SCO packages are supported. Re-export multi-SCO or SCORM 2004 sequencing packages as a single SCO.",
-    "es": "Solo se admiten paquetes con un SCO. Vuelve a exportar los paquetes con varios SCO o secuenciación SCORM 2004 como un único SCO.",
-    "zh-TW": "目前支援單一 SCO；多 SCO／SCORM 2004 sequencing 套件需先重新匯出為單一 SCO。"
+    "en": "The SCORM activity order or sequencing rules are unsupported.",
+    "zh-TW": "不支援此 SCORM 教材的單元順序或進度規則。",
+    "es": "La secuencia de actividades o las reglas de este paquete SCORM no son compatibles."
   },
   "The launch file must be inside the package.": {
     "en": "The launch file must be inside the package.",
@@ -5565,9 +5565,9 @@
     "es": "¿Qué formato debo exportar?"
   },
   "SCORM 2004 works in most modern LMSs and is the default. Use SCORM 1.2 for older systems, and cmi5 if your LMS supports xAPI/cmi5. When unsure, try SCORM 2004 first.": {
-    "en": "This company LMS supports single-SCO SCORM 1.2 / 2004. Publish to course uses SCORM 1.2. Export cmi5 only for other compatible systems.",
-    "zh-TW": "本公司 LMS 接受 SCORM 1.2／2004 單一 SCO；「發布至課程」使用 SCORM 1.2。cmi5 僅可匯出至其他相容系統。",
-    "es": "Este LMS acepta SCORM 1.2 / 2004 con un SCO. Publicar en el curso usa SCORM 1.2; cmi5 solo sirve para otros sistemas compatibles."
+    "en": "This LMS supports SCORM 1.2 and 2004. Studio publishes courses using SCORM 1.2. Export cmi5 only for other compatible systems.",
+    "zh-TW": "平台支援 SCORM 1.2 和 2004，編輯器使用 SCORM 1.2 發布課程。cmi5 僅供其他相容系統使用。",
+    "es": "Este LMS acepta SCORM 1.2 y 2004. Studio publica cursos en SCORM 1.2. Exporta cmi5 solo para otros sistemas compatibles."
   },
   "How do I put the course into my LMS?": {
     "en": "How do I put the course into my LMS?",
@@ -5575,9 +5575,9 @@
     "es": "¿Cómo incorporo el curso a mi LMS?"
   },
   "Export a package (.zip), then upload that zip as a SCORM/cmi5 course in your LMS. Don’t unzip it. Packages are tested on SCORM Cloud.": {
-    "en": "Use Publish to course, or export and upload the ZIP without extracting it. The company platform accepts single-SCO SCORM packages.",
-    "zh-TW": "使用「發布至課程」直接發布，或匯出 ZIP 後上傳。請勿解壓縮；公司平台僅接受 SCORM 單一 SCO。",
-    "es": "Usa Publicar en el curso o exporta y carga el ZIP sin descomprimirlo. La plataforma de la empresa acepta SCORM con un solo SCO."
+    "en": "Use Publish to course, or export and upload the SCORM ZIP without extracting it.",
+    "zh-TW": "可使用「發布至課程」直接發布，或匯出 SCORM ZIP 後上傳，不必解壓縮。",
+    "es": "Usa Publicar en el curso o exporta y carga el ZIP SCORM sin descomprimirlo."
   },
   "How is completion and the score reported?": {
     "en": "How is completion and the score reported?",
@@ -6335,9 +6335,9 @@
     "es": "¿Qué LMS son compatibles?"
   },
   "Training Content Studio exports SCORM 1.2, SCORM 2004 and cmi5 (xAPI) packages that work with Moodle, TalentLMS, SCORM Cloud and virtually any standards-compliant LMS. Progress, quiz scores and individual answers are reported back, and learners resume where they left off.": {
-    "en": "Training Content Studio exports SCORM 1.2, SCORM 2004 and cmi5. This company LMS supports a single-SCO SCORM subset for progress, scores and resuming.",
-    "zh-TW": "Training Content Studio 可匯出 SCORM 1.2、SCORM 2004 與 cmi5，供相容系統使用。本公司 LMS 支援 SCORM 單一 SCO 的進度、分數與續讀子集。",
-    "es": "Training Content Studio exporta SCORM 1.2, SCORM 2004 y cmi5. Este LMS empresarial admite un subconjunto de progreso, puntuación y reanudación de SCORM con un SCO."
+    "en": "Training Content Studio exports SCORM 1.2, SCORM 2004 and cmi5. This LMS tracks progress and scores for individual SCORM lessons and ordered packages.",
+    "zh-TW": "教材編輯器可匯出 SCORM 1.2、SCORM 2004 和 cmi5。平台可追蹤單一與多單元 SCORM 教材的進度及成績。",
+    "es": "Training Content Studio exporta SCORM 1.2, SCORM 2004 y cmi5. Esta plataforma registra el progreso y las notas de lecciones SCORM individuales y paquetes ordenados."
   },
   "Do I need to install anything?": {
     "en": "Do I need to install anything?",
@@ -17743,5 +17743,375 @@
     "en": "Email notifications queued: {count}",
     "zh-TW": "排入佇列的電子郵件通知共 {count} 封",
     "es": "Notificaciones por correo en cola: {count}"
+  },
+  "Practice": {
+    "en": "Practice",
+    "zh-TW": "自我練習",
+    "es": "Práctica"
+  },
+  "Practice answers are revealed after each check. Select questions separate from the exam.": {
+    "en": "Practice answers are revealed after each check. Select questions separate from the exam.",
+    "zh-TW": "每次核對後會顯示練習題解答。請選用與正式考試不同的題目。",
+    "es": "Cada comprobación muestra la respuesta. Elige preguntas distintas de las del examen."
+  },
+  "Select practice questions": {
+    "en": "Select practice questions",
+    "zh-TW": "選擇練習題",
+    "es": "Elegir preguntas de práctica"
+  },
+  "Time on this question": {
+    "en": "Time on this question",
+    "zh-TW": "本題練習時間",
+    "es": "Tiempo en esta pregunta"
+  },
+  "Self-assessment": {
+    "en": "Self-assessment",
+    "zh-TW": "自我評量",
+    "es": "Autoevaluación"
+  },
+  "Checks": {
+    "en": "Checks",
+    "zh-TW": "核對次數",
+    "es": "Comprobaciones"
+  },
+  "Practice has no time limit and does not use an exam attempt.": {
+    "en": "Practice has no time limit and does not use an exam attempt.",
+    "zh-TW": "練習不限時，也不計入正式考試次數。",
+    "es": "La práctica no tiene límite de tiempo ni consume intentos del examen."
+  },
+  "Select distinct practice questions.": {
+    "en": "Select distinct practice questions.",
+    "zh-TW": "請勿重複選取練習題。",
+    "es": "Elige preguntas distintas."
+  },
+  "Choose active questions from your bank.": {
+    "en": "Choose active questions from your bank.",
+    "zh-TW": "請從自己的題庫選取使用中的題目。",
+    "es": "Elige preguntas activas de tu banco."
+  },
+  "Practice changed. Reopen the exercise to continue.": {
+    "en": "Practice changed. Reopen the exercise to continue.",
+    "zh-TW": "練習紀錄已更新，請重新開啟練習。",
+    "es": "La práctica cambió. Vuelve a abrir el ejercicio."
+  },
+  "Use distinct grade labels and minimum scores. Start at zero.": {
+    "en": "Use distinct grade labels and minimum scores. Start at zero.",
+    "zh-TW": "請使用不重複的等第名稱和最低分數，最低門檻須從 0 分開始。",
+    "es": "Usa etiquetas y notas mínimas diferentes. Empieza en cero."
+  },
+  "Use each linked exam at most once.": {
+    "en": "Use each linked exam at most once.",
+    "zh-TW": "每項已連結的考試最多只能設定一次。",
+    "es": "Usa cada examen vinculado como máximo una vez."
+  },
+  "The weights must add up to 100%.": {
+    "en": "The weights must add up to 100%.",
+    "zh-TW": "所有權重相加必須等於 100%。",
+    "es": "Los pesos deben sumar un 100 %."
+  },
+  "This section changed. Open the course again.": {
+    "en": "This section changed. Open the course again.",
+    "zh-TW": "此單元已變更，請重新開啟課程。",
+    "es": "Esta sección ha cambiado. Abre el curso de nuevo."
+  },
+  "Viewing grades requires results access to every linked exam.": {
+    "en": "Viewing grades requires results access to every linked exam.",
+    "zh-TW": "必須有權查看所有已連結考試的結果，才能檢視課程成績。",
+    "es": "Para ver las calificaciones necesitas acceso a los resultados de todos los exámenes vinculados."
+  },
+  "The grading policy changed. Reload before saving.": {
+    "en": "The grading policy changed. Reload before saving.",
+    "zh-TW": "計分規則已變更，請重新載入後再儲存。",
+    "es": "El criterio de calificación cambió. Vuelve a cargar antes de guardar."
+  },
+  "Progress and grades": {
+    "en": "Progress and grades",
+    "zh-TW": "學習進度與成績",
+    "es": "Progreso y calificaciones"
+  },
+  "My course progress": {
+    "en": "My course progress",
+    "zh-TW": "我的課程進度",
+    "es": "Mi progreso en el curso"
+  },
+  "Grading policy": {
+    "en": "Grading policy",
+    "zh-TW": "計分規則",
+    "es": "Criterios de calificación"
+  },
+  "Scale name": {
+    "en": "Scale name",
+    "zh-TW": "等第制度名稱",
+    "es": "Nombre de la escala"
+  },
+  "Course progress weight (%)": {
+    "en": "Course progress weight (%)",
+    "zh-TW": "課程進度權重（%）",
+    "es": "Peso del progreso del curso (%)"
+  },
+  "Show grades to participants": {
+    "en": "Show grades to participants",
+    "zh-TW": "讓學員查看成績",
+    "es": "Mostrar calificaciones a los participantes"
+  },
+  "Exam weights (%)": {
+    "en": "Exam weights (%)",
+    "zh-TW": "考試權重（%）",
+    "es": "Pesos de los exámenes (%)"
+  },
+  "Total weight {total}%": {
+    "en": "Total weight {total}%",
+    "zh-TW": "總權重 {total}%",
+    "es": "Peso total {total} %"
+  },
+  "Minimum score": {
+    "en": "Minimum score",
+    "zh-TW": "最低分數",
+    "es": "Nota mínima"
+  },
+  "Grade label": {
+    "en": "Grade label",
+    "zh-TW": "等第名稱",
+    "es": "Etiqueta de calificación"
+  },
+  "Add grade band": {
+    "en": "Add grade band",
+    "zh-TW": "新增等第",
+    "es": "Añadir intervalo"
+  },
+  "Remove grade band": {
+    "en": "Remove grade band",
+    "zh-TW": "移除等第",
+    "es": "Eliminar intervalo"
+  },
+  "Save grading policy": {
+    "en": "Save grading policy",
+    "zh-TW": "儲存計分規則",
+    "es": "Guardar criterios"
+  },
+  "Grading policy saved.": {
+    "en": "Grading policy saved.",
+    "zh-TW": "已儲存計分規則。",
+    "es": "Se guardaron los criterios de calificación."
+  },
+  "Remove grading policy": {
+    "en": "Remove grading policy",
+    "zh-TW": "移除計分規則",
+    "es": "Quitar criterios"
+  },
+  "Clear this grading policy? Recorded progress and exam results will stay.": {
+    "en": "Clear this grading policy? Recorded progress and exam results will stay.",
+    "zh-TW": "確定移除這套計分規則嗎？已記錄的進度與考試結果會保留。",
+    "es": "¿Quitar estos criterios? Se conservarán el progreso y los resultados registrados."
+  },
+  "A weighted exam was unlinked. Update the weights to resume grading.": {
+    "en": "A weighted exam was unlinked. Update the weights to resume grading.",
+    "zh-TW": "有計入成績的考試已解除連結。請更新權重以恢復計分。",
+    "es": "Se desvinculó un examen con peso. Actualiza los pesos para volver a calcular las notas."
+  },
+  "Use whole percentages. Each exam uses its highest graded score. A missing score or unknown progress leaves the grade pending. Zero weight excludes a component.": {
+    "en": "Use whole percentages. Each exam uses its highest graded score. A missing score or unknown progress leaves the grade pending. Zero weight excludes a component.",
+    "zh-TW": "請填整數百分比。考試採已完成評分的最高分。缺少分數或進度不明時，等第會顯示待定。權重為 0 的項目不計分。",
+    "es": "Usa porcentajes enteros. Cuenta la mejor nota calificada de cada examen. Si falta una nota o se desconoce el progreso, la calificación queda pendiente. Un peso cero excluye el componente."
+  },
+  "Course grade": {
+    "en": "Course grade",
+    "zh-TW": "課程成績",
+    "es": "Calificación del curso"
+  },
+  "Grade pending": {
+    "en": "Grade pending",
+    "zh-TW": "成績待定",
+    "es": "Calificación pendiente"
+  },
+  "No section records yet.": {
+    "en": "No section records yet.",
+    "zh-TW": "尚無單元完成紀錄。",
+    "es": "Todavía no hay registros de secciones."
+  },
+  "Complete section {number}": {
+    "en": "Complete section {number}",
+    "zh-TW": "完成第 {number} 單元",
+    "es": "Completar sección {number}"
+  },
+  "Section {number} completed": {
+    "en": "Section {number} completed",
+    "zh-TW": "已完成第 {number} 單元",
+    "es": "Sección {number} completada"
+  },
+  "Section {number}": {
+    "en": "Section {number}",
+    "zh-TW": "第 {number} 單元",
+    "es": "Sección {number}"
+  },
+  "Not recorded": {
+    "en": "Not recorded",
+    "zh-TW": "尚無紀錄",
+    "es": "Sin registrar"
+  },
+  "Export grade CSV": {
+    "en": "Export grade CSV",
+    "zh-TW": "匯出成績 CSV",
+    "es": "Exportar calificaciones en CSV"
+  },
+  "No approved participants yet.": {
+    "en": "No approved participants yet.",
+    "zh-TW": "目前沒有已核准的學員。",
+    "es": "Todavía no hay participantes aprobados."
+  },
+  "Needs practice": {
+    "en": "Needs practice",
+    "zh-TW": "需加強",
+    "es": "Necesita práctica"
+  },
+  "Proficient": {
+    "en": "Proficient",
+    "zh-TW": "熟練",
+    "es": "Competente"
+  },
+  "The SCORM activity order or sequencing rules are unsupported.": {
+    "en": "The SCORM activity order or sequencing rules are unsupported.",
+    "zh-TW": "不支援此 SCORM 教材的單元順序或進度規則。",
+    "es": "La secuencia de actividades o las reglas de este paquete SCORM no son compatibles."
+  },
+  "Feedback for this learner and lesson": {
+    "en": "Feedback for this learner and lesson",
+    "zh-TW": "給這位學員的單元回饋",
+    "es": "Comentarios para este participante y esta lección"
+  },
+  "Upload a SCORM 1.2 or 2004 ZIP up to 100 MB. Multiple lessons need an ordered organization. Earlier records are preserved.": {
+    "en": "Upload a SCORM 1.2 or 2004 ZIP up to 100 MB. Multiple lessons need an ordered organization. Earlier records are preserved.",
+    "zh-TW": "上傳 100 MB 以內的 SCORM 1.2 或 2004 ZIP。多單元教材須在資訊清單中指定單元順序。上傳新版會保留原學習紀錄。",
+    "es": "Sube un ZIP SCORM 1.2 o 2004 de hasta 100 MB. Los paquetes con varias lecciones necesitan una organización ordenada. Se conservan los registros anteriores."
+  },
+  "Training calendar": {
+    "en": "Training calendar",
+    "zh-TW": "訓練行事曆",
+    "es": "Calendario de capacitación"
+  },
+  "Month": {
+    "en": "Month",
+    "zh-TW": "月",
+    "es": "Mes"
+  },
+  "Week": {
+    "en": "Week",
+    "zh-TW": "週",
+    "es": "Semana"
+  },
+  "Day": {
+    "en": "Day",
+    "zh-TW": "日",
+    "es": "Día"
+  },
+  "Today": {
+    "en": "Today",
+    "zh-TW": "今天",
+    "es": "Hoy"
+  },
+  "No sessions in this period.": {
+    "en": "No sessions in this period.",
+    "zh-TW": "此期間沒有訓練場次。",
+    "es": "No hay sesiones en este período."
+  },
+  "Show more sessions": {
+    "en": "Show more sessions",
+    "zh-TW": "顯示更多場次",
+    "es": "Mostrar más sesiones"
+  },
+  "Invalid question pool settings.": {
+    "en": "Invalid question pool settings.",
+    "zh-TW": "抽題群組設定無效。",
+    "es": "La configuración de los grupos de preguntas no es válida."
+  },
+  "Clear Questions per attempt before using named pools.": {
+    "en": "Clear Questions per attempt before using named pools.",
+    "zh-TW": "使用命名抽題群組前，請先清空「每次作答題數」。",
+    "es": "Borra Preguntas por intento antes de usar grupos con nombre."
+  },
+  "Give each pool a different name, up to 60 characters.": {
+    "en": "Give each pool a different name, up to 60 characters.",
+    "zh-TW": "每個抽題群組的名稱需不同，最多 60 個字元。",
+    "es": "Asigna a cada grupo un nombre único de hasta 60 caracteres."
+  },
+  "Use a positive whole number for the draw count and 1 to 1000 points per question.": {
+    "en": "Use a positive whole number for the draw count and 1 to 1000 points per question.",
+    "zh-TW": "抽題數量須為正整數，每題配分須為 1 至 1000 的整數。",
+    "es": "Usa una cantidad entera positiva y de 1 a 1000 puntos por pregunta."
+  },
+  "Assign every question to an existing pool or mark it fixed.": {
+    "en": "Assign every question to an existing pool or mark it fixed.",
+    "zh-TW": "請將每道題目分配到現有的抽題群組，或設為固定題。",
+    "es": "Asigna cada pregunta a un grupo existente o márcala como fija."
+  },
+  "A pool cannot draw more questions than it contains.": {
+    "en": "A pool cannot draw more questions than it contains.",
+    "zh-TW": "抽題數量不能超過群組內的題數。",
+    "es": "No puedes extraer más preguntas de las que contiene el grupo."
+  },
+  "Add question pool": {
+    "en": "Add question pool",
+    "zh-TW": "新增抽題群組",
+    "es": "Añadir grupo de preguntas"
+  },
+  "Pool name": {
+    "en": "Pool name",
+    "zh-TW": "抽題群組名稱",
+    "es": "Nombre del grupo"
+  },
+  "Draw count": {
+    "en": "Draw count",
+    "zh-TW": "抽題數量",
+    "es": "Preguntas a extraer"
+  },
+  "Points per selected question": {
+    "en": "Points per selected question",
+    "zh-TW": "每道抽中題目的配分",
+    "es": "Puntos por pregunta extraída"
+  },
+  "Fixed question": {
+    "en": "Fixed question",
+    "zh-TW": "固定題",
+    "es": "Pregunta fija"
+  },
+  "Remove pool": {
+    "en": "Remove pool",
+    "zh-TW": "移除群組",
+    "es": "Quitar grupo"
+  },
+  "Question {number} pool": {
+    "en": "Question {number} pool",
+    "zh-TW": "第 {number} 題所屬的抽題群組",
+    "es": "Grupo de la pregunta {number}"
+  },
+  "Pool {number}": {
+    "en": "Pool {number}",
+    "zh-TW": "抽題群組 {number}",
+    "es": "Grupo {number}"
+  },
+  "Every attempt includes all fixed questions. Assign questions below. Removing a pool makes its questions fixed again and restores their original points.": {
+    "en": "Every attempt includes all fixed questions. Assign questions below. Removing a pool makes its questions fixed again and restores their original points.",
+    "zh-TW": "每次作答都包含所有固定題。請在下方各題指定抽題群組。移除群組時，該群組的題目會恢復為固定題並採用原始配分。",
+    "es": "Cada intento incluye todas las preguntas fijas. Asigna las preguntas abajo. Al quitar un grupo, sus preguntas vuelven a ser fijas y recuperan sus puntos originales."
+  },
+  "{count} questions per attempt · {points} points": {
+    "en": "{count} questions per attempt · {points} points",
+    "zh-TW": "每次作答 {count} 題 · 共 {points} 分",
+    "es": "{count} preguntas por intento · {points} puntos"
+  },
+  "1 question per attempt · {points} points": {
+    "en": "1 question per attempt · {points} points",
+    "zh-TW": "每次作答 1 題 · 共 {points} 分",
+    "es": "1 pregunta por intento · {points} puntos"
+  },
+  "{count} assigned": {
+    "en": "{count} assigned",
+    "zh-TW": "已分配 {count} 題",
+    "es": "{count} asignadas"
+  },
+  "Draw {count} at {points} points each": {
+    "en": "Draw {count} at {points} points each",
+    "zh-TW": "抽取 {count} 題，每題 {points} 分",
+    "es": "Extraer {count} preguntas de {points} puntos cada una"
   }
 }

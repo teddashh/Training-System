@@ -21,7 +21,7 @@ from training.services import audit
 EXAM_FIELDS = {
     "style", "title", "description", "duration_minutes", "max_attempts", "retry_interval_minutes",
     "attempt_reset_minutes", "allow_skip", "allow_response_review", "pass_score", "audience",
-    "shuffle_questions", "shuffle_options", "questions_per_attempt",
+    "shuffle_questions", "shuffle_options", "questions_per_attempt", "question_pools",
 }
 
 
