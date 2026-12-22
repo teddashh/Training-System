@@ -54,7 +54,7 @@ pyjwt==2.15.1
     # via
     #   -r backend/requirements.in
     #   msal
-pypdf==7.0.1
+pypdf==7.4.2
     # via -r backend/requirements.in
 pyspnego==0.13.0
     # via smbprotocol
