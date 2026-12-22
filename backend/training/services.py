@@ -383,6 +383,8 @@ def question_snapshot(exam):
     questions = []
     for question in exam.questions.select_related("figure").defer("figure__data"):
         row = {field: getattr(question, field) for field in fields}
+        if question.explanation:
+            row["explanation"] = question.explanation
         figure = question.figure
         row["figure"] = ({"key": figure.key, "width": figure.width, "height": figure.height,
                           "alt": question.figure_alt, "caption": question.figure_caption}
@@ -667,6 +669,9 @@ def public_attempt(attempt, *, for_review=False):
         manual_grades = {
             key: value for key, value in manual_grades.items() if key in question_results
         }
+    private_fields = {"solution", "answer_tolerances", "answer_matching", "grading_guide"}
+    if not review_available or attempt.status != "graded":
+        private_fields.add("explanation")
     return {
         "id": str(attempt.id),
         "exam_id": attempt.exam_id,
@@ -688,7 +693,7 @@ def public_attempt(attempt, *, for_review=False):
             {
                 k: v
                 for k, v in q.items()
-                if k not in ("solution", "answer_tolerances", "answer_matching", "grading_guide")
+                if k not in private_fields
             }
             for q in questions
         ]

@@ -53,7 +53,7 @@ def install(country, items, owner):
         )
         Question.objects.bulk_create([
             Question(exam=exam, position=index, description=q['prompt'], options=q['choices'],
-                     solution=[q['answer']], points=20)
+                     solution=[q['answer']], explanation=q['explanation'], points=20)
             for index, q in enumerate(item['questions'])
         ])
         CourseAssessment.objects.create(course=course, exam=exam, created_by=owner)

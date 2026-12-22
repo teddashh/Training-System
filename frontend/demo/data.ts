@@ -22,6 +22,10 @@ export type DemoAttempt = Attempt & {
   last_seen_at?: string;
   started_at: string;
 };
+export type DemoBankQuestion = Question & {
+  id: number; category: string; topic: string; language: string; tags: string[];
+  archived: boolean; updated_at: string;
+};
 export type DemoData = ReturnType<typeof createData>;
 /** Canonical English catalogue keys are localized at the API boundary, including after reload. */
 export function createData(now = Date.now()) {
@@ -100,6 +104,10 @@ export function createData(now = Date.now()) {
     materials: [2,6].map((index): Material & {course:number}=>({id: index+1,course:courses[index].id,title:'Materials',position:0,filename:'material.pdf',size:600,kind:'file',access:'download',timing:'always',state:'open',available:true,url:'',download_url:'',view_url:''})),
     trainingLinks: [] as (TrainingLink & {course:number})[], guestTrainingLink: '' as string, guestVerified: false, guestEmail: '', guestQuiz: 0, guestGeneral: '', trainingVisitors: [] as string[],
     starters: { TW: {}, US: {} } as Record<'TW' | 'US', Record<string, number>>,
+    questionBank: structuredClone(questions).map((q): DemoBankQuestion => ({
+      answer_tolerances: [], answer_matching: [], grading_guide: '', figure: null, figure_alt: '', figure_caption: '',
+      ...q, id: q.id!, category: 'Core training', archived: false, topic: '', language: 'en', tags: [], updated_at: relative(now, 0),
+    })),
     version: 7, createdAt: now, options: optionDefaults(), userId: 1 as number | null, view: 'admin' as 'admin' | 'learner', users, courses, exams, enrollments, attempts, assignments, groups, departments, generalInvitations, earlyQuizzes: [] as string[]
   };
 }

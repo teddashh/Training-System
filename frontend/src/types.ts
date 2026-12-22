@@ -97,6 +97,7 @@ export type Course = {
 export type Figure = { key: string; width: number; height: number; alt?: string; caption?: string };
 export type Question = {
   grading_guide?: string;
+  explanation?: string;
   figure?: Figure | null;
   figure_alt?: string;
   figure_caption?: string;

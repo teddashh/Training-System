@@ -44,6 +44,9 @@ def exam_snapshot_v1(exam):
     for question in exam.questions.select_related('figure').defer('figure__data').order_by('position', 'id'):
         item = fields(question, 'description type options solution answer_tolerances answer_matching '
                       'figure_alt figure_caption grading_guide points')
+        # Historical models used by the version baseline predate explanations.
+        if getattr(question, 'explanation', ''):
+            item['explanation'] = question.explanation
         item['figure'] = fields(question.figure, 'sha256 content_type width height size') if question.figure else None
         data['questions'].append(item)
     return json.loads(json.dumps(data, cls=DjangoJSONEncoder))

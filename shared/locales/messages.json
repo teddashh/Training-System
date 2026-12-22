@@ -17388,5 +17388,65 @@
     "en": "Further reading",
     "zh-TW": "延伸閱讀",
     "es": "Lectura complementaria"
+  },
+  "Explanation for graded reviews": {
+    "en": "Explanation for graded reviews",
+    "zh-TW": "考後檢討解析",
+    "es": "Explicación al revisar la calificación"
+  },
+  "Answer explanation": {
+    "en": "Answer explanation",
+    "zh-TW": "答案解析",
+    "es": "Explicación de la respuesta"
+  },
+  "Participants see this only when they can review this question after grading.": {
+    "en": "Participants see this only when they can review this question after grading.",
+    "zh-TW": "評分完成後，只有可檢視這一題的學員能看到解析。",
+    "es": "Solo se muestra al participante si puede revisar esta pregunta después de la calificación."
+  },
+  "Enter up to 20 tags.": {
+    "en": "Enter up to 20 tags.",
+    "zh-TW": "最多可輸入 20 個標籤。",
+    "es": "Introduce hasta 20 etiquetas."
+  },
+  "Each tag must contain 1–64 characters without commas.": {
+    "en": "Each tag must contain 1–64 characters without commas.",
+    "zh-TW": "每個標籤限 1 到 64 個字元，不可包含逗號。",
+    "es": "Cada etiqueta debe tener de 1 a 64 caracteres sin comas."
+  },
+  "Topic": {
+    "en": "Topic",
+    "zh-TW": "主題",
+    "es": "Tema"
+  },
+  "Question language": {
+    "en": "Question language",
+    "zh-TW": "題目語言",
+    "es": "Idioma de la pregunta"
+  },
+  "Unspecified": {
+    "en": "Unspecified",
+    "zh-TW": "未指定",
+    "es": "Sin especificar"
+  },
+  "Tags separated by commas": {
+    "en": "Tags separated by commas",
+    "zh-TW": "標籤（以逗號分隔）",
+    "es": "Etiquetas separadas por comas"
+  },
+  "Try question": {
+    "en": "Try question",
+    "zh-TW": "試答題目",
+    "es": "Probar pregunta"
+  },
+  "Check answer": {
+    "en": "Check answer",
+    "zh-TW": "核對答案",
+    "es": "Comprobar respuesta"
+  },
+  "Requires manual grading": {
+    "en": "Requires manual grading",
+    "zh-TW": "須由教師評分",
+    "es": "Requiere evaluación manual"
   }
 }

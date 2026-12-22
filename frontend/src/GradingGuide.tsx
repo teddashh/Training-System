@@ -7,14 +7,20 @@ export function GradingGuideEditor({ question, onChange }: {
 }) {
   useLocale();
   const hint = useId();
-  if (question.type !== "essay") return null;
-  return <div className="grading-guide-editor">
+  return <>
+    <label>{t("Explanation for graded reviews")}
+      <textarea rows={2} maxLength={5000} value={question.explanation || ""}
+        onChange={event => onChange({ explanation: event.target.value })} />
+      <small>{t("Participants see this only when they can review this question after grading.")}</small>
+    </label>
+    {question.type === "essay" && <div className="grading-guide-editor">
     <label>{t("Grading guide")}
       <textarea rows={5} maxLength={5000} value={question.grading_guide || ""} aria-describedby={hint}
         onChange={event => onChange({ grading_guide: event.target.value })} />
     </label>
     <p className="muted" id={hint}>{t("For graders only; 5,000 characters max.")}</p>
-  </div>;
+  </div>}
+  </>;
 }
 
 // Use only in organizer/grader views; never render this from learner components.

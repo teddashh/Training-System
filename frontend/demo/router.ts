@@ -22,7 +22,7 @@ const reads = [
   'exams/:id/marks/imports/', 'attempts/:id/', 'attempts/:id/inspection/',
   'attempts/:id/extensions/', 'attempts/:id/reopenings/', 'results/', 'results/:id/review/',
   'assignments/', 'users/', 'users/:id/', 'groups/', 'groups/:id/', 'groups/:id/members/',
-  'groups/entra-search/', 'question-bank/', 'dashboard/', 'administration/', 'settings/',
+  'groups/entra-search/', 'question-bank/', 'question-bank/:id/', 'dashboard/', 'administration/', 'settings/',
   'directory/status/', 'email/', 'audit/', 'readiness/', 'invitations/', 'general-invitations/',
   'courses/:id/materials/:material/download/', 'courses/:id/links/', 'guest/training/', 'guest/materials/:id/view/', 'guest/materials/:id/download/', 'courses/:id/materials/:material/view/', 'guest/exam/', 'previews/:id/', 'previews/:id/heartbeat/', 'previews/:id/review/',
   'courses/:id/materials/:material/view-status/', 'guest/materials/:id/view-status/',
@@ -32,7 +32,8 @@ const writes = [
   'settings/curriculum/',
   'courses/:id/materials/uploads/', 'courses/:id/materials/uploads/part/',
   'courses/:id/links/', 'courses/:id/links/:link/revoke/', 'courses/:id/materials/', 'courses/:id/materials/:material/', 'guest/training/exchange/', 'guest/training/quiz/', 'guest/email/request/', 'guest/email/verify/',
-  'exams/', 'exams/:id/', 'exams/:id/duplicate/', 'general-invitations/', 'general-invitations/:id/revoke/',
+  'question-bank/', 'question-bank/:id/', 'question-bank/:id/check/',
+  'courses/:id/duplicate/', 'exams/', 'exams/:id/', 'exams/:id/duplicate/', 'general-invitations/', 'general-invitations/:id/revoke/',
   'auth/login/', 'auth/logout/', 'guest/exam/', 'guest/end/', 'courses/:id/', 'courses/:id/assessments/', 'courses/:id/enroll/', 'courses/:id/cancel-registration/',
   'courses/:id/enrollments/:enrollment/review/', 'courses/:id/roster/', 'courses/:id/complete/',
   'courses/:id/sessions/:session/attendance/', 'scorm/:id/commit/', 'exams/:id/start/', 'attempts/:id/',
@@ -49,14 +50,13 @@ const unavailable = [
   'question-figures/:id/', 'auth/entra/', 'auth/google/start/',
 ];
 const unsaved = [
-  'courses/:id/duplicate/',
   'auth/password/', 'auth/email/request/', 'auth/email/verify/', 'trainings/',
   'courses/:id/cancel-training/', 'courses/:id/upload/',
   'courses/:id/materials/:material/',
   'assignments/:id/cancel/', 'users/import/', 'users/import-preview/',
   'groups/:id/matching-members/', 'groups/:id/remove-members/', 'groups/entra-create/',
   'groups/:id/entra-sync/', 'groups/:id/entra-link/', 'groups/:id/entra-unlink/',
-  'question-bank/:id/', 'question-figures/', 'documents/convert/',
+  'question-figures/', 'documents/convert/',
   'directory/run/', 'email/test/', 'email/:id/retry/', 'email/:id/cancel/',
   'invitations/issue/', 'invitations/bulk/', 'invitations/:id/revoke/',
   'guest/email/request/', 'guest/email/verify/',
@@ -124,6 +124,13 @@ export function summary(attempts: DemoAttempt[]): ResultsPage['summary'] {
   };
 }
 type Body = Record<string, unknown>;
+function shuffle(indices: number[]) {
+  for (let i = indices.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [indices[i], indices[j]] = [indices[j], indices[i]];
+  }
+}
+
 export function createRouter(state: DemoState, options: {
   appPath?: (path: string) => string;
   t?: (key: string) => string;
@@ -246,6 +253,24 @@ export function createRouter(state: DemoState, options: {
       ...(can_manage ? exam : summary), course_links, available_to_me, starts_at, next_attempt_at, can_manage, can_view_results: !guest && manager(), active_attempt_id: attempts.find(a => a.status === 'in_progress' && ((a.reopen_count || 0) > 0 || a.style === 'standard') && (!a.deadline || Date.parse(a.deadline||'') > now()))?.id || null, attempts_used: submitted.length, attempts_remaining: Math.max(0, exam.max_attempts - submitted.length), round_attempts_used: submitted.length, has_passed: attempts.some(a => a.status === 'graded' && a.passed === true), last_result: last ? { id: last.id, status: last.status, score: last.status === 'graded' ? last.score : null, passed: last.status === 'graded' ? last.passed : null } : null, server_time: relative(now(), 0)
     };
   }
+  function copyExam(source: typeof state.data.exams[number], course?: Course) {
+    const { exams } = state.data;
+    let questionId = Math.max(0, ...exams.flatMap(e => e.questions?.map(q => q.id || 0) || []));
+    const copy = structuredClone(source);
+    copy.id = Math.max(...exams.map(e => e.id)) + 1;
+    copy.title = ('Copy of ' + source.title).slice(0, 200);
+    copy.published = false;
+    copy.courses = course ? [course.id] : [];
+    copy.course_links = course ? [{id: course.id, title: course.title, can_remove: true}] : [];
+    copy.next_attempt_at = copy.next_round_at = copy.assignment_due_at = copy.last_result = copy.active_attempt_id = null;
+    copy.attempts_used = copy.round_attempts_used = 0;
+    copy.attempts_remaining = copy.effective_attempt_limit = copy.max_attempts;
+    copy.round_number = 1;
+    copy.round_awaiting_grading = copy.has_passed = false;
+    for (const q of copy.questions || []) q.id = ++questionId;
+    exams.push(copy);
+    return copy;
+  }
   function courseView(course: Course) {
     const lessons_state=manager()?'open':materialState(course,course.content_timing);
     const rows = ownRows(course.id), rawEnrollment = rows.find(e => e.user_id === state.data.userId) || null, enrollment = rawEnrollment ? enrollmentView(rawEnrollment) : null;
@@ -309,11 +334,22 @@ export function createRouter(state: DemoState, options: {
     const deadline = closed && extended ? Date.parse(active!.deadline!) : Math.min(
       exam.duration_minutes === 0 ? Infinity : now() + (exam.duration_minutes + (active?.extra_time_minutes || 0)) * 60000,
       exam.ends_at ? Date.parse(exam.ends_at) : Infinity);
-    let questions = structuredClone(exam.questions || []);
-    if (exam.shuffle_questions || exam.questions_per_attempt) {
-      for (let i = questions.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [questions[i], questions[j]] = [questions[j], questions[i]]; }
+    const pool = exam.questions || [];
+    const count = exam.questions_per_attempt ?? pool.length;
+    if (!Number.isInteger(count) || count < 1 || count > pool.length)
+      return error('Questions per attempt must be between 1 and the question pool size.');
+    const order = pool.map((_, i) => i);
+    if (exam.shuffle_questions || count < pool.length) shuffle(order);
+    order.length = count;
+    if (!exam.shuffle_questions && count < pool.length) order.sort((a,b) => a - b);
+    const questions = structuredClone(order.map(index => pool[index]));
+    for (const q of questions) {
+      if (q.type !== 'ordering' && !(exam.shuffle_options && ['single','multiple'].includes(q.type))) continue;
+      const indices = q.options.map((_, i) => i);
+      shuffle(indices);
+      q.options = indices.map(index => q.options[index]);
+      q.solution = q.solution?.map(index => indices.indexOf(Number(index)));
     }
-    if (exam.questions_per_attempt) questions = questions.slice(0, exam.questions_per_attempt);
     const attempt: DemoAttempt = {
       id: active?.id || `demo-attempt-${state.data.attempts.length + 1}`, user_id: owner.id, exam_id: exam.id, title: exam.title, person: owner.display_name,
       style: exam.style ?? 'internal', number: active?.number || Math.max(0, ...attempts.map(a => a.number)) + 1, status: 'in_progress', reopen_count: 0,
@@ -469,6 +505,7 @@ export function createRouter(state: DemoState, options: {
       ? method === 'PATCH' && Object.keys(body).length === 1 && (body.published === true || 'content_timing' in body)
       : key === 'courses/:id/assessments/' ? method === 'PATCH' && typeof body.allow_before_session_end === 'boolean'
       : key === 'courses/:id/sessions/:session/' ? method === 'DELETE'
+      : key === 'question-bank/:id/' ? method === 'PATCH'
       : key === 'settings/:section/' ? method === 'PUT' && parts[1] === 'options'
       : key === 'exams/:id/' ? method === 'PATCH' && ('title' in body || 'style' in body)
       : key === 'courses/:id/materials/uploads/' ? ['POST','DELETE'].includes(method)
@@ -565,6 +602,40 @@ export function createRouter(state: DemoState, options: {
       if (!course || (!manager() && !course.published))
         return error('Not found.', 404);
       if (key === 'courses/:id/' && method !== 'GET' && !manager()) return error('Permission denied.', 403);
+      if (key === 'courses/:id/duplicate/') {
+        if (!d.options.duplicate) return error('Permission denied.', 403);
+        const materials = d.materials.filter(m => m.course === id);
+        if (materials.some(m => materialIsVideo(m) && !videos.has(m.id))) return error('The content files could not be copied.');
+        const copy = structuredClone(course);
+        copy.id = Math.max(...d.courses.map(c => c.id)) + 1;
+        copy.title = ('Copy of ' + course.title).slice(0, 200);
+        copy.published = false;
+        copy.sessions = [];
+        copy.assessments = [];
+        copy.enrolled_count = 0;
+        copy.progress = copy.enrollment = null;
+        delete copy.record_id;
+        delete copy.current_version;
+        copy.created_at = relative(now(), 0);
+        if (copy.package) copy.package.id = crypto.randomUUID();
+        let nextMaterial = Math.max(0, ...d.materials.map(m => m.id));
+        for (const item of materials) {
+          const newItem = {...structuredClone(item), course: copy.id, id: ++nextMaterial};
+          const video = videos.get(item.id);
+          if (video) {
+            newItem.stream_url = URL.createObjectURL(video);
+            videos.set(newItem.id, video);
+          }
+          d.materials.push(newItem);
+        }
+        d.courses.push(copy);
+        const copied_exams = d.exams.filter(e => e.courses.includes(id)).map(source => {
+          const exam = copyExam(source, copy);
+          if (early(id, source.id)) d.earlyQuizzes.push(copy.id + ':' + exam.id);
+          return {id: exam.id, title: exam.title};
+        });
+        return changed({...courseView(copy), copied_exams}, 201);
+      }
       const rows = ownRows(id), view = courseView(course);
       if (key === 'courses/:id/' && method === 'GET')
         return json(view);
@@ -786,26 +857,25 @@ export function createRouter(state: DemoState, options: {
     if ((key === 'exams/' && method === 'POST') || (key === 'exams/:id/' && method === 'PATCH') || duplicatingExam) {
       if (!manager()) return error('Permission denied.', 403);
       const source = duplicatingExam ? d.exams.find(e => e.id === id) : undefined;
-      if (duplicatingExam && !source) return error('Not found.', 404);
+      if (duplicatingExam && !d.options.duplicate) return error('Permission denied.', 403);
+      if (duplicatingExam) return source ? changed(examView(copyExam(source)), 201) : error('Not found.', 404);
       if ('style' in body && !['internal', 'standard'].includes(String(body.style))) return json({style: ['Invalid exam style.']}, 400);
       const existing = key === 'exams/:id/' ? d.exams.find(e => e.id === id) : undefined;
       if (key === 'exams/:id/' && !existing) return error('Not found.', 404);
       const exam = existing || {...structuredClone(d.exams[0]), id: Math.max(...d.exams.map(e => e.id)) + 1,
         title: '', style: 'internal' as const, description: '', courses: [], questions: [], published: false,
         starts_at: null, ends_at: null};
-      if (source) Object.assign(exam, structuredClone(source), {id: exam.id, title: ('Copy of ' + source.title).slice(0, 200),
-        published: false, courses: [], next_attempt_at: null, next_round_at: null, round_number: 1, round_awaiting_grading: false});
       const fields = ['title', 'style', 'description', 'courses', 'duration_minutes', 'max_attempts',
         'retry_interval_minutes', 'attempt_reset_minutes', 'allow_skip', 'allow_response_review', 'pass_score',
         'published', 'audience', 'allowed_departments', 'allowed_users', 'allowed_groups', 'shuffle_questions',
         'shuffle_options', 'questions_per_attempt', 'starts_at', 'ends_at', 'questions'] as const;
-      for (const field of fields) if (!duplicatingExam && field in body) Object.assign(exam, {[field]: structuredClone(body[field])});
+      for (const field of fields) if (field in body) Object.assign(exam, {[field]: structuredClone(body[field])});
       const questionId = Math.max(0, ...d.exams.flatMap(e => e.questions || []).map(q => q.id || 0));
-      exam.questions = exam.questions?.map((q, index) => ({...q, id: duplicatingExam ? questionId + index + 1 : q.id || questionId + index + 1}));
+      exam.questions = exam.questions?.map((q, index) => ({...q, id: q.id || questionId + index + 1}));
       exam.effective_attempt_limit = exam.max_attempts;
       exam.question_count = exam.questions?.length || 0;
       if (!existing) d.exams.push(exam);
-      return changed(examView(exam), duplicatingExam ? 201 : 200);
+      return changed(examView(exam));
     }
     if (key === 'exams/' && method === 'GET')
       return json(d.exams.filter(exam => manager() || exam.published).map(examView));
@@ -847,12 +917,35 @@ export function createRouter(state: DemoState, options: {
             total: attempts.length, in_progress: attempts.filter(a => a.status === 'in_progress').length, pending_review: attempts.filter(a => a.status === 'pending_review').length, graded: attempts.filter(a => a.status === 'graded').length, recent: 0
           }
         });
-      if (key === 'exams/:id/insights/' && method === 'GET')
+      if (key === 'exams/:id/insights/' && method === 'GET') {
+        const stats = new Map<number, {responses:number; answered:number; total:number; graded:number; full:number}>();
+        for (const attempt of attempts) {
+          for (const frozen of attempt.questions) {
+            if (frozen.id === undefined) continue;
+            const key = String(frozen.id);
+            const row = stats.get(frozen.id) || {responses:0, answered:0, total:0, graded:0, full:0};
+            stats.set(frozen.id, row);
+            row.responses++;
+            if (attempt.answers[key] !== undefined) row.answered++;
+            const points = attempt.manual_grades[key]?.points ?? questionPoints(frozen, attempt.answers[key]);
+            if (points === null) continue;
+            row.graded++;
+            row.total += points;
+            if (points === frozen.points) row.full++;
+          }
+        }
         return json({
-          exam: { id, title: exam.title }, summary: summary(attempts), distribution: bands(attempts), departments: d.departments.map(department => { const values = attempts.filter(a => d.users.find(u => u.id === a.user_id)?.department === department); const s = summary(values); return { department, attempts: values.length, graded: s.graded, passed: s.passed, average: s.average_score }; }), questions: (exam.questions || []).map(q => { const points = attempts.map(a => a.manual_grades[String(q.id)]?.points ?? questionPoints(q, a.answers[String(q.id)])).filter((v): v is number => v !== null); return {
-            ...q, question_id: q.id, variant: `demo-question-${q.id}`, responses: attempts.length, answered: attempts.filter(a => a.answers[String(q.id)] !== undefined).length, full_credit: points.filter(p => p === q.points).length, average_points: points.length ? Math.round(points.reduce((a, b) => a + b, 0) / points.length) : 0, full_credit_rate: points.length ? Math.round(points.filter(p => p === q.points).length / points.length * 100) : 0, answer_rate: attempts.length ? Math.round(attempts.filter(a => a.answers[String(q.id)] !== undefined).length / attempts.length * 100) : 0
+          exam: { id, title: exam.title }, summary: summary(attempts), distribution: bands(attempts), departments: d.departments.map(department => { const values = attempts.filter(a => d.users.find(u => u.id === a.user_id)?.department === department); const s = summary(values); return { department, attempts: values.length, graded: s.graded, passed: s.passed, average: s.average_score }; }), questions: (exam.questions || []).map(q => {
+            const {responses,answered,total,graded,full} = stats.get(q.id!) ||
+              {responses:0, answered:0, total:0, graded:0, full:0};
+            return {
+              ...q, question_id: q.id, variant: 'demo-question-' + q.id, responses, answered, full_credit: full,
+              average_points: graded ? Math.round(total / graded) : 0,
+              full_credit_rate: graded ? Math.round(full / graded * 100) : 0,
+              answer_rate: responses ? Math.round(answered / responses * 100) : 0,
           }; })
         });
+      }
     }
     if (parts[0] === 'attempts' || key === 'results/:id/review/') {
       const attempt = d.attempts.find(a => a.id === parts[1]);
@@ -912,11 +1005,36 @@ export function createRouter(state: DemoState, options: {
       return json(people(query, d.groups.find(g => g.id === id)?.members || []));
     if (key === 'groups/entra-search/' && method === 'GET')
       return json({ results: [] });
-    if (key === 'question-bank/' && method === 'GET')
-      return json(d.exams[2].questions?.map(q => ({
-        answer_tolerances: [], answer_matching: [], grading_guide: '', figure: null, figure_alt: '', figure_caption: '',
-        ...q, category: 'Core training', archived: false, owner_name: d.users[0].display_name, can_manage: manager(), updated_at: relative(now(), 0)
-      })));
+    if (parts[0] === 'question-bank') {
+      const view = (q: typeof d.questionBank[number]) => ({...q, owner_name: user.display_name, can_manage: true});
+      if (key === 'question-bank/' && method === 'GET') return json(d.questionBank.map(view));
+      const existing = d.questionBank.find(q => q.id === id);
+      if (!existing && key !== 'question-bank/') return error('Question not found.', 404);
+      if (key === 'question-bank/:id/check/' && existing)
+        return json({ points: questionPoints(existing, body.answer), maximum: existing.points });
+      if (method === 'GET' && existing) return json(view(existing));
+      const tags = body.tags ?? existing?.tags ?? [];
+      if (!Array.isArray(tags) || tags.length > 20 || tags.some(t => typeof t !== 'string' ||
+          !t.trim() || t.trim().length > 64 || /[,，\r\n]/.test(t))) return error('Invalid tags.');
+      const unique = new Map<string, string>();
+      for (const raw of tags) {
+        const tag = raw.trim();
+        if (!unique.has(tag.toLowerCase())) unique.set(tag.toLowerCase(), tag);
+      }
+      const row = {
+        category: 'General training', archived: false, topic: '', language: '',
+        ...existing, ...body, tags: [...unique.values()], updated_at: relative(now(), 0),
+        id: existing?.id ?? Math.max(0, ...d.questionBank.map(q => q.id)) + 1,
+      } as typeof d.questionBank[number];
+      if (!row.description?.trim() || !Array.isArray(row.options) || !Array.isArray(row.solution) ||
+          !['', 'en', 'zh-TW', 'es'].includes(row.language) || row.topic.length > 100 ||
+          !Number.isInteger(row.points) || row.points < 1 || row.points > 10000)
+        return error('Invalid question.');
+      if (existing) Object.assign(existing, row);
+      else d.questionBank.unshift(row);
+      state.save();
+      return json(view(row));
+    }
     if (key === 'settings/curriculum/') {
       if (!user.access.system_admin) return error('Permission denied.', 403);
       const country = method === 'GET' ? query.get('country') : body.country;
@@ -945,7 +1063,7 @@ export function createRouter(state: DemoState, options: {
         });
         const questions = item.questions.map((q, index): Question => ({
           id: question + index + 1, type: 'single', description: q.prompt, options: q.choices,
-          solution: [q.answer], points: 20, position: index,
+          solution: [q.answer], explanation: q.explanation, points: 20, position: index,
         }));
         d.exams.push({
           ...defaults.exams[0], id: exam, title: item.title + (country === 'TW' ? '測驗' : ' quiz'),
@@ -1037,8 +1155,9 @@ export function createRouter(state: DemoState, options: {
     const questions = attempt.questions.flatMap((q, index) => {
       if (!visible(String(q.id))) return [];
       if (forReview) return [q];
-      const {solution, answer_tolerances, answer_matching, grading_guide, ...question} = q;
-      return [active ? question : {...question, position: index + 1}];
+      const {solution, answer_tolerances, answer_matching, grading_guide, explanation, ...question} = q;
+      if (active) return [question];
+      return [{...question, position: index + 1, explanation: attempt.status === 'graded' ? explanation : undefined}];
     });
     return {
       ...attempt, run: undefined, review_available: reviewAvailable, question_results: results,

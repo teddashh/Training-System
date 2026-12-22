@@ -93,6 +93,7 @@ export function ReviewModal({
                   </Badge>
                   <QuestionContent question={q} />
                   <GradingGuide question={q} />
+                  {q.explanation && <p className="preserve-lines">{t("Answer explanation")} · {q.explanation}</p>}
                   <p className="review-answer">
                     {answerText(q, attempt.answers[String(q.id)]) ||
                       t("(Unanswered)")}

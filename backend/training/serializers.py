@@ -361,6 +361,7 @@ class QuestionSerializer(serializers.ModelSerializer):
             "figure_alt",
             "figure_caption",
             "grading_guide",
+            "explanation",
             "points",
             "position",
         ]
@@ -483,6 +484,18 @@ class QuestionSerializer(serializers.ModelSerializer):
 
 
 class BankQuestionSerializer(QuestionSerializer):
+    def validate_tags(self, values):
+        if not isinstance(values, list) or len(values) > 20:
+            raise serializers.ValidationError(translate("Enter up to 20 tags."))
+        tags = {}
+        for value in values:
+            if not isinstance(value, str) or not value.strip() or len(value.strip()) > 64 or any(
+                char in value for char in ",，\r\n"
+            ):
+                raise serializers.ValidationError(translate("Each tag must contain 1–64 characters without commas."))
+            tags.setdefault(value.strip().casefold(), value.strip())
+        return list(tags.values())
+
     class Meta:
         model = BankQuestion
         list_serializer_class = FigureQuestionListSerializer
@@ -498,8 +511,12 @@ class BankQuestionSerializer(QuestionSerializer):
             "figure_alt",
             "figure_caption",
             "grading_guide",
+            "explanation",
             "points",
             "category",
+            "topic",
+            "language",
+            "tags",
             "archived",
             "updated_at",
         ]

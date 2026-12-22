@@ -1,5 +1,7 @@
 import ChoiceOptions from "./ChoiceOptions";
-import { GradingGuideEditor } from "./GradingGuide";
+import QuestionAnswer from "./QuestionAnswer";
+import { acceptedAnswerText, answerProvided } from "./questionTypes";
+import { GradingGuide, GradingGuideEditor } from "./GradingGuide";
 import QuestionFigureEditor from "./QuestionFigureEditor";
 import QuestionFigure, { QuestionContent, questionPayload } from "./QuestionFigure";
 import { useEffect, useRef, useState } from "react";
@@ -14,8 +16,59 @@ import TextAnswerFields from "./TextAnswerFields";
 export type BankQuestion = Question & {
   id: number;
   category: string;
+  topic?: string;
+  tags?: string[];
+  language?: string;
   archived: boolean;
 };
+
+function labels(q: BankQuestion) {
+  return [q.topic, q.language, ...(q.tags || [])].filter(Boolean).join(" · ");
+}
+
+function matches(q: BankQuestion, search: string) {
+  return [q.description, q.category, labels(q)].join(" ").toLowerCase().includes(search.trim().toLowerCase());
+}
+
+function TryQuestion({ q, close }: { q: BankQuestion; close: () => void }) {
+  const [answer, setAnswer] = useState<string | number | number[]>();
+  const [result, setResult] = useState<{ points: number | null; maximum: number }>();
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function check() {
+    setBusy(true);
+    setError("");
+    try {
+      setResult(await api("question-bank/" + q.id + "/check/", "POST", { answer }));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <Modal title={t("Try question")} onClose={close} wide>
+    <div className="modal-form">
+      <QuestionContent question={q} heading="h2" />
+      <QuestionAnswer q={q} answer={answer} busy={busy}
+        setAnswer={value => { setAnswer(value); setResult(undefined); setError(""); }} />
+      <ErrorBox message={error} />
+      <div role="status">
+        {result && <>
+          {result.points === null ? <GradingGuide question={q} /> :
+            <p className="preserve-lines">{t("Accepted answers")} · {acceptedAnswerText(q)}</p>}
+          <strong>{result.points === null ? t("Requires manual grading") : result.points + " / " + result.maximum}</strong>
+          {q.explanation && <p className="preserve-lines">{q.explanation}</p>}
+        </>}
+      </div>
+      <div className="modal-footer">
+        <button className="btn" onClick={close}>{t("Close")}</button>
+        <button className="btn primary" disabled={busy || !answerProvided(answer)} onClick={check}>
+          {t("Check answer")}
+        </button>
+      </div>
+    </div>
+  </Modal>;
+}
 
 export function BankPicker({
   onAdd,
@@ -64,11 +117,7 @@ export function BankPicker({
             />
             <div className="bank-picker-list">
               {rows
-                .filter((q) =>
-                  (q.description + q.category)
-                    .toLowerCase()
-                    .includes(search.toLowerCase()),
-                )
+                .filter(q => matches(q, search))
                 .map((q) => (
                   <div className="bank-picker-question" key={q.id}>
                   <label className="checkbox">
@@ -86,7 +135,7 @@ export function BankPicker({
                     <span>
                       <span className="preserve-lines">{q.description}</span>
                       <small className="cell-note">
-                        {q.category} · {countLabel(q.points, "{count} point", "{count} points")}
+                        {[q.category, labels(q)].filter(Boolean).join(" · ")} · {countLabel(q.points, "{count} point", "{count} points")}
                       </small>
                     </span>
                   </label>
@@ -117,6 +166,7 @@ export function BankPicker({
                       answer_matching: [...(q.answer_matching || [])],
                       points: q.points,
                       grading_guide: q.grading_guide,
+                      explanation: q.explanation,
                       figure: q.figure,
                       figure_alt: q.figure_alt,
                       figure_caption: q.figure_caption,
@@ -144,6 +194,7 @@ export default function QuestionBank() {
   const [rows, setRows] = useState<BankQuestion[]>([]),
     [search, setSearch] = useState(""),
     [archived, setArchived] = useState(false);
+  const [trial, setTrial] = useState<BankQuestion>();
   const [editing, setEditing] = useState<BankQuestion | null | undefined>(),
     [error, setError] = useState("");
   const load = () =>
@@ -156,7 +207,7 @@ export default function QuestionBank() {
   const visible = rows.filter(
     (q) =>
       q.archived === archived &&
-      (q.description + q.category).toLowerCase().includes(search.toLowerCase()),
+      matches(q, search),
   );
   return (
     <>
@@ -215,12 +266,14 @@ export default function QuestionBank() {
                   <td data-label={t("Question")} className="bank-description"><QuestionContent question={q} heading="span" /></td>
                   <td data-label={t("Category")}>
                     <Badge tone="blue">{q.category}</Badge>
+                    <small className="cell-note">{labels(q)}</small>
                   </td>
                   <td data-label={t("Question type")}>
                     {questionTypes().find(([key]) => key === q.type)?.[1]}
                   </td>
                   <td data-label={t("Points")}>{q.points}</td>
                   <td data-label={t("Actions")}>
+                    <button className="text-btn" onClick={() => setTrial(q)}>{t("Try question")}</button>
                     <button className="text-btn" onClick={() => setEditing(q)}>
                       <Pencil size={14} />
                       {t("Edit")}
@@ -238,6 +291,7 @@ export default function QuestionBank() {
           />
         )}
       </div>
+      {trial && <TryQuestion q={trial} close={() => setTrial(undefined)} />}
       {editing !== undefined && (
         <BankEditor
           question={editing}
@@ -260,9 +314,8 @@ function BankEditor({
 }) {
   useLocale();
   const [uploads, setUploads] = useState(0);
-  const [draft, setDraft] = useState<
-    Question & { category: string; archived: boolean }
-  >(
+  const [tags, setTags] = useState(question?.tags?.join(", ") || "");
+  const [draft, setDraft] = useState<Omit<BankQuestion, "id">>(
     question || {
       description: "",
       type: "single",
@@ -287,7 +340,7 @@ function BankEditor({
       await api(
         question ? `question-bank/${question.id}/` : "question-bank/",
         question ? "PATCH" : "POST",
-        questionPayload(draft),
+        { ...questionPayload(draft), tags: tags.split(/[,，]/).map(tag => tag.trim()).filter(Boolean) },
       );
       onSaved();
       onClose();
@@ -340,6 +393,20 @@ function BankEditor({
               value={draft.points}
               onChange={(e) => patch({ points: Number(e.target.value) })}
             />
+          </label>
+          <label>{t("Topic")}
+            <input maxLength={100} value={draft.topic || ""} onChange={e => patch({ topic: e.target.value })} />
+          </label>
+          <label>{t("Question language")}
+            <select value={draft.language || ""} onChange={e => patch({ language: e.target.value })}>
+              <option value="">{t("Unspecified")}</option>
+              <option value="en">English</option>
+              <option value="zh-TW">繁體中文</option>
+              <option value="es">Español</option>
+            </select>
+          </label>
+          <label>{t("Tags separated by commas")}
+            <input value={tags} onChange={e => setTags(e.target.value)} />
           </label>
         </div>
         <label>

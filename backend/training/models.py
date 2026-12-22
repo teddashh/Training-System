@@ -435,6 +435,7 @@ class Question(models.Model):
     figure = models.ForeignKey(QuestionFigure, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     figure_alt = models.CharField(max_length=2000, blank=True, default="", db_default="")
     figure_caption = models.CharField(max_length=300, blank=True, default="", db_default="")
+    explanation = models.TextField(blank=True, default="", db_default="", max_length=5000)
     grading_guide = models.TextField(blank=True, default="", db_default="")
     points = models.PositiveIntegerField(default=10)
     position = models.PositiveIntegerField(default=0)
@@ -448,6 +449,10 @@ class BankQuestion(models.Model):
 
     owner = models.ForeignKey(User, on_delete=models.PROTECT)
     category = models.CharField(max_length=100, default="General training")
+    topic = models.CharField(max_length=100, blank=True, default="", db_default="")
+    language = models.CharField(max_length=10, blank=True, default="", db_default="",
+                                choices=[("en", "English"), ("zh-TW", "繁體中文"), ("es", "Español")])
+    tags = models.JSONField(default=list, blank=True, db_default=[])
     description = models.TextField()
     type = models.CharField(
         max_length=20, choices=Question._meta.get_field("type").choices
@@ -459,6 +464,7 @@ class BankQuestion(models.Model):
     figure = models.ForeignKey(QuestionFigure, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     figure_alt = models.CharField(max_length=2000, blank=True, default="", db_default="")
     figure_caption = models.CharField(max_length=300, blank=True, default="", db_default="")
+    explanation = models.TextField(blank=True, default="", db_default="", max_length=5000)
     grading_guide = models.TextField(blank=True, default="", db_default="")
     points = models.PositiveIntegerField(default=10)
     archived = models.BooleanField(default=False)

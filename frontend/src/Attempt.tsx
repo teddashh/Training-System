@@ -18,7 +18,6 @@ import {
   ArrowLeft,
   ArrowRight,
   Clock3,
-  CheckCircle2,
   Send,
   ShieldCheck,
   Trophy,
@@ -32,7 +31,7 @@ import { Spinner, ErrorBox, Modal, Badge } from "./ui";
 import { questionTypes, answerText, answerProvided } from "./questionTypes";
 import ExamPolicyNotice from "./ExamPolicyNotice";
 import { options } from "./options";
-import OrderingAnswer from "./OrderingAnswer";
+import QuestionAnswer from "./QuestionAnswer";
 import { ReviewModal } from "./ReviewModal";
 import { RetryNotice, useRetryStatus } from "./RetryAvailability";
 import { examLearnerState, guestLearnerExam, isRetake } from "./examLearnerState";
@@ -429,6 +428,10 @@ export default function Attempt({
                   <p className="review-answer">
                     {response.trim() || t("No answer provided")}
                   </p>
+                  {question.explanation && <div className="instructor-feedback">
+                    <strong>{t("Answer explanation")}</strong>
+                    <p className="review-answer">{question.explanation}</p>
+                  </div>}
                   {grade && (
                     <div className="instructor-feedback">
                       <strong>
@@ -617,95 +620,8 @@ export default function Attempt({
             </Badge>
           </div>
           <QuestionContent question={q} heading="h2" />
-          {q.type === "single" || q.type === "multiple" ? (
-            <div className="answer-options">
-              {q.options.map((option, i) => {
-                const current = answers[String(q.id)],
-                  checked = Array.isArray(current)
-                    ? current.includes(i)
-                    : current === i;
-                return (
-                  <label key={i} className={checked ? "selected" : ""}>
-                    <input
-                      type={q.type === "single" ? "radio" : "checkbox"}
-                      name={"q" + q.id}
-                      checked={checked}
-                      disabled={busy || conflict || timedOut}
-                      onChange={() =>
-                        setAnswer(
-                          q.type === "single"
-                            ? i
-                            : checked
-                              ? (Array.isArray(current) ? current : []).filter(
-                                  (v) => v !== i,
-                                )
-                              : [...(Array.isArray(current) ? current : []), i],
-                        )
-                      }
-                    />
-                    <span className="option-letter">
-                      {String.fromCharCode(65 + i)}
-                    </span>
-                    <span>{option}</span>
-                    {checked && <CheckCircle2 size={18} />}
-                  </label>
-                );
-              })}
-            </div>
-          ) : q.type === "ordering" ? (
-            <OrderingAnswer
-              options={q.options}
-              answer={answers[String(q.id)]}
-              disabled={busy || conflict || timedOut}
-              onChange={setAnswer}
-            />
-          ) : q.type === "integer" || q.type === "numeric" ? (
-            <div className="numeric-answer">
-              <p className="field-hint">
-                {q.type === "integer"
-                  ? t("Enter a whole number.")
-                  : t(
-                      "Use decimals (12.5) or scientific notation.",
-                    )}
-              </p>
-              <input
-                type="text"
-                aria-label={t("Your answer")}
-                maxLength={128}
-                readOnly={conflict}
-                disabled={busy || timedOut}
-                value={String(answers[String(q.id)] ?? "")}
-                onChange={(event) => setAnswer(event.target.value)}
-              />
-            </div>
-          ) : (
-            <div>
-              {q.type === "short" && (
-                <p className="field-hint" id="text-answer-format">
-                  {t(
-                    "Match the requested capitalization, spacing and line breaks.",
-                  )}
-                </p>
-              )}
-              <textarea
-                className="essay-answer"
-                readOnly={conflict}
-                disabled={busy || timedOut}
-                aria-label={t("Your answer")}
-                aria-describedby={
-                  q.type === "short" ? "text-answer-format" : undefined
-                }
-                autoCapitalize={q.type === "short" ? "none" : undefined}
-                autoCorrect={q.type === "short" ? "off" : undefined}
-                spellCheck={q.type === "short" ? false : undefined}
-                placeholder={t("Enter your answer here\u2026")}
-                rows={q.type === "essay" ? 10 : 4}
-                value={String(answers[String(q.id)] || "")}
-                onChange={(e) => setAnswer(e.target.value)}
-                maxLength={20000}
-              />
-            </div>
-          )}
+          <QuestionAnswer q={q} answer={answers[String(q.id)]} setAnswer={setAnswer}
+            busy={busy} conflict={conflict} timedOut={timedOut} />
           <div className="question-paper-footer">
             <button
               className="btn"

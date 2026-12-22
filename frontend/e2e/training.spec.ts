@@ -1904,6 +1904,9 @@ test("question bank, randomized exams and private instructor previews work end t
     .getByRole("button", { name: "Create question", exact: true })
     .click();
   await page.getByLabel("Category", { exact: true }).fill("Security");
+  await page.getByLabel("Topic", { exact: true }).fill("Assembly");
+  await page.getByLabel("Question language").selectOption("zh-TW");
+  await page.getByLabel("Tags separated by commas").fill("機台，Line 2, line 2");
   await page.getByLabel("Question text", { exact: true }).fill(question);
   await page.getByLabel("Option 1", { exact: true }).fill("Report to IT");
   await page.getByLabel("Option 2", { exact: true }).fill("Share the password");
@@ -1913,6 +1916,14 @@ test("question bank, randomized exams and private instructor previews work end t
   await expect(
     page.getByRole("cell", { name: question, exact: true }),
   ).toBeVisible();
+  await page.getByLabel("Search question bank").fill("機台");
+  const row = page.getByRole("row").filter({ hasText: question });
+  await expect(row).toContainText("Assembly · zh-TW · 機台 · Line 2");
+  await row.getByRole("button", { name: "Try question" }).click();
+  await page.getByRole("radio", { name: /Report to IT/ }).check();
+  await page.getByRole("button", { name: "Check answer" }).click();
+  await expect(page.getByRole("dialog").getByRole("status")).toContainText("10 / 10");
+  await page.keyboard.press("Escape");
   await navigateArea(page, 'Exams');
   await page.getByRole("button", { name: "New exam", exact: true }).click();
   const title = "Randomized bank exam " + Date.now();

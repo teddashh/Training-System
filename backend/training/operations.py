@@ -31,7 +31,7 @@ from .models import (
     User,
 )
 from .serializers import BankQuestionSerializer, UserSerializer
-from .services import audit, identity_for_user
+from .services import audit, identity_for_user, question_points, validate_answers
 
 
 class QuestionBank(viewsets.ModelViewSet):
@@ -43,6 +43,14 @@ class QuestionBank(viewsets.ModelViewSet):
             raise PermissionDenied()
         qs = BankQuestion.objects.select_related("figure").defer("figure__data").order_by("-updated_at", "-id")
         return qs.filter(scope_q(self.request.user, 'exams'))
+
+    @action(detail=True, methods=["post"])
+    def check(self, request, pk=None):
+        row = self.get_object()
+        question = self.get_serializer(row).data
+        answer = request.data.get("answer") if isinstance(request.data, dict) else None
+        validate_answers({str(row.pk): answer}, [question])
+        return Response({"points": question_points(question, answer), "maximum": row.points})
 
     def perform_create(self, serializer):
         if not has_exams(self.request.user):

@@ -287,7 +287,7 @@ test('demo participant review filters every response field and preserves staff i
   const attempt = state.data.attempts.find(row => row.id === started.id)!;
   attempt.questions[0].description = 'ZQ-CORRECT-ONLY-7731';
   attempt.questions[0].options[1] = 'ZQ-CORRECT-OPTION-7731';
-  const answers = {'1': 1, '2': [0], '3': 'wrong', '4': '4', '5': '0.5', '6': [0, 1, 2], '7': 'Pending written response'};
+  const answers = {'1': 1, '2': [0], '3': 'wrong', '4': '4', '5': '0.5', '6': ['Plan', 'Check', 'Act'].map(step => attempt.questions[5].options.indexOf(step)), '7': 'Pending written response'};
   attempt.manual_grades = {'1': {points: 20, feedback: 'ZQ-HIDDEN-FEEDBACK-7731'}, '2': {points: 10, feedback: 'Choose all applicable actions.'}};
   const result = await call<Attempt>(`attempts/${attempt.id}/`, 'POST', {answers});
   assert.equal(result.review_available, true);
@@ -371,6 +371,7 @@ test('exam objective types score from solutions; essay submissions await review'
   assert.equal(result.score, 100); assert.equal(result.passed, true); assert.equal(result.status, 'graded');
   assert.equal((await call<Exam>('exams/1/')).last_result?.id, result.id);
   const essay = await call<Attempt>('exams/3/start/', 'POST');
+  correct['6'] = ['Plan', 'Check', 'Act'].map(step => essay.questions[5].options.indexOf(step));
   const pending = await call<Attempt>(`attempts/${essay.id}/`, 'POST', { answers: { ...correct, '7': 'A team meeting.' } });
   assert.equal(pending.status, 'pending_review'); assert.equal(pending.score, 80); assert.equal(pending.passed, null);
   const pendingView = await call<Exam>('exams/3/');
@@ -1024,7 +1025,7 @@ test('general link materials default to per-material settings while existing lin
   const custom=await route('POST','general-invitations/',undefined,{exam:1,materials:'after'}).json();assert.equal(custom.materials,'after');
 });
 
-test('exam duplication follows demo exam creation while course duplication stays unsaved',async()=>{
+test('course duplication isolates exams, attachments and roster and obeys the feature switch',async()=>{
   const {state,route,storage,now}=setup();
   const source=structuredClone(state.data.exams[0]);
   const response=route('POST',`exams/${source.id}/duplicate/`);
@@ -1039,8 +1040,28 @@ test('exam duplication follows demo exam creation while course duplication stays
   assert.equal(createState(storage,now).data.exams.find(e=>e.id===copy.id)?.published,false);
   if(copy.questions?.[0])copy.questions[0].description='Synthetic edit';
   assert.deepEqual(state.data.exams.find(e=>e.id===source.id),source);
-  const course=route('POST','courses/1/duplicate/');
-  assert.equal(course.status,400);assert.equal((await course.json()).detail,notSaved);
+  const original=structuredClone(state.data.courses[6]);
+  const course=route('POST','courses/7/duplicate/');
+  assert.equal(course.status,201);
+  const draft=await course.json();
+  assert.equal(draft.published,false);
+  assert.equal(draft.enrollment,null);
+  assert.equal(draft.enrolled_count,0);
+  assert.deepEqual(draft.sessions,[]);
+  assert.equal(draft.copied_exams.length,1);
+  const saved=createState(storage,now).data;
+  const exam=saved.exams.find(e=>e.id===draft.copied_exams[0].id)!;
+  assert.deepEqual(exam.courses,[draft.id]);
+  assert.equal(exam.published,false);
+  assert.notEqual(exam.questions![0].id,saved.exams[1].questions![0].id);
+  assert.notEqual(saved.materials.find(m=>m.course===draft.id)!.id,saved.materials.find(m=>m.course===7)!.id);
+  state.data.exams.find(e=>e.id===exam.id)!.questions![0].description='Edited copy';
+  assert.notEqual(state.data.exams[1].questions![0].description,'Edited copy');
+  assert.deepEqual(state.data.courses[6],original);
+  state.data.options.duplicate=false;
+  assert.equal(route('POST','courses/1/duplicate/').status,403);
+  assert.equal(route('POST','exams/1/duplicate/').status,403);
+  state.data.options.duplicate=true;
   state.switchView('learner');
   assert.equal(route('POST',`exams/${source.id}/duplicate/`).status,403);
 });
@@ -1106,4 +1127,62 @@ test('learner and guest views exclude unpublished drafts, editor audiences and s
   for (const url of ['results/' + attempt.id + '/review/', 'attempts/' + attempt.id + '/inspection/', 'previews/1/review/']) {
     assert.equal(route('GET', url).status, 403);
   }
+});
+
+test('curriculum explanations stay private until a graded visible review', async () => {
+  const { call, state } = setup();
+  await call('settings/curriculum/', 'POST', {country:'TW', ids:['quality-hold']});
+  const exam=state.data.exams.at(-1)!;
+  const explanation=exam.questions![0].explanation;
+  assert.ok(explanation);
+  exam.published = true;
+  exam.allow_response_review = true;
+  state.data.courses.at(-1)!.published = true;
+  state.switchView('learner');
+  await call('courses/'+exam.courses[0]+'/enroll/', 'POST');
+  const attempt=await call<Attempt>('exams/'+exam.id+'/start/', 'POST');
+  assert.equal(attempt.questions.some(q=>'explanation' in q), false);
+  const done=await call<Attempt>('attempts/'+attempt.id+'/', 'POST', {answers:{}});
+  assert.equal(done.questions.find(q=>q.id===exam.questions![0].id)?.explanation, explanation);
+  exam.allow_response_review=false;
+  assert.equal((await call<Attempt>('attempts/'+attempt.id+'/')).questions.length, 0);
+});
+
+test('bank trials persist independent labels, grade in isolation and require author access', async () => {
+  const { call, route, state, storage, now } = setup();
+  const count = state.data.attempts.length;
+  const created = await call('question-bank/', 'POST', {
+    type: 'single', description: 'Pick a station', category:'Assembly', options: ['A', 'B'],
+    solution: [1], points: 8, tags: [' LINE 2 ', 'line 2', '機台'], language: 'zh-TW', topic: 'Assembly',
+  });
+  assert.deepEqual(created.tags, ['LINE 2', '機台']);
+  const path = 'question-bank/' + created.id + '/';
+  assert.deepEqual(await call(path + 'check/', 'POST', {answer:1}), {points:8, maximum:8});
+  assert.deepEqual(await call(path + 'check/', 'POST', {answer:0}), {points:0, maximum:8});
+  assert.equal(state.data.attempts.length, count);
+  await call(path, 'PATCH', {archived:true});
+  assert.equal(createState(storage, now).data.questionBank[0].archived, true);
+  state.switchView('learner');
+  assert.equal(route('POST', path + 'check/').status,403);
+});
+
+test('sampled attempts preserve authored order and count only assigned questions in analytics', async t => {
+  const {state,call}=setup();
+  const exam=state.data.exams[0];
+  const authored=structuredClone(exam.questions!);
+  state.data.attempts=[];
+  exam.questions_per_attempt=2;
+  exam.shuffle_options=true;
+  t.mock.method(Math,'random',()=>0);
+  const attempt=await call<Attempt>('exams/1/start/','POST');
+  assert.deepEqual(attempt.questions.map(q=>q.id),[2,3]);
+  const first=attempt.questions[0];
+  assert.notDeepEqual(first.options,authored[1].options);
+  const selected=[3,0,1].map(i=>first.options.indexOf(authored[1].options[i]));
+  assert.equal(first.solution,undefined);
+  const graded=await call<Attempt>('attempts/'+attempt.id+'/','POST',{answers:{'2':selected,'3':'safety'}});
+  assert.equal(graded.score,100);
+  const report=await call<{questions:{responses:number;full_credit:number}[]}>('exams/1/insights/');
+  assert.deepEqual(report.questions.map(row=>[row.responses,row.full_credit]),[[0,0],[1,1],[1,1]]);
+  assert.deepEqual(exam.questions,authored);
 });

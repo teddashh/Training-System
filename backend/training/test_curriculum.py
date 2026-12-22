@@ -52,6 +52,7 @@ class CurriculumTests(TestCase):
                 self.assertEqual(exam.questions.count(), 5)
                 for q, expected in zip(exam.questions.all(), item['questions'], strict=True):
                     self.assertEqual(q.options, expected['choices'])
+                    self.assertEqual(q.explanation, expected['explanation'])
                     self.assertEqual(q.solution, [expected['answer']])
             course.title = 'Edited'
             course.save()
@@ -101,3 +102,26 @@ class CurriculumTests(TestCase):
         verbs = [q['sql'].split()[0] for q in captured]
         self.assertEqual(verbs.count('SELECT'), 1)
         self.assertFalse({'INSERT', 'UPDATE', 'DELETE'}.intersection(verbs))
+
+    def test_explanation_is_frozen_only_for_permitted_graded_review(self):
+        self.install('TW', ['quality-hold'])
+        course, exam = Course.objects.get(), Exam.objects.get()
+        course.published = exam.published = True
+        course.save()
+        exam.save()
+        learner = User.objects.create_user('reader')
+        self.client.force_authenticate(learner)
+        self.client.post(f'/api/courses/{course.pk}/enroll/')
+        paper = self.client.post(f'/api/exams/{exam.pk}/start/', {}, format='json').data
+        self.assertTrue(all('explanation' not in q for q in paper['questions']))
+        expected = {q.pk: q.explanation for q in exam.questions.all()}
+        self.assertTrue(all(expected.values()))
+        exam.questions.update(explanation='later revision')
+        path = f"/api/attempts/{paper['id']}/"
+        result = self.client.post(path, {'answers': {}}, format='json')
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual({q['id']: q['explanation'] for q in result.data['questions']}, expected)
+        self.assertTrue(all('solution' not in q for q in result.data['questions']))
+        exam.allow_response_review = False
+        exam.save()
+        self.assertEqual(self.client.get(path).data['questions'], [])
