@@ -114,6 +114,25 @@ class Course(models.Model):
     duration_minutes = models.PositiveIntegerField(default=30)
     published = models.BooleanField(default=False)
     requires_approval = models.BooleanField(default=False)
+    hidden = models.BooleanField(default=False, db_default=False)
+    enrollment_opens_at = models.DateTimeField(null=True, blank=True)
+    enrollment_closes_at = models.DateTimeField(null=True, blank=True)
+    prerequisite = models.ForeignKey('self', null=True, blank=True, on_delete=models.PROTECT,
+                                     related_name='dependent_courses')
+    require_exam_pass = models.BooleanField(default=False, db_default=False)
+
+    class Meta:
+        constraints: ClassVar[list[models.BaseConstraint]] = [
+            models.CheckConstraint(
+                condition=models.Q(enrollment_opens_at__lt=models.F('enrollment_closes_at')),
+                name='valid_course_enrollment_period'),
+            models.CheckConstraint(
+                condition=~models.Q(prerequisite_id=models.F('id')),
+                name='course_cannot_require_itself'),
+            models.CheckConstraint(
+                condition=models.Q(require_exam_pass=False) | models.Q(prerequisite__isnull=False),
+                name='exam_pass_requires_course'),
+        ]
     release_at = models.DateTimeField(null=True, blank=True)
     delivery_mode = models.CharField(max_length=16, default='self_paced', choices=[
         ('self_paced', 'Self-paced'), ('scheduled', 'Scheduled sessions'),
@@ -140,6 +159,7 @@ class ScormPackage(models.Model):
     )
     version = models.CharField(max_length=20)
     launch_path = models.CharField(max_length=500)
+    manifest = models.JSONField(default=dict, db_default={}, blank=True)
     title = models.CharField(max_length=200)
     has_source = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -240,7 +260,26 @@ class CourseMaterial(models.Model):
         ordering: ClassVar[list[str]] = ['position', 'id']
 
 
+class ScormSession(models.Model):
+    """One launch, updated only by a commit from that launch."""
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    package = models.ForeignKey(ScormPackage, on_delete=models.CASCADE)
+    started_at = models.DateTimeField(auto_now_add=True)
+    saved_at = models.DateTimeField(null=True)
+    sequence = models.PositiveBigIntegerField(default=0)
+    centiseconds = models.PositiveBigIntegerField(default=0)
+    results = models.JSONField(default=dict)
+
+    class Meta:
+        indexes: ClassVar = [
+            models.Index(fields=['package', 'user', '-started_at'], name='scorm_learner_launch'),
+            models.Index(fields=['package', '-id'], name='scorm_recent_launch'),
+        ]
+
+
 class ScormState(models.Model):
+    feedback = models.TextField(blank=True, default='', db_default='')
+    feedback_at = models.DateTimeField(null=True)
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     package = models.ForeignKey(ScormPackage, on_delete=models.CASCADE)
     cmi = models.JSONField(default=dict)

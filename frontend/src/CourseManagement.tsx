@@ -1,3 +1,4 @@
+import ScormReport from './ScormReport';
 import { useState } from "react";
 import { Download, Eye, Pencil, Send, Settings, Upload, UserPlus, Users } from "lucide-react";
 import { useAccess } from "./access";
@@ -29,6 +30,7 @@ export default function CourseManagement({ course, onOpen, onSettings, onEnrollm
   useLocale();
   const access = useAccess();
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const [report, setReport] = useState(false);
   const [history, setHistory] = useState(false);
   const hasContent = !!course.package || course.blocks.some(block => block.text.trim());
   const editable = course.venue !== "onsite" && access.scorm_source && (!course.package || course.package.has_source);
@@ -53,6 +55,7 @@ export default function CourseManagement({ course, onOpen, onSettings, onEnrollm
       <ErrorBox message={error} />
     </div>
     <ActionMenu title={course.title}>
+      {course.can_manage && course.package && access.results !== 'none' && <button type="button" onClick={() => setReport(true)}>{t('SCORM activity')}</button>}
       {course.can_manage && <button type="button" onClick={() => setHistory(true)}>{t('Version history')}</button>}
       {!native && editable && <a href={appPath(`/studio/?course=${course.id}#/app`)} aria-label={t("Edit {title} content", { title: course.title })}><Pencil size={16} />{t(hasContent ? "Edit content" : "Add content")}</a>}
       {course.venue !== "onsite" && <a href={appPath(`/courses?course=${course.id}&action=preview`)}><Eye size={16} />{t("Preview content")}</a>}
@@ -67,5 +70,5 @@ export default function CourseManagement({ course, onOpen, onSettings, onEnrollm
       <CancelTraining course={course} onSaved={onSaved} />
       <DeleteTraining kind="course" target={course} onDeleted={onSaved} />
     </ActionMenu>
-  </article>{history && <RecordHistory kind="courses" record={course} onClose={() => setHistory(false)} />}</>;
+  </article>{report && <ScormReport course={course} onClose={() => setReport(false)} />}{history && <RecordHistory kind="courses" record={course} onClose={() => setHistory(false)} />}</>;
 }

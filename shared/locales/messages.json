@@ -17448,5 +17448,300 @@
     "en": "Requires manual grading",
     "zh-TW": "須由教師評分",
     "es": "Requiere evaluación manual"
+  },
+  "Registration starts": {
+    "en": "Registration starts",
+    "zh-TW": "報名開始時間",
+    "es": "Inicio de inscripciones"
+  },
+  "Registration ends": {
+    "en": "Registration ends",
+    "zh-TW": "報名截止時間",
+    "es": "Cierre de inscripciones"
+  },
+  "Hide from the course catalog": {
+    "en": "Hide from the course catalog",
+    "zh-TW": "在課程目錄中隱藏",
+    "es": "Ocultar en el catálogo de cursos"
+  },
+  "Share a registration link or code with participants after publishing. Assigned learners can also find the course in My Training.": {
+    "en": "Share a registration link or code with participants after publishing. Assigned learners can also find the course in My Training.",
+    "zh-TW": "發布後，請將報名連結或報名碼分享給學員。已指派的學員也可從「我的訓練」找到此課程。",
+    "es": "Después de publicar, comparte un enlace o código de inscripción. Las personas asignadas también verán el curso en Mi formación."
+  },
+  "Prerequisite course": {
+    "en": "Prerequisite course",
+    "zh-TW": "先修課程",
+    "es": "Curso previo"
+  },
+  "No prerequisite": {
+    "en": "No prerequisite",
+    "zh-TW": "無須先修",
+    "es": "Sin requisito previo"
+  },
+  "Require a passing result on every published exam in the prerequisite course": {
+    "en": "Require a passing result on every published exam in the prerequisite course",
+    "zh-TW": "須通過先修課程所有已發布的考試",
+    "es": "Exigir que se aprueben todos los exámenes publicados del curso previo"
+  },
+  "Publish at least one exam in the prerequisite course to allow registration.": {
+    "en": "Publish at least one exam in the prerequisite course to allow registration.",
+    "zh-TW": "先修課程須至少有一項已發布的考試，學員才能報名。",
+    "es": "Publica al menos un examen en el curso previo para poder aceptar inscripciones."
+  },
+  "Existing enrollments keep their access. For scheduled courses, both course and session registration must be open.": {
+    "en": "Existing enrollments keep their access. For scheduled courses, both course and session registration must be open.",
+    "zh-TW": "已報名學員的權限不受影響。有場次的課程須同時在課程與該場次的報名期間內才能報名。",
+    "es": "Las inscripciones actuales conservan el acceso. Para cursos con sesiones deben estar abiertas tanto la inscripción al curso como a la sesión."
+  },
+  "Course registration has not opened yet.": {
+    "en": "Course registration has not opened yet.",
+    "zh-TW": "本課程尚未開放報名。",
+    "es": "Aún no se ha abierto la inscripción al curso."
+  },
+  "Course registration has closed.": {
+    "en": "Course registration has closed.",
+    "zh-TW": "本課程報名已截止。",
+    "es": "Se ha cerrado la inscripción al curso."
+  },
+  "Complete the prerequisite course before registering.": {
+    "en": "Complete the prerequisite course before registering.",
+    "zh-TW": "請先完成先修課程再報名。",
+    "es": "Completa el curso previo antes de inscribirte."
+  },
+  "Pass all published exams in the prerequisite course before registering.": {
+    "en": "Pass all published exams in the prerequisite course before registering.",
+    "zh-TW": "請先通過先修課程所有已發布的考試再報名。",
+    "es": "Aprueba todos los exámenes publicados del curso previo antes de inscribirte."
+  },
+  "Select an available prerequisite course.": {
+    "en": "Select an available prerequisite course.",
+    "zh-TW": "請選擇可用的先修課程。",
+    "es": "Elige un curso previo disponible."
+  },
+  "Select a prerequisite course first.": {
+    "en": "Select a prerequisite course first.",
+    "zh-TW": "請先選擇先修課程。",
+    "es": "Elige primero un curso previo."
+  },
+  "Course registration must open before it closes.": {
+    "en": "Course registration must open before it closes.",
+    "zh-TW": "報名開始時間須早於截止時間。",
+    "es": "La apertura de las inscripciones debe ser anterior al cierre."
+  },
+  "A course cannot require itself, even through another course.": {
+    "en": "A course cannot require itself, even through another course.",
+    "zh-TW": "課程不能直接或透過其他課程將自己設為先修條件。",
+    "es": "Un curso no puede ser requisito de sí mismo, ni siquiera a través de otro curso."
+  },
+  "Remove this prerequisite from other courses before deleting it.": {
+    "en": "Remove this prerequisite from other courses before deleting it.",
+    "zh-TW": "請先解除其他課程對此課程的先修要求，再刪除此課程。",
+    "es": "Quita este requisito de los otros cursos antes de eliminarlo."
+  },
+  "Prerequisite not met": {
+    "en": "Prerequisite not met",
+    "zh-TW": "未達先修條件",
+    "es": "Requisito pendiente"
+  },
+  "Registration unavailable": {
+    "en": "Registration unavailable",
+    "zh-TW": "暫時無法報名",
+    "es": "Inscripción no disponible"
+  },
+  "Join by code": {
+    "en": "Join by code",
+    "zh-TW": "輸入報名碼",
+    "es": "Inscribirse con código"
+  },
+  "Registration code": {
+    "en": "Registration code",
+    "zh-TW": "報名碼",
+    "es": "Código de inscripción"
+  },
+  "Open registration": {
+    "en": "Open registration",
+    "zh-TW": "開啟報名頁面",
+    "es": "Abrir inscripción"
+  },
+  "View registration": {
+    "en": "View registration",
+    "zh-TW": "查看報名資訊",
+    "es": "Ver inscripción"
+  },
+  "Contact the organizer for access to the prerequisite course.": {
+    "en": "Contact the organizer for access to the prerequisite course.",
+    "zh-TW": "請聯絡主辦人，以取得先修課程的存取權。",
+    "es": "Contacta con el organizador para acceder al curso previo."
+  },
+  "Incomplete": {
+    "en": "Incomplete",
+    "zh-TW": "未完成",
+    "es": "Incompleto"
+  },
+  "Not attempted": {
+    "en": "Not attempted",
+    "zh-TW": "尚未作答",
+    "es": "Sin intentar"
+  },
+  "My SCORM activity": {
+    "en": "My SCORM activity",
+    "zh-TW": "我的 SCORM 學習紀錄",
+    "es": "Mi actividad SCORM"
+  },
+  "SCORM activity": {
+    "en": "SCORM activity",
+    "zh-TW": "SCORM 學習紀錄",
+    "es": "Actividad SCORM"
+  },
+  "Not saved": {
+    "en": "Not saved",
+    "zh-TW": "尚未儲存",
+    "es": "Sin guardar"
+  },
+  "Duration": {
+    "en": "Duration",
+    "zh-TW": "學習時間",
+    "es": "Duración"
+  },
+  "seconds": {
+    "en": "seconds",
+    "zh-TW": "秒",
+    "es": "segundos"
+  },
+  "Last saved": {
+    "en": "Last saved",
+    "zh-TW": "上次儲存時間",
+    "es": "Última actualización"
+  },
+  "Scaled score": {
+    "en": "Scaled score",
+    "zh-TW": "標準化分數",
+    "es": "Puntuación normalizada"
+  },
+  "Response": {
+    "en": "Response",
+    "zh-TW": "學員作答",
+    "es": "Respuesta"
+  },
+  "Learner comments": {
+    "en": "Learner comments",
+    "zh-TW": "學員留言",
+    "es": "Comentarios del participante"
+  },
+  "Feedback for this learner and package": {
+    "en": "Feedback for this learner and package",
+    "zh-TW": "給這位學員的教材回饋",
+    "es": "Comentarios para este participante y paquete"
+  },
+  "Save feedback": {
+    "en": "Save feedback",
+    "zh-TW": "儲存回饋",
+    "es": "Guardar comentarios"
+  },
+  "CSV needs a username column or firstname, lastname and email. Use only supported columns.": {
+    "en": "CSV needs a username column or firstname, lastname and email. Use only supported columns.",
+    "zh-TW": "CSV 需有 username 欄，或同時包含 firstname、lastname 和 email。請只使用支援的欄位。",
+    "es": "El CSV necesita username o bien firstname, lastname y email. Usa solo columnas compatibles."
+  },
+  "Use true or false for remove.": {
+    "en": "Use true or false for remove.",
+    "zh-TW": "remove 欄請填 true 或 false。",
+    "es": "Usa true o false en la columna remove."
+  },
+  "Select a course for enrollment changes.": {
+    "en": "Select a course for enrollment changes.",
+    "zh-TW": "請先選擇要變更報名名單的課程。",
+    "es": "Selecciona un curso para cambiar las inscripciones."
+  },
+  "Remove passwords from the CSV before importing.": {
+    "en": "Remove passwords from the CSV before importing.",
+    "zh-TW": "匯入前請清空 CSV 中的密碼欄。",
+    "es": "Borra las contraseñas del CSV antes de importar."
+  },
+  "Enter a first name, last name and email.": {
+    "en": "Enter a first name, last name and email.",
+    "zh-TW": "請填寫名字、姓氏和電子郵件。",
+    "es": "Escribe nombre, apellidos y correo electrónico."
+  },
+  "Enter a username.": {
+    "en": "Enter a username.",
+    "zh-TW": "請輸入使用者名稱。",
+    "es": "Escribe un nombre de usuario."
+  },
+  "The sign-in identifiers do not match one account.": {
+    "en": "The sign-in identifiers do not match one account.",
+    "zh-TW": "這些登入識別資料未對應到同一帳號。",
+    "es": "Los identificadores de acceso no coinciden con una sola cuenta."
+  },
+  "The participant to remove was not found.": {
+    "en": "The participant to remove was not found.",
+    "zh-TW": "找不到要移除的學員。",
+    "es": "No se encontró a la persona que se quiere retirar."
+  },
+  "This participant is registered for another session.": {
+    "en": "This participant is registered for another session.",
+    "zh-TW": "這位學員已報名其他場次。",
+    "es": "Esta persona está inscrita en otra sesión."
+  },
+  "Removed by participant import.": {
+    "en": "Removed by participant import.",
+    "zh-TW": "已透過匯入學員名單移除報名。",
+    "es": "Inscripción retirada al importar participantes."
+  },
+  "Choose an available session.": {
+    "en": "Choose an available session.",
+    "zh-TW": "請選擇可報名的場次。",
+    "es": "Selecciona una sesión disponible."
+  },
+  "Create accounts only": {
+    "en": "Create accounts only",
+    "zh-TW": "僅建立帳號",
+    "es": "Solo crear cuentas"
+  },
+  "Email participants about enrollment changes": {
+    "en": "Email participants about enrollment changes",
+    "zh-TW": "以電子郵件通知學員報名異動",
+    "es": "Enviar avisos por correo sobre los cambios de inscripción"
+  },
+  "New accounts and enrollment changes are saved together. Existing accounts keep their details. Set remove to true to withdraw a participant without deleting the account.": {
+    "en": "New accounts and enrollment changes are saved together. Existing accounts keep their details. Set remove to true to withdraw a participant without deleting the account.",
+    "zh-TW": "建立帳號與報名異動會一併儲存，既有帳號資料保持不變。如需取消報名，請將 remove 填為 true，帳號會保留。",
+    "es": "Las cuentas nuevas y las inscripciones se guardan juntas. Las cuentas existentes conservan sus datos. Usa remove con valor true para retirar la inscripción sin borrar la cuenta."
+  },
+  "Yaksh CSV needs firstname, lastname and email. Leave password empty. An empty username uses email. roll_no becomes employee ID. Institute and department are combined in the department field.": {
+    "en": "Yaksh CSV needs firstname, lastname and email. Leave password empty. An empty username uses email. roll_no becomes employee ID. Institute and department are combined in the department field.",
+    "zh-TW": "Yaksh CSV 必須包含 firstname、lastname 和 email。password 請留空。username 留空時使用電子郵件，roll_no 對應員工編號，institute 和 department 合併為部門資料。",
+    "es": "El CSV de Yaksh requiere firstname, lastname y email. Deja password vacío. Si falta username se usa email. roll_no se convierte en ID de empleado. institute y department se combinan en el campo de departamento."
+  },
+  "Use Yaksh template": {
+    "en": "Use Yaksh template",
+    "zh-TW": "使用 Yaksh 範本",
+    "es": "Usar plantilla de Yaksh"
+  },
+  "Download Yaksh CSV": {
+    "en": "Download Yaksh CSV",
+    "zh-TW": "下載 Yaksh CSV 範本",
+    "es": "Descargar CSV de Yaksh"
+  },
+  "Apply enrollment changes": {
+    "en": "Apply enrollment changes",
+    "zh-TW": "套用報名異動",
+    "es": "Aplicar cambios de inscripción"
+  },
+  "Enrollment changes saved.": {
+    "en": "Enrollment changes saved.",
+    "zh-TW": "已儲存報名異動。",
+    "es": "Se guardaron los cambios de inscripción."
+  },
+  "New accounts {created} · Enrolled {enrolled} · Removed {removed} · Unchanged {unchanged}": {
+    "en": "New accounts {created} · Enrolled {enrolled} · Removed {removed} · Unchanged {unchanged}",
+    "zh-TW": "新增帳號 {created} 個 · 報名 {enrolled} 人 · 移除 {removed} 人 · 未變更 {unchanged} 人",
+    "es": "Cuentas nuevas {created} · Inscripciones {enrolled} · Retiros {removed} · Sin cambios {unchanged}"
+  },
+  "Email notifications queued: {count}": {
+    "en": "Email notifications queued: {count}",
+    "zh-TW": "排入佇列的電子郵件通知共 {count} 封",
+    "es": "Notificaciones por correo en cola: {count}"
   }
 }

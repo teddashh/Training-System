@@ -192,6 +192,8 @@ class Courses(viewsets.ModelViewSet):
 
     @transaction.atomic
     def update(self, request, *args, **kwargs):
+        from .admission import lock_policy_edit
+        lock_policy_edit(request, kwargs["pk"])
         # Serialize policy changes with admissions, completions and SCORM writes.
         get_object_or_404(Course.objects.select_for_update(), pk=kwargs["pk"])
         return super().update(request, *args, **kwargs)
@@ -202,7 +204,28 @@ class Courses(viewsets.ModelViewSet):
         visible = Q(published=True) & (Q(release_at__isnull=True) | Q(release_at__lte=timezone.now()))
         if scope(self.request.user, 'courses') == 'all':
             return qs
-        return qs.filter(visible | scope_q(self.request.user, 'courses'))
+        from .admission import has_link, visible_courses
+        permitted = visible_courses(self.request.user)
+        pk = self.kwargs.get('pk')
+        if pk and pk in self.request.session.get('course_grants', {}):
+            target = Course.objects.only('registration_key').filter(pk=pk).first()
+            if target and has_link(self.request, target):
+                permitted |= Q(pk=pk)
+        return qs.filter((visible & permitted) | scope_q(self.request.user, 'courses'))
+
+    @transaction.atomic
+    def create(self, request, *args, **kwargs):
+        from .admission import lock_policy_edit
+        lock_policy_edit(request)
+        return super().create(request, *args, **kwargs)
+
+    @action(detail=False, methods=['get'], url_path='prerequisite-options')
+    def prerequisite_options(self, request):
+        if not has_courses(request.user):
+            raise PermissionDenied()
+        published = Q(published=True, hidden=False) & (Q(release_at__isnull=True) | Q(release_at__lte=timezone.now()))
+        rows = Course.objects.filter(published | scope_q(request.user, 'courses')).order_by('title', 'id')
+        return Response(list(rows.values('id', 'title')))
 
     @action(detail=False, methods=['get'])
     def mine(self, request):
@@ -299,7 +322,7 @@ class Courses(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"])
     def enroll(self, request, pk=None):
         course = self.get_object()
-        row = enroll(request.user, course.pk, request.data)
+        row = enroll(request.user, course.pk, request.data, request=request)
         return Response(enrollment_data(row))
 
     @action(detail=True, methods=["get"])
@@ -1013,7 +1036,8 @@ def dashboard(request):
     courses = Course.objects.all()
     if scope(user, 'courses') != 'all':
         enrollments = enrollments.filter(Q(user=user) | scope_q(user, 'courses', 'course__'))
-        courses = courses.filter(scope_q(user, 'courses')) if has_courses(user) else courses.filter(published=True)
+        from .admission import visible_courses
+        courses = courses.filter(scope_q(user, 'courses')) if has_courses(user) else courses.filter(visible_courses(user), published=True)
     if not system_admin(user):
         people = people.filter(Q(pk=user.pk) | Q(pk__in=enrollments.values('user_id'))
                                | Q(pk__in=attempts.values('identity__user_id')))

@@ -5,9 +5,11 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 import { t, useLocale } from "./i18n";
 import type { Course } from "./types";
-import { Badge, Empty, ErrorBox, Spinner } from "./ui";
+import { appPath } from './paths';
+import { Badge, Empty, ErrorBox, Modal, Spinner } from "./ui";
 import { CourseArtwork } from "./CourseCover";
 import { SessionEnrollment } from "./CourseSessions";
+import ScormReport from "./ScormReport";
 import AssessmentBlock from "./AssessmentBlock";
 import { courseNow, nextSessionDelay } from "./sessionBoundary";
 import { courseProgressLabels, endedAbsent } from "./courseProgress";
@@ -16,6 +18,8 @@ import { myTrainingTier, orderMyTraining } from "./myTrainingOrder";
 export default function MyTraining({refreshKey, onSaved, go}: {refreshKey: number; onSaved: () => void; go: (path: string) => void}) {
   useLocale();
   const [courses, setCourses] = useState<Course[]>([]), [loading, setLoading] = useState(true), [error, setError] = useState("");
+  const [joining, setJoining] = useState(false);
+  const [report, setReport] = useState<Course | null>(null);
   const [session, setSession] = useState<Course | null>(null);
   useEffect(() => {
     let alive = true, timer: ReturnType<typeof setTimeout>;
@@ -31,7 +35,22 @@ export default function MyTraining({refreshKey, onSaved, go}: {refreshKey: numbe
   }, [refreshKey]);
   const rows = orderMyTraining(courses, courseNow);
   return <>
-    <div className="page-heading"><h1>{t("My Training")}</h1></div>
+    <div className="page-heading"><h1>{t("My Training")}</h1>
+      <button type="button" className="btn" onClick={() => setJoining(true)}>{t('Join by code')}</button>
+    </div>
+    {joining && <Modal title={t('Join by code')} onClose={() => setJoining(false)}>
+      <form className="modal-form" onSubmit={event => {
+        event.preventDefault();
+        const code = String(new FormData(event.currentTarget).get('code')).trim();
+        window.location.assign(appPath('/register') + '#' + encodeURIComponent(code));
+      }}>
+        <label>{t('Registration code')}<input name="code" required autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={64}/></label>
+        <div className="modal-footer">
+          <button type="button" className="btn" onClick={() => setJoining(false)}>{t('Cancel')}</button>
+          <button className="btn primary">{t('Open registration')}</button>
+        </div>
+      </form>
+    </Modal>}
     <ErrorBox message={error}/>
     {loading ? <Spinner/> : !courses.length ? <div className="panel"><Empty title={t("No training yet")} description=""/></div> :
       <div className="personal-section personal-training">
@@ -53,12 +72,14 @@ export default function MyTraining({refreshKey, onSaved, go}: {refreshKey: numbe
                   {c.delivery_mode === "scheduled" ? <button type="button" className={`btn${(ownSession?.cancelled || absent) ? " primary" : ""}`} onClick={() => setSession(c)}>{t(ownSession?.cancelled || absent ? "Choose another session" : "View sessions")}</button> : <button className="btn" disabled={!c.published} onClick={() => go(`/courses?course=${c.id}&from=my-training`)}>{t(progressLabels.action)}</button>}
                   <AddToCalendar course={c}/>
                 </div>
+                {c.package && c.can_learn && <button className="text-btn" type="button" onClick={() => setReport(c)}>{t("My SCORM activity")}</button>}
                 <AssessmentBlock course={c} variant="learner"/>
               </div>
             </article>;
           })}
         </div>
       </div>}
+    {report && <ScormReport course={report} mine onClose={() => setReport(null)} />}
     {session && <SessionEnrollment course={session} onClose={() => setSession(null)} onSaved={onSaved} onReady={c => go(`/courses?course=${c.id}&action=learn&from=my-training`)}/>}
   </>;
 }

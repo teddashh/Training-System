@@ -1,11 +1,13 @@
 import { roleInfo, roleLabel, rolesFor } from "./access";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Upload } from "lucide-react";
 import { api } from "./api";
 import { signIn } from "./brand";
 import { countLabel, t, useLocale } from "./i18n";
 import { ErrorBox, Modal } from "./ui";
-import type { User } from "./types";
+import type { Course, User } from "./types";
+
+const yakshSample = "firstname,lastname,email,username,password,institute,department,roll_no,remove\nJordan,Lee,partner01@example.com,partner01,,,Operations,,false\n";
 
 export function PeopleImport({
   onClose,
@@ -18,11 +20,24 @@ export function PeopleImport({
   const [csv, setCsv] = useState(""),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [courseId, setCourseId] = useState<number>();
+  const [sessionId, setSessionId] = useState<number>();
+  const [notify, setNotify] = useState(false);
+  const course = courses.find(item => item.id === courseId);
+  useEffect(() => {
+    let active = true;
+    api<Course[]>('courses/').then(items => {
+      if (active) setCourses(items.filter(item => item.can_manage));
+    }).catch(e => { if (active) setError(e.message); });
+    return () => { active = false; };
+  }, []);
   const [preview, setPreview] = useState<{
     valid: boolean;
     count: number;
     applied: boolean;
     errors: { row: number; message: unknown }[];
+    changes?: { created: number; enrolled: number; removed: number; unchanged: number; notified: number };
   } | null>(null);
   const sample =
     "username,email,employee_id,display_name,department,employment\npartner01,partner01@example.com,,Jordan Lee,Operations,contractor\n";
@@ -32,13 +47,15 @@ export function PeopleImport({
     setError("");
   }
   async function submit(apply: boolean) {
+    if (busy || (apply && !preview?.valid)) return;
     setBusy(true);
+    setPreview(null);
     setError("");
     try {
       const result = await api<NonNullable<typeof preview>>(
         "users/import/",
         "POST",
-        { csv, apply },
+        { csv, apply, ...(course && {course: course.id, session: sessionId, notify}) },
       );
       setPreview(result);
       if (result.applied) onSaved();
@@ -49,7 +66,7 @@ export function PeopleImport({
     }
   }
   return (
-    <Modal className="management-dialog" title={t("Import participants")} onClose={onClose} wide>
+    <Modal className="management-dialog" title={t("Import participants")} closeDisabled={busy} onClose={onClose} wide>
       <div className="modal-form">
         <p>
           {t(
@@ -61,6 +78,31 @@ export function PeopleImport({
             "Supported columns: username, email, employee_id, display_name, department, employment. Use employee or contractor for employment. Passwords and administrator roles cannot be imported.",
           )}
         </p>
+        <p className="field-hint">{t('Yaksh CSV needs firstname, lastname and email. Leave password empty. An empty username uses email. roll_no becomes employee ID. Institute and department are combined in the department field.')}</p>
+        <div className="form-grid">
+          <label>{t('Course enrollment')}
+            <select disabled={busy} value={courseId ?? ''} onChange={e => {
+              setCourseId(Number(e.target.value) || undefined); setSessionId(undefined); setNotify(false); update(csv);
+            }}>
+              <option value="">{t('Create accounts only')}</option>
+              {courses.map(item => <option key={item.id} value={item.id}>{item.title} (#{item.id})</option>)}
+            </select>
+          </label>
+          {course?.delivery_mode === 'scheduled' && <label>{t('Choose a session')}
+            <select value={sessionId ?? ''} disabled={busy} onChange={e => { setSessionId(Number(e.target.value) || undefined); update(csv); }}>
+              <option value="">{t('Choose a session')}</option>
+              {course.sessions.filter(row => !row.cancelled && row.state !== 'ended').map(row =>
+                <option key={row.id} value={row.id}>{row.title} (#{row.id})</option>)}
+            </select>
+          </label>}
+        </div>
+        {course && <>
+          <p className="field-hint">{t('New accounts and enrollment changes are saved together. Existing accounts keep their details. Set remove to true to withdraw a participant without deleting the account.')}</p>
+          <label className="checkbox-label">
+            <input type="checkbox" disabled={busy} checked={notify} onChange={e => { setNotify(e.target.checked); update(csv); }} />
+            {t('Email participants about enrollment changes')}
+          </label>
+        </>}
         <div className="toolbar">
           <label className="btn">
             <Upload size={16} />
@@ -73,15 +115,18 @@ export function PeopleImport({
               onChange={async (e) => {
                 const file = e.target.files?.[0];
                 if (!file) return;
+                e.target.value = '';
+                update('');
                 if (file.size > 1_000_000) {
                   setError(t("The CSV file must be smaller than 1 MB."));
                   return;
                 }
                 try {
+                  setBusy(true);
                   update(await file.text());
                 } catch {
                   setError(t("The CSV file could not be read."));
-                }
+                } finally { setBusy(false); }
               }}
             />
           </label>
@@ -92,6 +137,8 @@ export function PeopleImport({
           >
             {t("Use sample template")}
           </button>
+          <button className="text-btn" type="button" disabled={busy} onClick={() => update(yakshSample)}>{t('Use Yaksh template')}</button>
+          <a className="text-btn" download="participants.csv" href={'data:text/csv;charset=utf-8,' + encodeURIComponent(yakshSample)}>{t('Download Yaksh CSV')}</a>
         </div>
         <label>
           {t("CSV content")}
@@ -108,11 +155,15 @@ export function PeopleImport({
           <div aria-live="polite">
             <p className={preview.valid ? "notice success" : "notice"}>
               {preview.applied
-                ? countLabel(preview.count, "Created {count} learner account.", "Created {count} learner accounts.")
+                ? preview.changes ? t("Enrollment changes saved.") : countLabel(preview.count, "Created {count} learner account.", "Created {count} learner accounts.")
                 : preview.valid
                   ? countLabel(preview.count, "{count} row is valid. Ready to import.", "All {count} rows are valid. Ready to import.")
                   : t("Fix the errors below. No accounts were created.")}
             </p>
+            {preview.changes && <>
+              <p>{t('New accounts {created} · Enrolled {enrolled} · Removed {removed} · Unchanged {unchanged}', preview.changes)}</p>
+              {preview.applied && <p>{t('Email notifications queued: {count}', {count: preview.changes.notified})}</p>}
+            </>}
             {preview.errors.map((item) => (
               <div className="import-error" key={item.row}>
                 <strong>{t("Row {number}", { number: item.row })}</strong>
@@ -131,14 +182,14 @@ export function PeopleImport({
             : "New accounts can use email codes when email delivery is configured. Existing accounts are never overwritten.")}
         </p>
         <div className="modal-footer">
-          <button className="btn" onClick={onClose}>
+          <button className="btn" disabled={busy} onClick={onClose}>
             {t("Close")}
           </button>
           {!preview?.applied && (
             <>
               <button
                 className="btn"
-                disabled={busy || !csv.trim()}
+                disabled={busy || !csv.trim() || (course?.delivery_mode === 'scheduled' && !sessionId)}
                 onClick={() => submit(false)}
               >
                 {t("Validate preview")}
@@ -148,7 +199,7 @@ export function PeopleImport({
                 disabled={busy || !preview?.valid}
                 onClick={() => submit(true)}
               >
-                {busy ? t("Saving…") : t("Create learner accounts")}
+                {busy ? t("Saving…") : course ? t("Apply enrollment changes") : t("Create learner accounts")}
               </button>
             </>
           )}

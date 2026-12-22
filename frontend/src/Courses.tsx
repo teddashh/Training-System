@@ -1,4 +1,5 @@
-import { browserTimeZone } from './datetime';
+import { browserTimeZone, localDateTimeToIso } from './datetime';
+import ScormReport from './ScormReport';
 import {timingOptions, showTiming, lessonsMessage} from './materialSettings';
 import TimeDisplay from "./TimeDisplay";
 import { formatDateTime, zoneName, toLocalDateTime } from "./datetime";
@@ -72,6 +73,23 @@ function CourseEditorForm({
   const [deliveryMode,setDeliveryMode]=useState<Course['delivery_mode']>(course?.delivery_mode||'self_paced');
   const [venue,setVenue]=useState<Course['venue']>(course?.venue||'online');
   const [release,setRelease]=useState(course?.release_at ? toLocalDateTime(course.release_at) : '');
+  const [hidden, setHidden] = useState(course?.hidden ?? false);
+  const [opens, setOpens] = useState(course?.enrollment_opens_at ? toLocalDateTime(course.enrollment_opens_at) : '');
+  const [closes, setCloses] = useState(course?.enrollment_closes_at ? toLocalDateTime(course.enrollment_closes_at) : '');
+  const [prior, setPrior] = useState(course?.prerequisite ?? null);
+  const [requirePass, setRequirePass] = useState(course?.require_exam_pass ?? false);
+  const [choices, setChoices] = useState<Pick<Course, 'id' | 'title'>[] | null>(null);
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  const [optionsError, setOptionsError] = useState('');
+  useEffect(() => {
+    if (!optionsOpen || choices) return;
+    let alive = true;
+    setOptionsError('');
+    api<Pick<Course, 'id' | 'title'>[]>('courses/prerequisite-options/')
+      .then(rows => { if (alive) setChoices(rows.filter(row => row.id !== course?.id)); })
+      .catch(err => { if (alive) setOptionsError(err.message); });
+    return () => { alive = false; };
+  }, [course?.id, optionsOpen, choices]);
   const [title, setTitle] = useState(course?.title || ""),
     [cover, setCover] = useState(course?.cover || DEFAULT_COVER),
     [description, setDescription] = useState(course?.description || ""),
@@ -106,10 +124,15 @@ function CourseEditorForm({
           duration_minutes: duration,
           published: venue !== "onsite" && !course && contentType !== "text" ? false : publishNow,
           requires_approval: requiresApproval,
+          hidden,
+          enrollment_opens_at: localDateTimeToIso(opens, course?.enrollment_opens_at),
+          enrollment_closes_at: localDateTimeToIso(closes, course?.enrollment_closes_at),
+          prerequisite: prior,
+          require_exam_pass: !!prior && requirePass,
           content_timing: contentTiming,
           delivery_mode: deliveryMode,
           venue,
-          release_at: release ? new Date(release).toISOString() : null,
+          release_at: localDateTimeToIso(release, course?.release_at),
           blocks: venue === "onsite" ? [] : !course && contentType === "document" ? document!.pages.flatMap(p => [{ type: "heading", text: `Page ${p.number}`, source_page: p.number }, { type: "text", text: p.text }]) : !course && contentType === "interactive" ? blocks.filter(block => block.text.trim()) : blocks,
         },
       );
@@ -277,7 +300,7 @@ function CourseEditorForm({
           />
           {t("Visible to learners") + " "}
         </label>}
-        <details className="course-options">
+        <details className="course-options" onToggle={e => setOptionsOpen(e.currentTarget.open)}>
           <summary>{t("More options")}</summary>
           {course?.published && course.delivery_mode !== 'scheduled' && deliveryMode !== 'scheduled' && <RegistrationShare course={course} />}
           {course?.published && <label>{t('Release time')}<input type="datetime-local" value={release} onChange={e=>setRelease(e.target.value)}/><span className="field-hint">{t("Enter dates and times in your computer time zone: {zone}.", {zone:zoneName(getLocale())})}</span>{release && <TimeDisplay start={new Date(release).toISOString()}/>}<span className="field-hint">{t('Leave blank to release immediately.')}</span></label>}
@@ -290,6 +313,31 @@ function CourseEditorForm({
           {t("Require approval")}
         </label>
         {requiresApproval && <p className="muted">{t("Assignments still require approval; existing access stays.")}</p>}
+        <label className="checkbox-label">
+          <input type="checkbox" checked={hidden} onChange={e => setHidden(e.target.checked)} />
+          {t('Hide from the course catalog')}
+        </label>
+        {hidden && <p className="field-hint">{t('Share a registration link or code with participants after publishing. Assigned learners can also find the course in My Training.')}</p>}
+        <div className="form-grid">
+          <label>{t('Registration starts')}<input type="datetime-local" value={opens} onChange={e => setOpens(e.target.value)} /></label>
+          <label>{t('Registration ends')}<input type="datetime-local" value={closes} onChange={e => setCloses(e.target.value)} /></label>
+        </div>
+        <p className="field-hint">{t('Enter dates and times in your computer time zone: {zone}.', {zone:zoneName(getLocale())})}</p>
+        {opens && closes && opens >= closes && <p role="alert">{t('Course registration must open before it closes.')}</p>}
+        <label>{t('Prerequisite course')}
+          <select value={prior ?? ''} onChange={e => { setPrior(Number(e.target.value) || null); setRequirePass(false); }}>
+            <option value="">{t('No prerequisite')}</option>
+            {prior && !choices?.some(row => row.id === prior) && <option value={prior}>{course?.prerequisite_title || '#' + prior}</option>}
+            {choices?.map(row => <option key={row.id} value={row.id}>{row.title}</option>)}
+          </select>
+        </label>
+        <ErrorBox message={optionsError}/>
+        {prior && <label className="checkbox-label">
+          <input type="checkbox" checked={requirePass} onChange={e => setRequirePass(e.target.checked)} />
+          {t('Require a passing result on every published exam in the prerequisite course')}
+        </label>}
+        {prior && requirePass && <p className="field-hint">{t('Publish at least one exam in the prerequisite course to allow registration.')}</p>}
+        {(opens || closes || prior) && <p className="field-hint">{t('Existing enrollments keep their access. For scheduled courses, both course and session registration must be open.')}</p>}
         </details>
         <ErrorBox message={error} />
         <div className="modal-footer">
@@ -326,6 +374,7 @@ export function ScormPlayer({
     } | null>(null),
     [error, setError] = useState(""),
     [closing, setClosing] = useState(false),
+    [timeLimit, setTimeLimit] = useState<'continue' | 'exit' | null>(null),
     [closeFailed, setCloseFailed] = useState(false),
     [savedProgress, setSavedProgress] = useState<number | null>(null),
     [status, setStatus] = useState("Preparing content\u2026");
@@ -446,11 +495,16 @@ export function ScormPlayer({
       if (
         e.source !== frame.current?.contentWindow ||
         e.origin !== launch.origin ||
-        !["scorm.commit", "scorm.flushed"].includes(e.data?.type) ||
+        !["scorm.commit", "scorm.flushed", "scorm.timeout"].includes(e.data?.type) ||
         e.data?.nonce !== launch.nonce
       )
         return;
       const message = e.data;
+      if (message.type === "scorm.timeout") {
+        if (message.notify) setTimeLimit(message.exited ? 'exit' : 'continue');
+        else if (message.exited) scheduledClose.current();
+        return;
+      }
       if (message.type === "scorm.flushed") {
         if (
           message.close_request &&
@@ -470,6 +524,7 @@ export function ScormPlayer({
             progress_known: boolean;
           }>(`scorm/${course.package!.id}/commit/`, "POST", {
             nonce: launch.nonce,
+            sequence: message.sequence,
             cmi: message.cmi,
           });
           frame.current?.contentWindow?.postMessage(
@@ -522,8 +577,10 @@ export function ScormPlayer({
   return (
     <Modal title={course.title} onClose={requestClose} closeDisabled={closing} fullViewport className="learning-player">
       <ErrorBox message={error} />
+      {timeLimit && <p role="alert">{t("Time is up")}</p>}
       {launch && (
         <iframe
+          style={timeLimit === 'exit' ? {display: 'none'} : undefined}
           ref={frame}
           className="scorm-frame"
           name={`scorm-player-${course.package!.id}`}
@@ -584,6 +641,7 @@ export default function Courses({
     [enrolling, setEnrolling] = useState<Course | null>(null),
     [roster, setRoster] = useState<Course | null>(null),
     [uploading, setUploading] = useState<Course | null>(null),
+    [report, setReport] = useState<Course | null>(null),
     [playing, setPlaying] = useState<Course | null>(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
@@ -805,7 +863,7 @@ export default function Courses({
                     {" " + t("enrolled") + " "}
                   </span>}
                 </div>
-                {!c.can_learn && <Badge tone="amber">{c.delivery_mode==='scheduled'?t(c.enrollment?.status==='approved'?'Registered':'Scheduled sessions'):enrollmentLabel(c.enrollment?.status || "")}</Badge>}
+                {!c.can_learn && <Badge tone="amber">{c.delivery_mode==='scheduled'?t(c.enrollment?.status==='approved'?'Registered':'Scheduled sessions'):c.enrollment || c.requires_approval ? enrollmentLabel(c.enrollment?.status || "") : t(c.enrollment_block ? "Registration unavailable" : "Registration open")}</Badge>}
                 {c.progress !== null && c.progress_known === false ? <p className="muted">{t("In progress")}</p> : c.progress !== null && (
                   <div className="course-progress">
                     <div className="progress">
@@ -814,11 +872,12 @@ export default function Courses({
                     <small>{c.progress}%</small>
                   </div>
                 )}
+                {c.package && c.can_learn && c.progress !== null && <button className="text-btn" type="button" onClick={() => setReport(c)}>{t("My SCORM activity")}</button>}
                 <AssessmentBlock course={c} variant="compact" onManage={() => setEditing(c)}/>
                 {c.can_manage && c.venue !== "onsite" && <button className="text-btn" onClick={()=>void open(c,true)}>{t("Preview content")}</button>}
                 <div className="course-actions">
                   <button className="text-btn" disabled={opening} onClick={() => void open(c)}>
-                    {c.delivery_mode === "scheduled" ? t("View sessions") : !c.can_learn ? c.enrollment ? t("View enrollment") : t("Request enrollment") : c.progress === 100
+                    {c.delivery_mode === "scheduled" ? t("View sessions") : !c.can_learn ? c.enrollment ? t("View enrollment") : c.requires_approval && !c.enrollment_block ? t("Request enrollment") : t("View registration") : c.progress === 100
                       ? t("Learn again")
                       : c.progress !== null
                         ? t("Continue learning")
@@ -963,6 +1022,7 @@ export default function Courses({
           </div>
         </Modal>
       )}
+      {report && <ScormReport course={report} mine onClose={() => setReport(null)} />}
       {playing && (
         <ScormPlayer
           course={playing}

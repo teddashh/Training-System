@@ -67,7 +67,7 @@ export function SessionEnrollment({course:initial,onClose,onSaved,onReady,messag
     <SessionsHeading legend={t('Sessions')}/>
     <div className="session-list">{course.sessions.map(s=>{
       const selected=!!reserved&&row.session?.id===s.id;
-      const bookable=s.state==='open'&&s.remaining>0&&row?.status!=='removed';
+      const bookable=!course.enrollment_block&&s.state==='open'&&s.remaining>0&&row?.status!=='removed';
       return <SessionCard key={s.id} session={s} selected={selected} meetingUrl={s.meeting_url}
         seats={s.remaining>0&&s.remaining<=5?countLabel(s.remaining, '{count} seat left', '{count} seats left'):undefined}
         selection={!reserved?<input type="radio" name="session" value={s.id} checked={choice===s.id} disabled={!bookable} onChange={()=>setChoice(s.id)}/>:undefined}>
@@ -76,7 +76,7 @@ export function SessionEnrollment({course:initial,onClose,onSaved,onReady,messag
     })}</div>{!course.sessions.length&&<p>{t('No sessions available.')}</p>}
     </fieldset>
     <ErrorBox message={error}/>
-    {!reserved&&<div className="registration-action-bar"><button type="button" className="btn primary" disabled={busy||!choice||row?.status==='removed'} onClick={()=>choice&&void change(choice)}>{t(busy?'Processing…':course.requires_approval?'Request a seat':'Register')}</button></div>}
+    {!reserved&&<div className="registration-action-bar"><button type="button" className="btn primary" disabled={busy||!!course.enrollment_block||!choice||row?.status==='removed'} onClick={()=>choice&&void change(choice)}>{t(busy?'Processing…':course.requires_approval?'Request a seat':'Register')}</button></div>}
     {reserved&&<a className="text-btn" href={appPath('/my-training')}>{t('Go to My Training')}</a>}
     {(course.can_manage||row?.status==='approved')&&<CourseMaterials course={course}/>}
     <AssessmentBlock course={course} onChanged={refresh}/>
@@ -115,6 +115,7 @@ export function RegistrationShare({ registrationUrl, course, onChanged }: { regi
       {link && <p className="muted" title={link}>{link}</p>}
       <div className="training-share-guest"><TrainingLinks courseId={course.id} hasQuiz={!!course.assessments?.length}/></div>
     </div>
+    {course.hidden && link && <label>{t('Registration code')}<input readOnly value={new URL(link).hash.slice(1)} onFocus={e => e.target.select()}/></label>}
     {fallback && link && <div className="registration-share"><label>{t('Registration link')}<input readOnly value={link} onFocus={e => e.target.select()} /></label></div>}
     {!rotating && <ErrorBox message={error} />}
     {rotating && <Modal title={t('Create new link')} closeDisabled={busy} onClose={() => setRotating(false)}>

@@ -10,7 +10,7 @@ const localTime = (now: number, days: number, hours: number, minutes = 0) => {
   date.setHours(hours, minutes, 0, 0);
   return date.toISOString();
 };
-const access = (manage: boolean): Access => ({
+export const access = (manage: boolean): Access => ({
   courses: manage ? 'all' : 'none', exams: manage ? 'all' : 'none', results: manage ? 'all' : 'none', assign: manage, invitations: manage, system_admin: manage, people: manage, scorm_upload: manage, scorm_source: manage
 });
 export type DemoEnrollment = Omit<EnrollmentRow, 'quiz'> & {
@@ -103,11 +103,14 @@ export function createData(now = Date.now()) {
   return {
     materials: [2,6].map((index): Material & {course:number}=>({id: index+1,course:courses[index].id,title:'Materials',position:0,filename:'material.pdf',size:600,kind:'file',access:'download',timing:'always',state:'open',available:true,url:'',download_url:'',view_url:''})),
     trainingLinks: [] as (TrainingLink & {course:number})[], guestTrainingLink: '' as string, guestVerified: false, guestEmail: '', guestQuiz: 0, guestGeneral: '', trainingVisitors: [] as string[],
+    scormActivity: [] as { id: number; course: number; user: number; started_at: string;
+      saved_at: string | null; status: string; feedback: string }[],
     starters: { TW: {}, US: {} } as Record<'TW' | 'US', Record<string, number>>,
     questionBank: structuredClone(questions).map((q): DemoBankQuestion => ({
       answer_tolerances: [], answer_matching: [], grading_guide: '', figure: null, figure_alt: '', figure_caption: '',
       ...q, id: q.id!, category: 'Core training', archived: false, topic: '', language: 'en', tags: [], updated_at: relative(now, 0),
     })),
+    registrationKeys: {7: 'demo-forklift-link'} as Record<number, string>,
     version: 7, createdAt: now, options: optionDefaults(), userId: 1 as number | null, view: 'admin' as 'admin' | 'learner', users, courses, exams, enrollments, attempts, assignments, groups, departments, generalInvitations, earlyQuizzes: [] as string[]
   };
 }

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "audited_on": "2026-11-07",
+  "audited_on": "2026-12-22",
   "baseline": "670fdbfdd7ce945c7f9219ea641881c768b4db56",
   "scope": "Working features and discoverable feature surfaces at pinned revisions. Preserved source and passing suites are not full feature-parity acceptance.",
   "repositories": {
@@ -211,7 +211,7 @@
       "id": "Y08",
       "repository": "yaksh",
       "feature": "Hidden course codes and enrollment windows",
-      "status": "partial",
+      "status": "implemented",
       "source": [
         {
           "path": "yaksh/models.py",
@@ -219,12 +219,17 @@
         }
       ],
       "implementation": [
-        "backend/training/course_sessions.py"
+        "backend/training/course_sessions.py",
+        "backend/training/admission.py",
+        "frontend/src/Courses.tsx",
+        "frontend/src/MyTraining.tsx"
       ],
       "verification": [
-        "backend/training/test_rounds_sessions.py::test_release_registration_learning_and_end_boundaries"
+        "backend/training/test_rounds_sessions.py::test_release_registration_learning_and_end_boundaries",
+        "backend/training/test_admission.py::test_hidden_course_registration_grant_expires_and_rotates",
+        "frontend/e2e/admission.spec.ts"
       ],
-      "assessment": "Scheduled sessions support registration start/end windows. Course-wide enrollment windows and hidden course access codes remain absent.",
+      "assessment": "Course-wide registration windows include the opening time and exclude the closing time. Private registration codes expire on rotation and session grants last up to 30 minutes.",
       "priority": 1,
       "routes": []
     },
@@ -232,7 +237,7 @@
       "id": "Y09",
       "repository": "yaksh",
       "feature": "Bulk user creation and enrollment CSV",
-      "status": "partial",
+      "status": "implemented",
       "source": [
         {
           "path": "yaksh/views.py",
@@ -241,12 +246,15 @@
       ],
       "implementation": [
         "backend/training/operations.py",
-        "frontend/src/PeopleTools.tsx"
+        "frontend/src/PeopleTools.tsx",
+        "backend/training/participant_import.py"
       ],
       "verification": [
-        "backend/training/test_operations.py::test_people_import_preview_rolls_back_and_apply_is_atomic"
+        "backend/training/test_operations.py::test_people_import_preview_rolls_back_and_apply_is_atomic",
+        "backend/training/test_participant_import.py::test_preview_apply_and_replay_mixed_native_rows_keep_identity_and_history",
+        "frontend/e2e/participant-import.spec.ts"
       ],
-      "assessment": "Atomic account CSV onboarding and required assignments exist separately; native Yaksh CSV mappings and combined course enrollment/removal are absent.",
+      "assessment": "Administrators preview people, seat changes and withdrawals in the same CSV import. Applying a batch is transactional. Both CSV formats require an empty password field if present. Existing accounts and their history survive withdrawal.",
       "priority": 2,
       "routes": [
         "yaksh:upload_users",
@@ -308,7 +316,7 @@
       "id": "Y12",
       "repository": "yaksh",
       "feature": "Completion and passing prerequisites",
-      "status": "partial",
+      "status": "implemented",
       "source": [
         {
           "path": "yaksh/models.py",
@@ -317,10 +325,16 @@
       ],
       "implementation": [
         "vendor/scormly/src/preview/progress.ts",
-        "vendor/scormly/public/scorm-player/player.js"
+        "vendor/scormly/public/scorm-player/player.js",
+        "backend/training/admission.py",
+        "frontend/src/Courses.tsx",
+        "frontend/src/MyTraining.tsx"
       ],
-      "verification": [],
-      "assessment": "Scormly linear navigation/restricted continue works inside its package. Cross-module and LMS exam passing prerequisites are absent.",
+      "verification": [
+        "backend/training/test_admission.py::test_prerequisite_requires_completion_and_all_published_passes",
+        "frontend/e2e/admission.spec.ts"
+      ],
+      "assessment": "Each LMS course can require one preceding course and optionally a pass on every published linked assessment. Cycles and empty pass requirements are blocked. Existing seats remain valid.",
       "priority": 1,
       "routes": []
     },
@@ -424,16 +438,23 @@
       "id": "Y17",
       "repository": "yaksh",
       "feature": "Clone complete course",
-      "status": "missing",
+      "status": "implemented",
       "source": [
         {
           "path": "yaksh/views.py",
           "line": 2757
         }
       ],
-      "implementation": [],
-      "verification": [],
-      "assessment": "No deep clone of a native course, its modules, quizzes and files. Scormly project duplication does not cover this.",
+      "implementation": [
+        "backend/training/duplication.py",
+        "frontend/src/Courses.tsx",
+        "frontend/demo/router.ts"
+      ],
+      "verification": [
+        "backend/training/test_duplicate.py::test_course_definition_materials_packages_links_and_exclusions",
+        "frontend/demo/demo.test.ts::course duplication isolates exams"
+      ],
+      "assessment": "An unpublished copy owns independent materials, packages, exams and question definitions. It starts without sessions, enrollments or results. File and database changes roll back together.",
       "priority": 2,
       "routes": [
         "yaksh:duplicate_course"
@@ -535,7 +556,7 @@
       "id": "Y22",
       "repository": "yaksh",
       "feature": "Question bank CRUD, filtering and tags",
-      "status": "partial",
+      "status": "implemented",
       "source": [
         {
           "path": "yaksh/views.py",
@@ -544,12 +565,15 @@
       ],
       "implementation": [
         "backend/training/operations.py",
-        "frontend/src/QuestionBank.tsx"
+        "frontend/src/QuestionBank.tsx",
+        "frontend/src/QuestionAnswer.tsx"
       ],
       "verification": [
-        "backend/training/test_operations.py::test_question_bank_is_private_and_copies_do_not_change"
+        "backend/training/test_operations.py::test_question_bank_is_private_and_copies_do_not_change",
+        "backend/training/test_bank_workflow.py::test_metadata_persists_and_tests_never_consume_an_attempt",
+        "frontend/e2e/training.spec.ts::question bank, randomized exams"
       ],
-      "assessment": "Scoped bank, search, category and archive exist. Multiple tags, topic/language metadata and standalone question preview/test are incomplete.",
+      "assessment": "Authors can create, edit, archive, restore and search scoped questions by category, topic, language and multiple tags. Trials use the learner controls and assessment grader without creating attempts.",
       "priority": 2,
       "routes": [
         "yaksh:add_question",
@@ -1445,7 +1469,7 @@
       "id": "S02",
       "repository": "scorm",
       "feature": "SCORM ZIP import and package metadata",
-      "status": "partial",
+      "status": "implemented",
       "source": [
         {
           "path": "OpenSourceSCORMLMS/Helpers/SCORMUploadHelper.cs",
@@ -1453,12 +1477,15 @@
         }
       ],
       "implementation": [
-        "backend/training/scorm.py"
+        "backend/training/scorm.py",
+        "backend/training/models.py",
+        "backend/training/duplication.py"
       ],
       "verification": [
-        "backend/training/tests.py::test_scorm_manifest_and_zip_security"
+        "backend/training/tests.py::test_scorm_manifest_and_zip_security",
+        "backend/training/test_scorm_contract.py::test_selected_organization_launch_context_and_scoped_files"
       ],
-      "assessment": "Single-SCO extraction, title and version exist. Manifest default-organization, LOM metadata and xml:base support are incomplete.",
+      "assessment": "Single-SCO ZIP inspection validates files and XML bases, resolves localized package metadata and persists launch settings.",
       "priority": 1,
       "routes": []
     },
@@ -1488,7 +1515,7 @@
       "id": "S04",
       "repository": "scorm",
       "feature": "Default organization and item launch selection",
-      "status": "partial",
+      "status": "implemented",
       "source": [
         {
           "path": "OpenSourceSCORMLMS/Helpers/SCORMUploadHelper.cs",
@@ -1498,8 +1525,11 @@
       "implementation": [
         "backend/training/scorm.py"
       ],
-      "verification": [],
-      "assessment": "Current importer requires exactly one SCO resource and uses its href directly. Upstream selects the first item in the default organization; neither provides full multi-SCO sequencing.",
+      "verification": [
+        "backend/training/test_scorm_contract.py::test_reject_unsafe_base_missing_default_and_wrong_sco",
+        "backend/training/test_scorm_contract.py::test_selected_organization_launch_context_and_scoped_files"
+      ],
+      "assessment": "The default organization and its matching item determine the title, launch parameters and metadata. Missing references fail import.",
       "priority": 1,
       "routes": []
     },
@@ -1529,7 +1559,7 @@
       "id": "S06",
       "repository": "scorm",
       "feature": "Initialize/finish/commit and error API lifecycle",
-      "status": "partial",
+      "status": "implemented",
       "source": [
         {
           "path": "OpenSourceSCORMLMS/Api/SCORMRuntimeController.cs",
@@ -1537,12 +1567,15 @@
         }
       ],
       "implementation": [
-        "backend/training/scorm_runtime.js"
+        "backend/training/scorm_runtime.js",
+        "frontend/src/Courses.tsx"
       ],
       "verification": [
-        "frontend/e2e/training.spec.ts::SCORM upload, isolated execution, commit and resume persist end to end"
+        "frontend/e2e/training.spec.ts::SCORM upload, isolated execution, commit and resume persist end to end",
+        "frontend/src/scormRuntime.test.ts::2004 lifecycle errors",
+        "frontend/src/scormRuntime.test.ts::1.2 preserves progress extensions"
       ],
-      "assessment": "API surfaces exist. Version-specific lifecycle error codes and complete data-model validation are incomplete.",
+      "assessment": "Both API surfaces track initialization and termination, report lifecycle errors, retry unacknowledged commits and flush pending progress on close.",
       "priority": 1,
       "routes": []
     },
@@ -1572,16 +1605,22 @@
       "id": "S08",
       "repository": "scorm",
       "feature": "Credit, mode, children and version metadata",
-      "status": "missing",
+      "status": "implemented",
       "source": [
         {
           "path": "OpenSourceSCORMLMS/Helpers/SCORMRuntimeHelper.cs",
           "line": 122
         }
       ],
-      "implementation": [],
-      "verification": [],
-      "assessment": "Runtime does not initialize credit/mode or return supported _children metadata.",
+      "implementation": [
+        "backend/training/scorm_runtime.js"
+      ],
+      "verification": [
+        "frontend/src/scormRuntime.test.ts::2004 lifecycle errors",
+        "frontend/src/scormRuntime.test.ts::1.2 preserves progress extensions",
+        "frontend/src/scormRuntime.test.ts::2004 collections"
+      ],
+      "assessment": "The runtime initializes credit, lesson mode and the 2004 model version. Supported child names and collection counts follow the versioned field definitions.",
       "priority": 1,
       "routes": []
     },
@@ -1610,7 +1649,7 @@
       "id": "S10",
       "repository": "scorm",
       "feature": "Exit-dependent entry/resume semantics",
-      "status": "partial",
+      "status": "implemented",
       "source": [
         {
           "path": "OpenSourceSCORMLMS/Api/SCORMRuntimeController.cs",
@@ -1618,10 +1657,14 @@
         }
       ],
       "implementation": [
-        "backend/training/scorm.py"
+        "backend/training/scorm.py",
+        "backend/training/scorm_tracking.py"
       ],
-      "verification": [],
-      "assessment": "Every saved state resumes, regardless of exit flag; upstream distinguishes suspend exit.",
+      "verification": [
+        "backend/training/test_scorm_contract.py::test_sessions_and_total_time_are_idempotent_and_scoped_by_learner",
+        "backend/training/test_scorm_contract.py::test_legacy_clock_and_rejected_invalid_session_duration"
+      ],
+      "assessment": "A learner starts with ab-initio, resumes after a suspend exit and receives an empty entry value after a normal exit.",
       "priority": 1,
       "routes": []
     },
@@ -1629,16 +1672,22 @@
       "id": "S11",
       "repository": "scorm",
       "feature": "Session duration and cumulative total time",
-      "status": "missing",
+      "status": "implemented",
       "source": [
         {
           "path": "OpenSourceSCORMLMS/Api/SCORMRuntimeController.cs",
           "line": 118
         }
       ],
-      "implementation": [],
-      "verification": [],
-      "assessment": "Raw CMI strings persist but session time is not accumulated into total time or reset between launches.",
+      "implementation": [
+        "backend/training/scorm_tracking.py",
+        "backend/training/models.py"
+      ],
+      "verification": [
+        "backend/training/test_scorm_contract.py::test_sessions_and_total_time_are_idempotent_and_scoped_by_learner",
+        "backend/training/test_scorm_contract.py::test_legacy_clock_and_rejected_invalid_session_duration"
+      ],
+      "assessment": "Each launch contributes a single duration in centiseconds. Retries replace its current duration. The next launch receives total time and a fresh session clock.",
       "priority": 1,
       "routes": []
     },
@@ -1646,7 +1695,7 @@
       "id": "S12",
       "repository": "scorm",
       "feature": "Completion, success and score tracking",
-      "status": "partial",
+      "status": "implemented",
       "source": [
         {
           "path": "OpenSourceSCORMLMS/Helpers/SCORMRuntimeHelper.cs",
@@ -1655,10 +1704,17 @@
       ],
       "implementation": [
         "backend/training/scorm.py",
-        "backend/training/scorm_runtime.js"
+        "backend/training/scorm_runtime.js",
+        "backend/training/scorm_tracking.py",
+        "backend/training/scorm_reports.py",
+        "frontend/src/ScormReport.tsx"
       ],
-      "verification": [],
-      "assessment": "SCORM 1.2 passed/completed and 2004 completion update enrollment. Score histories/reports, mastered state and full score validation remain incomplete.",
+      "verification": [
+        "backend/training/test_scorm_contract.py::test_manifest_thresholds_override_client_claims_without_conflating_completion_and_success",
+        "backend/training/test_scorm_contract.py::test_mastery_policy_uses_raw_score_and_does_not_accept_forged_threshold",
+        "frontend/src/scormRuntime.test.ts::manifest targets derive status"
+      ],
+      "assessment": "The runtime and server evaluate 1.2 mastery and independent 2004 completion and success thresholds. Session reports show saved status and raw or scaled score.",
       "priority": 1,
       "routes": []
     },
@@ -1666,7 +1722,7 @@
       "id": "S13",
       "repository": "scorm",
       "feature": "Launch data, mastery/passing score and time limits",
-      "status": "partial",
+      "status": "implemented",
       "source": [
         {
           "path": "OpenSourceSCORMLMS/Helpers/SCORMRuntimeHelper.cs",
@@ -1674,10 +1730,18 @@
         }
       ],
       "implementation": [
-        "backend/training/scorm_runtime.js"
+        "backend/training/scorm_runtime.js",
+        "backend/training/scorm.py",
+        "backend/training/scorm_tracking.py",
+        "frontend/src/Courses.tsx"
       ],
-      "verification": [],
-      "assessment": "Upstream supports data-model fields but its initialize controller explicitly leaves most launch metadata empty. Current runtime accepts arbitrary keys without manifest-backed defaults or policies.",
+      "verification": [
+        "backend/training/test_scorm_contract.py::test_time_budget_per_attempt_carries_across_suspends_only",
+        "backend/training/test_scorm_contract.py::test_measure_flags_supply_default_targets_when_thresholds_are_omitted",
+        "backend/training/test_scorm_contract.py::test_validate_limit_and_action_in_manifest_before_launch",
+        "frontend/src/scormRuntime.test.ts::attempt deadlines honor both message modes"
+      ],
+      "assessment": "Item settings supply launch data, score targets and time limits. A suspended attempt carries its elapsed time forward. The player honors all four time actions and saves before a forced exit.",
       "priority": 2,
       "routes": []
     },
@@ -1685,7 +1749,7 @@
       "id": "S14",
       "repository": "scorm",
       "feature": "Objectives and nested objective counts",
-      "status": "partial",
+      "status": "implemented",
       "source": [
         {
           "path": "OpenSourceSCORMLMS/Helpers/SCORMRuntimeHelper.cs",
@@ -1695,8 +1759,10 @@
       "implementation": [
         "backend/training/scorm_runtime.js"
       ],
-      "verification": [],
-      "assessment": "Generic indexed CMI persists and _count is derived. Typed objective schemas, child metadata and validation are absent.",
+      "verification": [
+        "frontend/src/scormRuntime.test.ts::2004 collections"
+      ],
+      "assessment": "Typed objectives enforce identifiers before dependent values, reject duplicate objective IDs and expose nested score metadata and counts.",
       "priority": 2,
       "routes": []
     },
@@ -1704,7 +1770,7 @@
       "id": "S15",
       "repository": "scorm",
       "feature": "Interaction types, responses, results and latency",
-      "status": "partial",
+      "status": "implemented",
       "source": [
         {
           "path": "OpenSourceSCORMLMS/Helpers/SCORMRuntimeHelper.cs",
@@ -1712,10 +1778,16 @@
         }
       ],
       "implementation": [
-        "backend/training/scorm_runtime.js"
+        "backend/training/scorm_runtime.js",
+        "backend/training/scorm_reports.py",
+        "frontend/src/ScormReport.tsx"
       ],
-      "verification": [],
-      "assessment": "Generic indexed CMI persists. The typed interaction rules and learner/reviewer interaction report are absent.",
+      "verification": [
+        "frontend/src/scormRuntime.test.ts::SCORM 1.2 validates all eight",
+        "frontend/src/scormRuntime.test.ts::SCORM 2004 validates nested response grammar",
+        "backend/training/test_scorm_contract.py::test_reviewer_can_leave_feedback_learner_sees_only_own_result"
+      ],
+      "assessment": "Both models validate interaction fields and response formats. Authorized reviewers and the learner can inspect recorded answers, outcomes and latency.",
       "priority": 2,
       "routes": []
     },
@@ -1723,7 +1795,7 @@
       "id": "S16",
       "repository": "scorm",
       "feature": "Nested interaction objectives and correct responses",
-      "status": "partial",
+      "status": "implemented",
       "source": [
         {
           "path": "OpenSourceSCORMLMS/Helpers/SCORMRuntimeHelper.cs",
@@ -1731,10 +1803,15 @@
         }
       ],
       "implementation": [
-        "backend/training/scorm_runtime.js"
+        "backend/training/scorm_runtime.js",
+        "backend/training/scorm_reports.py"
       ],
-      "verification": [],
-      "assessment": "Generic keys can be saved, but dependency checks, vocabulary validation and read/write semantics are not implemented.",
+      "verification": [
+        "frontend/src/scormRuntime.test.ts::2004 collections",
+        "frontend/src/scormRuntime.test.ts::SCORM 2004 validates nested response grammar",
+        "backend/training/test_scorm_contract.py::test_reviewer_can_leave_feedback_learner_sees_only_own_result"
+      ],
+      "assessment": "Nested objective and correct-response collections validate dependencies, pattern types, supported index ranges and counts. Reports omit answer keys.",
       "priority": 2,
       "routes": []
     },
@@ -1742,7 +1819,7 @@
       "id": "S17",
       "repository": "scorm",
       "feature": "Learner preferences: audio, language, speed, captions",
-      "status": "partial",
+      "status": "implemented",
       "source": [
         {
           "path": "OpenSourceSCORMLMS/Helpers/SCORMRuntimeHelper.cs",
@@ -1751,10 +1828,14 @@
       ],
       "implementation": [
         "backend/training/scorm.py",
-        "backend/training/scorm_runtime.js"
+        "backend/training/scorm_runtime.js",
+        "backend/training/scorm_tracking.py"
       ],
-      "verification": [],
-      "assessment": "Language is initialized and generic writes persist. Default preferences and range/type validation are incomplete.",
+      "verification": [
+        "frontend/src/scormRuntime.test.ts::2004 collections",
+        "backend/training/test_scorm_contract.py::test_sessions_and_total_time_are_idempotent_and_scoped_by_learner"
+      ],
+      "assessment": "The versioned models initialize audio, speed, language and caption preferences and validate updates. Saved preferences survive a subsequent launch.",
       "priority": 2,
       "routes": []
     },
@@ -1762,7 +1843,7 @@
       "id": "S18",
       "repository": "scorm",
       "feature": "Learner and LMS comments",
-      "status": "partial",
+      "status": "implemented",
       "source": [
         {
           "path": "OpenSourceSCORMLMS/Helpers/SCORMRuntimeHelper.cs",
@@ -1770,10 +1851,19 @@
         }
       ],
       "implementation": [
-        "backend/training/scorm_runtime.js"
+        "backend/training/scorm_runtime.js",
+        "backend/training/scorm_tracking.py",
+        "backend/training/scorm_reports.py",
+        "frontend/src/ScormReport.tsx",
+        "frontend/src/MyTraining.tsx",
+        "frontend/src/CourseManagement.tsx"
       ],
-      "verification": [],
-      "assessment": "Generic comment values persist. No instructor-supplied LMS comment interface, typed arrays or read-only LMS-comment enforcement.",
+      "verification": [
+        "backend/training/test_scorm_contract.py::test_reviewer_can_leave_feedback_learner_sees_only_own_result",
+        "frontend/src/scormRuntime.test.ts::2004 collections",
+        "frontend/demo/demo.test.ts::SCORM review keeps sessions"
+      ],
+      "assessment": "Scoped course reviewers read learner comments and write feedback for a learner and package. The next launch receives read-only LMS comments. Learners can review their own feedback.",
       "priority": 2,
       "routes": []
     },
@@ -1781,7 +1871,7 @@
       "id": "S19",
       "repository": "scorm",
       "feature": "Read-only, write-only, datatype and vocabulary errors",
-      "status": "partial",
+      "status": "implemented",
       "source": [
         {
           "path": "OpenSourceSCORMLMS/Helpers/SCORMRuntimeHelper.cs",
@@ -1791,8 +1881,13 @@
       "implementation": [
         "backend/training/scorm_runtime.js"
       ],
-      "verification": [],
-      "assessment": "Only six read-only fields and a basic raw-score check exist. Unknown CMI keys are accepted; most error semantics are missing.",
+      "verification": [
+        "frontend/src/scormRuntime.test.ts::2004 lifecycle errors",
+        "frontend/src/scormRuntime.test.ts::2004 collections",
+        "frontend/src/scormRuntime.test.ts::SCORM 1.2 validates all eight",
+        "frontend/src/scormRuntime.test.ts::SCORM 2004 validates nested response grammar"
+      ],
+      "assessment": "The synchronous APIs distinguish access, lifecycle, vocabulary, range, dependency and response-format failures. Invalid responses preserve the prior value.",
       "priority": 1,
       "routes": []
     },
@@ -1800,7 +1895,7 @@
       "id": "S20",
       "repository": "scorm",
       "feature": "Per-launch sessions and learner result records",
-      "status": "partial",
+      "status": "implemented",
       "source": [
         {
           "path": "OpenSourceSCORMLMS/Data/ModelSCORM/session.cs",
@@ -1808,10 +1903,19 @@
         }
       ],
       "implementation": [
-        "backend/training/models.py"
+        "backend/training/models.py",
+        "backend/training/scorm_tracking.py",
+        "backend/training/scorm_reports.py",
+        "frontend/src/ScormReport.tsx",
+        "frontend/src/CourseManagement.tsx",
+        "frontend/src/MyTraining.tsx"
       ],
-      "verification": [],
-      "assessment": "Only latest per-user/package CMI and course enrollment are stored. No separate immutable launch/session history or SCORM result analytics.",
+      "verification": [
+        "backend/training/test_scorm_contract.py::test_reviewer_can_leave_feedback_learner_sees_only_own_result",
+        "backend/training/test_scorm_contract.py::test_sessions_and_total_time_are_idempotent_and_scoped_by_learner",
+        "frontend/demo/demo.test.ts::SCORM review keeps sessions"
+      ],
+      "assessment": "The learner and package scope each launch record. A paginated report includes duration, scores, interactions, comments and feedback. Course and results permissions gate reviewer access.",
       "priority": 1,
       "routes": []
     },
@@ -1838,7 +1942,7 @@
       "id": "B01",
       "repository": "studio",
       "feature": "Authoring block: heading",
-      "status": "retained",
+      "status": "implemented",
       "source": [
         {
           "path": "src/blocks/registry.ts",
@@ -1852,9 +1956,11 @@
         "vendor/scormly/public/scorm-player/player.js"
       ],
       "verification": [
-        "vendor/scormly/tests/registry.test.ts"
+        "vendor/scormly/tests/registry.test.ts",
+        "frontend/e2e/studio-blocks.spec.ts::Studio preserves each authored block in preview, published source and the learner player",
+        "frontend/e2e/studio-project.ts::inspectionProject"
       ],
-      "assessment": "Upstream editor, preview and exported player code retained for heading. Registry/unit coverage exists; an individual full LMS interaction test is not recorded.",
+      "assessment": "Chromium checks heading level and text after preview, source ZIP round-trip and publication to the LMS player.",
       "priority": 2,
       "routes": []
     },
@@ -1862,7 +1968,7 @@
       "id": "B02",
       "repository": "studio",
       "feature": "Authoring block: paragraph",
-      "status": "retained",
+      "status": "implemented",
       "source": [
         {
           "path": "src/blocks/registry.ts",
@@ -1876,9 +1982,11 @@
         "vendor/scormly/public/scorm-player/player.js"
       ],
       "verification": [
-        "vendor/scormly/tests/registry.test.ts"
+        "vendor/scormly/tests/registry.test.ts",
+        "frontend/e2e/studio-blocks.spec.ts::Studio preserves each authored block in preview, published source and the learner player",
+        "frontend/e2e/studio-project.ts::inspectionProject"
       ],
-      "assessment": "Upstream editor, preview and exported player code retained for paragraph. Registry/unit coverage exists; an individual full LMS interaction test is not recorded.",
+      "assessment": "Chromium checks rich paragraph with strong after preview, source ZIP round-trip and publication to the LMS player.",
       "priority": 2,
       "routes": []
     },
@@ -1886,7 +1994,7 @@
       "id": "B03",
       "repository": "studio",
       "feature": "Authoring block: list",
-      "status": "retained",
+      "status": "implemented",
       "source": [
         {
           "path": "src/blocks/registry.ts",
@@ -1900,9 +2008,11 @@
         "vendor/scormly/public/scorm-player/player.js"
       ],
       "verification": [
-        "vendor/scormly/tests/registry.test.ts"
+        "vendor/scormly/tests/registry.test.ts",
+        "frontend/e2e/studio-blocks.spec.ts::Studio preserves each authored block in preview, published source and the learner player",
+        "frontend/e2e/studio-project.ts::inspectionProject"
       ],
-      "assessment": "Upstream editor, preview and exported player code retained for list. Registry/unit coverage exists; an individual full LMS interaction test is not recorded.",
+      "assessment": "Chromium checks ordered list items after preview, source ZIP round-trip and publication to the LMS player.",
       "priority": 2,
       "routes": []
     },
@@ -1910,7 +2020,7 @@
       "id": "B04",
       "repository": "studio",
       "feature": "Authoring block: note",
-      "status": "retained",
+      "status": "implemented",
       "source": [
         {
           "path": "src/blocks/registry.ts",
@@ -1924,9 +2034,11 @@
         "vendor/scormly/public/scorm-player/player.js"
       ],
       "verification": [
-        "vendor/scormly/tests/registry.test.ts"
+        "vendor/scormly/tests/registry.test.ts",
+        "frontend/e2e/studio-blocks.spec.ts::Studio preserves each authored block in preview, published source and the learner player",
+        "frontend/e2e/studio-project.ts::inspectionProject"
       ],
-      "assessment": "Upstream editor, preview and exported player code retained for note. Registry/unit coverage exists; an individual full LMS interaction test is not recorded.",
+      "assessment": "Chromium checks note content after preview, source ZIP round-trip and publication to the LMS player.",
       "priority": 2,
       "routes": []
     },
@@ -1934,7 +2046,7 @@
       "id": "B05",
       "repository": "studio",
       "feature": "Authoring block: image",
-      "status": "retained",
+      "status": "implemented",
       "source": [
         {
           "path": "src/blocks/registry.ts",
@@ -1948,9 +2060,11 @@
         "vendor/scormly/public/scorm-player/player.js"
       ],
       "verification": [
-        "vendor/scormly/tests/registry.test.ts"
+        "vendor/scormly/tests/registry.test.ts",
+        "frontend/e2e/studio-blocks.spec.ts::Studio preserves each authored block in preview, published source and the learner player",
+        "frontend/e2e/studio-project.ts::inspectionProject"
       ],
-      "assessment": "Upstream editor, preview and exported player code retained for image. Registry/unit coverage exists; an individual full LMS interaction test is not recorded.",
+      "assessment": "Chromium checks image alt and decoded width after preview, source ZIP round-trip and publication to the LMS player.",
       "priority": 2,
       "routes": []
     },
@@ -1958,7 +2072,7 @@
       "id": "B06",
       "repository": "studio",
       "feature": "Authoring block: gallery",
-      "status": "retained",
+      "status": "implemented",
       "source": [
         {
           "path": "src/blocks/registry.ts",
@@ -1972,9 +2086,11 @@
         "vendor/scormly/public/scorm-player/player.js"
       ],
       "verification": [
-        "vendor/scormly/tests/registry.test.ts"
+        "vendor/scormly/tests/registry.test.ts",
+        "frontend/e2e/studio-blocks.spec.ts::Studio preserves each authored block in preview, published source and the learner player",
+        "frontend/e2e/studio-project.ts::inspectionProject"
       ],
-      "assessment": "Upstream editor, preview and exported player code retained for gallery. Registry/unit coverage exists; an individual full LMS interaction test is not recorded.",
+      "assessment": "Chromium checks gallery next and second decoded image after preview, source ZIP round-trip and publication to the LMS player.",
       "priority": 2,
       "routes": []
     },
@@ -1982,7 +2098,7 @@
       "id": "B07",
       "repository": "studio",
       "feature": "Authoring block: video",
-      "status": "retained",
+      "status": "implemented",
       "source": [
         {
           "path": "src/blocks/registry.ts",
@@ -1996,9 +2112,11 @@
         "vendor/scormly/public/scorm-player/player.js"
       ],
       "verification": [
-        "vendor/scormly/tests/registry.test.ts"
+        "vendor/scormly/tests/registry.test.ts",
+        "frontend/e2e/studio-blocks.spec.ts::Studio preserves each authored block in preview, published source and the learner player",
+        "frontend/e2e/studio-project.ts::inspectionProject"
       ],
-      "assessment": "Upstream editor, preview and exported player code retained for video. Registry/unit coverage exists; an individual full LMS interaction test is not recorded.",
+      "assessment": "Chromium checks mandatory VP8 playback, transcript and loaded WebVTT cue after preview, source ZIP round-trip and publication to the LMS player.",
       "priority": 2,
       "routes": []
     },
@@ -2006,7 +2124,7 @@
       "id": "B08",
       "repository": "studio",
       "feature": "Authoring block: audio",
-      "status": "retained",
+      "status": "implemented",
       "source": [
         {
           "path": "src/blocks/registry.ts",
@@ -2020,9 +2138,11 @@
         "vendor/scormly/public/scorm-player/player.js"
       ],
       "verification": [
-        "vendor/scormly/tests/registry.test.ts"
+        "vendor/scormly/tests/registry.test.ts",
+        "frontend/e2e/studio-blocks.spec.ts::Studio preserves each authored block in preview, published source and the learner player",
+        "frontend/e2e/studio-project.ts::inspectionProject"
       ],
-      "assessment": "Upstream editor, preview and exported player code retained for audio. Registry/unit coverage exists; an individual full LMS interaction test is not recorded.",
+      "assessment": "Chromium checks WAV playback through ended, transcript after preview, source ZIP round-trip and publication to the LMS player.",
       "priority": 2,
       "routes": []
     },
@@ -2030,7 +2150,7 @@
       "id": "B09",
       "repository": "studio",
       "feature": "Authoring block: embed",
-      "status": "retained",
+      "status": "implemented",
       "source": [
         {
           "path": "src/blocks/registry.ts",
@@ -2044,9 +2164,11 @@
         "vendor/scormly/public/scorm-player/player.js"
       ],
       "verification": [
-        "vendor/scormly/tests/registry.test.ts"
+        "vendor/scormly/tests/registry.test.ts",
+        "frontend/e2e/studio-blocks.spec.ts::Studio preserves each authored block in preview, published source and the learner player",
+        "frontend/e2e/studio-project.ts::inspectionProject"
       ],
-      "assessment": "Upstream editor, preview and exported player code retained for embed. Registry/unit coverage exists; an individual full LMS interaction test is not recorded.",
+      "assessment": "Chromium checks title and rendered frame with local synthetic upstream after preview, source ZIP round-trip and publication to the LMS player.",
       "priority": 2,
       "routes": []
     },
@@ -2054,7 +2176,7 @@
       "id": "B10",
       "repository": "studio",
       "feature": "Authoring block: code",
-      "status": "retained",
+      "status": "implemented",
       "source": [
         {
           "path": "src/blocks/registry.ts",
@@ -2068,9 +2190,11 @@
         "vendor/scormly/public/scorm-player/player.js"
       ],
       "verification": [
-        "vendor/scormly/tests/registry.test.ts"
+        "vendor/scormly/tests/registry.test.ts",
+        "frontend/e2e/studio-blocks.spec.ts::Studio preserves each authored block in preview, published source and the learner player",
+        "frontend/e2e/studio-project.ts::inspectionProject"
       ],
-      "assessment": "Upstream editor, preview and exported player code retained for code. Registry/unit coverage exists; an individual full LMS interaction test is not recorded.",
+      "assessment": "Chromium checks code content after preview, source ZIP round-trip and publication to the LMS player.",
       "priority": 2,
       "routes": []
     },
@@ -2078,7 +2202,7 @@
       "id": "B11",
       "repository": "studio",
       "feature": "Authoring block: table",
-      "status": "retained",
+      "status": "implemented",
       "source": [
         {
           "path": "src/blocks/registry.ts",
@@ -2092,9 +2216,11 @@
         "vendor/scormly/public/scorm-player/player.js"
       ],
       "verification": [
-        "vendor/scormly/tests/registry.test.ts"
+        "vendor/scormly/tests/registry.test.ts",
+        "frontend/e2e/studio-blocks.spec.ts::Studio preserves each authored block in preview, published source and the learner player",
+        "frontend/e2e/studio-project.ts::inspectionProject"
       ],
-      "assessment": "Upstream editor, preview and exported player code retained for table. Registry/unit coverage exists; an individual full LMS interaction test is not recorded.",
+      "assessment": "Chromium checks table columns and cells after preview, source ZIP round-trip and publication to the LMS player.",
       "priority": 2,
       "routes": []
     },
@@ -2102,7 +2228,7 @@
       "id": "B12",
       "repository": "studio",
       "feature": "Authoring block: quote",
-      "status": "retained",
+      "status": "implemented",
       "source": [
         {
           "path": "src/blocks/registry.ts",
@@ -2116,9 +2242,11 @@
         "vendor/scormly/public/scorm-player/player.js"
       ],
       "verification": [
-        "vendor/scormly/tests/registry.test.ts"
+        "vendor/scormly/tests/registry.test.ts",
+        "frontend/e2e/studio-blocks.spec.ts::Studio preserves each authored block in preview, published source and the learner player",
+        "frontend/e2e/studio-project.ts::inspectionProject"
       ],
-      "assessment": "Upstream editor, preview and exported player code retained for quote. Registry/unit coverage exists; an individual full LMS interaction test is not recorded.",
+      "assessment": "Chromium checks attribution after preview, source ZIP round-trip and publication to the LMS player.",
       "priority": 2,
       "routes": []
     },
@@ -2126,7 +2254,7 @@
       "id": "B13",
       "repository": "studio",
       "feature": "Authoring block: continue",
-      "status": "retained",
+      "status": "implemented",
       "source": [
         {
           "path": "src/blocks/registry.ts",
@@ -2140,9 +2268,11 @@
         "vendor/scormly/public/scorm-player/player.js"
       ],
       "verification": [
-        "vendor/scormly/tests/registry.test.ts"
+        "vendor/scormly/tests/registry.test.ts",
+        "frontend/e2e/studio-blocks.spec.ts::Studio preserves each authored block in preview, published source and the learner player",
+        "frontend/e2e/studio-project.ts::inspectionProject"
       ],
-      "assessment": "Upstream editor, preview and exported player code retained for continue. Registry/unit coverage exists; an individual full LMS interaction test is not recorded.",
+      "assessment": "Chromium checks locked gate until video and tasks complete then click to advance at line 185 after preview, source ZIP round-trip and publication to the LMS player.",
       "priority": 2,
       "routes": []
     },
@@ -2150,7 +2280,7 @@
       "id": "B14",
       "repository": "studio",
       "feature": "Authoring block: divider",
-      "status": "retained",
+      "status": "implemented",
       "source": [
         {
           "path": "src/blocks/registry.ts",
@@ -2164,9 +2294,11 @@
         "vendor/scormly/public/scorm-player/player.js"
       ],
       "verification": [
-        "vendor/scormly/tests/registry.test.ts"
+        "vendor/scormly/tests/registry.test.ts",
+        "frontend/e2e/studio-blocks.spec.ts::Studio preserves each authored block in preview, published source and the learner player",
+        "frontend/e2e/studio-project.ts::inspectionProject"
       ],
-      "assessment": "Upstream editor, preview and exported player code retained for divider. Registry/unit coverage exists; an individual full LMS interaction test is not recorded.",
+      "assessment": "Chromium checks accessible labeled separator after preview, source ZIP round-trip and publication to the LMS player.",
       "priority": 2,
       "routes": []
     },
@@ -2174,7 +2306,7 @@
       "id": "B15",
       "repository": "studio",
       "feature": "Authoring block: courseOutline",
-      "status": "retained",
+      "status": "implemented",
       "source": [
         {
           "path": "src/blocks/registry.ts",
@@ -2188,9 +2320,11 @@
         "vendor/scormly/public/scorm-player/player.js"
       ],
       "verification": [
-        "vendor/scormly/tests/registry.test.ts"
+        "vendor/scormly/tests/registry.test.ts",
+        "frontend/e2e/studio-blocks.spec.ts::Studio preserves each authored block in preview, published source and the learner player",
+        "frontend/e2e/studio-project.ts::inspectionProject"
       ],
-      "assessment": "Upstream editor, preview and exported player code retained for courseOutline. Registry/unit coverage exists; an individual full LMS interaction test is not recorded.",
+      "assessment": "Chromium checks locked next lesson in linear outline after preview, source ZIP round-trip and publication to the LMS player.",
       "priority": 2,
       "routes": []
     },
@@ -2198,7 +2332,7 @@
       "id": "B16",
       "repository": "studio",
       "feature": "Authoring block: tabs",
-      "status": "retained",
+      "status": "implemented",
       "source": [
         {
           "path": "src/blocks/registry.ts",
@@ -2212,9 +2346,11 @@
         "vendor/scormly/public/scorm-player/player.js"
       ],
       "verification": [
-        "vendor/scormly/tests/registry.test.ts"
+        "vendor/scormly/tests/registry.test.ts",
+        "frontend/e2e/studio-blocks.spec.ts::Studio preserves each authored block in preview, published source and the learner player",
+        "frontend/e2e/studio-project.ts::inspectionProject"
       ],
-      "assessment": "Upstream editor, preview and exported player code retained for tabs. Registry/unit coverage exists; an individual full LMS interaction test is not recorded.",
+      "assessment": "Chromium checks keyboard tab selection after preview, source ZIP round-trip and publication to the LMS player.",
       "priority": 2,
       "routes": []
     },
@@ -2222,7 +2358,7 @@
       "id": "B17",
       "repository": "studio",
       "feature": "Authoring block: accordion",
-      "status": "retained",
+      "status": "implemented",
       "source": [
         {
           "path": "src/blocks/registry.ts",
@@ -2236,9 +2372,11 @@
         "vendor/scormly/public/scorm-player/player.js"
       ],
       "verification": [
-        "vendor/scormly/tests/registry.test.ts"
+        "vendor/scormly/tests/registry.test.ts",
+        "frontend/e2e/studio-blocks.spec.ts::Studio preserves each authored block in preview, published source and the learner player",
+        "frontend/e2e/studio-project.ts::inspectionProject"
       ],
-      "assessment": "Upstream editor, preview and exported player code retained for accordion. Registry/unit coverage exists; an individual full LMS interaction test is not recorded.",
+      "assessment": "Chromium checks expand accordion after preview, source ZIP round-trip and publication to the LMS player.",
       "priority": 2,
       "routes": []
     },
@@ -2246,7 +2384,7 @@
       "id": "B18",
       "repository": "studio",
       "feature": "Authoring block: flashcards",
-      "status": "retained",
+      "status": "implemented",
       "source": [
         {
           "path": "src/blocks/registry.ts",
@@ -2260,9 +2398,11 @@
         "vendor/scormly/public/scorm-player/player.js"
       ],
       "verification": [
-        "vendor/scormly/tests/registry.test.ts"
+        "vendor/scormly/tests/registry.test.ts",
+        "frontend/e2e/studio-blocks.spec.ts::Studio preserves each authored block in preview, published source and the learner player",
+        "frontend/e2e/studio-project.ts::inspectionProject"
       ],
-      "assessment": "Upstream editor, preview and exported player code retained for flashcards. Registry/unit coverage exists; an individual full LMS interaction test is not recorded.",
+      "assessment": "Chromium checks Enter flips flashcard with accessible back after preview, source ZIP round-trip and publication to the LMS player.",
       "priority": 2,
       "routes": []
     },
@@ -2270,7 +2410,7 @@
       "id": "B19",
       "repository": "studio",
       "feature": "Authoring block: scenario",
-      "status": "retained",
+      "status": "implemented",
       "source": [
         {
           "path": "src/blocks/registry.ts",
@@ -2284,9 +2424,11 @@
         "vendor/scormly/public/scorm-player/player.js"
       ],
       "verification": [
-        "vendor/scormly/tests/registry.test.ts"
+        "vendor/scormly/tests/registry.test.ts",
+        "frontend/e2e/studio-blocks.spec.ts::Studio preserves each authored block in preview, published source and the learner player",
+        "frontend/e2e/studio-project.ts::inspectionProject"
       ],
-      "assessment": "Upstream editor, preview and exported player code retained for scenario. Registry/unit coverage exists; an individual full LMS interaction test is not recorded.",
+      "assessment": "Chromium checks choose branch and verify response after preview, source ZIP round-trip and publication to the LMS player.",
       "priority": 2,
       "routes": []
     },
@@ -2294,7 +2436,7 @@
       "id": "B20",
       "repository": "studio",
       "feature": "Authoring block: quiz",
-      "status": "retained",
+      "status": "implemented",
       "source": [
         {
           "path": "src/blocks/registry.ts",
@@ -2308,9 +2450,11 @@
         "vendor/scormly/public/scorm-player/player.js"
       ],
       "verification": [
-        "vendor/scormly/tests/registry.test.ts"
+        "vendor/scormly/tests/registry.test.ts",
+        "frontend/e2e/studio-blocks.spec.ts::Studio preserves each authored block in preview, published source and the learner player",
+        "frontend/e2e/studio-project.ts::inspectionProject"
       ],
-      "assessment": "Upstream editor, preview and exported player code retained for quiz. Registry/unit coverage exists; an individual full LMS interaction test is not recorded.",
+      "assessment": "Chromium checks graded retry with different feedback and five question kinds after preview, source ZIP round-trip and publication to the LMS player.",
       "priority": 2,
       "routes": []
     },
@@ -2318,7 +2462,7 @@
       "id": "B21",
       "repository": "studio",
       "feature": "Authoring block: hotspot",
-      "status": "retained",
+      "status": "implemented",
       "source": [
         {
           "path": "src/blocks/registry.ts",
@@ -2332,9 +2476,11 @@
         "vendor/scormly/public/scorm-player/player.js"
       ],
       "verification": [
-        "vendor/scormly/tests/registry.test.ts"
+        "vendor/scormly/tests/registry.test.ts",
+        "frontend/e2e/studio-blocks.spec.ts::Studio preserves each authored block in preview, published source and the learner player",
+        "frontend/e2e/studio-project.ts::inspectionProject"
       ],
-      "assessment": "Upstream editor, preview and exported player code retained for hotspot. Registry/unit coverage exists; an individual full LMS interaction test is not recorded.",
+      "assessment": "Chromium checks open marker dialog, read and dismiss after preview, source ZIP round-trip and publication to the LMS player.",
       "priority": 2,
       "routes": []
     },
@@ -2342,7 +2488,7 @@
       "id": "B22",
       "repository": "studio",
       "feature": "Authoring block: timeline",
-      "status": "retained",
+      "status": "implemented",
       "source": [
         {
           "path": "src/blocks/registry.ts",
@@ -2356,9 +2502,11 @@
         "vendor/scormly/public/scorm-player/player.js"
       ],
       "verification": [
-        "vendor/scormly/tests/registry.test.ts"
+        "vendor/scormly/tests/registry.test.ts",
+        "frontend/e2e/studio-blocks.spec.ts::Studio preserves each authored block in preview, published source and the learner player",
+        "frontend/e2e/studio-project.ts::inspectionProject"
       ],
-      "assessment": "Upstream editor, preview and exported player code retained for timeline. Registry/unit coverage exists; an individual full LMS interaction test is not recorded.",
+      "assessment": "Chromium checks advance timeline to last item after preview, source ZIP round-trip and publication to the LMS player.",
       "priority": 2,
       "routes": []
     },
@@ -2366,7 +2514,7 @@
       "id": "B23",
       "repository": "studio",
       "feature": "Authoring block: ordering",
-      "status": "retained",
+      "status": "implemented",
       "source": [
         {
           "path": "src/blocks/registry.ts",
@@ -2380,9 +2528,11 @@
         "vendor/scormly/public/scorm-player/player.js"
       ],
       "verification": [
-        "vendor/scormly/tests/registry.test.ts"
+        "vendor/scormly/tests/registry.test.ts",
+        "frontend/e2e/studio-blocks.spec.ts::Studio preserves each authored block in preview, published source and the learner player",
+        "frontend/e2e/studio-project.ts::inspectionProject"
       ],
-      "assessment": "Upstream editor, preview and exported player code retained for ordering. Registry/unit coverage exists; an individual full LMS interaction test is not recorded.",
+      "assessment": "Chromium checks assign two categories and score 100% after preview, source ZIP round-trip and publication to the LMS player.",
       "priority": 2,
       "routes": []
     },
@@ -2390,7 +2540,7 @@
       "id": "B24",
       "repository": "studio",
       "feature": "Authoring block: fillBlanks",
-      "status": "retained",
+      "status": "implemented",
       "source": [
         {
           "path": "src/blocks/registry.ts",
@@ -2404,9 +2554,11 @@
         "vendor/scormly/public/scorm-player/player.js"
       ],
       "verification": [
-        "vendor/scormly/tests/registry.test.ts"
+        "vendor/scormly/tests/registry.test.ts",
+        "frontend/e2e/studio-blocks.spec.ts::Studio preserves each authored block in preview, published source and the learner player",
+        "frontend/e2e/studio-project.ts::inspectionProject"
       ],
-      "assessment": "Upstream editor, preview and exported player code retained for fillBlanks. Registry/unit coverage exists; an individual full LMS interaction test is not recorded.",
+      "assessment": "Chromium checks type blank, score 100%, unlock gate after preview, source ZIP round-trip and publication to the LMS player.",
       "priority": 2,
       "routes": []
     },
@@ -2414,7 +2566,7 @@
       "id": "B25",
       "repository": "studio",
       "feature": "Authoring block: imageText",
-      "status": "retained",
+      "status": "implemented",
       "source": [
         {
           "path": "src/blocks/registry.ts",
@@ -2428,9 +2580,11 @@
         "vendor/scormly/public/scorm-player/player.js"
       ],
       "verification": [
-        "vendor/scormly/tests/registry.test.ts"
+        "vendor/scormly/tests/registry.test.ts",
+        "frontend/e2e/studio-blocks.spec.ts::Studio preserves each authored block in preview, published source and the learner player",
+        "frontend/e2e/studio-project.ts::inspectionProject"
       ],
-      "assessment": "Upstream editor, preview and exported player code retained for imageText. Registry/unit coverage exists; an individual full LMS interaction test is not recorded.",
+      "assessment": "Chromium checks alt, width and adjacent text after preview, source ZIP round-trip and publication to the LMS player.",
       "priority": 2,
       "routes": []
     },
@@ -2438,7 +2592,7 @@
       "id": "B26",
       "repository": "studio",
       "feature": "Authoring block: attachment",
-      "status": "retained",
+      "status": "implemented",
       "source": [
         {
           "path": "src/blocks/registry.ts",
@@ -2452,9 +2606,11 @@
         "vendor/scormly/public/scorm-player/player.js"
       ],
       "verification": [
-        "vendor/scormly/tests/registry.test.ts"
+        "vendor/scormly/tests/registry.test.ts",
+        "frontend/e2e/studio-blocks.spec.ts::Studio preserves each authored block in preview, published source and the learner player",
+        "frontend/e2e/studio-project.ts::inspectionProject"
       ],
-      "assessment": "Upstream editor, preview and exported player code retained for attachment. Registry/unit coverage exists; an individual full LMS interaction test is not recorded.",
+      "assessment": "Chromium checks download name and exact attachment bytes after preview, source ZIP round-trip and publication to the LMS player.",
       "priority": 2,
       "routes": []
     },
@@ -2462,7 +2618,7 @@
       "id": "B27",
       "repository": "studio",
       "feature": "Authoring block: columns",
-      "status": "retained",
+      "status": "implemented",
       "source": [
         {
           "path": "src/blocks/registry.ts",
@@ -2476,9 +2632,11 @@
         "vendor/scormly/public/scorm-player/player.js"
       ],
       "verification": [
-        "vendor/scormly/tests/registry.test.ts"
+        "vendor/scormly/tests/registry.test.ts",
+        "frontend/e2e/studio-blocks.spec.ts::Studio preserves each authored block in preview, published source and the learner player",
+        "frontend/e2e/studio-project.ts::inspectionProject"
       ],
-      "assessment": "Upstream editor, preview and exported player code retained for columns. Registry/unit coverage exists; an individual full LMS interaction test is not recorded.",
+      "assessment": "Chromium checks column content after preview, source ZIP round-trip and publication to the LMS player.",
       "priority": 2,
       "routes": []
     },
@@ -2486,7 +2644,7 @@
       "id": "B28",
       "repository": "studio",
       "feature": "Authoring block: process",
-      "status": "retained",
+      "status": "implemented",
       "source": [
         {
           "path": "src/blocks/registry.ts",
@@ -2500,9 +2658,11 @@
         "vendor/scormly/public/scorm-player/player.js"
       ],
       "verification": [
-        "vendor/scormly/tests/registry.test.ts"
+        "vendor/scormly/tests/registry.test.ts",
+        "frontend/e2e/studio-blocks.spec.ts::Studio preserves each authored block in preview, published source and the learner player",
+        "frontend/e2e/studio-project.ts::inspectionProject"
       ],
-      "assessment": "Upstream editor, preview and exported player code retained for process. Registry/unit coverage exists; an individual full LMS interaction test is not recorded.",
+      "assessment": "Chromium checks process step content after preview, source ZIP round-trip and publication to the LMS player.",
       "priority": 2,
       "routes": []
     },
@@ -2510,7 +2670,7 @@
       "id": "B29",
       "repository": "studio",
       "feature": "Authoring block: steps",
-      "status": "retained",
+      "status": "implemented",
       "source": [
         {
           "path": "src/blocks/registry.ts",
@@ -2524,9 +2684,11 @@
         "vendor/scormly/public/scorm-player/player.js"
       ],
       "verification": [
-        "vendor/scormly/tests/registry.test.ts"
+        "vendor/scormly/tests/registry.test.ts",
+        "frontend/e2e/studio-blocks.spec.ts::Studio preserves each authored block in preview, published source and the learner player",
+        "frontend/e2e/studio-project.ts::inspectionProject"
       ],
-      "assessment": "Upstream editor, preview and exported player code retained for steps. Registry/unit coverage exists; an individual full LMS interaction test is not recorded.",
+      "assessment": "Chromium checks step navigation after preview, source ZIP round-trip and publication to the LMS player.",
       "priority": 2,
       "routes": []
     },
@@ -2534,7 +2696,7 @@
       "id": "B30",
       "repository": "studio",
       "feature": "Authoring block: comparison",
-      "status": "retained",
+      "status": "implemented",
       "source": [
         {
           "path": "src/blocks/registry.ts",
@@ -2548,9 +2710,11 @@
         "vendor/scormly/public/scorm-player/player.js"
       ],
       "verification": [
-        "vendor/scormly/tests/registry.test.ts"
+        "vendor/scormly/tests/registry.test.ts",
+        "frontend/e2e/studio-blocks.spec.ts::Studio preserves each authored block in preview, published source and the learner player",
+        "frontend/e2e/studio-project.ts::inspectionProject"
       ],
-      "assessment": "Upstream editor, preview and exported player code retained for comparison. Registry/unit coverage exists; an individual full LMS interaction test is not recorded.",
+      "assessment": "Chromium checks comparison content after preview, source ZIP round-trip and publication to the LMS player.",
       "priority": 2,
       "routes": []
     },
@@ -2558,7 +2722,7 @@
       "id": "B33",
       "repository": "studio",
       "feature": "Authoring block: cards",
-      "status": "retained",
+      "status": "implemented",
       "source": [
         {
           "path": "src/blocks/registry.ts",
@@ -2572,9 +2736,11 @@
         "vendor/scormly/public/scorm-player/player.js"
       ],
       "verification": [
-        "vendor/scormly/tests/registry.test.ts"
+        "vendor/scormly/tests/registry.test.ts",
+        "frontend/e2e/studio-blocks.spec.ts::Studio preserves each authored block in preview, published source and the learner player",
+        "frontend/e2e/studio-project.ts::inspectionProject"
       ],
-      "assessment": "Cards are available in the editor, preview and exported player. Registry coverage does not verify every LMS interaction.",
+      "assessment": "Chromium checks card title and body after preview, source ZIP round-trip and publication to the LMS player.",
       "priority": 2,
       "routes": []
     },
@@ -2582,7 +2748,7 @@
       "id": "B31",
       "repository": "studio",
       "feature": "Authoring block: beforeAfter",
-      "status": "retained",
+      "status": "implemented",
       "source": [
         {
           "path": "src/blocks/registry.ts",
@@ -2596,9 +2762,11 @@
         "vendor/scormly/public/scorm-player/player.js"
       ],
       "verification": [
-        "vendor/scormly/tests/registry.test.ts"
+        "vendor/scormly/tests/registry.test.ts",
+        "frontend/e2e/studio-blocks.spec.ts::Studio preserves each authored block in preview, published source and the learner player",
+        "frontend/e2e/studio-project.ts::inspectionProject"
       ],
-      "assessment": "Upstream editor, preview and exported player code retained for beforeAfter. Registry/unit coverage exists; an individual full LMS interaction test is not recorded.",
+      "assessment": "Chromium checks keyboard slider to End and ArrowLeft change ARIA values after preview, source ZIP round-trip and publication to the LMS player.",
       "priority": 2,
       "routes": []
     },
@@ -2606,7 +2774,7 @@
       "id": "B32",
       "repository": "studio",
       "feature": "Authoring block: reflection",
-      "status": "retained",
+      "status": "implemented",
       "source": [
         {
           "path": "src/blocks/registry.ts",
@@ -2620,9 +2788,11 @@
         "vendor/scormly/public/scorm-player/player.js"
       ],
       "verification": [
-        "vendor/scormly/tests/registry.test.ts"
+        "vendor/scormly/tests/registry.test.ts",
+        "frontend/e2e/studio-blocks.spec.ts::Studio preserves each authored block in preview, published source and the learner player",
+        "frontend/e2e/studio-project.ts::inspectionProject"
       ],
-      "assessment": "Upstream editor, preview and exported player code retained for reflection. Registry/unit coverage exists; an individual full LMS interaction test is not recorded.",
+      "assessment": "Chromium checks submit reflection and reveal sample after preview, source ZIP round-trip and publication to the LMS player.",
       "priority": 2,
       "routes": []
     },
@@ -2630,7 +2800,7 @@
       "id": "A01",
       "repository": "studio",
       "feature": "Inline WYSIWYG, drag/reorder and context actions",
-      "status": "retained",
+      "status": "partial",
       "source": [
         {
           "path": "src/components/editor/BlockShell.tsx",
@@ -2640,8 +2810,10 @@
       "implementation": [
         "vendor/scormly/src/components/editor/BlockShell.tsx"
       ],
-      "verification": [],
-      "assessment": "Editor interactions retained; rich-text sanitization verified separately.",
+      "verification": [
+        "frontend/e2e/studio-blocks.spec.ts::Studio repairs duplicate IDs and preserves author edits in the downloaded backup"
+      ],
+      "assessment": "Inline rich text replacement and right-click Move up context action, persisted in backup. Covers reorder, not pointer drag.",
       "priority": 2,
       "routes": []
     },
@@ -2649,7 +2821,7 @@
       "id": "A02",
       "repository": "studio",
       "feature": "Lesson CRUD, ordering, draft/published status",
-      "status": "retained",
+      "status": "partial",
       "source": [
         {
           "path": "src/store/courseStore.ts",
@@ -2659,8 +2831,10 @@
       "implementation": [
         "vendor/scormly/src/store/courseStore.ts"
       ],
-      "verification": [],
-      "assessment": "Lesson store and sidebar retained; full CRUD browser acceptance remains to be recorded.",
+      "verification": [
+        "frontend/e2e/studio-authoring.spec.ts::Studio home opens the builder with help, editable lesson order and restored deletions"
+      ],
+      "assessment": "Add, move by keyboard, rename, delete, undo, persist and compare existing published vs new draft. No explicit status toggle in imported Studio.",
       "priority": 2,
       "routes": []
     },
@@ -2668,7 +2842,7 @@
       "id": "A03",
       "repository": "studio",
       "feature": "Undo/redo, shortcuts and saved history",
-      "status": "retained",
+      "status": "implemented",
       "source": [
         {
           "path": "src/store/courseStore.ts",
@@ -2678,8 +2852,10 @@
       "implementation": [
         "vendor/scormly/src/store/courseStore.ts"
       ],
-      "verification": [],
-      "assessment": "Upstream history/coalescing retained; no integrated undo/redo browser case yet.",
+      "verification": [
+        "frontend/e2e/studio-blocks.spec.ts::Studio keeps imported projects distinct and reverses in-place ZIP updates"
+      ],
+      "assessment": "Undo, keyboard redo, reload then undo and redo saved history.",
       "priority": 2,
       "routes": []
     },
@@ -2687,7 +2863,7 @@
       "id": "A04",
       "repository": "studio",
       "feature": "Disk folders and recent projects",
-      "status": "retained",
+      "status": "implemented",
       "source": [
         {
           "path": "src/lib/projectService.ts",
@@ -2695,10 +2871,13 @@
         }
       ],
       "implementation": [
+        "vendor/scormly/src/lib/projectService.ts",
         "vendor/scormly/src/lib/projectService.ts"
       ],
-      "verification": [],
-      "assessment": "File System Access integration retained; needs real Chrome/Edge file-picker acceptance.",
+      "verification": [
+        "frontend/e2e/folder-projects.spec.ts::A damaged undo file cannot hide a valid folder project from Recent projects"
+      ],
+      "assessment": "Browser-backed folder (OS picker simulated), actual File System Access API and IndexedDB recents, remove from recents, reopen folder, save and recover when optional history malformed.",
       "priority": 2,
       "routes": []
     },
@@ -2706,7 +2885,7 @@
       "id": "A05",
       "repository": "studio",
       "feature": "Browser OPFS and tab-only fallback",
-      "status": "retained",
+      "status": "implemented",
       "source": [
         {
           "path": "src/lib/browserProjects.ts",
@@ -2716,8 +2895,11 @@
       "implementation": [
         "vendor/scormly/src/lib/browserProjects.ts"
       ],
-      "verification": [],
-      "assessment": "Browser projects and in-memory assets retained; cross-browser persistence acceptance not recorded.",
+      "verification": [
+        "frontend/e2e/studio-blocks.spec.ts::Studio keeps imported projects distinct and reverses in-place ZIP updates",
+        "frontend/e2e/studio-blocks.spec.ts::A storage-limited tab"
+      ],
+      "assessment": "OPFS persisted revision and separate project through reload; disabled OPFS loads tab-only preview with real image at line 256.",
       "priority": 2,
       "routes": []
     },
@@ -2725,7 +2907,7 @@
       "id": "A06",
       "repository": "studio",
       "feature": "Project ZIP import/export and update-vs-new repair",
-      "status": "retained",
+      "status": "implemented",
       "source": [
         {
           "path": "src/lib/importProjectZip.ts",
@@ -2737,9 +2919,11 @@
       ],
       "verification": [
         "vendor/scormly/tests/projectZip.test.ts",
-        "vendor/scormly/tests/repairCourse.test.ts"
+        "vendor/scormly/tests/repairCourse.test.ts",
+        "frontend/e2e/studio-blocks.spec.ts::Studio keeps imported projects distinct and reverses in-place ZIP updates",
+        "frontend/e2e/studio-blocks.spec.ts::Studio repairs duplicate IDs"
       ],
-      "assessment": "Source ZIP backup download is tested; complete local project round-trip needs browser acceptance.",
+      "assessment": "Studio ZIP import, update-in-place and open-as-new without losing original, editable ZIP backup read at lines 38-45; duplicate block and lesson IDs repaired, invalid status downgraded to draft, direct backup verified at line 270.",
       "priority": 2,
       "routes": []
     },
@@ -2747,7 +2931,7 @@
       "id": "A07",
       "repository": "studio",
       "feature": "Media assets and image optimization",
-      "status": "retained",
+      "status": "implemented",
       "source": [
         {
           "path": "src/lib/assets.ts",
@@ -2758,9 +2942,10 @@
         "vendor/scormly/src/lib/assets.ts"
       ],
       "verification": [
-        "vendor/scormly/tests/packageCommon.test.ts"
+        "vendor/scormly/tests/packageCommon.test.ts",
+        "frontend/e2e/studio-authoring.spec.ts::Theme, cover, image optimization and lesson styling survive saving and reopening a project"
       ],
-      "assessment": "Asset storage and referenced-asset packaging retained.",
+      "assessment": "Real 2400x600 PNG uploaded through cover option and downscaled to 1920x480; relative asset path saved, decoded width checked after reload.",
       "priority": 2,
       "routes": []
     },
@@ -2812,7 +2997,7 @@
       "id": "A10",
       "repository": "studio",
       "feature": "cmi5 export and xAPI handshake",
-      "status": "retained",
+      "status": "implemented",
       "source": [
         {
           "path": "src/export/exportCmi5.ts",
@@ -2823,9 +3008,10 @@
         "vendor/scormly/src/export/exportCmi5.ts"
       ],
       "verification": [
-        "vendor/scormly/tests/xapi.test.ts"
+        "vendor/scormly/tests/xapi.test.ts",
+        "frontend/e2e/studio-cmi5.spec.ts::Studio checks accessibility before exporting cmi5 and the player reports the learner result"
       ],
-      "assessment": "Exporter/runtime and mocked tests retained. This LMS has no cmi5 import or LRS; upstream also states live-LRS validation is unfinished.",
+      "assessment": "Real Studio cmi5 ZIP, XML AU metadata, launch exact player against isolated local learning record store, authenticated launchData/state/statement traffic, initialized → answered → objective pass and single unit pass, completed, terminated, returnURL, actor and registration.",
       "priority": 2,
       "routes": []
     },
@@ -2833,7 +3019,7 @@
       "id": "A11",
       "repository": "studio",
       "feature": "Free/linear navigation, completion and passing score",
-      "status": "retained",
+      "status": "implemented",
       "source": [
         {
           "path": "src/preview/progress.ts",
@@ -2844,9 +3030,10 @@
         "vendor/scormly/src/preview/progress.ts"
       ],
       "verification": [
-        "vendor/scormly/tests/packageCommon.test.ts"
+        "vendor/scormly/tests/packageCommon.test.ts",
+        "frontend/e2e/studio-blocks.spec.ts::Studio preserves each authored block in preview, published source and the learner player"
       ],
-      "assessment": "Settings/preview/player implementations retained; per-policy LMS browser acceptance not recorded.",
+      "assessment": "Linear navigation and 100% quiz threshold enforced (also see lines 141-197).",
       "priority": 2,
       "routes": []
     },
@@ -2854,7 +3041,7 @@
       "id": "A12",
       "repository": "studio",
       "feature": "Restricted continue and mandatory video watching",
-      "status": "retained",
+      "status": "implemented",
       "source": [
         {
           "path": "src/preview/progress.ts",
@@ -2864,8 +3051,10 @@
       "implementation": [
         "vendor/scormly/src/preview/progress.ts"
       ],
-      "verification": [],
-      "assessment": "Upstream task/video gating retained; no company LMS proof for each gating mode yet.",
+      "verification": [
+        "frontend/e2e/studio-blocks.spec.ts::Studio preserves each authored block in preview, published source and the learner player"
+      ],
+      "assessment": "Video required and restricted continue, last missing task unlocks gate.",
       "priority": 2,
       "routes": []
     },
@@ -2873,7 +3062,7 @@
       "id": "A13",
       "repository": "studio",
       "feature": "Five quiz question kinds and feedback policies",
-      "status": "retained",
+      "status": "implemented",
       "source": [
         {
           "path": "src/types/course.ts",
@@ -2885,9 +3074,10 @@
       ],
       "verification": [
         "vendor/scormly/tests/fillBlanks.test.ts",
-        "vendor/scormly/tests/ordering.test.ts"
+        "vendor/scormly/tests/ordering.test.ts",
+        "frontend/e2e/studio-blocks.spec.ts::Studio preserves each authored block in preview, published source and the learner player"
       ],
-      "assessment": "Single, multiple, matching, sequence and fillBlanks are studio capabilities, not independent exam types.",
+      "assessment": "Single, multiple, matching, sequence and typed blank in quiz, wrong feedback, retry and correct feedback.",
       "priority": 2,
       "routes": []
     },
@@ -2895,7 +3085,7 @@
       "id": "A14",
       "repository": "studio",
       "feature": "Full-screen learner preview and finish screen",
-      "status": "retained",
+      "status": "implemented",
       "source": [
         {
           "path": "src/components/preview/PreviewOverlay.tsx",
@@ -2905,8 +3095,10 @@
       "implementation": [
         "vendor/scormly/src/components/preview/PreviewOverlay.tsx"
       ],
-      "verification": [],
-      "assessment": "Preview retained; not an independent-exam preview.",
+      "verification": [
+        "frontend/e2e/studio-blocks.spec.ts::Studio preserves each authored block in preview, published source and the learner player"
+      ],
+      "assessment": "33 block preview and published finish score at 188.",
       "priority": 2,
       "routes": []
     },
@@ -2914,7 +3106,7 @@
       "id": "A15",
       "repository": "studio",
       "feature": "Ten themes and custom theme",
-      "status": "retained",
+      "status": "implemented",
       "source": [
         {
           "path": "src/theme/themes.ts",
@@ -2925,9 +3117,10 @@
         "vendor/scormly/src/theme/themes.ts"
       ],
       "verification": [
-        "vendor/scormly/tests/customTheme.test.ts"
+        "vendor/scormly/tests/customTheme.test.ts",
+        "frontend/e2e/studio-authoring.spec.ts::Theme, cover, image optimization and lesson styling survive saving and reopening a project"
       ],
-      "assessment": "Theme model, contrast and custom-theme behavior retained.",
+      "assessment": "All ten named upstream swatches, company theme and custom theme, custom hex retained.",
       "priority": 2,
       "routes": []
     },
@@ -2935,7 +3128,7 @@
       "id": "A16",
       "repository": "studio",
       "feature": "Cover page, typography, backgrounds, widths and motion",
-      "status": "retained",
+      "status": "implemented",
       "source": [
         {
           "path": "src/types/course.ts",
@@ -2946,9 +3139,10 @@
         "vendor/scormly/src/types/course.ts"
       ],
       "verification": [
-        "vendor/scormly/tests/playerCss.test.ts"
+        "vendor/scormly/tests/playerCss.test.ts",
+        "frontend/e2e/studio-authoring.spec.ts::Theme, cover, image optimization and lesson styling survive saving and reopening a project"
       ],
-      "assessment": "Styling and cover settings retained in editor/preview/player. Per-variant visual acceptance remains incomplete.",
+      "assessment": "Theme tint block background, extra-wide content, Editorial typography, Slide up entrance stored; preview CSS and cover after reload.",
       "priority": 2,
       "routes": []
     },
@@ -2956,7 +3150,7 @@
       "id": "A17",
       "repository": "studio",
       "feature": "Alt/decorative images, captions, transcripts, embed titles",
-      "status": "retained",
+      "status": "implemented",
       "source": [
         {
           "path": "src/export/courseCheck.ts",
@@ -2967,9 +3161,11 @@
         "vendor/scormly/src/export/courseCheck.ts"
       ],
       "verification": [
-        "vendor/scormly/tests/courseCheck.test.ts"
+        "vendor/scormly/tests/courseCheck.test.ts",
+        "frontend/e2e/studio-cmi5.spec.ts::Studio checks accessibility before exporting cmi5 and the player reports the learner result",
+        "frontend/e2e/studio-blocks.spec.ts::Studio preserves each authored block"
       ],
-      "assessment": "Accessibility fields and pre-export checks retained; no complete accessibility certification claimed.",
+      "assessment": "Decorative exports empty alt, non-decorative warning, image/iframe accessible names, loaded captions and transcripts in studio-blocks.spec.ts:71–102.",
       "priority": 2,
       "routes": []
     },
@@ -2977,7 +3173,7 @@
       "id": "A18",
       "repository": "studio",
       "feature": "Learner accessibility menu and keyboard controls",
-      "status": "retained",
+      "status": "implemented",
       "source": [
         {
           "path": "public/scorm-player/player.js",
@@ -2987,8 +3183,10 @@
       "implementation": [
         "vendor/scormly/public/scorm-player/player.js"
       ],
-      "verification": [],
-      "assessment": "Text size, contrast, spacing and reduced-motion controls retained. Needs dedicated keyboard/screen-reader acceptance.",
+      "verification": [
+        "frontend/e2e/studio-cmi5.spec.ts::Studio checks accessibility before exporting cmi5 and the player reports the learner result"
+      ],
+      "assessment": "Enter, Escape focus return, high contrast and reduced motion reflected on HTML, keyboard controls in studio-blocks.spec.ts:111–138.",
       "priority": 2,
       "routes": []
     },
@@ -3019,7 +3217,7 @@
       "id": "A20",
       "repository": "studio",
       "feature": "Pre-export course diagnostics",
-      "status": "retained",
+      "status": "implemented",
       "source": [
         {
           "path": "src/export/courseCheck.ts",
@@ -3030,9 +3228,10 @@
         "vendor/scormly/src/export/courseCheck.ts"
       ],
       "verification": [
-        "vendor/scormly/tests/courseCheck.test.ts"
+        "vendor/scormly/tests/courseCheck.test.ts",
+        "frontend/e2e/studio-cmi5.spec.ts::Studio checks accessibility before exporting cmi5 and the player reports the learner result"
       ],
-      "assessment": "Diagnostics retained; company publishing blocks invalid projects.",
+      "assessment": "Pre-export warning for missing alt text and explicit override to export.",
       "priority": 2,
       "routes": []
     },
@@ -3040,7 +3239,7 @@
       "id": "A21",
       "repository": "studio",
       "feature": "AI project guide and author instructions",
-      "status": "retained",
+      "status": "implemented",
       "source": [
         {
           "path": "src/lib/agentGuide.ts",
@@ -3051,9 +3250,10 @@
         "vendor/scormly/src/lib/agentGuide.ts"
       ],
       "verification": [
-        "vendor/scormly/tests/agentGuide.test.ts"
+        "vendor/scormly/tests/agentGuide.test.ts",
+        "frontend/e2e/studio-blocks.spec.ts::Studio preserves each authored block in preview, published source and the learner player"
       ],
-      "assessment": "Generated guide and non-overwritten author instructions retained.",
+      "assessment": "Downloaded source ZIP contains generated AGENTS.md referencing project.json and author instructions preserved verbatim.",
       "priority": 2,
       "routes": []
     },
@@ -3083,7 +3283,7 @@
       "id": "A23",
       "repository": "studio",
       "feature": "Marketing landing page and release/help content",
-      "status": "retained",
+      "status": "partial",
       "source": [
         {
           "path": "src/components/landing/Landing.tsx",
@@ -3093,8 +3293,10 @@
       "implementation": [
         "vendor/scormly/src/components/landing/Landing.tsx"
       ],
-      "verification": [],
-      "assessment": "Source route retained; corporate studio enters the builder at /studio/#/app. Not a company marketing-service integration.",
+      "verification": [
+        "frontend/e2e/studio-authoring.spec.ts::Studio home opens the builder with help, editable lesson order and restored deletions"
+      ],
+      "assessment": "/studio/ integration route uses builder welcome, What’s new and FAQ in Help. Upstream standalone marketing landing replaced by integrated entry.",
       "priority": 2,
       "routes": []
     },
@@ -6118,7 +6320,7 @@
     {
       "path": "src/lib/projectService.ts",
       "source_sha256": "3023ed2e4be57fbb9c991fdb00d9da42f367a297b7406bb58c4048e662bbd42f",
-      "local_sha256": "4342d4830463b1bed34424963e5e094901d0ce37b14977a82e535040e0cb0cd4"
+      "local_sha256": "cb41783ba99c63b346f486a64cee4deb5831067122a435b2467e262ccb77b590"
     },
     {
       "path": "src/lib/recentProjects.ts",

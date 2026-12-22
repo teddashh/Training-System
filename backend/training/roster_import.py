@@ -448,6 +448,10 @@ def apply_roster(actor, course, session, entries, *, dry_run=False, notify=True,
     now = timezone.now()
     # No mail for a course people cannot open yet; the import itself still works.
     notify = notify and released(course, now)
+    from .admission import completion_evidence, missing_requirement
+    evidence = completion_evidence(
+        [entry['person'].pk for entry in entries if entry['person'] and entry['person'].pk], course.prerequisite_id,
+    ) if course.prerequisite_id else {}
     rows, notified = [], 0
     for entry in entries:
         person, outcome = entry['person'], entry['outcome']
@@ -463,6 +467,8 @@ def apply_roster(actor, course, session, entries, *, dry_run=False, notify=True,
             active = row and row.status in ('approved', 'pending')
             if not person.is_active:
                 outcome = 'inactive'
+            elif (not row or row.status != 'approved') and missing_requirement(course, person, evidence):
+                outcome = 'prerequisite'
             elif active and row.session_id == session.pk:
                 outcome = 'already' if row.status == 'approved' else 'approved'
             elif active and not movable(row, now, move_started):

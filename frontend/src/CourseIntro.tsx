@@ -1,3 +1,4 @@
+import { appPath } from './paths';
 import {validTimeZone} from './datetime';
 import TimeDisplay from "./TimeDisplay";
 export { formatDateTime as sessionDateTime } from "./datetime";
@@ -12,13 +13,20 @@ export type IntroSession = {
   id: number; title: string; starts_at: string; ends_at: string; location?: string; time_zone?: string; state: string; registration_opens_at?: string | null;
 };
 type IntroCourse = Pick<Course, 'title' | 'description' | 'cover' | 'category' | 'duration_minutes' |
-  'delivery_mode' | 'venue' | 'requires_approval'> & {sessions: IntroSession[]};
+  'delivery_mode' | 'venue' | 'requires_approval' | 'enrollment_opens_at' | 'enrollment_closes_at' | 'enrollment_block' | 'prerequisite' | 'prerequisite_title'> & {sessions: IntroSession[]};
 
 export function sessionLabel(state: string) {
   return t(({open: 'Registration open', upcoming: 'Registration opens later', closed: 'Registration closed',
     full: 'Full', in_progress: 'In progress', ended: 'Ended', cancelled: 'Cancelled'} as Record<string, string>)[state] || state);
 }
 
+
+const admissionReason = {
+  early: 'Course registration has not opened yet.',
+  closed: 'Course registration has closed.',
+  prerequisite: 'Complete the prerequisite course before registering.',
+  passes: 'Pass all published exams in the prerequisite course before registering.',
+};
 
 export default function CourseIntro({course, dialog = false}: {course: IntroCourse; dialog?: boolean}) {
   const locale = useLocale();
@@ -36,6 +44,14 @@ export default function CourseIntro({course, dialog = false}: {course: IntroCour
   return <section className={`course-intro${dialog ? ' course-intro-dialog' : ''}`}>
     <CourseArtwork cover={course.cover} title={course.title} heading={dialog ? 'h3' : 'h1'}/>
     <p className="course-intro-summary">{t(course.venue === 'onsite' ? 'On-site' : course.delivery_mode === 'scheduled' ? 'Online' : 'Self-paced')} · {countLabel(course.duration_minutes, '{count} minute', '{count} minutes')}{course.requires_approval && <> · {t('Approval required')}</>}</p>
+    {course.enrollment_opens_at && <p>{t('Registration starts')} <TimeDisplay start={course.enrollment_opens_at}/></p>}
+    {course.enrollment_closes_at && <p>{t('Registration ends')} <TimeDisplay start={course.enrollment_closes_at}/></p>}
+    {course.enrollment_block && <div className="notice">
+      <p>{t(admissionReason[course.enrollment_block])}</p>
+      {course.prerequisite_title && course.prerequisite ?
+        <a href={appPath('/courses?course=' + course.prerequisite + '&action=learn')} target="_blank" rel="noopener noreferrer">{course.prerequisite_title}</a>
+        : ['prerequisite', 'passes'].includes(course.enrollment_block) && <p>{t('Contact the organizer for access to the prerequisite course.')}</p>}
+    </div>}
     {course.description && <div>
       <p ref={description} className={`preserve-lines course-intro-description${expanded ? '' : ' is-clamped'}`}>{course.description}</p>
       {clamped && <button type="button" className="text-btn" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{t(expanded ? 'Show less' : 'Show more')}</button>}

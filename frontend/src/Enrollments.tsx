@@ -49,7 +49,7 @@ function ApprovalEnrollment({course:initial,onClose,onSaved,onReady}:{course:Cou
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const row = course.enrollment;
-  const requestable = !row || row.status === "rejected";
+  const requestable = !course.enrollment_block && (!row || row.status === "rejected");
   async function refresh() {
     setBusy(true);
     setError("");
@@ -65,6 +65,7 @@ function ApprovalEnrollment({course:initial,onClose,onSaved,onReady}:{course:Cou
   }
   async function request(event: React.FormEvent) {
     event.preventDefault();
+    if (!requestable || busy) return;
     setBusy(true);
     setError("");
     try {
@@ -91,7 +92,7 @@ function ApprovalEnrollment({course:initial,onClose,onSaved,onReady}:{course:Cou
         <CourseIntro course={course} dialog/>
         <div role="status">
           <Badge tone={course.can_learn ? "teal" : "amber"}>
-            {enrollmentLabel(row?.status || "")}
+            {row || course.requires_approval ? enrollmentLabel(row?.status || "") : t(course.enrollment_block ? "Registration unavailable" : "Registration open")}
           </Badge>
         </div>
         {row?.request_note && (
@@ -116,7 +117,7 @@ function ApprovalEnrollment({course:initial,onClose,onSaved,onReady}:{course:Cou
         {row?.status === "removed" && (
           <p>{t("Enrollment was removed. Contact the course organizer.")}</p>
         )}
-        {!course.can_learn && requestable && (
+        {!course.can_learn && requestable && course.requires_approval && (
           <label>
             {t("Request note")}
             <textarea
@@ -153,7 +154,7 @@ function ApprovalEnrollment({course:initial,onClose,onSaved,onReady}:{course:Cou
               <button className="btn primary" disabled={busy}>
                 {busy
                   ? t("Saving…")
-                  : row
+                  : !course.requires_approval ? t("Register") : row
                     ? t("Request enrollment again")
                     : t("Request enrollment")}
               </button>

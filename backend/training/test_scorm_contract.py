@@ -1,0 +1,280 @@
+import io
+import json
+import zipfile
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from urllib.parse import parse_qs, urlsplit
+
+from django.test import TestCase, override_settings
+from rest_framework.exceptions import ValidationError
+from rest_framework.test import APIClient
+
+from .models import Course, ScormPackage, ScormSession, User
+from .scorm import inspect_package
+
+
+def bundle(xml, *paths):
+    data = io.BytesIO()
+    with zipfile.ZipFile(data, 'w') as archive:
+        archive.writestr('imsmanifest.xml', xml)
+        for name in paths:
+            archive.writestr(name, 'course')
+    data.name = 'example.zip'
+    data.seek(0)
+    return data
+
+
+MANIFEST = """<manifest xml:base="lesson/" xmlns:adlcp="urn:adl" xmlns:imsss="urn:seq">
+<metadata><schemaversion>2004 4th Edition</schemaversion>
+<lom><general><title><string>Fallback</string></title><description><string>Lab</string></description>
+<language>zh-TW</language></general></lom></metadata>
+<organizations default="chosen">
+<organization identifier="first"><title>Not selected</title><item identifierref="other"/></organization>
+<organization identifier="chosen"><title>Selected course</title>
+ <item><title>Unit</title><item identifierref="R" parameters="?track=2">
+   <adlcp:dataFromLMS>unit 1</adlcp:dataFromLMS>
+   <adlcp:completionThreshold minProgressMeasure="0.6"/>
+   <adlcp:timeLimitAction>exit,message</adlcp:timeLimitAction>
+   <imsss:sequencing><imsss:limitConditions attemptAbsoluteDurationLimit="PT20M"/>
+   <imsss:objectives><imsss:primaryObjective><imsss:minNormalizedMeasure>0.75</imsss:minNormalizedMeasure>
+   </imsss:primaryObjective></imsss:objectives></imsss:sequencing>
+ </item></item></organization>
+</organizations>
+<resources xml:base="media/"><resource identifier="R" xml:base="files/" adlcp:scormType="sco"
+ href="lesson%201.html?lang=en#intro"/></resources></manifest>"""
+PATH = 'lesson/media/files/lesson 1.html'
+
+
+class RuntimeTests(TestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user('instructor', role='admin')
+        self.learner = User.objects.create_user('student')
+        self.course = Course.objects.create(title='Practice', owner=self.owner, published=True)
+        self.client = APIClient()
+        self.client.force_login(self.owner)
+
+    def launch(self, package):
+        launched = self.client.post(f'/api/scorm/{package.pk}/launch/', {}, format='json')
+        self.assertEqual(launched.status_code, 200)
+        ticket = parse_qs(urlsplit(launched.data['url']).query)['ticket'][0]
+        with override_settings(ROOT_URLCONF='config.content_urls'):
+            response = APIClient().get('/launch', {'ticket': ticket})
+        self.assertEqual(response.status_code, 200)
+        return json.loads(response.content.decode().split('const CONFIG=', 1)[1].split(';\n', 1)[0])
+
+    def test_selected_organization_launch_context_and_scoped_files(self):
+        with TemporaryDirectory() as directory, override_settings(MEDIA_ROOT=Path(directory)):
+            result = self.client.post(f'/api/courses/{self.course.pk}/upload/',
+                                      {'file': bundle(MANIFEST, PATH)}, format='multipart')
+            self.assertEqual(result.status_code, 201)
+            package = ScormPackage.objects.get()
+            self.assertEqual(package.title, 'Selected course')
+            self.assertEqual(package.launch_path, 'lesson/media/files/lesson%201.html?lang=en&track=2#intro')
+            self.assertEqual(package.manifest['description'], 'Lab')
+            self.assertEqual(package.manifest['language'], 'zh-TW')
+            cmi = self.launch(package)['cmi']
+            self.assertEqual(cmi['cmi.launch_data'], 'unit 1')
+            self.assertEqual(cmi['cmi.completion_threshold'], '0.6')
+            self.assertEqual(cmi['cmi.scaled_passing_score'], '0.75')
+            self.assertEqual(cmi['cmi.max_time_allowed'], 'PT20M')
+            self.assertEqual(cmi['cmi.time_limit_action'], 'exit,message')
+
+    def test_reject_unsafe_base_missing_default_and_wrong_sco(self):
+        for xml in [MANIFEST.replace('lesson/', '../lesson/'), MANIFEST.replace('files/', '//example.test/'),
+                    MANIFEST.replace('media/', 'http://example.test/'), MANIFEST.replace('chosen"', 'absent"', 1),
+                    MANIFEST.replace('identifierref="R"', 'identifierref="missing"')]:
+            with self.subTest(xml=xml), self.assertRaises(ValidationError):
+                inspect_package(bundle(xml, PATH, 'lesson 1.html'))
+
+    def test_version12_item_parameters_and_mastery(self):
+        xml = """<manifest><organizations><organization><item identifierref="r" parameters="x=2">
+        <datafromlms>course</datafromlms><masteryscore>85</masteryscore>
+        <maxtimeallowed>0000:25:00</maxtimeallowed><timelimitaction>continue,no message</timelimitaction>
+        </item></organization></organizations>
+        <resources><resource identifier="r" scormtype="SCO" href="start.html"/></resources></manifest>"""
+        with TemporaryDirectory() as directory, override_settings(MEDIA_ROOT=Path(directory)):
+            result = self.client.post(f'/api/courses/{self.course.pk}/upload/',
+                                      {'file': bundle(xml, 'start.html')}, format='multipart')
+            self.assertEqual(result.status_code, 201)
+            package = ScormPackage.objects.get()
+            self.assertEqual(package.launch_path, 'start.html?x=2')
+            cmi = self.launch(package)['cmi']
+            self.assertEqual(cmi['cmi.launch_data'], 'course')
+            self.assertEqual(cmi['cmi.student_data.mastery_score'], '85')
+            self.assertEqual(cmi['cmi.student_data.max_time_allowed'], '0000:25:00')
+
+    def commit(self, package, config, cmi, sequence=None):
+        payload = {'nonce': config['nonce'], 'cmi': cmi}
+        if sequence is not None:
+            payload['sequence'] = sequence
+        return self.client.post(f'/api/scorm/{package.pk}/commit/', payload, format='json')
+
+    def test_sessions_and_total_time_are_idempotent_and_scoped_by_learner(self):
+        package = ScormPackage.objects.create(course=self.course, version='2004', launch_path='index.html')
+        self.client.force_login(self.learner)
+        first = self.launch(package)
+        self.assertEqual(first['cmi']['cmi.entry'], 'ab-initio')
+        values = {'cmi.session_time': 'PT1M2.34S', 'cmi.total_time': 'PT9H', 'cmi.exit': 'suspend',
+                  'cmi.learner_preference.language': 'es', 'cmi.location': 'unit-2'}
+        self.assertEqual(self.commit(package, first, values, 1).status_code, 200)
+        self.assertEqual(self.commit(package, first, values, 2).status_code, 200)
+        self.assertEqual(self.commit(package, first, {'cmi.session_time': 'PT1S'}, 1).status_code, 409)
+        repeated = self.commit(package, first, {'cmi.completion_status': 'completed'}, 2)
+        self.assertFalse(repeated.data['completed'])
+        next_launch = self.launch(package)
+        second = next_launch['cmi']
+        self.assertEqual(second['cmi.total_time'], 'PT1M2.34S')
+        self.assertEqual(second['cmi.entry'], 'resume')
+        self.assertEqual(second['cmi.location'], 'unit-2')
+        self.assertNotIn('cmi.exit', second)
+        self.assertNotIn('cmi.session_time', second)
+        self.assertEqual(second['cmi.learner_preference.language'], 'es')
+        self.assertEqual(self.commit(package, first, values).status_code, 403)
+        self.assertEqual(self.commit(package, next_launch, {'cmi.session_time': 'PT1S', 'cmi.exit': 'normal'}).status_code, 200)
+        third = self.launch(package)['cmi']
+        self.assertEqual(third['cmi.entry'], '')
+        self.assertEqual(third['cmi.total_time'], 'PT1M3.34S')
+        self.client.force_login(self.owner)
+        self.assertEqual(self.launch(package)['cmi']['cmi.total_time'], 'PT0S')
+
+    def test_legacy_clock_and_rejected_invalid_session_duration(self):
+        package = ScormPackage.objects.create(course=self.course, version='1.2', launch_path='index.html')
+        initial = self.launch(package)
+        self.assertEqual(self.commit(package, initial, {'cmi.core.session_time': '0000:00:75'}).status_code, 400)
+        data = {'cmi.core.session_time': '0001:59:59.5', 'cmi.core.exit': 'suspend'}
+        self.assertEqual(self.commit(package, initial, data).status_code, 200)
+        second = self.launch(package)
+        self.assertEqual(second['cmi']['cmi.core.total_time'], '0001:59:59.50')
+        self.assertEqual(second['cmi']['cmi.core.entry'], 'resume')
+        self.assertEqual(self.commit(package, second, {'cmi.core.session_time': '0000:00:00.50'}).status_code, 200)
+        third = self.launch(package)
+        self.assertEqual(third['cmi']['cmi.core.total_time'], '0002:00:00.00')
+
+    def test_reviewer_can_leave_feedback_learner_sees_only_own_result(self):
+        package = ScormPackage.objects.create(course=self.course, version='2004', launch_path='index.html')
+        self.client.force_login(self.learner)
+        initial = self.launch(package)
+        data = {'cmi.interactions.0.id': 'answer-1', 'cmi.interactions.0.result': 'correct',
+                'cmi.interactions.0.learner_response': 'true', 'cmi.suspend_data': 'private data',
+                'cmi.interactions.0.correct_responses.0.pattern': 'answer key',
+                'cmi.comments_from_learner.0.comment': 'I need help',
+                'cmi.comments_from_lms.0.comment': 'forged', 'cmi.session_time': 'PT5S', 'cmi.score.scaled': '0.8'}
+        self.assertEqual(self.commit(package, initial, data).status_code, 200)
+        url = f'/api/courses/{self.course.pk}/scorm-sessions/'
+        self.assertEqual(self.client.get(url).status_code, 403)
+        own = self.client.get(url, {'mine': '1'})
+        self.assertEqual(own.status_code, 200)
+        self.assertNotIn(b'private data', own.content)
+        self.assertNotIn(b'answer key', own.content)
+        self.assertNotIn(b'forged', own.content)
+        row = own.data['items'][0]
+        self.assertEqual(row['centiseconds'], 500)
+        self.assertEqual(row['comments'], ['I need help'])
+        self.assertEqual(row['score'], '0.8')
+        self.assertEqual(row['interactions'][0]['response'], 'true')
+        payload = {'session': row['id'], 'feedback': 'Review unit 2'}
+        self.assertEqual(self.client.post(url, payload, format='json').status_code, 403)
+        self.client.force_login(self.owner)
+        self.launch(package)
+        self.assertEqual(len(self.client.get(url).data['items']), 2)
+        self.assertEqual(self.client.get(url, {'before': 'invalid'}).status_code, 400)
+        self.assertEqual(len(self.client.get(url, {'mine': '1'}).data['items']), 1)
+        self.assertEqual(self.client.post(url, payload, format='json').status_code, 200)
+        other = Course.objects.create(title='Other', owner=self.owner)
+        self.assertEqual(self.client.post(f'/api/courses/{other.pk}/scorm-sessions/', payload, format='json').status_code, 404)
+        self.client.force_login(self.learner)
+        self.assertEqual(self.launch(package)['cmi']['cmi.comments_from_lms.0.comment'], 'Review unit 2')
+        self.assertEqual(len(self.client.get(url, {'mine': '1'}).data['items']), 2)
+        creator = User.objects.create_user('creator', role='course_creator')
+        self.course.owner = creator
+        self.course.save()
+        self.client.force_login(creator)
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.assertEqual(self.client.post(url, payload, format='json').status_code, 403)
+
+    def test_manifest_thresholds_override_client_claims_without_conflating_completion_and_success(self):
+        policy = {'cmi.completion_threshold': '0.60', 'cmi.scaled_passing_score': '0.75'}
+        package = ScormPackage.objects.create(
+            course=self.course, version='2004', launch_path='index.html', manifest={'launch': policy},
+        )
+        config = self.launch(package)
+        claims = {
+            'cmi.completion_threshold': '0', 'cmi.scaled_passing_score': '0', 'cmi.core.lesson_status': 'passed',
+            'cmi.progress_measure': '0.599', 'cmi.score.scaled': '.75', 'cmi.completion_status': 'completed',
+            'cmi.success_status': 'failed',
+        }
+        for key, value in [('cmi.progress_measure', 'NaN'), ('cmi.score.scaled', '1.1')]:
+            self.assertEqual(self.commit(package, config, {**claims, key: value}).status_code, 400)
+        first = self.commit(package, config, claims)
+        self.assertEqual(first.status_code, 200)
+        self.assertFalse(first.data['completed'])
+        row = ScormSession.objects.get()
+        self.assertEqual(row.results['cmi.completion_status'], 'incomplete')
+        self.assertEqual(row.results['cmi.success_status'], 'passed')
+        second = self.commit(package, config, {**claims, 'cmi.progress_measure': '.60', 'cmi.score.scaled': '0.74'})
+        self.assertTrue(second.data['completed'])
+        saved = self.launch(package)['cmi']
+        self.assertEqual(saved['cmi.completion_status'], 'completed')
+        self.assertEqual(saved['cmi.success_status'], 'failed')
+
+    def test_mastery_policy_uses_raw_score_and_does_not_accept_forged_threshold(self):
+        package = ScormPackage.objects.create(
+            course=self.course, version='1.2', launch_path='index.html',
+            manifest={'launch': {'cmi.student_data.mastery_score': '85'}},
+        )
+        config = self.launch(package)
+        payload = {'cmi.core.score.raw': '84.9', 'cmi.student_data.mastery_score': '1',
+                   'cmi.core.lesson_status': 'passed', 'cmi.completion_status': 'completed'}
+        self.assertFalse(self.commit(package, config, payload).data['completed'])
+        self.assertEqual(ScormSession.objects.get().results['cmi.core.lesson_status'], 'failed')
+        self.assertTrue(self.commit(package, config, {'cmi.core.score.raw': '85'}).data['completed'])
+        self.assertEqual(self.launch(package)['cmi']['cmi.core.lesson_status'], 'passed')
+
+    def test_manifest_disabled_targets_and_invalid_decimal(self):
+        xml = MANIFEST.replace('minProgressMeasure=', 'completedByMeasure="false" minProgressMeasure=')
+        xml = xml.replace('<imsss:primaryObjective>', '<imsss:primaryObjective satisfiedByMeasure="false">')
+        manifest = {}
+        archive, *_ = inspect_package(bundle(xml, PATH), manifest=manifest)
+        archive.close()
+        self.assertNotIn('cmi.completion_threshold', manifest['launch'])
+        self.assertNotIn('cmi.scaled_passing_score', manifest['launch'])
+        for value in ('NaN', '0.6e0', '1.01', '-1'):
+            with self.subTest(value=value), self.assertRaises(ValidationError):
+                inspect_package(bundle(MANIFEST.replace('0.6', value), PATH))
+
+    def test_time_budget_per_attempt_carries_across_suspends_only(self):
+        package = ScormPackage.objects.create(
+            course=self.course, version='2004', launch_path='index.html',
+            manifest={'launch': {'cmi.max_time_allowed': 'PT2M', 'cmi.time_limit_action': 'exit,message'}},
+        )
+        first = self.launch(package)
+        self.assertEqual(first['time_limit_ms'], 120000)
+        entry = {'cmi.exit': 'suspend', 'cmi.session_time': 'PT30S'}
+        self.assertEqual(self.commit(package, first, entry).status_code, 200)
+        second = self.launch(package)
+        self.assertEqual(second['time_limit_ms'], 90000)
+        self.assertEqual(self.commit(package, second, entry).status_code, 200)
+        self.assertEqual(self.commit(package, second, entry).status_code, 200)
+        third = self.launch(package)
+        self.assertEqual(third['time_limit_ms'], 60000)
+        self.assertEqual(self.commit(package, third, {'cmi.exit': 'time-out'}).status_code, 200)
+        self.assertEqual(self.launch(package)['time_limit_ms'], 120000)
+        self.client.force_login(self.learner)
+        self.assertEqual(self.launch(package)['time_limit_ms'], 120000)
+
+    def test_validate_limit_and_action_in_manifest_before_launch(self):
+        for source, target in [('PT20M', 'not-a-duration'), ('exit,message', 'unknown')]:
+            with self.subTest(target=target), self.assertRaises(ValidationError):
+                inspect_package(bundle(MANIFEST.replace(source, target), PATH))
+
+    def test_measure_flags_supply_default_targets_when_thresholds_are_omitted(self):
+        xml = MANIFEST.replace('minProgressMeasure="0.6"', 'completedByMeasure="true"')
+        xml = xml.replace('<imsss:primaryObjective><imsss:minNormalizedMeasure>0.75</imsss:minNormalizedMeasure>',
+                          '<imsss:primaryObjective satisfiedByMeasure="1">')
+        manifest = {}
+        archive, *_ = inspect_package(bundle(xml, PATH), manifest=manifest)
+        archive.close()
+        self.assertEqual(manifest['launch']['cmi.completion_threshold'], '1.0')
+        self.assertEqual(manifest['launch']['cmi.scaled_passing_score'], '1.0')
+        with self.assertRaises(ValidationError):
+            inspect_package(bundle(xml.replace('completedByMeasure="true"', 'completedByMeasure="maybe"'), PATH))

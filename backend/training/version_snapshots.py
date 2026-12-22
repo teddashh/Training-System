@@ -75,3 +75,12 @@ def course_snapshot_v1(course):
     data['assessments'] = [fields(link, 'exam_id release allow_before_session_end')
                            for link in course.assessment_links.order_by('exam_id')]
     return json.loads(json.dumps(data, cls=DjangoJSONEncoder))
+
+
+def course_snapshot_v2(course):
+    data = course_snapshot_v1(course)
+    policy = fields(course, 'hidden enrollment_opens_at enrollment_closes_at prerequisite_id require_exam_pass')
+    # A no-op save of an existing unrestricted definition must not create a new version.
+    if any(policy.values()):
+        data.update(schema=2, admission=json.loads(json.dumps(policy, cls=DjangoJSONEncoder)))
+    return data

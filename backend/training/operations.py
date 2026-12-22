@@ -1,14 +1,12 @@
 """Company training operations: assignments, reusable questions and onboarding."""
 
-import csv
-import io
 from typing import ClassVar
 
 from django.conf import settings
 from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db import IntegrityError, transaction
+from django.db import transaction
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -30,8 +28,8 @@ from .models import (
     LearningAssignment,
     User,
 )
-from .serializers import BankQuestionSerializer, UserSerializer
-from .services import audit, identity_for_user, question_points, validate_answers
+from .serializers import BankQuestionSerializer
+from .services import audit, question_points, validate_answers
 
 
 class QuestionBank(viewsets.ModelViewSet):
@@ -334,6 +332,9 @@ class Assignments(viewsets.ViewSet):
 class PeopleImportInput(serializers.Serializer):
     csv = serializers.CharField(max_length=1_000_000, trim_whitespace=False)
     apply = serializers.BooleanField(default=False)
+    course = serializers.IntegerField(min_value=1, required=False)
+    session = serializers.IntegerField(min_value=1, required=False)
+    notify = serializers.BooleanField(default=False)
 
 
 @api_view(["POST"])
@@ -341,88 +342,8 @@ class PeopleImportInput(serializers.Serializer):
 def import_people(request):
     payload = PeopleImportInput(data=request.data)
     payload.is_valid(raise_exception=True)
-    data = payload.validated_data
-    reader = csv.DictReader(io.StringIO(data["csv"].lstrip("\ufeff")), strict=True)
-    allowed = {
-        "username",
-        "email",
-        "employee_id",
-        "display_name",
-        "department",
-        "employment",
-    }
-    try:
-        headers = reader.fieldnames
-    except csv.Error:
-        raise ValidationError(translate("The CSV file is malformed."))
-    if (
-        not headers
-        or "username" not in headers
-        or len(set(headers)) != len(headers)
-        or set(headers) - allowed
-    ):
-        raise ValidationError(
-            translate(
-                "CSV needs a username column and only the supported participant columns."
-            )
-        )
-    try:
-        rows = []
-        for row in reader:
-            rows.append(row)
-            if len(rows) > 500:
-                break
-    except csv.Error:
-        raise ValidationError(translate("The CSV file is malformed."))
-    if not 1 <= len(rows) <= 500:
-        raise ValidationError(
-            translate("Import between 1 and 500 participants at a time.")
-        )
-    errors = []
-    with transaction.atomic():
-        for index, row in enumerate(rows, start=2):
-            if None in row or any(v is None for v in row.values()):
-                errors.append(
-                    {
-                        "row": index,
-                        "message": translate(
-                            "The number of CSV values does not match the header."
-                        ),
-                    }
-                )
-                continue
-            values = {k: v.strip() for k, v in row.items()}
-            values["employee_id"] = values.get("employee_id") or None
-            values["employment"] = values.get("employment") or "employee"
-            serializer = UserSerializer(data={**values, "role": "learner"})
-            try:
-                with transaction.atomic():
-                    serializer.is_valid(raise_exception=True)
-                    user = serializer.save()
-                    identity_for_user(user)
-                    if data["apply"]:
-                        audit(request.user, "user.imported", user.pk)
-            except ValidationError as exc:
-                errors.append({"row": index, "message": exc.detail})
-            except IntegrityError:
-                errors.append(
-                    {
-                        "row": index,
-                        "message": translate(
-                            "This sign-in identifier is already in use."
-                        ),
-                    }
-                )
-        if errors or not data["apply"]:
-            transaction.set_rollback(True)
-    return Response(
-        {
-            "valid": not errors,
-            "count": len(rows),
-            "applied": data["apply"] and not errors,
-            "errors": errors,
-        }
-    )
+    from .participant_import import import_rows
+    return Response(import_rows(request.user, payload.validated_data))
 
 
 class PasswordInput(serializers.Serializer):

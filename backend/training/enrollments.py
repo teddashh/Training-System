@@ -32,7 +32,10 @@ def can_learn(user, course, enrollment=None):
         return not session.cancelled and session.starts_at <= timezone.now() < session.ends_at
     if enrollment:
         return enrollment.status == "approved"
-    return not course.requires_approval
+    # Restricted content always requires an admitted row, including direct
+    # completion, SCORM launch, and direct requests for lesson blocks.
+    return not (course.requires_approval or course.prerequisite_id or course.hidden
+                or course.enrollment_opens_at or course.enrollment_closes_at)
 
 
 def check_learning_access(user, course, save_progress=False):
@@ -105,7 +108,7 @@ class ReviewInput(serializers.Serializer):
 
 
 @transaction.atomic
-def enroll(user, course_id, data):
+def enroll(user, course_id, data, *, request=None):
     course = get_object_or_404(Course.objects.select_for_update(), pk=course_id)
     from .course_sessions import check_seat, released
     if not released(course) and not can_manage_course(user, course):
@@ -129,6 +132,18 @@ def enroll(user, course_id, data):
             return row
         if old_session and timezone.now() >= old_session.starts_at:
             raise ValidationError(translate('Registration can only be cancelled before the session starts.'))
+    if not can_manage_course(user, course):
+        from .admission import REASONS, has_link, missing_requirement, window_block
+        if course.hidden and not row:
+            from .models import LearningAssignment
+            if not (request and has_link(request, course)) and not LearningAssignment.objects.filter(
+                    course=course, user=user, cancelled_at=None).exists():
+                raise PermissionDenied()
+        reason = window_block(course, timezone.now())
+        if not reason and not switching:
+            reason = missing_requirement(course, user)
+        if reason:
+            raise PermissionDenied(translate(REASONS[reason]))
     if values["revision"] != (row.revision if row else 0):
         raise EnrollmentConflict()
     status = (
@@ -304,6 +319,11 @@ def review(user, course_id, enrollment_id, data):
         raise EnrollmentConflict()
     if decision == "approved" and not row.user.is_active:
         raise ValidationError(translate("Select active participants."))
+    if decision == 'approved' and course.prerequisite_id:
+        from .admission import REASONS, missing_requirement
+        reason = missing_requirement(course, row.user)
+        if reason:
+            raise ValidationError(translate(REASONS[reason]))
     if decision == 'approved' and course.delivery_mode == 'scheduled':
         from .course_sessions import check_seat
         if not row.session_id:raise ValidationError(translate('Choose a session before enrolling.'))

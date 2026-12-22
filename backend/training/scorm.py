@@ -4,7 +4,7 @@ import shutil
 import stat
 import zipfile
 from pathlib import Path, PurePosixPath
-from urllib.parse import quote, unquote, urlsplit
+from urllib.parse import quote, unquote, urlsplit, urlunsplit
 
 from defusedxml import ElementTree
 from django.conf import settings
@@ -22,7 +22,8 @@ from rest_framework.response import Response
 from .access import scorm_source, scorm_upload
 from .enrollments import check_learning_access
 from .i18n import translate
-from .models import Course, Enrollment, ScormPackage, ScormState, User
+from .models import Course, Enrollment, ScormPackage, ScormSession, User
+from .scorm_tracking import duration, launch_context, measure, save_session, time_budget
 from .services import audit
 
 MAX_BYTES = 100 * 1024 * 1024
@@ -43,7 +44,123 @@ def safe_path(path):
     return p.as_posix()
 
 
-def inspect_package(upload):
+def _manifest(root, files):
+    """Resolve local paths and the selected organization's launch data without network access."""
+    def tag(node):
+        return node.tag.rsplit('}', 1)[-1].lower()
+
+    def child(node, name):
+        if node is not None:
+            return next((e for e in node if tag(e) == name), None)
+        return None
+
+    def text(node):
+        return ''.join(node.itertext()).strip() if node is not None else ''
+
+    listing = child(root, 'resources')
+    resources = [
+        r for r in (listing if listing is not None else [])
+        if tag(r) == 'resource' and any(
+            k.rsplit('}', 1)[-1].lower() == 'scormtype' and v.strip().lower() == 'sco'
+            for k, v in r.attrib.items()
+        )
+    ]
+    if len(resources) != 1:
+        raise ValidationError(translate(
+            "Only single-SCO packages are supported. Re-export multi-SCO or SCORM 2004 sequencing packages as a single SCO."
+        ))
+    resource = resources[0]
+    organizations = child(root, 'organizations')
+    organization = child(organizations, 'organization')
+    if organizations is not None and organizations.get('default'):
+        selected = organizations.get('default')
+        organization = next(e for e in organizations if tag(e) == 'organization' and e.get('identifier') == selected)
+    item = None
+    if organization is not None:
+        items = [e for e in organization.iter() if tag(e) == 'item' and e.get('identifierref')]
+        if items:
+            item = next(e for e in items if e.get('identifierref') == resource.get('identifier'))
+
+    # Validate every segment before joining. A URL resolver may otherwise silently
+    # turn an absolute path or a parent traversal into a different package file.
+    base = PurePosixPath()
+    for node in (root, listing, resource):
+        prefix = node.get('{http://www.w3.org/XML/1998/namespace}base', '')
+        if prefix:
+            base /= safe_path(prefix)
+    parts = urlsplit(resource.get('href', ''))
+    if parts.scheme or parts.netloc:
+        raise ValidationError(translate("The launch file must be inside the package."))
+    path = (base / safe_path(parts.path)).as_posix()
+    if path not in files:
+        raise ValidationError(translate("The package is missing its launch file."))
+    params = item.get('parameters', '').lstrip('?&') if item is not None else ''
+    query = '&'.join(value for value in (parts.query, params) if value)
+    href = urlunsplit(('', '', quote(path), query, parts.fragment))
+    if len(href) > 500:
+        raise ValidationError(translate("The package contains an unsafe file path."))
+
+    meta = child(root, 'metadata')
+    version = text(child(meta, 'schemaversion')).casefold()
+    modern = '2004' in version or version.startswith(('1.3', 'cam 1.3'))
+    general = child(child(meta, 'lom'), 'general')
+    title = (text(child(organization, 'title')) or text(child(item, 'title'))
+             or text(child(general, 'title')) or 'SCORM course')
+    metadata = {
+        'description': text(child(general, 'description'))[:2000],
+        'language': text(child(general, 'language'))[:100],
+        'organization': organization.get('identifier', '')[:200] if organization is not None else '',
+        'resource': resource.get('identifier', '')[:200],
+    }
+    launch = {'cmi.launch_data': text(child(item, 'datafromlms'))}
+    if len(launch['cmi.launch_data']) > 64000:
+        raise ValidationError(translate("The manifest is too large."))
+    action = text(child(item, 'timelimitaction'))
+    if action:
+        if action not in ('exit,message', 'exit,no message', 'continue,message', 'continue,no message'):
+            raise ValidationError(translate('Invalid SCORM data format.'))
+        launch['cmi.time_limit_action' if modern else 'cmi.student_data.time_limit_action'] = action
+    if modern:
+        sequencing = child(item, 'sequencing')
+        objective = child(child(sequencing, 'objectives'), 'primaryobjective')
+        passing = text(child(objective, 'minnormalizedmeasure'))
+        threshold = child(item, 'completionthreshold')
+        progress = threshold.get('minProgressMeasure', text(threshold)).strip() if threshold is not None else ''
+
+        def target(node, flag, value, field, minimum):
+            if node is None:
+                return
+            enabled = node.get(flag)
+            if enabled in ('false', '0') or (enabled is None and not value):
+                return
+            if enabled not in (None, 'true', '1'):
+                raise ValidationError(translate('Invalid SCORM data format.'))
+            # Preserve unflagged targets from older exporters. Explicitly
+            # enabled measures without a target default to the full scale.
+            value = value or '1.0'
+            measure(value, minimum, 1)
+            launch[field] = value
+
+        target(objective, 'satisfiedByMeasure', passing, 'cmi.scaled_passing_score', -1)
+        target(threshold, 'completedByMeasure', progress, 'cmi.completion_threshold', 0)
+        limit = child(sequencing, 'limitconditions')
+        if limit is not None and limit.get('attemptAbsoluteDurationLimit'):
+            maximum = limit.get('attemptAbsoluteDurationLimit').strip()
+            duration(maximum, True)
+            launch['cmi.max_time_allowed'] = maximum
+    else:
+        mastery = text(child(item, 'masteryscore'))
+        if mastery:
+            measure(mastery, 0, 100)
+            launch['cmi.student_data.mastery_score'] = mastery
+        maximum = text(child(item, 'maxtimeallowed'))
+        if maximum:
+            duration(maximum, False)
+            launch['cmi.student_data.max_time_allowed'] = maximum
+    return '2004' if modern else '1.2', href, title[:200], {**metadata, 'launch': launch}
+
+
+def inspect_package(upload, *, manifest=None):
     try:
         archive = zipfile.ZipFile(upload)
     except (zipfile.BadZipFile, OSError):
@@ -53,6 +170,7 @@ def inspect_package(upload):
         archive.close()
         raise ValidationError(translate("The package exceeds 100 MB or 2,000 files."))
     seen = set()
+    files_on_disk = set()
     try:
         for info in files:
             normalized = safe_path(info.filename)
@@ -67,57 +185,16 @@ def inspect_package(upload):
                     )
                 )
             seen.add(normalized)
+            if not info.is_dir():
+                files_on_disk.add(normalized)
         manifest_info = archive.getinfo("imsmanifest.xml")
         if manifest_info.file_size > 1024 * 1024:
             raise ValidationError(translate("The manifest is too large."))
         root = ElementTree.fromstring(archive.read("imsmanifest.xml"))
-        resources = [
-            r
-            for r in root.iter()
-            if r.tag.split("}")[-1] == "resource"
-            and any(
-                k.split("}")[-1].lower() == "scormtype" and v.lower() == "sco"
-                for k, v in r.attrib.items()
-            )
-        ]
-        if len(resources) != 1:
-            raise ValidationError(
-                translate(
-                    "Only single-SCO packages are supported. Re-export multi-SCO or SCORM 2004 sequencing packages as a single SCO."
-                )
-            )
-        href = resources[0].get("href", "")
-        parts = urlsplit(href)
-        if parts.scheme or parts.netloc:
-            raise ValidationError(
-                translate("The launch file must be inside the package.")
-            )
-        path = safe_path(parts.path)
-        if path not in seen:
-            raise ValidationError(translate("The package is missing its launch file."))
-        version = next(
-            (
-                e.text or ""
-                for e in root.iter()
-                if e.tag.split("}")[-1] == "schemaversion"
-            ),
-            "1.2",
-        )
-        title = next(
-            (e.text or "" for e in root.iter() if e.tag.split("}")[-1] == "title"),
-            "SCORM course",
-        )
-        return (
-            archive,
-            (
-                "2004"
-                if "2004" in version
-                or version.strip().casefold().startswith(("1.3", "cam 1.3"))
-                else "1.2"
-            ),
-            href,
-            title[:200],
-        )
+        version, href, title, metadata = _manifest(root, files_on_disk)
+        if manifest is not None:
+            manifest.update(metadata)
+        return archive, version, href, title
     except ValidationError:
         archive.close()
         raise
@@ -140,9 +217,10 @@ def upload_package(request, course_id):
     upload = request.FILES.get("file")
     if not upload or upload.size > MAX_BYTES:
         raise ValidationError(translate("Provide a SCORM ZIP smaller than 100 MB."))
-    archive, version, launch_path, title = inspect_package(upload)
+    manifest = {}
+    archive, version, launch_path, title = inspect_package(upload, manifest=manifest)
     package = ScormPackage(
-        course=course, version=version, launch_path=launch_path, title=title
+        course=course, version=version, launch_path=launch_path, title=title, manifest=manifest
     )
     dest = settings.MEDIA_ROOT / "packages" / str(package.id)
     source = request.FILES.get("source")
@@ -234,13 +312,19 @@ def launch(request, package_id):
 
     nonce = secrets.token_urlsafe(24)
     launches = request.session.get("scorm_launches", {})
-    launches[str(package.id)] = nonce
+    remaining, used = time_budget(package, request.user)
+    session = ScormSession.objects.create(
+        package=package, user=request.user, results={'_before_cs': used} if used else {},
+    )
+    launches.pop(str(package.id), None)
+    launches[str(package.id)] = {'nonce': nonce, 'session': session.pk}
     request.session["scorm_launches"] = dict(list(launches.items())[-20:])
     ticket = signing.dumps(
         {
             "package": str(package.id),
             "user": request.user.id,
             "nonce": nonce,
+            "time_limit_ms": remaining,
             "language": "zh-TW" if get_language() == "zh-hant" else get_language(),
         },
         salt="scorm-launch",
@@ -271,10 +355,12 @@ def commit(request, package_id):
     course = Course.objects.select_for_update().get(pk=package.course_id)
     check_learning_access(request.user, course, save_progress=True)
     expected = request.session.get("scorm_launches", {}).get(str(package_id))
-    if not expected or request.data.get("nonce") != expected:
+    # Sessions issued before the migration contain only the nonce.
+    expected_nonce = expected.get('nonce') if isinstance(expected, dict) else expected
+    if not expected_nonce or request.data.get("nonce") != expected_nonce:
         raise PermissionDenied(translate("Invalid player session."))
     cmi = request.data.get("cmi")
-    if not isinstance(cmi, dict) or len(json.dumps(cmi)) > 100000 or len(cmi) > 1000:
+    if not isinstance(cmi, dict) or len(cmi) > 1000:
         raise ValidationError(translate("SCORM data exceeds the size limit."))
     if any(
         not isinstance(k, str)
@@ -284,32 +370,52 @@ def commit(request, package_id):
         for k, v in cmi.items()
     ):
         raise ValidationError(translate("Invalid SCORM data format."))
-    with transaction.atomic():
-        ScormState.objects.update_or_create(
-            user=request.user, package=package, defaults={"cmi": cmi}
-        )
-        enrollment = Enrollment.objects.select_for_update().get(
-            user=request.user, course=package.course
-        )
-        complete = (
-            cmi.get("cmi.core.lesson_status") in ("passed", "completed")
-            or cmi.get("cmi.completion_status") == "completed"
-        )
-        from .scorm_progress import progress_percent
-        measured = progress_percent(cmi)
-        if complete:
+    if len(json.dumps(cmi)) > 100000:
+        raise ValidationError(translate("SCORM data exceeds the size limit."))
+    if isinstance(expected, dict):
+        session = ScormSession.objects.select_for_update().filter(
+            package=package, user=request.user, pk=expected['session'],
+        ).first()
+        if not session:
+            raise PermissionDenied(translate('Invalid player session.'))
+    else:
+        session = ScormSession.objects.create(package=package, user=request.user)
+        launches = request.session['scorm_launches']
+        launches[str(package_id)] = {'nonce': expected_nonce, 'session': session.pk}
+        request.session['scorm_launches'] = launches
+    sequence = request.data.get('sequence', session.sequence + 1)
+    if type(sequence) is not int or not 0 < sequence <= 2**53 - 1:
+        raise ValidationError(translate('Invalid SCORM data format.'))
+    if sequence < session.sequence:
+        return Response({'detail': translate('Invalid player session.')}, status=409)
+    enrollment = get_object_or_404(
+        Enrollment.objects.select_for_update(), user=request.user, course=course,
+    )
+    if sequence == session.sequence:
+        return Response({
+            'saved_at': session.saved_at, 'completed': enrollment.progress == 100,
+            'progress': enrollment.progress, 'progress_known': enrollment.progress_known,
+        })
+    cmi = save_session(session, cmi, sequence, package.manifest.get('launch', {}))
+    complete = (
+        cmi.get("cmi.core.lesson_status") in ("passed", "completed")
+        or cmi.get("cmi.completion_status") == "completed"
+    )
+    from .scorm_progress import progress_percent
+    measured = progress_percent(cmi)
+    if complete:
+        enrollment.progress_known = True
+        enrollment.progress = 100
+        enrollment.completed_at = enrollment.completed_at or timezone.now()
+    elif enrollment.progress < 100:
+        if measured is not None:
+            previous = enrollment.progress if enrollment.progress_known else 0
+            enrollment.progress = max(previous, min(measured, 99))
             enrollment.progress_known = True
-            enrollment.progress = 100
-            enrollment.completed_at = enrollment.completed_at or timezone.now()
-        elif enrollment.progress < 100:
-            if measured is not None:
-                previous = enrollment.progress if enrollment.progress_known else 0
-                enrollment.progress = max(previous, min(measured, 99))
-                enrollment.progress_known = True
-            elif enrollment.progress <= 1:
-                enrollment.progress = 1
-                enrollment.progress_known = False
-        enrollment.save()
+        elif enrollment.progress <= 1:
+            enrollment.progress = 1
+            enrollment.progress_known = False
+    enrollment.save()
     return Response(
         {"saved_at": timezone.now(), "completed": enrollment.progress == 100, "progress": enrollment.progress, "progress_known": enrollment.progress_known}
     )
@@ -341,26 +447,13 @@ def content_launch(request):
         check_learning_access(learner, package.course)
     except PermissionDenied:
         return HttpResponseForbidden("Content access denied.")
-    learner_name = learner.display_name or learner.get_full_name() or learner.username
-    state = ScormState.objects.filter(package=package, user_id=payload["user"]).first()
-    cmi = state.cmi.copy() if state else {}
-    cmi.update(
-        {
-            "cmi.core.student_id": str(payload["user"]),
-            "cmi.learner_id": str(payload["user"]),
-            "cmi.core.student_name": learner_name,
-            "cmi.learner_name": learner_name,
-            "cmi.core.entry": "resume" if state else "ab-initio",
-            "cmi.entry": "resume" if state else "ab-initio",
-            "cmi.student_preference.language": payload.get("language", "en"),
-            "cmi.learner_preference.language": payload.get("language", "en"),
-        }
-    )
+    cmi = launch_context(package, learner, payload.get('language', 'en'))
     config = json.dumps(
         {
             "cmi": cmi,
             "origin": settings.APP_ORIGIN,
             "nonce": payload["nonce"],
+            "time_limit_ms": payload.get("time_limit_ms"),
             "src": settings.SCORM_BASE_PATH + "/packages/" + str(package.id) + "/" + package.launch_path,
         }
     ).replace("<", "\\u003c")

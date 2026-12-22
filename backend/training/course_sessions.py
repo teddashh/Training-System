@@ -8,7 +8,7 @@ from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
-from .access import views_meeting
+from .access import manages_course, views_meeting
 from .i18n import translate
 from .models import Course, CourseSession, Enrollment
 from .time_zones import validate_time_zone
@@ -25,17 +25,22 @@ def occupied(session):
 def session_data(session, now=None, user=None):
     now = now or timezone.now()
     seats = occupied(session)
+    opens = session.registration_opens_at
     close = session.registration_closes_at or session.starts_at
+    if session.course.enrollment_opens_at:
+        opens = max(opens, session.course.enrollment_opens_at) if opens else session.course.enrollment_opens_at
+    if session.course.enrollment_closes_at:
+        close = min(close, session.course.enrollment_closes_at)
     if session.cancelled:
         state = 'cancelled'
     elif now >= session.ends_at:
         state = 'ended'
     elif now >= session.starts_at:
         state = 'in_progress'
-    elif not released(session.course, now) or (session.registration_opens_at and now < session.registration_opens_at):
-        state = 'upcoming'
-    elif now >= close:
+    elif now >= close or (opens and opens >= close):
         state = 'closed'
+    elif not released(session.course, now) or (opens and now < opens):
+        state = 'upcoming'
     elif seats >= session.capacity:
         state = 'full'
     else:
@@ -44,8 +49,9 @@ def session_data(session, now=None, user=None):
         'id': session.pk, 'title': session.title, 'revision': session.revision,
         'location': session.location, 'time_zone': session.time_zone if session.course.venue == 'onsite' else '',
         **({'meeting_url': session.meeting_url} if user and views_meeting(user, session) else {}),
-        'registration_opens_at': session.registration_opens_at,
-        'registration_closes_at': close, 'starts_at': session.starts_at,
+        'registration_opens_at': session.registration_opens_at if user and manages_course(user, session.course) else opens,
+        'registration_closes_at': (session.registration_closes_at or session.starts_at)
+        if user and manages_course(user, session.course) else close, 'starts_at': session.starts_at,
         'ends_at': session.ends_at, 'capacity': session.capacity,
         'reserved': seats, 'remaining': max(0, session.capacity-seats),
         'cancelled': session.cancelled, 'state': state,
@@ -207,7 +213,7 @@ def course_queryset(user, *, refresh_completion=True):
     from .versioning import annotate_current_version
     if refresh_completion:
         complete_ended_sessions(Enrollment.objects.filter(user=user))
-    return annotate_current_version(Course.objects.all()).annotate(
+    return annotate_current_version(Course.objects.select_related('prerequisite').defer('prerequisite__blocks')).annotate(
         approved_count=Count('enrollments', filter=Q(enrollments__status='approved')),
     ).prefetch_related(
         Prefetch('assessments', queryset=exam_queryset(user), to_attr='linked_assessments'),

@@ -968,6 +968,11 @@ test('material settings persist and the PDF viewer requires its header',async()=
   const before=await route('GET','courses/3/').json();assert.equal(before.lessons_state,'later');assert.deepEqual(before.blocks,[]);
   state.data.attempts.push({...structuredClone(state.data.attempts[0]),user_id:state.data.userId!,exam_id:exam.id,status:'graded',passed:false});
   const after=await route('GET','courses/3/materials/').json();assert.equal(after[0].available,true);assert.equal(after[0].download_url,'');assert.ok(after[0].view_url);
+  // A released material must not release the scheduled lesson before the session starts.
+  const scheduled = await route('GET', 'courses/3/').json();
+  assert.equal(scheduled.can_learn, false);
+  assert.deepEqual(scheduled.blocks, []);
+  state.data.courses[2].sessions[0].starts_at = new Date(now - 60_000).toISOString();
   const lessons=await route('GET','courses/3/').json();assert.equal(lessons.lessons_state,'open');assert.ok(lessons.blocks.length);
 
 });
@@ -1185,4 +1190,73 @@ test('sampled attempts preserve authored order and count only assigned questions
   const report=await call<{questions:{responses:number;full_credit:number}[]}>('exams/1/insights/');
   assert.deepEqual(report.questions.map(row=>[row.responses,row.full_credit]),[[0,0],[1,1],[1,1]]);
   assert.deepEqual(exam.questions,authored);
+});
+
+test('private course editors can create, rotate and use scoped invitations with real prerequisite checks', async () => {
+  const { call, state, route, now } = setup();
+  const body = {title:'Basics', published:true, hidden:false, blocks:[{type:'text', text:'Read this.'}]};
+  const first = await call<Course>('courses/', 'POST', body);
+  const second = await call<Course>('courses/', 'POST', {...body, title:'Advanced', prerequisite:first.id, hidden:true});
+  const path = `courses/${second.id}/`;
+  const link = path + 'registration-link/';
+  assert.equal(route('PATCH', `courses/${first.id}/`, undefined, {prerequisite:second.id}).status, 400);
+  assert.equal(route('PATCH', path, undefined, { enrollment_opens_at: new Date(now).toISOString(), enrollment_closes_at: new Date(now).toISOString() }).status, 400);
+  const previous = (await call<{url:string}>(link, 'POST')).url.split('#')[1];
+  const key = (await call<{url:string}>(link, 'POST', {rotate:true})).url.split('#')[1];
+  state.switchView('learner');
+  assert.equal(route('GET', path).status, 404);
+  assert.equal(route('POST', 'registration/lookup/', undefined, {key:previous}).status, 404);
+  await call('registration/lookup/', 'POST', {key});
+  assert.equal((await call<Course>(path)).enrollment_block, 'prerequisite');
+  assert.equal(route('POST', path + 'enroll/').status, 403);
+  await call(`courses/${first.id}/complete/`, 'POST');
+  assert.equal((await call<Course>(path)).can_learn, false);
+  await call(path + 'enroll/', 'POST');
+  assert.equal((await call<Course>(path)).can_learn, true);
+});
+
+test('SCORM review keeps sessions and instructor feedback scoped to the active learner', async () => {
+  const { state, call, route } = setup();
+  state.switchView('learner');
+  const path = 'courses/4/scorm-sessions/';
+  assert.equal(route('GET', path).status, 403);
+  await call('scorm/demo-digital-tools/launch/', 'POST');
+  await call('scorm/demo-digital-tools/commit/', 'POST', {
+    nonce: 'demo-course-preview', cmi: { 'cmi.core.lesson_status': 'completed' },
+  });
+  const own = await call<{items: {id:number, status:string}[]}>(path + '?mine=1');
+  assert.equal(own.items.length, 1);
+  assert.equal(own.items[0].status, 'completed');
+  const message = {session: own.items[0].id, feedback: 'Please revisit the last lesson'};
+  assert.equal(route('POST', path, undefined, message).status, 403);
+  state.switchView('admin');
+  await call(path, 'POST', message);
+  assert.equal((await call<{items:unknown[]}>(path + '?mine=1')).items.length, 0);
+  state.switchView('learner');
+  const reloaded = await call<{items:{feedback:string}[]}>(path + '?mine=1');
+  assert.equal(reloaded.items[0].feedback, message.feedback);
+});
+
+test('CSV enrollment in the demo is previewable, atomic, admin-only and never sends email', async () => {
+  const {call, state, route} = setup();
+  const total = state.data.users.length;
+  const csv = 'firstname,lastname,email,username,password,institute,department,roll_no,remove\n"Lin, Mei",Tan,import@example.test,csv-new,,Taiwan,Operations,,false';
+  const body = {course:1, csv, notify:true};
+  const path = 'users/import/';
+  const preview = await call<{valid:boolean}>(path, 'POST', body);
+  assert.equal(preview.valid, true);
+  assert.equal(state.data.users.length, total);
+  const bad = await call<{valid:boolean}>(path, 'POST', {...body, apply:true, csv:csv + '\n' + csv.split('\n')[1]});
+  assert.equal(bad.valid, false);
+  assert.equal(state.data.users.length, total);
+  const result = await call<{changes:{enrolled:number;notified:number}}>(path, 'POST', {...body, apply:true});
+  assert.equal(result.changes.enrolled, 1);
+  assert.equal(result.changes.notified, 0);
+  assert.equal(state.data.users.at(-1)!.role, 'learner');
+  const row = state.data.enrollments.find(r => r.username === 'csv-new')!;
+  assert.equal(row.status, 'approved');
+  await call(path, 'POST', {...body, csv:csv.replace('false','true'), apply:true});
+  assert.equal(row.status, 'removed');
+  state.switchView('learner');
+  assert.equal(route('POST', path, undefined, body).status, 403);
 });

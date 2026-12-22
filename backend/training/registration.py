@@ -57,6 +57,13 @@ def lookup(request):
         'id', 'title', 'description', 'category', 'cover', 'duration_minutes',
         'delivery_mode', 'venue', 'requires_approval',
     )}
+    from .admission import remember_link, window_block
+    if course.hidden:
+        remember_link(request, course)
+    if course.enrollment_opens_at or course.enrollment_closes_at:
+        from django.utils import timezone
+        data.update(enrollment_opens_at=course.enrollment_opens_at, enrollment_closes_at=course.enrollment_closes_at,
+                    enrollment_block=window_block(course, timezone.now()))
     own = course.enrollments.filter(user=request.user).first() if request.user.is_authenticated else None
     if request.user.is_authenticated:
         data['enrollment'] = {'status': own.status, 'session': own.session_id} if own else None

@@ -156,8 +156,15 @@ async function loadProjectFromHandle(
   // the author's instructions are only created when missing.
   await syncAgentGuide(handle, course)
   await ensureUserInstructions(handle)
-  const history =
-    (await readJson<ProjectHistory>(handle, HISTORY_FILE)) ?? undefined
+  let history: ProjectHistory | undefined
+  try {
+    history = (await readJson<ProjectHistory>(handle, HISTORY_FILE)) ?? undefined
+  } catch (error) {
+    // The undo sidecar can be truncated if a write was interrupted. A valid
+    // project is still editable without it. Keep permission and I/O errors.
+    if (!(error instanceof SyntaxError)) throw error
+    console.warn('Ignoring invalid undo history in', HISTORY_FILE)
+  }
   const name = browser ? course.title || handle.name : handle.name
   useCourseStore.getState().openProject(handle, name, course, history)
   await loadProjectComments(handle)

@@ -49,6 +49,8 @@ def delete_training(user, model, pk, data):
     if form.validated_data['confirm_title'] != target.title:
         raise ValidationError(translate('Enter the exact title to confirm deletion.'))
     if model is Course:
+        if target.dependent_courses.exists():
+            raise ValidationError(translate('Remove this prerequisite from other courses before deleting it.'))
         # Deletion lock order: course -> exams -> links -> invitations.
         list(Exam.objects.select_for_update(no_key=True, of=('self',)).filter(
             assessment_links__course=target).order_by('pk'))

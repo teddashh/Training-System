@@ -185,7 +185,28 @@ class CourseSerializer(serializers.ModelSerializer):
         return data
 
     def to_representation(self, instance):
+        from django.utils import timezone
+
+        from .admission import completion_evidence, missing_requirement, window_block
+        from .course_sessions import released
         data = super().to_representation(instance)
+        user = self.context['request'].user
+        row = data['enrollment']
+        held = row and row['status'] in ('approved', 'pending')
+        data['enrollment_block'] = None
+        if not held and not data['can_manage']:
+            reason = window_block(instance, timezone.now())
+            if not reason and instance.prerequisite_id:
+                if 'completion_evidence' not in self.context:
+                    self.context['completion_evidence'] = completion_evidence([user.pk])
+                reason = missing_requirement(instance, user, self.context['completion_evidence'])
+            data['enrollment_block'] = reason
+        if instance.prerequisite_id:
+            prior = instance.prerequisite
+            if manages_course(user, prior) or (not prior.hidden and released(prior)):
+                data['prerequisite_title'] = prior.title
+            elif not data['can_manage']:
+                data['prerequisite'] = None
         if not data["can_learn"] or data["lessons_state"] != "open":
             data["blocks"] = []
         if data["lessons_state"] != "open":
@@ -205,6 +226,11 @@ class CourseSerializer(serializers.ModelSerializer):
             "duration_minutes",
             "published",
             "requires_approval",
+            "hidden",
+            "enrollment_opens_at",
+            "enrollment_closes_at",
+            "prerequisite",
+            "require_exam_pass",
             "reminders",
             "release_at",
             "delivery_mode",
@@ -239,6 +265,8 @@ class CourseSerializer(serializers.ModelSerializer):
         return self.context.setdefault('course_server_time', timezone.now().isoformat())
 
     def validate(self, data):
+        from .admission import validate_policy
+        validate_policy(self.instance, data, self.context['request'].user)
         venue = data.get('venue', self.instance.venue if self.instance else 'online')
         mode = data.get('delivery_mode', self.instance.delivery_mode if self.instance else 'self_paced')
         if venue == 'onsite':
@@ -551,7 +579,7 @@ class ExamSerializer(serializers.ModelSerializer):
         from .course_sessions import released
         return [{'id': link.course_id, 'title': link.course.title, 'can_remove': can_link_course(user, link.course)}
                 for link in obj.assessment_links.all()
-                if released(link.course) or manages_course(user, link.course) or manages_exam(user, obj)]
+                if (released(link.course) and not link.course.hidden) or manages_course(user, link.course) or manages_exam(user, obj)]
 
     def get_available_to_me(self, obj):
         from .services import exam_audience_sets, visible_exam
@@ -916,6 +944,7 @@ class ExamSerializer(serializers.ModelSerializer):
             from .services import exam_opens_for
             opens = exam_opens_for(obj, self.context['request'].user, self.context.get('audience_sets'))
             data['starts_at'] = opens.isoformat() if opens else None
+            data["courses"] = [link["id"] for link in data["course_links"]]
             data.pop("questions", None)
             data.pop("allowed_users", None)
             data.pop("allowed_departments", None)

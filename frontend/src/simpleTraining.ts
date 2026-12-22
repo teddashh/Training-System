@@ -26,7 +26,7 @@ const ACCEPTED = ['added', 'approved', 'already', 'moved'];
 /** Two-word reasons for lines that were not registered. */
 export const REASONS: Record<string, string> = {
   not_found: 'Not found', ambiguous: 'Several matches', inactive: 'Inactive', not_checked: 'Not checked',
-  duplicate: 'Listed twice', full: 'No seats left',
+  prerequisite: 'Prerequisite not met', duplicate: 'Listed twice', full: 'No seats left',
 };
 
 export const emptyRoster = (): RosterInput => ({ text: '', people: [], groups: [] });

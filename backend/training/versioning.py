@@ -13,7 +13,7 @@ from django.db.models import OuterRef, Subquery
 from rest_framework.exceptions import APIException
 
 from .models import Course, CourseVersion, Exam, ExamVersion
-from .version_snapshots import course_snapshot_v1, digest, exam_snapshot_v1
+from .version_snapshots import course_snapshot_v2, digest, exam_snapshot_v1
 
 _pending = ContextVar('definition_versions', default=None)
 
@@ -59,7 +59,7 @@ def history_metadata(entity):
 
 def _capture(kind, pk, actor=None, *, baseline=None):
     model, version_model, snapshot_fn = ((Exam, ExamVersion, exam_snapshot_v1) if kind == 'exam'
-                                        else (Course, CourseVersion, course_snapshot_v1))
+                                        else (Course, CourseVersion, course_snapshot_v2))
     with transaction.atomic():
         entity = model.objects.select_for_update(no_key=True).get(pk=pk)
         snapshot = snapshot_fn(entity)

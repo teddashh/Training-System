@@ -71,6 +71,13 @@ export type Course = {
   release_at: string | null;
   sessions: CourseSession[];
   requires_approval: boolean;
+  hidden?: boolean;
+  enrollment_opens_at?: string | null;
+  enrollment_closes_at?: string | null;
+  prerequisite?: number | null;
+  prerequisite_title?: string;
+  require_exam_pass?: boolean;
+  enrollment_block?: 'early' | 'closed' | 'prerequisite' | 'passes' | null;
   can_learn: boolean;
   enrollment: Enrollment | null;
   can_manage: boolean;
