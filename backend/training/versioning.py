@@ -49,10 +49,12 @@ def annotate_current_version(queryset):
 
 
 def history_metadata(entity):
-    return [{'number': row.number, 'created_at': row.created_at.isoformat(),
-             'actor': (row.actor.display_name or row.actor.username) if row.actor else None,
-             'baseline': row.baseline, 'content_hash': row.content_hash}
-            for row in entity.versions.select_related('actor').defer('snapshot').order_by('-number')]
+    rows = entity.versions.order_by('-number').values_list(
+        'number', 'created_at', 'actor__display_name', 'actor__username', 'baseline', 'content_hash'
+    )
+    return [{'number': number, 'created_at': created_at.isoformat(), 'actor': display_name or username,
+             'baseline': baseline, 'content_hash': content_hash}
+            for number, created_at, display_name, username, baseline, content_hash in rows]
 
 
 def _capture(kind, pk, actor=None, *, baseline=None):
