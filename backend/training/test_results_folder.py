@@ -430,6 +430,29 @@ class ResultsFolderTests(NoSockets, TestCase):
         for value in (PASSWORD, ACCOUNT, FOLDER):
             self.assertNotIn(value, str(logs.output))
 
+    def test_disable_during_write_stops_next_delivery_even_with_a_cached_job_snapshot(self):
+        from .models import SystemSettings
+        from .runtime_settings import settings_snapshot
+
+        self.ready()
+        second = Exam.objects.create(owner=self.admin, title='Second exam')
+        self.add_rule(second)
+        self.attempt(exam=second)
+
+        def disable(*args):
+            SystemSettings.objects.filter(pk=1).update(options={'as400_results': False})
+            return self.written(*args)
+
+        self.fake.write.side_effect = disable
+        with settings_snapshot():
+            folders.deliver_passed_results()
+        self.assertEqual(self.fake.write.call_count, 1)
+        self.assertIsNone(PassedResultFolder.objects.get(exam=second).written_at)
+        set_options(as400_results=True)
+        self.fake.write.side_effect = self.written
+        folders.deliver_passed_results()
+        self.assertEqual([call[3] for call in self.calls], [self.exam.pk, second.pk])
+
     def test_refused_stops_all_rules_save_account_resumes_all_without_password_change(self):
         self.ready()
         second = Exam.objects.create(owner=self.admin, title='Second synthetic exam')

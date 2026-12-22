@@ -15,7 +15,7 @@ from .csv_exports import csv_bytes
 from .exam_exports import PASSED_COLUMNS, collect_exam_passed_summary
 from .i18n import translate
 from .models import PassedResultFolder, ResultsFolderAccount
-from .runtime_settings import decrypt, option
+from .runtime_settings import decrypt, option, settings_snapshot
 
 logger = logging.getLogger('training.results_folder')
 FOLDER_MESSAGE = r'Enter a folder such as \\server\share\folder.'
@@ -97,6 +97,10 @@ def _process_rule(rule_id):
                     rule.error, rule.failures, rule.retry_at = '', 0, None
                     rule.save(update_fields=['error', 'failures', 'retry_at'])
                 return True
+            # A previous transfer can outlive the administrator’s decision to stop exports.
+            with settings_snapshot():
+                if not available():
+                    return False
             name, secondary = writer.write(rule.folder, account.account, password, rule.exam_id, body)
         except Exception as error:  # noqa: BLE001 - Account for every failed delivery in the retry schedule.
             code = error.code if isinstance(error, writer.FolderError) else 'failed'
