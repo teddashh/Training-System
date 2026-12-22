@@ -1,5 +1,5 @@
 """Synthetic visitor allowances through the configured API throttles, without waiting."""
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
 
 from django.core.cache import cache
@@ -18,7 +18,7 @@ class VisitorRequestThrottleTests(TestCase):
     def setUp(self):
         cache.clear()
         self.addCleanup(cache.clear)
-        self.now = datetime(2026, 12, 5, 12, tzinfo=timezone.utc)
+        self.now = datetime(2026, 12, 5, 12, tzinfo=UTC)
         for clock in (
             patch('django.utils.timezone.now', return_value=self.now),
             patch.object(SimpleRateThrottle, 'timer', return_value=self.now.timestamp()),

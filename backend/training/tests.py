@@ -13,8 +13,8 @@ from django.db import connection, connections
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
-from ._test_helpers import APIClient
 
+from ._test_helpers import APIClient, start_attempt
 from .management.commands.import_yaksh import convert_question
 from .models import (
     Attempt,
@@ -31,7 +31,6 @@ from .models import (
 )
 from .scorm import inspect_package
 from .services import finalize, hash_token, identity_for_user, resolve_identity
-from ._test_helpers import start_attempt
 
 
 def make_exam(owner, limit=2, essay=False):

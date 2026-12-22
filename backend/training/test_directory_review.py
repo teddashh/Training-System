@@ -12,11 +12,19 @@ from rest_framework.test import APIClient
 
 from . import directory
 from .admin import EnterpriseUserAdmin
-from .models import AuditEvent, DirectorySyncState, Identity, TrainingGroup, TrainingGroupMembership, User
+from .models import (
+    AuditEvent,
+    DirectorySyncState,
+    Identity,
+    TrainingGroup,
+    TrainingGroupMembership,
+    User,
+)
 from .test_directory import CLIENT, OTHER_TENANT, person
 
 TENANT = 'abcdefff-abcd-4abc-8abc-abcdefabcdef'
 OID = 'fedcbaaa-abcd-4abc-8abc-fedcbafedcba'
+CALLBACK_TENANT, CALLBACK_OID = TENANT.upper(), OID.upper()
 
 
 @override_settings(ENTRA_TENANT_ID=TENANT, GRAPH_DIRECTORY_TENANT_ID=TENANT,
@@ -38,7 +46,7 @@ class DirectoryReviewTests(TestCase):
         return User.objects.create_user('existing-oid', email='fiction1@example.test',
             entra_subject=subject or f'{TENANT}:{OID}', **kwargs)
 
-    def callback(self, email='fiction1@example.test', tenant=TENANT.upper(), oid=OID.upper()):
+    def callback(self, email='fiction1@example.test', tenant=CALLBACK_TENANT, oid=CALLBACK_OID):
         self.client.force_authenticate(None)
         session = self.client.session; session['entra_flow'] = {'state': 'synthetic'}; session.save()
         with patch('training.auth_views.entra_client') as client:
@@ -229,9 +237,12 @@ class DirectoryReviewTests(TestCase):
         self.assertEqual(sum(counts[k] for k in ('create', 'update', 'unchanged', 'reactivate')), 1)
 
     def test_08_database_write_failure_rolls_back_and_logs_only_class(self):
-        with patch('training.directory.graph_listing', return_value=[person(id=OID)]), patch('training.directory.audit', side_effect=OperationalError('secret SQL or person data')):
-            with self.assertLogs('training.directory', level='ERROR') as logs:
-                response = self.client.post('/api/directory/run/', {'apply': True}, format='json')
+        with (
+            patch('training.directory.graph_listing', return_value=[person(id=OID)]),
+            patch('training.directory.audit', side_effect=OperationalError('secret SQL or person data')),
+            self.assertLogs('training.directory', level='ERROR') as logs,
+        ):
+            response = self.client.post('/api/directory/run/', {'apply': True}, format='json')
         self.assertEqual(response.status_code, 500)
         self.assertEqual(response.data['code'], 'failed')
         self.assertEqual(logs.records[0].getMessage(), 'OperationalError')
@@ -240,9 +251,11 @@ class DirectoryReviewTests(TestCase):
         self.assertIsNone(DirectorySyncState.objects.get(pk=1).last_run_at)
 
     def test_08_non_lock_failure_acquiring_state_is_not_busy(self):
-        with patch.object(DirectorySyncState.objects, 'select_for_update', side_effect=DatabaseError('private database failure')):
-            with self.assertLogs('training.directory', level='ERROR') as logs:
-                response = self.client.post('/api/directory/run/', {'apply': True}, format='json')
+        with (
+            patch.object(DirectorySyncState.objects, 'select_for_update', side_effect=DatabaseError('private database failure')),
+            self.assertLogs('training.directory', level='ERROR') as logs,
+        ):
+            response = self.client.post('/api/directory/run/', {'apply': True}, format='json')
         self.assertEqual(response.status_code, 500)
         self.assertEqual(response.data['code'], 'failed')
         self.assertEqual(logs.records[0].getMessage(), 'DatabaseError')
@@ -331,9 +344,12 @@ class DirectoryReviewTests(TestCase):
 
     def test_08_preview_database_failure_and_non_unique_integrity_error_are_failed(self):
         for apply in (False, True):
-            with patch('training.directory.graph_listing', return_value=[person(id=OID)]), patch('training.directory.plan', side_effect=IntegrityError('private constraint details')):
-                with self.assertLogs('training.directory', level='ERROR') as logs:
-                    response = self.client.post('/api/directory/run/', {'apply': apply}, format='json')
+            with (
+                patch('training.directory.graph_listing', return_value=[person(id=OID)]),
+                patch('training.directory.plan', side_effect=IntegrityError('private constraint details')),
+                self.assertLogs('training.directory', level='ERROR') as logs,
+            ):
+                response = self.client.post('/api/directory/run/', {'apply': apply}, format='json')
             self.assertEqual(response.status_code, 500)
             self.assertEqual(response.data['code'], 'failed')
             self.assertEqual(logs.records[0].getMessage(), 'IntegrityError')

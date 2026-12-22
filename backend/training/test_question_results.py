@@ -9,8 +9,13 @@ from django.utils import timezone
 from ._test_helpers import APIClient, set_options
 from .models import Attempt, Exam, Invitation, Question, User
 from .services import (
-    apply_manual_grades, finalize, hash_token, identity_for_user, public_attempt,
-    resolve_identity, start_attempt,
+    apply_manual_grades,
+    finalize,
+    hash_token,
+    identity_for_user,
+    public_attempt,
+    resolve_identity,
+    start_attempt,
 )
 
 
@@ -83,7 +88,7 @@ class QuestionResultsTests(TestCase):
             with self.subTest(guest=guest):
                 if guest:
                     self.client.force_authenticate(None)
-                    invitation = Invitation.objects.create(
+                    Invitation.objects.create(
                         exam=self.exam, identity=resolve_identity('feedback-guest@example.test'), created_by=self.owner,
                         token_hash=hash_token('feedback'), expires_at=timezone.now() + timedelta(days=1),
                     )

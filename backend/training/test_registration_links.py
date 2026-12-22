@@ -41,9 +41,9 @@ class RegistrationLinkTests(TestCase):
 
     def session(self, **extra):
         now = timezone.now()
-        values = dict(course=self.course, title='Synthetic session', starts_at=now+timedelta(days=1),
-                      ends_at=now+timedelta(days=1, hours=1), capacity=2,
-                      meeting_url='https://example.test/private-meeting', location='Synthetic Room')
+        values = {'course': self.course, 'title': 'Synthetic session', 'starts_at': now+timedelta(days=1),
+                      'ends_at': now+timedelta(days=1, hours=1), 'capacity': 2,
+                      'meeting_url': 'https://example.test/private-meeting', 'location': 'Synthetic Room'}
         return CourseSession.objects.create(**{**values, **extra})
 
     def test_each_role_creation_rotation_ownership_and_audit_ids_only(self):

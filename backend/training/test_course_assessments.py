@@ -2,20 +2,31 @@
 from datetime import timedelta
 from io import StringIO
 from types import SimpleNamespace
-from django.core.management import call_command
 
+from django.core.management import call_command
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
-from ._test_helpers import APIClient
 
-from .models import (Attempt, AuditEvent, Course, CourseAssessment, Enrollment, Exam, Identity, Invitation, LearningAssignment,
-                     TrainingGroup, TrainingGroupMembership, User)
+from ._test_helpers import APIClient, start_attempt
+from .models import (
+    Attempt,
+    AuditEvent,
+    Course,
+    CourseAssessment,
+    Enrollment,
+    Exam,
+    Identity,
+    Invitation,
+    LearningAssignment,
+    TrainingGroup,
+    TrainingGroupMembership,
+    User,
+)
 from .services import finalize, hash_token, identity_for_user
-from ._test_helpers import start_attempt
 from .tests import make_exam
 
 

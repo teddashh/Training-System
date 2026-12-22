@@ -253,12 +253,14 @@ class RetryIntervalTests(TestCase):
         first = self.start_and_finish()
         self.exam.ends_at = first.started_at + timedelta(minutes=30)
         self.exam.save()
-        with patch(
-            "training.services.timezone.now",
-            return_value=first.started_at + timedelta(hours=2),
+        with (
+            patch(
+                "training.services.timezone.now",
+                return_value=first.started_at + timedelta(hours=2),
+            ),
+            self.assertRaisesMessage(PermissionDenied, "not open"),
         ):
-            with self.assertRaisesMessage(PermissionDenied, "not open"):
-                start_attempt(self.exam.pk, self.identity)
+            start_attempt(self.exam.pk, self.identity)
         self.exam.ends_at = None
         self.exam.max_attempts = 1
         self.exam.save()
@@ -318,5 +320,5 @@ class ConcurrentRetryTests(TransactionTestCase):
         self.assertNotEqual(results[0], "retry_wait")
         self.assertEqual(AttemptBudget.objects.get().used, 1)
         inv.refresh_from_db()
-        second = Attempt.objects.get(pk=results[0])
+        self.assertTrue(Attempt.objects.filter(pk=results[0]).exists())
         self.assertEqual(inv.used, 0)

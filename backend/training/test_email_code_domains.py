@@ -8,7 +8,8 @@ from urllib.parse import parse_qs, urlsplit
 from django.conf import settings
 from django.core import mail
 from django.core.cache import cache
-from django.test import TestCase, SimpleTestCase, override_settings
+from django.core.exceptions import ValidationError
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -16,13 +17,13 @@ from . import directory
 from .models import AuditEvent, EmailCode, Identity, OutboundEmail, User
 from .test_directory import CLIENT, TENANT, Response, person
 
-DOMAIN_SETTINGS = dict(
-    DEBUG=True, EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
-    EMAIL_CODE_DOMAINS=[' PlAnT.Example.Com '], EMAIL_CODE_FOR_ENTRA_USERS=False,
-    ENTRA_TENANT_ID=TENANT, GRAPH_DIRECTORY_TENANT_ID=TENANT,
-    GRAPH_DIRECTORY_CLIENT_ID=CLIENT, GRAPH_DIRECTORY_CLIENT_SECRET='synthetic-secret',
-    DIRECTORY_EMAIL_DOMAINS=['main.example.com'], DIRECTORY_REQUIRE_LICENSE=True,
-)
+DOMAIN_SETTINGS = {
+    'DEBUG': True, 'EMAIL_BACKEND': 'django.core.mail.backends.locmem.EmailBackend',
+    'EMAIL_CODE_DOMAINS': [' PlAnT.Example.Com '], 'EMAIL_CODE_FOR_ENTRA_USERS': False,
+    'ENTRA_TENANT_ID': TENANT, 'GRAPH_DIRECTORY_TENANT_ID': TENANT,
+    'GRAPH_DIRECTORY_CLIENT_ID': CLIENT, 'GRAPH_DIRECTORY_CLIENT_SECRET': 'synthetic-secret',
+    'DIRECTORY_EMAIL_DOMAINS': ['main.example.com'], 'DIRECTORY_REQUIRE_LICENSE': True,
+}
 ADDRESS = 'arden@plant.example.com'
 CODE = '123456'
 
@@ -250,9 +251,11 @@ class DomainCodeTests(TestCase):
         # Now exercise the unique-constraint race after the subject/collision checks.
         winner.email = 'prior@other.example.com'
         winner.save()
-        with patch.object(QuerySet, 'exists', return_value=False):
-            with self.assertLogs('training.directory', level='WARNING') as logs:
-                self.negative()
+        with (
+            patch.object(QuerySet, 'exists', return_value=False),
+            self.assertLogs('training.directory', level='WARNING') as logs,
+        ):
+            self.negative()
         self.assertEqual(logs.records[0].getMessage(), 'IntegrityError')
         self.assertEqual(User.objects.count(), 1)
         winner.refresh_from_db()
@@ -260,9 +263,11 @@ class DomainCodeTests(TestCase):
         self.assertFalse(AuditEvent.objects.filter(action='directory.provision').exists())
 
     def test_audit_failure_rolls_back_creation_and_sends_nothing(self):
-        with patch('training.directory.audit', side_effect=RuntimeError('sensitive detail')):
-            with self.assertLogs('training.directory', level='WARNING'):
-                self.negative()
+        with (
+            patch('training.directory.audit', side_effect=RuntimeError('sensitive detail')),
+            self.assertLogs('training.directory', level='WARNING'),
+        ):
+            self.negative()
         self.assertFalse(User.objects.exists())
 
     def test_rate_limit_is_first_and_blocks_lookup(self):
@@ -348,7 +353,7 @@ class ExactGraphLookupTests(SimpleTestCase):
     def test_invalid_address_never_fetches_token_or_graph(self):
         opener = Mock()
         for address in ('bad@@plant.example.com', "x' or true", 'x\r\n@plant.example.com'):
-            with self.assertRaises(Exception):
+            with self.assertRaises(ValidationError):
                 directory.graph_email_lookup(address, opener=opener)
         self.factory.assert_not_called()
         opener.open.assert_not_called()

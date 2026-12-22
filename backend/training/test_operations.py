@@ -4,8 +4,8 @@ from unittest.mock import patch
 from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
-from ._test_helpers import APIClient
 
+from ._test_helpers import APIClient, start_attempt
 from .models import (
     Attempt,
     AttemptBudget,
@@ -18,7 +18,6 @@ from .models import (
     User,
 )
 from .services import finalize, identity_for_user
-from ._test_helpers import start_attempt
 from .tests import make_exam
 
 

@@ -12,11 +12,29 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 
 from ._test_helpers import APIClient
-from .mail import (ConfiguredEmailBackend, GraphEmailBackend, RecipientDomainError,
-                   RECIPIENT_DOMAIN_REASON, check_recipient_domains)
-from .models import (Course, EmailCode, EmailQueueState, GuestEmailChallenge, OutboundEmail,
-                     TrainingLink, User)
-from .notifications import claim_next, deliver, deliver_queued, record_outcome, sanitized_error
+from .mail import (
+    RECIPIENT_DOMAIN_REASON,
+    ConfiguredEmailBackend,
+    GraphEmailBackend,
+    RecipientDomainError,
+    check_recipient_domains,
+)
+from .models import (
+    Course,
+    EmailCode,
+    EmailQueueState,
+    GuestEmailChallenge,
+    OutboundEmail,
+    TrainingLink,
+    User,
+)
+from .notifications import (
+    claim_next,
+    deliver,
+    deliver_queued,
+    record_outcome,
+    sanitized_error,
+)
 from .tests import make_exam
 
 
@@ -90,8 +108,8 @@ class TransportDomainTests(SimpleTestCase):
         self.addCleanup(patch.stopall)
 
     def message(self, **changes):
-        return EmailMessage(**(dict(subject='Training', body='Synthetic',
-            from_email='sender@example.com', to=['learner@example.com']) | changes))
+        return EmailMessage(**({"subject": 'Training', "body": 'Synthetic',
+            "from_email": 'sender@example.com', "to": ['learner@example.com']} | changes))
 
     def test_both_transports_preflight_whole_batch_before_connections_or_tokens(self):
         for backend in (self.graph, ConfiguredEmailBackend()):
@@ -216,8 +234,8 @@ class MailPolicyFlowTests(TestCase):
                          ('cancelled', RECIPIENT_DOMAIN_REASON, 0))
         self.assertEqual((allowed.status, allowed.attempts), ('sent', 1))
         self.assertEqual([m.to for m in mail.outbox], [['a@example.com']])
-        self.assertEqual(self.health(), before | dict(accepted_total=9, consecutive_failures=0,
-                                                     last_error='', paused_until=None))
+        self.assertEqual(self.health(), before | {"accepted_total": 9, "consecutive_failures": 0,
+                                                     "last_error": '', "paused_until": None})
         self.assertEqual(deliver_queued(), 0)
         refused.refresh_from_db()
         self.assertEqual(refused.attempts, 0)
@@ -335,8 +353,8 @@ class MailPolicyFlowTests(TestCase):
         before = self.health()
         result = self.client.post('/api/email/test/', {}, format='json')
         self.assertEqual(result.status_code, 503)
-        self.assertEqual(result.data, dict(accepted=False, error=RECIPIENT_DOMAIN_REASON,
-                                           detail=RECIPIENT_DOMAIN_REASON))
+        self.assertEqual(result.data, {"accepted": False, "error": RECIPIENT_DOMAIN_REASON,
+                                           "detail": RECIPIENT_DOMAIN_REASON})
         self.assert_cancelled('test')
         self.assertEqual(self.health(), before)
 

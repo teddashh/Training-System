@@ -101,9 +101,11 @@ class RemoveSnapshotGradingGuidesTests(TestCase):
                 raise ValueError("Synthetic attempt save guard")
             return original_save(attempt, *args, **kwargs)
 
-        with patch.object(Attempt, "save", guarded_save):
-            with self.assertRaisesMessage(ValueError, "Synthetic attempt save guard"):
-                self.run_command()
+        with (
+            patch.object(Attempt, "save", guarded_save),
+            self.assertRaisesMessage(ValueError, "Synthetic attempt save guard"),
+        ):
+            self.run_command()
         self.assertEqual(len(calls), 2)
         self.assert_unchanged()
         self.assertFalse(AuditEvent.objects.exists())

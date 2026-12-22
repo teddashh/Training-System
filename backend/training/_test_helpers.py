@@ -11,7 +11,8 @@ from rest_framework.test import APIClient as BaseAPIClient
 
 from . import runtime_settings
 from .models import SystemSettings
-from .services import public_start_attempt, start_attempt as service_start_attempt
+from .services import public_start_attempt
+from .services import start_attempt as service_start_attempt
 
 _fixture_runs = {}
 

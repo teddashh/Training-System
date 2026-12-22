@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from django.test import TestCase, override_settings
@@ -167,9 +167,9 @@ class VenueLocalMailContentTests(TestCase):
                     self.assertLess(subject.index('(CST)'), subject.index('(EST)'))
 
     def test_dates_aliases_seasons_and_unknown_recipient(self):
-        from .notifications import format_time, subject_time, session_when
-        from datetime import timezone as utc
-        value = datetime(2026, 12, 8, 5, 30, tzinfo=utc.utc)
+
+        from .notifications import format_time, session_when, subject_time
+        value = datetime(2026, 12, 8, 5, 30, tzinfo=UTC)
         text = format_time(value, 'America/New_York', 'America/Chicago')
         self.assertEqual(text, 'Mon, Dec 7, 2026, 11:30 PM (CST)\nTue, Dec 8, 2026, 12:30 AM (EST)')
         self.assertEqual(format_time(value, 'America/Indiana/Knox', 'America/Chicago').count('\n'), 0)
@@ -182,7 +182,7 @@ class VenueLocalMailContentTests(TestCase):
         self.assertNotIn('\n', format_time(value, 'America/Phoenix', 'America/Denver'))
         self.assertIn('\n', format_time(value.replace(month=7), 'America/Phoenix', 'America/Denver'))
         session = CourseSession(time_zone='America/Denver',
-            starts_at=datetime(2026, 3, 8, 8, 30, tzinfo=utc.utc), ends_at=datetime(2026, 3, 8, 9, 30, tzinfo=utc.utc))
+            starts_at=datetime(2026, 3, 8, 8, 30, tzinfo=UTC), ends_at=datetime(2026, 3, 8, 9, 30, tzinfo=UTC))
         transition = session_when(session, 'America/Phoenix')
         self.assertEqual(len(transition.splitlines()), 2)
         self.assertIn('1:30 AM (MST)', transition); self.assertIn('3:30 AM (MDT)', transition)

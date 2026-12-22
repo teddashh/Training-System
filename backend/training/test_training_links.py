@@ -12,9 +12,19 @@ from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
 
 from ._test_helpers import APIClient, close_quietly
-from .models import (Attempt, AuditEvent, AuthRate, Course, CourseAssessment, CourseMaterial, Exam, GeneralInvitation,
-                     GuestEmailChallenge, Identity, Invitation, ScormPackage, TrainingLink,
-                     TrainingLinkVisitor, User)
+from .models import (
+    Attempt,
+    AuditEvent,
+    AuthRate,
+    Course,
+    CourseAssessment,
+    Exam,
+    GuestEmailChallenge,
+    Invitation,
+    ScormPackage,
+    TrainingLink,
+    TrainingLinkVisitor,
+)
 from .services import hash_token
 from .test_material_settings import MaterialFixtures
 from .training_links import training_pending_info, training_token
@@ -172,7 +182,8 @@ class TrainingLinkTests(MaterialFixtures, TestCase):
         self.assertEqual(AuditEvent.objects.filter(action='training_link.visited').count(), 1)
         self.assertEqual(self.manager.get(self.base + 'links/').json()[0]['participants'], 1)
         self.assertEqual(client.post('/api/guest/end/', {}).status_code, 200)
-        self.assertFalse(any(key.startswith('guest_') for key in client.session.keys()))
+        session_keys = client.session.keys()
+        self.assertFalse(any(key.startswith('guest_') for key in session_keys))
 
     def test_verified_training_access_survives_mail_off(self):
         row = self.material()

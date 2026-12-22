@@ -1,7 +1,6 @@
 """Training group contracts, using invented people only."""
 import csv
 import io
-from datetime import timedelta
 from unittest.mock import patch
 
 from django.db import IntegrityError, connection, transaction
@@ -10,7 +9,16 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from .models import AuditEvent, Course, Enrollment, Exam, LearningAssignment, TrainingGroup, TrainingGroupMembership, User
+from .models import (
+    AuditEvent,
+    Course,
+    Enrollment,
+    Exam,
+    LearningAssignment,
+    TrainingGroup,
+    TrainingGroupMembership,
+    User,
+)
 from .services import finalize, identity_for_user, in_exam_audience, start_attempt
 from .tests import make_exam
 

@@ -17,9 +17,9 @@ class MountSettingsTests(SimpleTestCase):
                "SCORM_ORIGIN": "https://content.example.test", "APP_BASE_PATH": "/training/", **extra}
         env.pop("ENTRA_REDIRECT_URI", None)
         return subprocess.run([sys.executable, "-c",
-            "import json; from config import settings as s; print(json.dumps({k:getattr(s,k) for k in "
-            "['APP_BASE_PATH','APP_ORIGIN','FORCE_SCRIPT_NAME','STATIC_URL','ENTRA_REDIRECT_URI','CSRF_TRUSTED_ORIGINS']}))"],
-            cwd=Path(__file__).resolve().parents[1], env=env, capture_output=True, text=True)
+            ("import json; from config import settings as s; print(json.dumps({k:getattr(s,k) for k in "
+            "['APP_BASE_PATH','APP_ORIGIN','FORCE_SCRIPT_NAME','STATIC_URL','ENTRA_REDIRECT_URI','CSRF_TRUSTED_ORIGINS']}))")],
+            cwd=Path(__file__).resolve().parents[1], env=env, check=False, capture_output=True, text=True)
 
     def test_mount_path_is_separate_from_browser_origin(self):
         result = self.settings_process()

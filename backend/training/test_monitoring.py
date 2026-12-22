@@ -10,8 +10,8 @@ from django.core.management import call_command
 from django.db import connection, connections, transaction
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
-from ._test_helpers import APIClient
 
+from ._test_helpers import APIClient, start_attempt
 from .models import (
     Attempt,
     AttemptBudget,
@@ -22,7 +22,6 @@ from .models import (
     User,
 )
 from .services import finalize, hash_token, identity_for_user, resolve_identity
-from ._test_helpers import start_attempt
 from .tests import make_exam
 
 

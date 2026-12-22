@@ -8,8 +8,8 @@ from django.core.management import call_command
 from django.db import connection, connections
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
-from ._test_helpers import APIClient
 
+from ._test_helpers import APIClient, start_attempt
 from .models import (
     Attempt,
     AttemptBudget,
@@ -21,9 +21,8 @@ from .models import (
     Question,
     User,
 )
-from .services import apply_manual_grades, finalize, identity_for_user
-from ._test_helpers import start_attempt
 from .operations import assignment_rows
+from .services import apply_manual_grades, finalize, identity_for_user
 
 
 def trial_exam(owner, **kwargs):

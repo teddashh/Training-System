@@ -7,12 +7,11 @@ from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 from rest_framework.exceptions import Throttled
 from rest_framework.test import APIRequestFactory
-from ._test_helpers import APIClient
 
+from ._test_helpers import APIClient, start_attempt
 from .auth_views import rate_limit
 from .models import Attempt, AuthRate, Course, EmailCode, ScormPackage, ScormState, User
 from .services import find_user, identity_for_user
-from ._test_helpers import start_attempt
 from .tests import make_exam
 
 

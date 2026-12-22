@@ -15,8 +15,20 @@ from django.utils import timezone
 
 from ._test_helpers import APIClient, close_quietly
 from .material_timing import is_open, phase, state
-from .models import (Attempt, AuditEvent, Course, CourseAssessment, CourseMaterial, CourseSession,
-                     Enrollment, GeneralInvitation, Identity, Invitation, ScormPackage, User)
+from .models import (
+    Attempt,
+    AuditEvent,
+    Course,
+    CourseAssessment,
+    CourseMaterial,
+    CourseSession,
+    Enrollment,
+    GeneralInvitation,
+    Identity,
+    Invitation,
+    ScormPackage,
+    User,
+)
 from .services import hash_token, identity_for_user
 from .tests import make_exam
 
@@ -44,7 +56,7 @@ class MaterialFixtures:
         self.addCleanup(setting.disable)
 
     def material(self, **changes):
-        data = dict(course=self.course, title='Material', file_key='fixture.pdf', filename='Lesson.pdf', size=12)
+        data = {'course': self.course, 'title': 'Material', 'file_key': 'fixture.pdf', 'filename': 'Lesson.pdf', 'size': 12}
         data.update(changes)
         row = CourseMaterial.objects.create(**data)
         if row.file_key:
@@ -54,8 +66,8 @@ class MaterialFixtures:
         return row
 
     def attempt(self, **changes):
-        data = dict(exam=self.exam, identity=identity_for_user(self.learner), number=1,
-                    pass_score=60, deadline=self.now + timedelta(minutes=20), last_seen_at=self.now)
+        data = {'exam': self.exam, 'identity': identity_for_user(self.learner), 'number': 1,
+                    'pass_score': 60, 'deadline': self.now + timedelta(minutes=20), 'last_seen_at': self.now}
         data.update(changes)
         return Attempt.objects.create(**data)
 

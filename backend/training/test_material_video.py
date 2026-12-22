@@ -12,14 +12,23 @@ from django.db import connection
 from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 
+from . import test_training_links as link_tests
 from ._test_helpers import APIClient, close_quietly, set_options
 from .material_uploads import MAX_VIDEO_BYTES, UPLOAD_SALT, partial_path, upload_data
-from .models import AuditEvent, Course, CourseMaterial, Identity, Invitation, TrainingLinkVisitor, User
+from .models import (
+    AuditEvent,
+    Course,
+    CourseMaterial,
+    Identity,
+    Invitation,
+    TrainingLinkVisitor,
+    User,
+)
 from .services import identity_for_user
 from .test_material_settings import MaterialFixtures
-from . import test_training_links as link_tests
 
 VIDEO = b'\x00\x00\x00\x18ftypisom' + bytes(range(60))
+VIDEO_SIZE = len(VIDEO)
 
 
 @override_settings(DEBUG=True, MATERIAL_UPLOAD_PART_BYTES=16, MATERIAL_STORAGE_RESERVE_BYTES=100)
@@ -32,8 +41,8 @@ class VideoUploadTests(MaterialFixtures, TestCase):
         storage.start()
         self.addCleanup(storage.stop)
 
-    def start(self, size=len(VIDEO), **changes):
-        data = dict(filename='Lesson.mp4', size=size)
+    def start(self, size=VIDEO_SIZE, **changes):
+        data = {'filename': 'Lesson.mp4', 'size': size}
         data.update(changes)
         response = self.manager.post(self.uploads, data, format='json')
         self.assertEqual(response.status_code, 201, response.data)
@@ -57,7 +66,7 @@ class VideoUploadTests(MaterialFixtures, TestCase):
         return token
 
     def finish(self, token, **changes):
-        data = dict(title='Video lesson', access='view', timing='outside', position=3, upload=token)
+        data = {'title': 'Video lesson', 'access': 'view', 'timing': 'outside', 'position': 3, 'upload': token}
         data.update(changes)
         return self.manager.post(self.base + 'materials/', data, format='json')
 

@@ -6,8 +6,8 @@ from unittest.mock import patch
 from django.db import connection, connections
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
-from ._test_helpers import APIClient
 
+from ._test_helpers import APIClient, start_attempt
 from .models import (
     Attempt,
     AttemptBudget,
@@ -18,7 +18,6 @@ from .models import (
     User,
 )
 from .services import finalize, hash_token, identity_for_user
-from ._test_helpers import start_attempt
 from .tests import make_exam
 
 
@@ -481,6 +480,7 @@ class GeneralInvitationTests(TestCase):
 
     def send_code(self, client, email='visitor@example.com'):
         import re
+
         from django.core import mail
         response = client.post('/api/guest/email/request/', {'email': email}, format='json')
         self.assertEqual(response.status_code, 200, response.content)
@@ -498,6 +498,7 @@ class GeneralInvitationTests(TestCase):
 
     def test_g1_complete_general_invitation_flow(self):
         from django.core import mail
+
         from .runtime_settings import verification_brand
         link = self.create_link()
         self.assertEqual(set(link), {'id', 'exam', 'exam_title', 'max_attempts',
@@ -661,6 +662,7 @@ class GeneralInvitationTests(TestCase):
 
     def test_g8_mailbox_limit_spans_links_without_a_second_network_count(self):
         from django.core import mail
+
         from .models import AuthRate
         link = self.create_link()
         second = self.create_link()
@@ -717,6 +719,7 @@ class GeneralInvitationTests(TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertEqual(response.json(), {'detail': 'A verification code has been sent to the invited recipient.'})
                 import re
+
                 from django.core import mail
                 response = self.verify(general_guest, re.search(r'\b\d{6}\b', mail.outbox[-1].body).group())
             self.assertEqual(response.status_code, 200)
@@ -783,6 +786,7 @@ class ConcurrentGeneralInvitationTests(TransactionTestCase):
             self.skipTest('Concurrent general verification requires PostgreSQL row locks.')
         import re
         from threading import Barrier
+
         from django.core import mail
         owner = User.objects.create_user('general-race-owner', role='admin')
         exam = make_exam(owner)

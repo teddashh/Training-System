@@ -12,9 +12,15 @@ from django.urls import path
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from .exam_exports import PASSED_COLUMNS, REPORT_COLUMNS, collect_passed_summary, export_exams, person_email
-from .models import Attempt, Exam, ExamVersion, Identity, Invitation, User
 from ._test_helpers import set_options
+from .exam_exports import (
+    PASSED_COLUMNS,
+    REPORT_COLUMNS,
+    collect_passed_summary,
+    export_exams,
+    person_email,
+)
+from .models import Attempt, Exam, ExamVersion, Identity, Invitation, User
 
 urlpatterns = [path('api/exam-exports/', export_exams)]
 
@@ -33,9 +39,9 @@ class ExamExportTests(TestCase):
         self.client = APIClient();self.client.force_authenticate(self.owner)
 
     def attempt(self, **kwargs):
-        values = dict(exam=self.exam, identity=self.identity, number=1, status='graded', pass_score=70,
-            deadline=timezone.now()-timedelta(hours=1), submitted_at=timezone.now(), graded_at=timezone.now(),
-            score=80, passed=True, snapshot=[{'solution':'SECRET-ANSWER'}], answers={'1':'SECRET-RESPONSE'})
+        values = {'exam': self.exam, 'identity': self.identity, 'number': 1, 'status': 'graded', 'pass_score': 70,
+            'deadline': timezone.now()-timedelta(hours=1), 'submitted_at': timezone.now(), 'graded_at': timezone.now(),
+            'score': 80, 'passed': True, 'snapshot': [{'solution':'SECRET-ANSWER'}], 'answers': {'1':'SECRET-RESPONSE'}}
         values.update(kwargs)
         return Attempt.objects.create(**values)
 
@@ -177,7 +183,7 @@ class ExamExportTests(TestCase):
         a=self.attempt(status='in_progress',submitted_at=None)
         for format in ('csv','ibmi'):
             with CaptureQueriesContext(connection) as queries:self.assertEqual(self.export('format='+format).status_code,200)
-            self.assertFalse(any(re.match(r'\s*(INSERT|UPDATE|DELETE)\b',q['sql'],re.I) for q in queries))
+            self.assertFalse(any(re.match(r'\s*(INSERT|UPDATE|DELETE)\b',q['sql'],re.IGNORECASE) for q in queries))
             self.assertFalse(any('"snapshot"' in q['sql'] or '"answers"' in q['sql'] or '"password"' in q['sql'] for q in queries))
         a.refresh_from_db();self.assertEqual(a.status,'in_progress');self.assertIsNone(a.submitted_at)
 

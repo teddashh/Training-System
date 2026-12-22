@@ -1,12 +1,10 @@
 """Offline, synthetic contracts for the organizer's complete on-site workflow."""
-from .brand import BRAND, BRAND_PATH
-
 import io
 import json
-from itertools import chain, repeat
 import uuid
 from concurrent.futures import ThreadPoolExecutor
-from datetime import timedelta, timezone as dt_timezone
+from datetime import UTC, timedelta
+from itertools import chain, repeat
 from unittest.mock import patch
 
 from django.core.cache import cache
@@ -18,16 +16,30 @@ from django.utils import timezone
 from openpyxl import Workbook, load_workbook
 from pypdf import PdfReader
 from rest_framework.exceptions import PermissionDenied
-from ._test_helpers import APIClient
 
+from ._test_helpers import APIClient, start_attempt
+from .brand import BRAND, BRAND_PATH
 from .course_sessions import save_session
-from .models import (Attempt, AttemptBudget, AuditEvent, Course, CourseAssessment, CourseSession, Enrollment,
-                     Exam, LearningAssignment, OutboundEmail, ReminderBatch, TrainingGroup,
-                     TrainingGroupMembership, TrainingRequest, User)
+from .models import (
+    Attempt,
+    AttemptBudget,
+    AuditEvent,
+    Course,
+    CourseAssessment,
+    CourseSession,
+    Enrollment,
+    Exam,
+    LearningAssignment,
+    OutboundEmail,
+    ReminderBatch,
+    TrainingGroup,
+    TrainingGroupMembership,
+    TrainingRequest,
+    User,
+)
 from .reminders import produce_reminders
 from .roster_import import forget_answers, heading, import_roster
 from .services import finalize, identity_for_user
-from ._test_helpers import start_attempt
 from .tests import make_exam
 
 
@@ -234,7 +246,7 @@ class EarlyQuizTests(TrainingFixture, TestCase):
         self.assertEqual(self.client.post(f'/api/exams/{exam.pk}/start/', {}, format='json').status_code, 403)
 
     def test_stored_false_simulates_existing_row_and_option_does_not_affect_other_modes(self):
-        from .assessments import gated, gateable
+        from .assessments import gateable, gated
         from .services import exam_audience_sets
         exam = self.quiz(allow_before_session_end=False)
         self.seat(attendance='absent')
@@ -361,6 +373,7 @@ class RoundSevenTests(TrainingFixture, TestCase):
 
     def test_roster_one_attempt_query_and_whole_course_counts_before_filters(self):
         from django.test.utils import CaptureQueriesContext
+
         from .enrollments import roster
         exam = self.quiz()
         for index in range(25):
@@ -510,7 +523,7 @@ class SimpleTrainingTests(TrainingFixture, TestCase):
         self.session.save()
         other = self.person('blair')
         before = (Enrollment.objects.count(), AuditEvent.objects.count(), User.objects.count(), OutboundEmail.objects.count())
-        data = dict(people=[self.user.pk, other.pk, self.user.pk])
+        data = {'people': [self.user.pk, other.pk, self.user.pk]}
         preview = self.roster(dry_run=True, **data)
         self.assertEqual(preview.data['counts'], {'added': 1, 'full': 1, 'duplicate': 1})
         self.assertEqual(before, (Enrollment.objects.count(), AuditEvent.objects.count(), User.objects.count(), OutboundEmail.objects.count()))
@@ -565,8 +578,11 @@ class SimpleTrainingTests(TrainingFixture, TestCase):
         self.assertEqual(self.roster().status_code, 400)
 
     def test_notify_false_and_transaction_rolls_back_on_queue_failure(self):
-        with patch('training.notifications.enqueue', side_effect=RuntimeError('synthetic')):
-            with self.assertRaises(RuntimeError): self.roster()
+        with (
+            patch('training.notifications.enqueue', side_effect=RuntimeError('synthetic')),
+            self.assertRaises(RuntimeError),
+        ):
+            self.roster()
         self.assertFalse(Enrollment.objects.exists())
         self.assertFalse(AuditEvent.objects.exists())
         self.assertEqual(self.roster(notify=False).status_code, 200)
@@ -584,7 +600,7 @@ class SimpleTrainingTests(TrainingFixture, TestCase):
     def test_switch_keeps_one_seat_status_and_replay(self):
         for state in ('approved', 'pending'):
             Enrollment.objects.all().delete(); OutboundEmail.objects.all().delete()
-            row = self.seat(status=state, revision=3)
+            self.seat(status=state, revision=3)
             self.client.force_authenticate(self.user)
             response = self.client.post(self.root + 'enroll/', {'session': self.second.pk, 'revision': 3}, format='json')
             self.assertEqual(response.status_code, 200, response.data)
@@ -636,9 +652,11 @@ class SimpleTrainingTests(TrainingFixture, TestCase):
             attempt = start_attempt(exam.pk, identity_for_user(self.user))
         self.session.cancelled = True; self.session.save()
         # Restarting a never-submitted paper checks the course grant again.
-        with patch('django.utils.timezone.now', return_value=self.session.ends_at + timedelta(seconds=1)):
-            with self.assertRaises(PermissionDenied):
-                start_attempt(exam.pk, identity_for_user(self.user))
+        with (
+            patch('django.utils.timezone.now', return_value=self.session.ends_at + timedelta(seconds=1)),
+            self.assertRaises(PermissionDenied),
+        ):
+            start_attempt(exam.pk, identity_for_user(self.user))
         Attempt.objects.filter(pk=attempt.pk).update(status='graded', passed=False)
         with self.assertRaises(PermissionDenied): start_attempt(exam.pk, identity_for_user(self.user))
 
@@ -715,7 +733,7 @@ class SimpleTrainingTests(TrainingFixture, TestCase):
     def test_quiz_chooser_is_one_step_safe(self):
         published = make_exam(self.other)
         own = make_exam(self.owner); own.published = False; own.save()
-        empty = Exam.objects.create(owner=self.owner, title='Empty draft')
+        Exam.objects.create(owner=self.owner, title='Empty draft')
         foreign = make_exam(self.other); foreign.published = False; foreign.save()
         invitation = make_exam(self.owner); invitation.audience = 'invitation'; invitation.save()
         data = self.client.get('/api/exams/link-options/', {'quizzes': '1'}).data
@@ -834,8 +852,8 @@ class SimpleTrainingTests(TrainingFixture, TestCase):
 
     def test_multiple_quizzes_do_not_cross_filter_or_repeat_batches(self):
         self.course.reminders = True; self.course.save(); self.ended(); self.seat()
-        first = self.quiz(); second = self.quiz(); invitation = self.quiz(audience='invitation')
-        draft = self.quiz(published=False)
+        first = self.quiz(); second = self.quiz(); self.quiz(audience='invitation')
+        self.quiz(published=False)
         produce_reminders(); produce_reminders()
         self.assertEqual(set(OutboundEmail.objects.values_list('context__exam_id', flat=True)), {first.pk, second.pk})
         with self.assertNumQueries(4): produce_reminders()
@@ -845,9 +863,10 @@ class SimpleTrainingTests(TrainingFixture, TestCase):
         for index in range(30): self.make_session(title=f'Future {index}')
         self.course.reminders = True; self.course.save()
         with self.assertNumQueries(4): produce_reminders()
-        from .management.commands.run_scheduler import scheduler_tick
         from django.db import connection
         from django.test.utils import CaptureQueriesContext
+
+        from .management.commands.run_scheduler import scheduler_tick
         with patch('training.management.commands.run_scheduler.call_command'), patch('training.management.commands.run_scheduler.deliver_queued'), \
              patch('training.management.commands.run_scheduler.scheduled_sync'), \
              patch('training.management.commands.run_scheduler.deliver_passed_results'), self.assertNumQueries(5), \
@@ -998,7 +1017,8 @@ class RosterDirectoryTests(TrainingFixture, TestCase):
 
     def test_lookups_run_concurrently_bounded_and_answers_are_remembered(self):
         import threading
-        from time import perf_counter, sleep as pause
+        from time import perf_counter
+        from time import sleep as pause
         state = {'active': 0, 'peak': 0}
         guard = threading.Lock()
 
@@ -1031,7 +1051,8 @@ class RosterDirectoryTests(TrainingFixture, TestCase):
         from .roster_import import _LOOKUPS
         for _ in range(4):
             _LOOKUPS.acquire()
-        from time import monotonic as real, perf_counter
+        from time import monotonic as real
+        from time import perf_counter
         calls = []
 
         def clock():
@@ -1215,7 +1236,7 @@ class SimpleTrainingRoundTwoTests(TrainingFixture, TestCase):
         self.assertFalse(Enrollment.objects.exists())
 
     def test_pasted_spreadsheet_row(self):
-        blair = self.person('blair', employee_id='E101')
+        self.person('blair', employee_id='E101')
         text = 'Alex Rivera\tE100\talex@example.com\r\nBlair Stone\tE101\tblair.other@example.org\nNo Match\tZ999\tnobody@example.com'
         rows = self.check({'text': text}).data['rosters'][0]['rows']
         # A line with an address is decided by the address alone, even when another cell is an employee ID.
@@ -1262,21 +1283,21 @@ class SimpleTrainingRoundTwoTests(TrainingFixture, TestCase):
         with self.assertRaises(PermissionDenied): start_attempt(exam.pk, identity_for_user(self.user))
         row.attendance = 'present'; row.save()
         self.assertEqual(access(), (True,) * 5)
-        attempt = start_attempt(exam.pk, identity_for_user(self.user))
+        start_attempt(exam.pk, identity_for_user(self.user))
         # Restarting checks attendance again, even when an unsubmitted row exists.
         row.attendance = 'absent'; row.save()
         with self.assertRaises(PermissionDenied):
             start_attempt(exam.pk, identity_for_user(self.user))
 
     def test_absent_only_affects_after_session_release(self):
-        row = self.seat(attendance='absent'); exam = self.quiz(); self.ended()
+        self.seat(attendance='absent'); exam = self.quiz(); self.ended()
         CourseAssessment.objects.filter(exam=exam).update(release='immediate')
         from .services import in_exam_audience
         self.assertTrue(in_exam_audience(exam, self.user))
 
     def test_absent_people_get_no_quiz_mail_and_queued_ones_are_dropped(self):
-        self.course.reminders = True; self.course.save(); self.ended(); exam = self.quiz()
-        present = self.seat(); absent_person = self.person('blair'); absent = self.seat(absent_person, attendance='absent')
+        self.course.reminders = True; self.course.save(); self.ended(); self.quiz()
+        present = self.seat(); absent_person = self.person('blair'); self.seat(absent_person, attendance='absent')
         produce_reminders()
         self.assertEqual(list(OutboundEmail.objects.values_list('recipient_user_id', flat=True)), [self.user.pk])
         from .reminders import valid_queued_reminder
@@ -1337,9 +1358,10 @@ class SimpleTrainingRoundTwoTests(TrainingFixture, TestCase):
         self.session.refresh_from_db()
         # Noon where reminders are written: 23 hours later is always the next local day, whenever the suite runs.
         from zoneinfo import ZoneInfo
+
         from django.conf import settings
         noon = self.now.astimezone(ZoneInfo(settings.NOTIFICATION_TIME_ZONE)).replace(
-            hour=12, minute=0, second=0, microsecond=0).astimezone(dt_timezone.utc)
+            hour=12, minute=0, second=0, microsecond=0).astimezone(UTC)
         with patch('django.utils.timezone.now', return_value=noon):
             self.session.starts_at = noon + timedelta(hours=23); self.session.ends_at = noon + timedelta(hours=24); self.session.save()
             produce_reminders()
@@ -1379,8 +1401,8 @@ class SimpleTrainingRoundTwoTests(TrainingFixture, TestCase):
         self.course.title = 'Forklift refresher'; self.course.save()
         self.session.title = 'Session 1'
         self.session.capacity = 16
-        self.session.starts_at = timezone.datetime(2027, 1, 12, 15, 0, tzinfo=dt_timezone.utc)
-        self.session.ends_at = timezone.datetime(2027, 1, 12, 16, 30, tzinfo=dt_timezone.utc); self.session.save()
+        self.session.starts_at = timezone.datetime(2027, 1, 12, 15, 0, tzinfo=UTC)
+        self.session.ends_at = timezone.datetime(2027, 1, 12, 16, 30, tzinfo=UTC); self.session.save()
         for index in range(11): self.seat(self.person(f'sheet{index}', display_name=f'Sheet {index:02}'))
         response = self.client.get(self.root + f'sessions/{self.session.pk}/export/', {'kind': 'sign-in-pdf', 'timezone': 'America/Chicago'})
         self.assertEqual(response['Content-Disposition'], 'attachment; filename="Forklift refresher - Session 1 - sign-in.pdf"; '
@@ -1489,7 +1511,7 @@ class ReviewFindingsTests(TrainingFixture, TestCase):
         ines = self.person('ines', display_name='Inés Muñoz')
         for encoded in ('﻿Name,Email\nInés Muñoz,ines@example.com\n'.encode('utf-16'),
                         'Name,Email\nInés Muñoz,ines@example.com\n'.encode('cp1252'),
-                        '﻿Name,Email\nInés Muñoz,ines@example.com\n'.encode('utf-8')):
+                        '﻿Name,Email\nInés Muñoz,ines@example.com\n'.encode()):
             rows = self.upload('people.csv', encoded)
             self.assertEqual([(row['input'], row['user']) for row in rows], [('ines@example.com', ines.pk)])
         rows = self.upload('people.csv', 'Inés Muñoz\tE100\n'.encode('cp1252'))
@@ -1504,9 +1526,10 @@ class ReviewFindingsTests(TrainingFixture, TestCase):
 
     # B. Bounded work
     def test_long_and_many_lines_are_fast_and_bounded(self):
+        from time import perf_counter
+
         from django.db import connection as db
         from django.test.utils import CaptureQueriesContext
-        from time import perf_counter
         for text in ('word ' * 20000, 'a@b ' * 25000, 'x' * 100000 + '@example.com',
                      '\n'.join(f'Unknown Person {index}' for index in range(2000)),
                      '\n'.join(f'unknown{index}@example.org' for index in range(2000))):
@@ -1613,6 +1636,7 @@ class ReviewFindingsTests(TrainingFixture, TestCase):
 
     def test_tomorrow_mail_says_today_on_the_day(self):
         from zoneinfo import ZoneInfo
+
         from .notifications import session_content
         zone = ZoneInfo('America/New_York')
         morning = timezone.datetime(2026, 11, 12, 8, 0, tzinfo=zone)
@@ -1643,9 +1667,10 @@ class ReviewFindingsTests(TrainingFixture, TestCase):
         self.assertEqual((response.data['quiz']['release'], response.data['quiz']['gated']), ('after_session', False))
 
     def test_after_session_needs_scheduled_sessions_and_otherwise_acts_immediate(self):
+        from rest_framework.exceptions import ValidationError
+
         from .assessments import attach_quiz
         from .services import exam_audience_sets
-        from rest_framework.exceptions import ValidationError
         exam = self.quiz(); self.seat()
         self.assertNotIn(exam.pk, exam_audience_sets(self.user)['participation'])
         Course.objects.filter(pk=self.course.pk).update(delivery_mode='self_paced')
@@ -1708,6 +1733,7 @@ class CatalogueGuardTests(TestCase):
         """Walk backend source (not migrations or tests) for literal translate()/t() keys."""
         import ast
         from pathlib import Path
+
         from django.conf import settings
         messages = json.loads((Path(settings.LOCALE_ROOT) / 'messages.json').read_text())
         root = Path(settings.BASE_DIR)
@@ -1776,6 +1802,7 @@ class SceneCoverCommandTests(TestCase):
 
     def test_restore_rejects_foreign_files(self):
         import tempfile
+
         from django.core.management.base import CommandError
         for content in ('not json', '{"changes": [{"id": 1}]}',
                         json.dumps({'changes': [{'id': self.forklift.pk, 'from': 'x', 'to': 'learning-skills'}]})):

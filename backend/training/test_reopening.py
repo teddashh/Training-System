@@ -5,8 +5,8 @@ from datetime import timedelta
 from django.db import connection, connections
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
-from ._test_helpers import APIClient
 
+from ._test_helpers import APIClient, start_attempt
 from .models import (
     Attempt,
     AttemptBudget,
@@ -18,7 +18,6 @@ from .models import (
 )
 from .operations import assignment_rows
 from .services import finalize, hash_token, identity_for_user
-from ._test_helpers import start_attempt
 from .tests import make_exam
 
 

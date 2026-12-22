@@ -4,13 +4,20 @@ from unittest.mock import patch
 from django.core import mail
 from django.db import connection
 from django.db.migrations.loader import MigrationLoader
-from django.test import TestCase, SimpleTestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
 from .directory import sync_directory
 from .management.commands.run_scheduler import Command, scheduler_tick
-from .models import Course, LearningAssignment, OutboundEmail, TrainingGroup, TrainingGroupMembership, User
+from .models import (
+    Course,
+    LearningAssignment,
+    OutboundEmail,
+    TrainingGroup,
+    TrainingGroupMembership,
+    User,
+)
 from .notifications import deliver_queued
 from .test_directory import TENANT, person
 from .test_notifications import TEST_SETTINGS
@@ -22,25 +29,29 @@ class SchedulerIntegrationTests(SimpleTestCase):
             pass
 
         for failed in ('call_command', 'complete_ended_sessions', 'produce_reminders', 'deliver_queued', 'scheduled_sync', 'deliver_passed_results'):
-            with self.subTest(failed=failed):
-                with patch('training.management.commands.run_scheduler.call_command') as expire, \
-                     patch('training.management.commands.run_scheduler.complete_ended_sessions') as complete, \
-                     patch('training.management.commands.run_scheduler.deliver_queued') as deliver, \
-                     patch('training.management.commands.run_scheduler.produce_reminders') as reminders, \
-                     patch('training.management.commands.run_scheduler.scheduled_sync') as directory, \
-                     patch('training.management.commands.run_scheduler.deliver_passed_results') as results, \
-                     patch('training.management.commands.run_scheduler.time.sleep', side_effect=[None, StopLoop]):
-                    duties = dict(call_command=expire, complete_ended_sessions=complete, produce_reminders=reminders, deliver_queued=deliver, scheduled_sync=directory, deliver_passed_results=results)
-                    duties[failed].side_effect = RuntimeError('private provider response')
-                    with self.assertLogs('training.notifications', level='WARNING') as logs:
-                        with self.assertRaises(StopLoop):
-                            Command().handle()
-                    for duty in duties.values():
-                        self.assertEqual(duty.call_count, 2)
-                    expire.assert_called_with('expire_attempts')
-                    self.assertEqual(len(logs.output), 2)
-                    self.assertTrue(all('exception=RuntimeError' in entry for entry in logs.output))
-                    self.assertNotIn('private provider response', str(logs.output))
+            with (
+                self.subTest(failed=failed),
+                patch('training.management.commands.run_scheduler.call_command') as expire,
+                patch('training.management.commands.run_scheduler.complete_ended_sessions') as complete,
+                patch('training.management.commands.run_scheduler.deliver_queued') as deliver,
+                patch('training.management.commands.run_scheduler.produce_reminders') as reminders,
+                patch('training.management.commands.run_scheduler.scheduled_sync') as directory,
+                patch('training.management.commands.run_scheduler.deliver_passed_results') as results,
+                patch('training.management.commands.run_scheduler.time.sleep', side_effect=[None, StopLoop]),
+            ):
+                duties = {'call_command': expire, 'complete_ended_sessions': complete, 'produce_reminders': reminders, 'deliver_queued': deliver, 'scheduled_sync': directory, 'deliver_passed_results': results}
+                duties[failed].side_effect = RuntimeError('private provider response')
+                with (
+                    self.assertLogs('training.notifications', level='WARNING') as logs,
+                    self.assertRaises(StopLoop),
+                ):
+                    Command().handle()
+                for duty in duties.values():
+                    self.assertEqual(duty.call_count, 2)
+                expire.assert_called_with('expire_attempts')
+                self.assertEqual(len(logs.output), 2)
+                self.assertTrue(all('exception=RuntimeError' in entry for entry in logs.output))
+                self.assertNotIn('private provider response', str(logs.output))
 
     def test_successful_tick_calls_each_duty_once_in_order(self):
         calls = []

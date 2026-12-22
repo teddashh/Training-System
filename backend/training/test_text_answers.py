@@ -8,14 +8,13 @@ from pathlib import Path
 from django.core.management import CommandError, call_command
 from django.test import TestCase, override_settings
 from django.utils import timezone
-from ._test_helpers import APIClient
 
+from ._test_helpers import APIClient, start_attempt
 from .management.commands.import_yaksh import convert_question
 from .models import Attempt, BankQuestion, Exam, Invitation, Question, User
 from .reporting import question_analysis, question_variant
 from .serializers import QuestionSerializer
 from .services import hash_token, identity_for_user, question_points, resolve_identity
-from ._test_helpers import start_attempt
 
 
 def text_question(**changes):

@@ -14,15 +14,23 @@ from django.contrib import admin
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
-from django.test import TestCase, SimpleTestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
-from ._test_helpers import APIClient
 
-from .models import (Attempt, AttemptReopening, BankQuestion, Course, CourseSession, Enrollment, Exam,
-                     LearningAssignment, OutboundEmail, TrainingGroup, User)
+from ._test_helpers import APIClient, start_attempt
+from .models import (
+    AttemptReopening,
+    BankQuestion,
+    Course,
+    CourseSession,
+    Enrollment,
+    LearningAssignment,
+    OutboundEmail,
+    TrainingGroup,
+    User,
+)
 from .services import finalize, identity_for_user
-from ._test_helpers import start_attempt
 from .tests import make_exam, package_zip
 
 # Independent acceptance expectations; do not derive these from the implementation.
@@ -464,6 +472,7 @@ class RoleSafetyTests(TestCase):
     def test_django_form_protects_self_and_clears_non_system_staff_flags(self):
         from django import forms
         from django.test import RequestFactory
+
         from .admin import EnterpriseUserAdmin
         request = RequestFactory().get('/admin/data/training/user/')
         request.user = self.admin

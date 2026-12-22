@@ -279,20 +279,24 @@ class EnrollmentTests(TestCase):
         self.assertEqual(self.manager.get(url, {'attendance': 'invalid'}).status_code, 400)
 
     def test_review_and_request_audit_failure_roll_back_state(self):
-        with patch(
-            "training.enrollments.audit",
-            side_effect=RuntimeError("storage unavailable"),
+        with (
+            patch(
+                "training.enrollments.audit",
+                side_effect=RuntimeError("storage unavailable"),
+            ),
+            self.assertRaises(RuntimeError),
         ):
-            with self.assertRaises(RuntimeError):
-                self.request()
+            self.request()
         self.assertFalse(Enrollment.objects.exists())
         self.request()
-        with patch(
-            "training.enrollments.audit",
-            side_effect=RuntimeError("storage unavailable"),
+        with (
+            patch(
+                "training.enrollments.audit",
+                side_effect=RuntimeError("storage unavailable"),
+            ),
+            self.assertRaises(RuntimeError),
         ):
-            with self.assertRaises(RuntimeError):
-                self.decide()
+            self.decide()
         self.assertEqual(Enrollment.objects.get().status, "pending")
 
     def test_scorm_gate_revokes_tickets_cookies_and_writes_without_losing_state(self):

@@ -3,11 +3,11 @@ import importlib
 import io
 import uuid
 from concurrent.futures import ThreadPoolExecutor
-from threading import Barrier, Event
-from unittest import skipUnless
 from datetime import timedelta
-from unittest.mock import patch
+from threading import Barrier, Event
 from types import SimpleNamespace
+from unittest import skipUnless
+from unittest.mock import patch
 
 from django.apps import apps
 from django.core.management import call_command
@@ -17,10 +17,23 @@ from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.test import APIClient
 
-from .models import (Attempt, AttemptBudget, AttemptReopening, AttemptTimeExtension,
-                     AuditEvent, GeneralInvitation, Invitation, User)
-from .services import (finalize, hash_token, identity_for_user,
-                       public_start_attempt, start_attempt)
+from .models import (
+    Attempt,
+    AttemptBudget,
+    AttemptReopening,
+    AttemptTimeExtension,
+    AuditEvent,
+    GeneralInvitation,
+    Invitation,
+    User,
+)
+from .services import (
+    finalize,
+    hash_token,
+    identity_for_user,
+    public_start_attempt,
+    start_attempt,
+)
 from .tests import make_exam
 
 

@@ -35,7 +35,7 @@ class DuplicateTests(TestCase):
             description='Synthetic description', category='Synthetic category', cover='learning-skills',
             duration_minutes=47, published=True, venue='online', delivery_mode='scheduled',
             requires_approval=True, release_at=self.now-timedelta(days=1), reminders=True,
-            content_timing='outside', registration_key='synthetic-registration',
+            content_timing='outside', starter_key='TW/sample', registration_key='synthetic-registration',
             blocks=[{'type': 'heading', 'text': 'Synthetic lesson'}, {'type': 'text', 'text': 'Read carefully.'}])
         self.exam = m.Exam.objects.create(owner=self.owner, title='Synthetic assessment',
             description='Synthetic instructions', style='standard', course=self.course,
@@ -214,11 +214,12 @@ class DuplicateTests(TestCase):
         response = self.post('courses', self.course)
         self.assertEqual(response.status_code, 201, response.data)
         target = m.Course.objects.get(pk=response.data['id'])
-        self.same_fields(self.course, target, {'id', 'title', 'owner', 'published', 'registration_key', 'created_at'})
+        self.same_fields(self.course, target, {'id', 'title', 'owner', 'published', 'registration_key', 'starter_key', 'created_at'})
         self.assertEqual(target.title, 'Copy of '+self.course.title)
         self.assertEqual(target.owner, self.actor)
         self.assertFalse(target.published)
         self.assertIsNone(target.registration_key)
+        self.assertIsNone(target.starter_key)
         for relation in ('sessions', 'enrollments', 'training_links'):
             self.assertFalse(getattr(target, relation).exists())
         self.assertFalse(m.LearningAssignment.objects.filter(course=target).exists())
@@ -308,9 +309,11 @@ class DuplicateTests(TestCase):
                 raise RuntimeError('Synthetic failure')
             return duplicate_exam(*args, **kwargs)
         before, files = self.snapshot(), self.disk()
-        with patch('training.duplication.duplicate_exam', side_effect=fail):
-            with self.assertRaisesMessage(RuntimeError, 'Synthetic failure'):
-                self.post('courses', self.course)
+        with (
+            patch('training.duplication.duplicate_exam', side_effect=fail),
+            self.assertRaisesMessage(RuntimeError, 'Synthetic failure'),
+        ):
+            self.post('courses', self.course)
         self.assertEqual(self.snapshot(), before)
         self.assertEqual(self.disk(), files)
 
@@ -325,9 +328,11 @@ class DuplicateTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(self.snapshot(), before)
         self.assertEqual(self.disk(), files)
-        with patch('training.serializers.CourseSerializer.to_representation', side_effect=RuntimeError('Synthetic response failure')):
-            with self.assertRaises(RuntimeError):
-                self.post('courses', self.course)
+        with (
+            patch('training.serializers.CourseSerializer.to_representation', side_effect=RuntimeError('Synthetic response failure')),
+            self.assertRaises(RuntimeError),
+        ):
+            self.post('courses', self.course)
         self.assertEqual(self.snapshot(), before)
         self.assertEqual(self.disk(), files)
 
@@ -429,7 +434,7 @@ class DuplicateTests(TestCase):
         # A field added to one of these models later must be given a decision here and in duplication.py.
         from . import duplication as d
         decided = {
-            m.Course: (d.COURSE_FIELDS, 'id title owner published registration_key created_at'),
+            m.Course: (d.COURSE_FIELDS, 'id title owner published registration_key starter_key created_at'),
             m.CourseMaterial: (d.MATERIAL_FIELDS, 'id course file_key created_by created_at'),
             m.ScormPackage: (d.PACKAGE_FIELDS, 'id course created_at'),
             m.Exam: (d.EXAM_FIELDS, 'id title owner published course created_at'),

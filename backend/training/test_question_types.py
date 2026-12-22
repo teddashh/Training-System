@@ -6,17 +6,16 @@ from datetime import timedelta
 from pathlib import Path
 from unittest.mock import patch
 
-from django.core.management import call_command, CommandError
+from django.core.management import CommandError, call_command
 from django.test import TestCase, override_settings
 from django.utils import timezone
-from ._test_helpers import APIClient
 
+from ._test_helpers import APIClient, start_attempt
 from .management.commands.import_yaksh import convert_question
 from .models import Attempt, AttemptBudget, Exam, Invitation, Question, User
 from .reporting import question_analysis, question_variant
 from .serializers import QuestionSerializer
 from .services import hash_token, identity_for_user, question_points, resolve_identity
-from ._test_helpers import start_attempt
 
 
 def numeric(**changes):

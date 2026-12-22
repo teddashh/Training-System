@@ -1,8 +1,6 @@
 
-from .brand import BRAND, TOKENS
-from .runtime_settings import settings_snapshot, stored
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta, timezone as dt_timezone
+from datetime import UTC, datetime, timedelta
 from html import escape
 from html.parser import HTMLParser
 from io import StringIO
@@ -15,26 +13,47 @@ from django.conf import settings
 from django.core import mail
 from django.core.cache import cache
 from django.core.exceptions import ImproperlyConfigured
-from django.core.management import call_command, CommandError
+from django.core.management import CommandError, call_command
 from django.db import connection, connections, transaction
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from .brand import BRAND, TOKENS
 from .course_sessions import cancel_registration, save_session
-from .enrollments import enroll, review
 from .email_layout import FOOTER, description_excerpt, render_email
+from .enrollments import enroll, review
 from .mail import GraphMailError
-from .models import (Course, CourseSession, EmailCode, Enrollment, Exam, LearningAssignment,
-                     OutboundEmail, EmailQueueState, User)
-from .notifications import (UNKNOWN, claim_next, deliver_queued, enqueue, format_time, message_content,
-                            record_verification, recover_stale, sanitized_error, record_outcome, deliver)
+from .models import (
+    Course,
+    CourseSession,
+    EmailCode,
+    EmailQueueState,
+    Enrollment,
+    Exam,
+    LearningAssignment,
+    OutboundEmail,
+    User,
+)
+from .notifications import (
+    UNKNOWN,
+    claim_next,
+    deliver,
+    deliver_queued,
+    enqueue,
+    format_time,
+    message_content,
+    record_outcome,
+    record_verification,
+    sanitized_error,
+)
+from .runtime_settings import settings_snapshot, stored
 from .tests import make_exam
 
-TEST_SETTINGS = dict(DEBUG=True, EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
-                     EMAIL_NOTIFICATIONS_ENABLED=True, EMAIL_QUEUE_BATCH=20, EMAIL_DAILY_LIMIT=5000,
-                     NOTIFICATION_TIME_ZONE="America/New_York", DEFAULT_FROM_EMAIL="itsupport@example.test")
+TEST_SETTINGS = {"DEBUG": True, "EMAIL_BACKEND": "django.core.mail.backends.locmem.EmailBackend",
+                     "EMAIL_NOTIFICATIONS_ENABLED": True, "EMAIL_QUEUE_BATCH": 20, "EMAIL_DAILY_LIMIT": 5000,
+                     "NOTIFICATION_TIME_ZONE": "America/New_York", "DEFAULT_FROM_EMAIL": "itsupport@example.test"}
 
 
 class ParsedEmail(HTMLParser):
@@ -58,7 +77,7 @@ class NotificationContentTests(TestCase):
                              category="Workplace skills", duration_minutes=45)
         self.exam = Exam(pk=23, title="Team assessment", duration_minutes=20, pass_score=80)
         self.actor = User(username="organizer", display_name="Alex Morgan")
-        self.start = datetime(2026, 11, 20, 15, 30, tzinfo=dt_timezone.utc)
+        self.start = datetime(2026, 11, 20, 15, 30, tzinfo=UTC)
         self.session = CourseSession(title="Morning workshop", starts_at=self.start,
                                      ends_at=self.start + timedelta(hours=1), location="Room 2",
                                      meeting_url='https://meet.example.test/session?a=1&b="two"')
@@ -134,7 +153,7 @@ class NotificationContentTests(TestCase):
         self.assertEqual(positions, sorted(positions))
         visible_html = " ".join(ParsedEmail(html).text)
         for line in lines:
-            label, value = line.split(": ", 1)
+            _label, value = line.split(": ", 1)
             self.assertIn(" ".join(value.split()), " ".join(visible_html.split()))
         self.assertTrue(text.endswith(FOOTER))
         self.assertIn(FOOTER, html)
@@ -291,7 +310,7 @@ class NotificationContentTests(TestCase):
             self.assertFalse(any(name.startswith('on') for name in attrs))
             if tag == 'table':
                 self.assertEqual({key: attrs[key] for key in ('role', 'cellpadding', 'cellspacing', 'border')},
-                                 dict(role='presentation', cellpadding='0', cellspacing='0', border='0'))
+                                 {"role": 'presentation', "cellpadding": '0', "cellspacing": '0', "border": '0'})
         self.assertIn('width="600"', html)
         self.assertIn('width:100%;max-width:600px', html)
         self.assertIn('word-break:break-word', html)
@@ -358,7 +377,7 @@ class NotificationEventsTests(TestCase):
             starts_at=self.start, ends_at=self.start + timedelta(hours=1), capacity=20)
 
     def test_assignment_receipt_dedupe_and_html_escaping(self):
-        due = datetime(2026, 11, 11, 19, 30, tzinfo=dt_timezone.utc)
+        due = datetime(2026, 11, 11, 19, 30, tzinfo=UTC)
         result = self.assign(due_at=due.isoformat())
         self.assertEqual(result.status_code, 201)
         self.assertEqual((result.data['emails_queued'], result.data['people_without_email']), (1, 0))
@@ -379,7 +398,7 @@ class NotificationEventsTests(TestCase):
         self.assertEqual(OutboundEmail.objects.count(), 1)
 
     def test_enqueue_dedupe_key(self):
-        args = dict(kind='assignment', user=self.user, target=self.course, event='Assigned', dedupe_key='one-event')
+        args = {"kind": 'assignment', "user": self.user, "target": self.course, "event": 'Assigned', "dedupe_key": 'one-event'}
         with transaction.atomic():
             self.assertTrue(enqueue(**args))
             self.assertFalse(enqueue(**args))
@@ -412,9 +431,11 @@ class NotificationEventsTests(TestCase):
         self.assertFalse(OutboundEmail.objects.exists())
 
     def test_enqueue_failure_rolls_back_assignment(self):
-        with patch('training.notifications.enqueue', side_effect=RuntimeError('local test')):
-            with self.assertRaises(RuntimeError):
-                self.assign()
+        with (
+            patch('training.notifications.enqueue', side_effect=RuntimeError('local test')),
+            self.assertRaises(RuntimeError),
+        ):
+            self.assign()
         self.assertFalse(LearningAssignment.objects.exists())
 
     def test_self_paced_stays_quiet_and_pending_gets_receipt(self):
@@ -546,8 +567,9 @@ class NotificationEventsTests(TestCase):
         self.assertEqual(OutboundEmail.objects.get().kind, 'session_rescheduled')
 
     def test_publication_results_invitation_and_scheduler_do_not_enqueue(self):
-        from .services import finalize, identity_for_user, start_attempt
         from django.core.management import call_command
+
+        from .services import finalize, identity_for_user, start_attempt
         result = self.client.patch(f'/api/courses/{self.course.pk}/', {'published': False}, format='json')
         self.assertEqual(result.status_code, 200)
         exam = make_exam(self.admin)
@@ -568,7 +590,7 @@ class NotificationEventsTests(TestCase):
         self.assertNotIn('redirect', OutboundEmail.objects.latest('id').body_text)
 
     def test_timezone_dst(self):
-        value = format_time(datetime(2026, 7, 1, 18, 30, tzinfo=dt_timezone.utc))
+        value = format_time(datetime(2026, 7, 1, 18, 30, tzinfo=UTC))
         self.assertEqual('Wed, Jul 1, 2026, 2:30 PM (EDT)', value)
 
 
@@ -583,9 +605,9 @@ class EmailWorkerTests(TestCase):
         self.user = User.objects.create_user('queue-user', email='learner@example.test')
 
     def queued(self, **extra):
-        values = dict(kind='assignment', recipient_user=self.user, to_email=self.user.email,
-                      subject='Training', body_text='Learn', body_html='<p>Learn</p>',
-                      expires_at=timezone.now() + timedelta(days=7))
+        values = {"kind": 'assignment', "recipient_user": self.user, "to_email": self.user.email,
+                      "subject": 'Training', "body_text": 'Learn', "body_html": '<p>Learn</p>',
+                      "expires_at": timezone.now() + timedelta(days=7)}
         return OutboundEmail.objects.create(**(values | extra))
 
     def resume(self):
@@ -755,10 +777,12 @@ class EmailWorkerTests(TestCase):
         for status in (429, 503):
             for header, seconds in ((1, 60), (300, 300), (86400, 3600)):
                 record_outcome()
-                row = self.queued(next_attempt_at=now)
-                with patch('training.notifications.timezone.now', return_value=now):
-                    with patch('training.notifications.send_message', side_effect=GraphMailError('ignored', status_code=status, retry_after=header)):
-                        deliver_queued()
+                self.queued(next_attempt_at=now)
+                with (
+                    patch('training.notifications.timezone.now', return_value=now),
+                    patch('training.notifications.send_message', side_effect=GraphMailError('ignored', status_code=status, retry_after=header)),
+                ):
+                    deliver_queued()
                 self.assertEqual(EmailQueueState.objects.get().paused_until, now + timedelta(seconds=seconds))
                 self.assertFalse(OutboundEmail.objects.filter(status='failed').exists())
                 OutboundEmail.objects.all().delete()
@@ -882,10 +906,12 @@ class EmailWorkerTests(TestCase):
 
     def test_scheduler_survives_mail_failure_and_logs_class_only(self):
         from .management.commands.run_scheduler import scheduler_tick
-        with patch('training.management.commands.run_scheduler.call_command') as duties:
-            with patch('training.management.commands.run_scheduler.deliver_queued', side_effect=RuntimeError('secret')):
-                with self.assertLogs('training.notifications', level='WARNING') as logs:
-                    scheduler_tick(); scheduler_tick()
+        with (
+            patch('training.management.commands.run_scheduler.call_command') as duties,
+            patch('training.management.commands.run_scheduler.deliver_queued', side_effect=RuntimeError('secret')),
+            self.assertLogs('training.notifications', level='WARNING') as logs,
+        ):
+            scheduler_tick(); scheduler_tick()
         self.assertEqual(duties.call_count, 2)
         self.assertIn('exception=RuntimeError', str(logs.output))
         self.assertNotIn('secret', str(logs.output))
@@ -1046,10 +1072,12 @@ class EmailAdministrationTests(TestCase):
 
     def test_verification_failure_no_code_or_capability_stored(self):
         self.client.force_authenticate(None)
-        with patch('training.auth_views.secrets.randbelow', return_value=123456):
-            with patch('training.auth_views.send_mail', side_effect=OSError('secret 123456 https://example.test/invite#capability')):
-                with self.assertLogs('training.notifications', level='WARNING') as logs:
-                    response = self.client.post('/api/auth/email/request/', {'email': self.user.email}, format='json')
+        with (
+            patch('training.auth_views.secrets.randbelow', return_value=123456),
+            patch('training.auth_views.send_mail', side_effect=OSError('secret 123456 https://example.test/invite#capability')),
+            self.assertLogs('training.notifications', level='WARNING') as logs,
+        ):
+            response = self.client.post('/api/auth/email/request/', {'email': self.user.email}, format='json')
         self.assertEqual(response.status_code, 200)
         self.assertFalse(EmailCode.objects.exists())
         row = OutboundEmail.objects.get()
@@ -1130,9 +1158,11 @@ class ConcurrentEmailTests(TransactionTestCase):
         self.assertEqual(len([pk for pk in claimed if pk is not None]), 1)
         self.assertEqual(OutboundEmail.objects.filter(status='sending', attempts=1).count(), 1)
         row = OutboundEmail.objects.get(status='sending')
-        with patch('training.notifications.send_message', side_effect=GraphMailError('ignored', status_code=429)):
-            with mail.get_connection() as transport:
-                deliver(row, transport)
+        with (
+            patch('training.notifications.send_message', side_effect=GraphMailError('ignored', status_code=429)),
+            mail.get_connection() as transport,
+        ):
+            deliver(row, transport)
         def paused_claim():
             try: return claim_next()
             finally: connections.close_all()
@@ -1160,9 +1190,11 @@ class ConcurrentEmailTests(TransactionTestCase):
                 return client.post('/api/email/test/', {}, format='json').status_code
             finally:
                 connections.close_all()
-        with patch('training.email_views.send_message'):
-            with ThreadPoolExecutor(max_workers=4) as pool:
-                statuses = list(pool.map(send, range(4)))
+        with (
+            patch('training.email_views.send_message'),
+            ThreadPoolExecutor(max_workers=4) as pool,
+        ):
+            statuses = list(pool.map(send, range(4)))
         self.assertEqual(sorted(statuses), [200, 200, 200, 429])
         self.assertEqual(OutboundEmail.objects.filter(kind='test').count(), 3)
 
@@ -1173,9 +1205,11 @@ class CancelledRegistrationProofTests(TestCase):
                        EMAIL_NOTIFICATIONS_ENABLED=True, EMAIL_QUEUE_BATCH=20, EMAIL_DAILY_LIMIT=5000)
     def test_cancelled_registration_does_not_receive_meeting_link(self):
         from datetime import timedelta
+
         from django.core import mail
         from django.utils import timezone
-        from .models import User, Course, CourseSession, OutboundEmail
+
+        from .models import Course, CourseSession, OutboundEmail, User
         from .notifications import deliver_queued
         owner = User.objects.create_user('owner', role='course_creator')
         learner = User.objects.create_user('learner', email='learner@example.test')
@@ -1256,6 +1290,7 @@ class QueuedNoticeAuditTests(TrainingFixture, TestCase):
 
     def test_changed_venue_invalidates_old_reminder(self):
         from datetime import timedelta
+
         from .reminders import produce_reminders
         self.course.reminders = True
         self.course.save(update_fields=['reminders'])

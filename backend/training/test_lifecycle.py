@@ -9,9 +9,21 @@ from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from .models import (AuditEvent, Course, CourseAssessment, CourseSession, Enrollment,
-                     Exam, Invitation, InvitationBatch, LearningAssignment, OutboundEmail,
-                     ScormPackage, ScormState, User)
+from .models import (
+    AuditEvent,
+    Course,
+    CourseAssessment,
+    CourseSession,
+    Enrollment,
+    Exam,
+    Invitation,
+    InvitationBatch,
+    LearningAssignment,
+    OutboundEmail,
+    ScormPackage,
+    ScormState,
+    User,
+)
 from .services import identity_for_user, start_attempt
 from .tests import make_exam
 
@@ -107,8 +119,11 @@ class TrainingLifecycleTests(TestCase):
         self.assertFalse(AuditEvent.objects.filter(action='exam.deleted').exists())
 
     def test_delete_rolls_back_when_audit_fails(self):
-        with patch('training.lifecycle.audit', side_effect=RuntimeError('synthetic failure')):
-            with self.assertRaises(RuntimeError): self.delete(self.course)
+        with (
+            patch('training.lifecycle.audit', side_effect=RuntimeError('synthetic failure')),
+            self.assertRaises(RuntimeError),
+        ):
+            self.delete(self.course)
         self.course.refresh_from_db(); self.enrollment.refresh_from_db(); self.session.refresh_from_db()
 
     def test_cancel_unfinished_sessions_keeps_history_and_notifies_once(self):
@@ -148,8 +163,8 @@ class ConcurrentLifecycleTests(TransactionTestCase):
     def test_simultaneous_cancellations_commit_once(self):
         if connection.vendor != 'postgresql':
             self.skipTest('PostgreSQL row locks required')
-        from .lifecycle import cancel_training
         from .enrollments import EnrollmentConflict
+        from .lifecycle import cancel_training
         owner = User.objects.create_user('cancel-owner', role='training_scheduler')
         learner = User.objects.create_user('cancel-learner', email='synthetic@example.test')
         course = Course.objects.create(owner=owner, title='Concurrent cancellation', published=True, delivery_mode='scheduled')

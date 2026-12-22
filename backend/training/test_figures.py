@@ -8,23 +8,33 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from PIL import Image, PngImagePlugin
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import connection
-from django.test.utils import CaptureQueriesContext
 from django.db.models.deletion import ProtectedError
 from django.test import TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
+from PIL import Image, PngImagePlugin
 from rest_framework.exceptions import ValidationError
-from ._test_helpers import APIClient
-from django.core.files.uploadedfile import SimpleUploadedFile
 
+from ._test_helpers import APIClient
 from .figures import MAX_INPUT, process_figure
-from .models import Attempt, AuditEvent, BankQuestion, Exam, Identity, Invitation, Question, QuestionFigure, User
+from .management.commands.import_yaksh import convert_question
+from .models import (
+    Attempt,
+    AuditEvent,
+    BankQuestion,
+    Exam,
+    Identity,
+    Invitation,
+    Question,
+    QuestionFigure,
+    User,
+)
 from .serializers import BankQuestionSerializer, QuestionSerializer
 from .services import hash_token, public_attempt
-from .management.commands.import_yaksh import convert_question
 
 
 def image_bytes(fmt="PNG", size=(12, 8), mode="RGB", **kwargs):
@@ -135,16 +145,21 @@ class FigureProcessingTests(TestCase):
 
     def test_dimensions_are_checked_before_decoding(self):
         raw = image_bytes(size=(4097, 2))
-        with patch.object(PngImagePlugin.PngImageFile, "load", side_effect=AssertionError("Decoded oversized image")):
-            with self.assertRaises(ValidationError):
-                process_figure(raw)
+        with (
+            patch.object(PngImagePlugin.PngImageFile, "load", side_effect=AssertionError("Decoded oversized image")),
+            self.assertRaises(ValidationError),
+        ):
+            process_figure(raw)
 
     def test_decompression_bomb_warning_and_error_are_rejected(self):
         raw = image_bytes()
         for limit in (60, 1):
-            with self.subTest(limit=limit), patch.object(Image, "MAX_IMAGE_PIXELS", limit):
-                with self.assertRaises(ValidationError):
-                    process_figure(raw)
+            with (
+                self.subTest(limit=limit),
+                patch.object(Image, "MAX_IMAGE_PIXELS", limit),
+                self.assertRaises(ValidationError),
+            ):
+                process_figure(raw)
 
     def test_figures_cannot_be_edited_or_deleted_even_if_unreferenced(self):
         figure = process_figure(image_bytes())

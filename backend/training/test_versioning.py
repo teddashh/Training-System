@@ -14,12 +14,29 @@ from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 
 from ._test_helpers import APIClient, start_attempt
-from .models import (Attempt, Course, CourseAssessment, CourseMaterial, CourseSession,
-                     CourseVersion, Enrollment, Exam, ExamVersion, Question, ScormPackage, User)
+from .models import (
+    Attempt,
+    Course,
+    CourseAssessment,
+    CourseMaterial,
+    CourseSession,
+    CourseVersion,
+    Enrollment,
+    Exam,
+    ExamVersion,
+    Question,
+    ScormPackage,
+    User,
+)
 from .services import audit, finalize, identity_for_user
 from .tests import make_exam
-from .versioning import (annotate_current_version, capture_batch, capture_course_version,
-                         capture_exam_version, history_metadata)
+from .versioning import (
+    annotate_current_version,
+    capture_batch,
+    capture_course_version,
+    capture_exam_version,
+    history_metadata,
+)
 
 
 @override_settings(DEBUG=True)
@@ -206,28 +223,35 @@ class DefinitionVersionTests(TestCase):
 
     def test_snapshot_failure_rolls_back_definition_edit_and_audit(self):
         first = capture_exam_version(self.exam, self.owner, baseline=False)
-        with patch('training.versioning.exam_snapshot_v1', side_effect=RuntimeError('synthetic capture failure')):
-            with self.assertRaises(RuntimeError):
-                self.client.patch(f'/api/exams/{self.exam.pk}/', {'title': 'Must roll back'}, format='json')
+        with (
+            patch('training.versioning.exam_snapshot_v1', side_effect=RuntimeError('synthetic capture failure')),
+            self.assertRaises(RuntimeError),
+        ):
+            self.client.patch(f'/api/exams/{self.exam.pk}/', {'title': 'Must roll back'}, format='json')
         self.exam.refresh_from_db()
         self.assertEqual(self.exam.title, first.snapshot['title'])
         self.assertEqual(self.exam.versions.count(), 1)
 
     def test_batch_rollback_and_no_op_session_audit_create_no_intermediate_versions(self):
         capture_course_version(self.course, self.owner, baseline=False)
-        with self.assertRaises(RuntimeError):
-            with transaction.atomic(), capture_batch():
-                self.course.title = 'Uncommitted title'
-                self.course.save()
-                audit(self.owner, 'course.updated', self.course.pk)
-                raise RuntimeError('rollback')
+        with (
+            self.assertRaises(RuntimeError),
+            transaction.atomic(),
+            capture_batch(),
+        ):
+            self.course.title = 'Uncommitted title'
+            self.course.save()
+            audit(self.owner, 'course.updated', self.course.pk)
+            raise RuntimeError('rollback')
         self.assertEqual(self.course.versions.count(), 1)
         audit(self.owner, 'course.updated', self.course.pk)
         self.assertEqual(self.course.versions.count(), 1)
 
     def test_admin_question_edit_is_captured_after_related_save(self):
         from types import SimpleNamespace
+
         from django.contrib import admin
+
         from .admin import QuestionAdmin
         first = capture_exam_version(self.exam, self.owner, baseline=False)
         question = self.exam.questions.get()
@@ -312,15 +336,17 @@ class VersionConcurrencyTests(TransactionTestCase):
                 return client.patch(f'/api/exams/{self.exam.pk}/', {'courses': []}, format='json').status_code
             finally:
                 connections.close_all()
-        with patch('training.versioning.lock_exam_link_courses', side_effect=pause_after_course_locks):
-            with ThreadPoolExecutor(max_workers=1) as pool:
-                editing = pool.submit(patch_links)
-                self.assertTrue(observed.wait(10))
-                with transaction.atomic():
-                    Course.objects.select_for_update().get(pk=course.pk)
-                    Exam.objects.select_for_update(no_key=True).get(pk=self.exam.pk)
-                    CourseAssessment.objects.create(course=course, exam=self.exam)
-                    audit(self.owner, 'course.assessment_linked', course.pk, {'exam': self.exam.pk})
-                attached.set()
-                self.assertEqual(editing.result(timeout=15), 409)
+        with (
+            patch('training.versioning.lock_exam_link_courses', side_effect=pause_after_course_locks),
+            ThreadPoolExecutor(max_workers=1) as pool,
+        ):
+            editing = pool.submit(patch_links)
+            self.assertTrue(observed.wait(10))
+            with transaction.atomic():
+                Course.objects.select_for_update().get(pk=course.pk)
+                Exam.objects.select_for_update(no_key=True).get(pk=self.exam.pk)
+                CourseAssessment.objects.create(course=course, exam=self.exam)
+                audit(self.owner, 'course.assessment_linked', course.pk, {'exam': self.exam.pk})
+            attached.set()
+            self.assertEqual(editing.result(timeout=15), 409)
         self.assertTrue(CourseAssessment.objects.filter(course=course, exam=self.exam).exists())

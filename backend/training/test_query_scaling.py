@@ -15,10 +15,28 @@ from django.utils import timezone
 
 from ._test_helpers import APIClient
 from .models import (
-    Attempt, AttemptBudget, AuditEvent, BankQuestion, Course, CourseAssessment,
-    CourseMaterial, CourseSession, CourseVersion, Enrollment, Exam, ExamVersion,
-    GeneralInvitation, Invitation, LearningAssignment, OutboundEmail, Question, ReminderBatch, ScormPackage,
-    TrainingGroup, TrainingGroupMembership, User,
+    Attempt,
+    AttemptBudget,
+    AuditEvent,
+    BankQuestion,
+    Course,
+    CourseAssessment,
+    CourseMaterial,
+    CourseSession,
+    CourseVersion,
+    Enrollment,
+    Exam,
+    ExamVersion,
+    GeneralInvitation,
+    Invitation,
+    LearningAssignment,
+    OutboundEmail,
+    Question,
+    ReminderBatch,
+    ScormPackage,
+    TrainingGroup,
+    TrainingGroupMembership,
+    User,
 )
 from .services import identity_for_user
 

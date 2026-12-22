@@ -4,12 +4,12 @@ import hashlib
 import io
 import json
 import time
-from urllib.parse import parse_qs, urlsplit
 from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
 
 import jwt
-from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.fernet import Fernet
+from cryptography.hazmat.primitives.asymmetric import rsa
 from django.conf import settings
 from django.core import mail
 from django.core.exceptions import ImproperlyConfigured
@@ -25,14 +25,29 @@ from .brand import BRAND
 from .email_layout import render_email
 from .email_views import configured
 from .mail import ConfiguredEmailBackend
-from .models import AuditEvent, Course, CourseSession, OutboundEmail, SystemSettings, User
-from .notifications import enqueue, deliver_queued, message_content
-from .runtime_settings import (OPTIONS, allowed_languages, decrypt, encrypt, from_email, mail_config,
-                               organization, sign_in_config)
+from .models import (
+    AuditEvent,
+    Course,
+    CourseSession,
+    OutboundEmail,
+    SystemSettings,
+    User,
+)
+from .notifications import deliver_queued, enqueue, message_content
+from .runtime_settings import (
+    OPTIONS,
+    allowed_languages,
+    decrypt,
+    encrypt,
+    from_email,
+    mail_config,
+    organization,
+    sign_in_config,
+)
 
-LOCAL = dict(EMAIL_SERVER=False, EMAIL_BACKEND='training.mail.ConfiguredEmailBackend',
-    ENTRA_TENANT_ID='', ENTRA_CLIENT_ID='', ENTRA_CLIENT_SECRET='', GOOGLE_CLIENT_ID='', GOOGLE_CLIENT_SECRET='',
-    INTERFACE_LANGUAGES_SERVER=False, INTERFACE_LANGUAGES=['en', 'zh-TW', 'es'], SETTINGS_ENCRYPTION_KEY='')
+LOCAL = {'EMAIL_SERVER': False, 'EMAIL_BACKEND': 'training.mail.ConfiguredEmailBackend',
+    'ENTRA_TENANT_ID': '', 'ENTRA_CLIENT_ID': '', 'ENTRA_CLIENT_SECRET': '', 'GOOGLE_CLIENT_ID': '', 'GOOGLE_CLIENT_SECRET': '',
+    'INTERFACE_LANGUAGES_SERVER': False, 'INTERFACE_LANGUAGES': ['en', 'zh-TW', 'es'], 'SETTINGS_ENCRYPTION_KEY': ''}
 TENANT = '11111111-1111-4111-8111-111111111111'
 CLIENT = '22222222-2222-4222-8222-222222222222'
 
@@ -174,7 +189,7 @@ class SystemSettingsTests(TestCase):
         for data in ({'organization_name': 'x' * 81}, {'languages': []}, {'languages': ['fr']}, {'organization_name': 'bad\nname'}):
             self.assertEqual(self.put('organization', data).status_code, 400)
         for domains in ([], ['https://example.com'], 'example.com'):
-            self.assertEqual(self.put('sign_in', dict(provider='google', client_id='client', client_secret='secret', domains=domains)).status_code, 400)
+            self.assertEqual(self.put('sign_in', {'provider': 'google', 'client_id': 'client', 'client_secret': 'secret', 'domains': domains}).status_code, 400)
         self.assertFalse(SystemSettings.objects.exists())
 
     def test_logo_formats_reencoded_headers_and_removal(self):
@@ -348,9 +363,9 @@ class GoogleFlowTests(TestCase):
         return self.client.session['google_flow'], parse_qs(urlsplit(response.url).query)
 
     def callback(self, changes=None, state=None):
-        flow, query = self.start()
-        claims = dict(sub='123456', email='learner@example.com', email_verified=True, hd='example.com',
-            aud='synthetic-client', iss='https://accounts.google.com', iat=int(time.time()), exp=int(time.time())+300, nonce=flow['nonce'], name='Alex Reed')
+        flow, _query = self.start()
+        claims = {'sub': '123456', 'email': 'learner@example.com', 'email_verified': True, 'hd': 'example.com',
+            'aud': 'synthetic-client', 'iss': 'https://accounts.google.com', 'iat': int(time.time()), 'exp': int(time.time())+300, 'nonce': flow['nonce'], 'name': 'Alex Reed'}
         claims.update(changes or {})
         self.post.return_value.json.return_value = {'id_token': jwt.encode(claims, self.key, algorithm='RS256', headers={'kid': 'synthetic-key'})}
         return self.client.get('/api/auth/google/callback/', {'code': 'synthetic-code', 'state': state if state is not None else flow['state']})
@@ -412,8 +427,8 @@ class GoogleFlowTests(TestCase):
         for algorithm, key, remove in [('RS256', other_key, None), ('HS256', 'synthetic-signing-key-at-least-32-characters', None), ('RS256', self.key, 'exp'), ('RS256', self.key, 'nonce')]:
             with self.subTest(algorithm=algorithm, remove=remove):
                 flow, _ = self.start()
-                claims = dict(sub='123456', email='learner@example.com', email_verified=True, hd='example.com',
-                    aud='synthetic-client', iss='https://accounts.google.com', iat=int(time.time()), exp=int(time.time())+300, nonce=flow['nonce'])
+                claims = {'sub': '123456', 'email': 'learner@example.com', 'email_verified': True, 'hd': 'example.com',
+                    'aud': 'synthetic-client', 'iss': 'https://accounts.google.com', 'iat': int(time.time()), 'exp': int(time.time())+300, 'nonce': flow['nonce']}
                 if remove:
                     del claims[remove]
                 token = jwt.encode(claims, key, algorithm=algorithm, headers={'kid': 'synthetic-key'})

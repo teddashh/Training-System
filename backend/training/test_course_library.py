@@ -1,12 +1,12 @@
 import io
-import json
 import zipfile
 from contextlib import chdir
-from pathlib import Path
 from tempfile import TemporaryDirectory
-from django.test import TestCase, override_settings
+
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
+
 from .models import Course, Enrollment, ScormPackage, User
 from .scorm_progress import progress_percent
 
@@ -132,7 +132,7 @@ class CourseLibraryTests(TestCase):
 
     def test_pdf_text_keeps_page_numbers_and_rejects_scanned_only_document(self):
         from pypdf import PdfWriter
-        from pypdf.generic import NameObject, DictionaryObject, DecodedStreamObject
+        from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
         writer = PdfWriter()
         page = writer.add_blank_page(612, 792)

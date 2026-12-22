@@ -10,13 +10,13 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from . import attendance
+from .course_sessions import save_session
 from .management.commands.run_scheduler import scheduler_tick
 from .models import AuditEvent, Course, CourseSession, Enrollment, OutboundEmail, User
-from .course_sessions import save_session
 from .roster_import import apply_roster
 from .services import exam_audience_sets
-from .tests import make_exam
 from .test_notifications import TEST_SETTINGS
+from .tests import make_exam
 
 
 class OnsiteCompletionTests(TestCase):
@@ -61,8 +61,9 @@ class OnsiteCompletionTests(TestCase):
         self.assert_completion()
 
     def test_r1_filters_and_idempotence_one_update_no_signals(self):
-        from django.db.models.signals import post_save
         from unittest.mock import Mock
+
+        from django.db.models.signals import post_save
         receiver = Mock()
         post_save.connect(receiver, sender=Enrollment)
         self.addCleanup(post_save.disconnect, receiver, sender=Enrollment)

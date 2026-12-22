@@ -339,9 +339,11 @@ class DirectoryTests(TestCase):
         opener = Mock()
         opener.open.side_effect = [Response({'value': [person(2)], '@odata.nextLink': 'https://graph.microsoft.com/v1.0/users?page=2'}), URLError('private')]
         fetch = directory.graph_listing
-        with patch('training.directory.graph_listing', side_effect=lambda: fetch(opener=opener, token='synthetic')):
-            with self.assertRaises(directory.DirectoryError):
-                directory.sync_directory(apply=True)
+        with (
+            patch('training.directory.graph_listing', side_effect=lambda: fetch(opener=opener, token='synthetic')),
+            self.assertRaises(directory.DirectoryError),
+        ):
+            directory.sync_directory(apply=True)
         user.refresh_from_db()
         self.assertTrue(user.is_active)
         self.assertEqual(User.objects.count(), 1)
@@ -480,6 +482,7 @@ class DirectoryAPITests(TestCase):
 
     def test_advanced_admin_access_decision_clears_sync_ownership(self):
         from django.contrib.admin import AdminSite
+
         from .admin import EnterpriseUserAdmin
         user = self.provision([person()])
         user.directory_disabled_at = timezone.now()

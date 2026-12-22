@@ -12,6 +12,10 @@ import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from datetime import timedelta
+from threading import Event
+from types import SimpleNamespace
+from unittest.mock import patch
+
 from django.core import mail
 from django.core.cache import cache
 from django.core.management import call_command
@@ -21,14 +25,36 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.test import APIClient
-from threading import Event
-from types import SimpleNamespace
-from unittest.mock import patch
-from .models import Attempt, AttemptBudget, AttemptReopening, AttemptTimeExtension, AuditEvent, Course, CourseAssessment, CourseSession, Enrollment, Exam, Identity, Invitation, OutboundEmail, Question, User
+
+from .models import (
+    Attempt,
+    AttemptBudget,
+    AttemptReopening,
+    AttemptTimeExtension,
+    AuditEvent,
+    Course,
+    CourseAssessment,
+    CourseSession,
+    Enrollment,
+    Exam,
+    Identity,
+    Invitation,
+    OutboundEmail,
+    Question,
+    User,
+)
 from .reporting import question_analysis
 from .roster_import import forget_answers
-from .services import finalize, finalize_if_expired, hash_token, identity_for_user, next_attempt_at, start_attempt
+from .services import (
+    finalize,
+    finalize_if_expired,
+    hash_token,
+    identity_for_user,
+    next_attempt_at,
+    start_attempt,
+)
 from .timing import NO_TIME_LIMIT
+
 
 def _standard_fixtures(cls):
     """All exams made by a historical fixture exercise the standard style."""
@@ -299,6 +325,7 @@ class StandardGeneralInvitationTests(TestCase):
 
     def send_code(self, client, email='visitor@example.com'):
         import re
+
         from django.core import mail
         response = client.post('/api/guest/email/request/', {'email': email}, format='json')
         self.assertEqual(response.status_code, 200, response.content)
@@ -577,7 +604,7 @@ class StandardStructuredAssessmentTests(TestCase):
         self.client.force_authenticate(self.owner)
         review = self.client.get(f'/api/results/{attempt.pk}/review/').json()
         self.assertEqual(review['questions'][0]['answer_tolerances'], ['0.1', '0.02'])
-        self.assertTrue(all((row['full_credit_rate'] == 100 for row in question_analysis(Attempt.objects.filter(pk=attempt.pk)))))
+        self.assertTrue(all(row['full_credit_rate'] == 100 for row in question_analysis(Attempt.objects.filter(pk=attempt.pk))))
 
 @_standard_fixtures
 @override_settings(DEBUG=True)
@@ -784,9 +811,11 @@ class StandardRetryIntervalTests(TestCase):
     def test_expired_attempt_does_not_restart_retry_clock(self):
         first = start_attempt(self.exam.pk, self.identity)
         Attempt.objects.filter(pk=first.pk).update(answers={str(first.snapshot[0]['id']): 1})
-        with patch('training.services.timezone.now', return_value=first.started_at + timedelta(minutes=40)):
-            with self.assertRaises(PermissionDenied):
-                start_attempt(self.exam.pk, self.identity)
+        with (
+            patch('training.services.timezone.now', return_value=first.started_at + timedelta(minutes=40)),
+            self.assertRaises(PermissionDenied),
+        ):
+            start_attempt(self.exam.pk, self.identity)
         with patch('training.services.timezone.now', return_value=first.started_at + timedelta(minutes=60)):
             second = start_attempt(self.exam.pk, self.identity)
         first.refresh_from_db()
@@ -1068,7 +1097,7 @@ class StandardUntimedExamTests(TestCase):
         self.assertEqual(self.participant.get(detail).data['deadline'], deadline)
         self.assertEqual(self.participant.post(detail + 'heartbeat/', {}).data['deadline'], deadline)
         rows = self.manager.get(self.exam_url + 'monitor/').data['results']
-        row = next((row for row in rows if row['id'] == str(attempt.pk)))
+        row = next(row for row in rows if row['id'] == str(attempt.pk))
         self.assertEqual(row['deadline'], deadline)
 
     def assert_no_attempt_updates(self, queries):
@@ -1096,7 +1125,7 @@ class StandardUntimedExamTests(TestCase):
         self.assertEqual(attempt.deadline, closing)
         self.assert_deadline_payloads(attempt, closing)
         listing = self.participant.get('/api/exams/').data
-        row = next((row for row in listing if row['id'] == self.exam.pk))
+        row = next(row for row in listing if row['id'] == self.exam.pk)
         self.assertEqual(row['active_attempt_id'], str(attempt.pk))
         self.assertEqual(timezone.datetime.fromisoformat(row['ends_at']), closing)
         before = Attempt.objects.values().get(pk=attempt.pk)
@@ -1115,7 +1144,7 @@ class StandardUntimedExamTests(TestCase):
         self.assertTrue(attempt.passed)
         self.assertEqual(attempt.submitted_at, closing)
         listing = self.participant.get('/api/exams/').data
-        row = next((row for row in listing if row['id'] == self.exam.pk))
+        row = next(row for row in listing if row['id'] == self.exam.pk)
         self.assertIsNone(row['active_attempt_id'])
 
     def test_past_closing_time_expires_open_attempt_and_refuses_new_start(self):
@@ -1453,6 +1482,7 @@ class ExamStyleContractTests(TestCase):
     def test_api_copy_and_export_import_preserve_style_with_legacy_default(self):
         import json
         import tempfile
+
         from .management.commands.import_exam_bundle import EXAM_FIELDS
         self.style('standard')
         exported = self.manager.get(self.exam_url).data
@@ -1695,9 +1725,9 @@ class ExamStyleContractTests(TestCase):
                     row.refresh_from_db()
                     self.assertEqual(row.deadline, closing)
                 with patch('django.utils.timezone.now', return_value=closing + timedelta(hours=2)):
-                    if consumer == 'monitor': response = self.manager.get(f'/api/exams/{exam.pk}/monitor/')
-                    if consumer == 'report': response = self.manager.get(f'/api/results/?exam={exam.pk}&status=graded')
-                    if consumer == 'inspection': response = self.manager.get(f'/api/attempts/{standard.pk}/inspection/')
+                    if consumer == 'monitor': self.manager.get(f'/api/exams/{exam.pk}/monitor/')
+                    if consumer == 'report': self.manager.get(f'/api/results/?exam={exam.pk}&status=graded')
+                    if consumer == 'inspection': self.manager.get(f'/api/attempts/{standard.pk}/inspection/')
                     if consumer == 'worker': call_command('expire_attempts', stdout=io.StringIO())
                     if consumer == 'scheduler':
                         from .management.commands.run_scheduler import scheduler_tick
@@ -1793,6 +1823,7 @@ class ExamStyleContractTests(TestCase):
 
     def test_reverse_0033_refunds_only_unsubmitted_standard_with_both_floors_and_rotates_run(self):
         import importlib
+
         from django.apps import apps
         reverse = importlib.import_module('training.migrations.0033_exam_style').refund_standard_starts
         cases = [

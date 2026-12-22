@@ -1,18 +1,24 @@
 """Synthetic live-rule, identity-budget and reversible migration coverage."""
 import uuid
-from datetime import datetime, timedelta, timezone as dt_timezone
+from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
 
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TestCase, TransactionTestCase, override_settings
-from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
 
 from ._test_helpers import APIClient, start_attempt
 from .general_invitations import general_token, personal_for_general
 from .i18n import translate
-from .models import Attempt, AttemptBudget, AuditEvent, GeneralInvitation, Identity, Invitation, User
+from .models import (
+    Attempt,
+    AttemptBudget,
+    AuditEvent,
+    GeneralInvitation,
+    Invitation,
+    User,
+)
 from .services import finalize, identity_for_user
 from .tests import make_exam
 from .views import guest_info
@@ -21,7 +27,7 @@ from .views import guest_info
 @override_settings(DEBUG=True, EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
 class GeneralRuleTests(TestCase):
     def setUp(self):
-        self.now = datetime(2026, 12, 5, 12, tzinfo=dt_timezone.utc)
+        self.now = datetime(2026, 12, 5, 12, tzinfo=UTC)
         self.clock = patch('django.utils.timezone.now', return_value=self.now)
         self.clock.start()
         self.addCleanup(self.clock.stop)
@@ -142,7 +148,7 @@ class GeneralRuleTests(TestCase):
         self.exam.retry_interval_minutes = 525600
         self.exam.attempt_reset_minutes = 0
         self.exam.save()
-        link, inv = self.link(own_rules=True, max_attempts=2, attempt_reset_minutes=10, retry_interval_minutes=1)
+        _link, inv = self.link(own_rules=True, max_attempts=2, attempt_reset_minutes=10, retry_interval_minutes=1)
         self.fail(inv)
         self.assertEqual(self.info()['remaining'], 1)
         self.assertEqual(self.guest.post('/api/guest/exam/', {}).status_code, 403)
@@ -161,7 +167,7 @@ class GeneralRuleTests(TestCase):
         account = User.objects.create_user('linked-account', email='synthetic@example.test')
         inv.identity.user = account
         inv.identity.save()
-        other, shared = self.link()
+        _other, shared = self.link()
         self.assertEqual(shared.identity_id, inv.identity_id)
         self.assertEqual(AttemptBudget.objects.filter(exam=self.exam, identity=shared.identity).count(), 1)
         self.assertEqual(self.info()['effective_attempt_limit'], 5)
@@ -196,8 +202,8 @@ class GeneralRuleTests(TestCase):
         self.exam.ends_at = self.now + timedelta(minutes=20)
         self.exam.save()
         closing = self.now + timedelta(minutes=10) if own_rules else self.exam.ends_at
-        rules = dict(own_rules=True, max_attempts=2, attempt_reset_minutes=0,
-                     retry_interval_minutes=0, ends_at=closing.isoformat()) if own_rules else {}
+        rules = {'own_rules': True, 'max_attempts': 2, 'attempt_reset_minutes': 0,
+                     'retry_interval_minutes': 0, 'ends_at': closing.isoformat()} if own_rules else {}
         link, inv = self.link(**rules)
         previous = self.fail(inv)
         started = self.guest.post('/api/guest/exam/', {}, format='json')
@@ -329,7 +335,7 @@ class GeneralRuleTests(TestCase):
     def test_internal_restarts_ignore_copied_cap_and_waits_count_from_submission(self):
         self.exam.style = 'internal'
         self.exam.save()
-        link, inv = self.link(own_rules=True, max_attempts=3, attempt_reset_minutes=0, retry_interval_minutes=1)
+        _link, inv = self.link(own_rules=True, max_attempts=3, attempt_reset_minutes=0, retry_interval_minutes=1)
         Invitation.objects.filter(pk=inv.pk).update(used=50, expires_at=self.now - timedelta(days=1))
         first = start_attempt(self.exam.pk, inv.identity, inv)
         again = start_attempt(self.exam.pk, inv.identity, inv)
@@ -377,7 +383,7 @@ class GeneralRulesMigrationTests(TransactionTestCase):
         after = [('training', '0038_general_invitation_rules')]
         executor = MigrationExecutor(connection)
         latest = executor.loader.graph.leaf_nodes()
-        now = datetime(2026, 12, 5, 12, tzinfo=dt_timezone.utc)
+        now = datetime(2026, 12, 5, 12, tzinfo=UTC)
         with patch('django.utils.timezone.now', return_value=now):
             try:
                 executor.migrate(before)

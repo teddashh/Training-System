@@ -1,13 +1,15 @@
-from datetime import datetime, timedelta, timezone as dt_timezone
+from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
-from django.test import TestCase, TransactionTestCase, override_settings
+
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
+from django.test import TestCase, TransactionTestCase, override_settings
 from rest_framework.test import APIClient
-from .models import User, Course, CourseSession, OutboundEmail
+
 from .course_sessions import save_session
-from .simple_training import TrainingSessionInput
+from .models import Course, CourseSession, OutboundEmail, User
 from .notifications import session_content
+from .simple_training import TrainingSessionInput
 from .test_notifications import TEST_SETTINGS
 
 
@@ -17,7 +19,7 @@ class ParallelTimeZoneTests(TestCase):
         self.owner = User.objects.create_user('venue-owner', role='instructor')
         self.course = Course.objects.create(owner=self.owner, title='Zone workshop', venue='onsite',
             published=True, delivery_mode='scheduled', registration_key='synthetic-venue-key-' + 'x' * 24)
-        self.start = datetime(2030, 12, 7, 15, tzinfo=dt_timezone.utc)
+        self.start = datetime(2030, 12, 7, 15, tzinfo=UTC)
         self.session = CourseSession.objects.create(course=self.course, title='Session', location='Room',
             starts_at=self.start, ends_at=self.start+timedelta(hours=3, minutes=30))
 
@@ -61,8 +63,8 @@ class ParallelTimeZoneTests(TestCase):
 
     def test_range_labels_both_offsets_when_clocks_change(self):
         from .i18n import format_when
-        value = format_when(datetime(2026,11,1,5,30,tzinfo=dt_timezone.utc),
-            datetime(2026,11,1,6,30,tzinfo=dt_timezone.utc),ZoneInfo('America/New_York'),'en')
+        value = format_when(datetime(2026,11,1,5,30,tzinfo=UTC),
+            datetime(2026,11,1,6,30,tzinfo=UTC),ZoneInfo('America/New_York'),'en')
         self.assertIn('1:30 AM EDT', value)
         self.assertIn('1:30 AM EST', value)
 
@@ -93,8 +95,8 @@ class SessionTimeZoneMigrationTests(TransactionTestCase):
             owner=apps.get_model('training','User').objects.create(username='old-session-owner')
             course=apps.get_model('training','Course').objects.create(owner=owner,title='Old course')
             old_session=apps.get_model('training','CourseSession')
-            values=dict(course=course,title='Old session',starts_at=datetime(2030,1,1,tzinfo=dt_timezone.utc),
-                        ends_at=datetime(2030,1,1,1,tzinfo=dt_timezone.utc))
+            values={'course': course,'title': 'Old session','starts_at': datetime(2030,1,1,tzinfo=UTC),
+                        'ends_at': datetime(2030,1,1,1,tzinfo=UTC)}
             existing=old_session.objects.create(**values)
             executor=MigrationExecutor(connection);executor.migrate(after)
             new_session=executor.loader.project_state(after).apps.get_model('training','CourseSession')

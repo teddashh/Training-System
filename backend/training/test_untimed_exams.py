@@ -17,8 +17,8 @@ from django.db import connection, connections, transaction
 from django.test import RequestFactory, TestCase, TransactionTestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
-from ._test_helpers import APIClient
 
+from ._test_helpers import APIClient, start_attempt
 from .models import (
     Attempt,
     AttemptBudget,
@@ -31,7 +31,6 @@ from .models import (
     User,
 )
 from .services import finalize_if_expired, hash_token, identity_for_user
-from ._test_helpers import start_attempt
 from .tests import make_exam
 from .timing import NO_TIME_LIMIT
 
@@ -557,8 +556,8 @@ class UntimedExamTests(TestCase):
         attempt.refresh_from_db()
         self.assertEqual(attempt.deadline, closing + timedelta(minutes=5))
         extended = attempt.deadline
-        for closing in (closing + timedelta(minutes=20), None):
-            self.set_closing_time(closing)
+        for updated_closing in (closing + timedelta(minutes=20), None):
+            self.set_closing_time(updated_closing)
             attempt.refresh_from_db()
             self.assertEqual(attempt.deadline, extended)
 

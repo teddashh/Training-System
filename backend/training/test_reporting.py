@@ -102,17 +102,17 @@ class ReportingTests(TestCase):
         self.learner.employee_id = None
         self.learner.save(update_fields=["employee_id"])
         response = self.client.get(f"/api/results/export/?exam={self.exam.pk}")
-        row = list(csv.DictReader(io.StringIO(response.content.decode("utf-8-sig"))))[0]
+        row = next(iter(csv.DictReader(io.StringIO(response.content.decode("utf-8-sig")))))
         self.assertEqual(row["Employee ID"], "")
         self.assertEqual(row["Employee e-mail"], "synthetic-employee@example.test")
         Attempt.objects.filter(pk=attempt.pk).update(exam_version=None)
         response = self.client.get(f"/api/results/export/?exam={self.exam.pk}")
-        row = list(csv.DictReader(io.StringIO(response.content.decode("utf-8-sig"))))[0]
+        row = next(iter(csv.DictReader(io.StringIO(response.content.decode("utf-8-sig")))))
         self.assertEqual(row["Exam version"], "Unknown")
         self.learner.employee_id = "\u200b=1+1"
         self.learner.save(update_fields=["employee_id"])
         response = self.client.get(f"/api/results/export/?exam={self.exam.pk}")
-        row = list(csv.DictReader(io.StringIO(response.content.decode("utf-8-sig"))))[0]
+        row = next(iter(csv.DictReader(io.StringIO(response.content.decode("utf-8-sig")))))
         self.assertEqual(row["Employee ID"], "'\u200b=1+1")
 
     def test_results_and_exports_preserve_role_scopes(self):

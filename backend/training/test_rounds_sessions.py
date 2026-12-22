@@ -9,9 +9,17 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.test import APIClient
 
 from .attempt_rounds import round_status
-from .course_sessions import save_session
 from .enrollments import can_learn, enroll
-from .models import Attempt, AttemptBudget, Course, CourseSession, Enrollment, Invitation, ScormPackage, User
+from .models import (
+    Attempt,
+    AttemptBudget,
+    Course,
+    CourseSession,
+    Enrollment,
+    Invitation,
+    ScormPackage,
+    User,
+)
 from .services import (
     apply_manual_grades,
     finalize,
@@ -78,8 +86,11 @@ class AttemptRoundTests(TestCase):
     def test_passed_or_pending_results_do_not_renew(self):
         self.finish();second=self.finish()
         Attempt.objects.filter(pk=second.pk).update(passed=True,score=100)
-        with patch('django.utils.timezone.now',return_value=timezone.now()+timedelta(days=2)):
-            with self.assertRaises(PermissionDenied):start_attempt(self.exam.pk,self.identity)
+        with (
+            patch('django.utils.timezone.now',return_value=timezone.now()+timedelta(days=2)),
+            self.assertRaises(PermissionDenied),
+        ):
+            start_attempt(self.exam.pk,self.identity)
         Attempt.objects.filter(pk=second.pk).update(passed=None,status='pending_review',graded_at=None)
         state=round_status(self.exam,AttemptBudget.objects.get())
         self.assertTrue(state['round_awaiting_grading']);self.assertIsNone(state['next_round_at'])
@@ -91,8 +102,11 @@ class AttemptRoundTests(TestCase):
     def test_disabled_policy_and_per_start_wait_remain_enforced(self):
         self.finish();last=self.finish()
         self.exam.attempt_reset_minutes=0;self.exam.save()
-        with patch('django.utils.timezone.now',return_value=timezone.now()+timedelta(days=3)):
-            with self.assertRaises(PermissionDenied):start_attempt(self.exam.pk,self.identity)
+        with (
+            patch('django.utils.timezone.now',return_value=timezone.now()+timedelta(days=3)),
+            self.assertRaises(PermissionDenied),
+        ):
+            start_attempt(self.exam.pk,self.identity)
         self.exam.attempt_reset_minutes=60;self.exam.retry_interval_minutes=180;self.exam.save()
         with patch('django.utils.timezone.now',return_value=last.graded_at+timedelta(minutes=61)):
             with self.assertRaises(PermissionDenied) as failure:start_attempt(self.exam.pk,self.identity)

@@ -3,14 +3,13 @@ import io
 import json
 from contextlib import contextmanager
 from datetime import timedelta
+from pathlib import Path
 from unittest.mock import Mock, patch
 from urllib.error import HTTPError
 from urllib.parse import parse_qs, urlsplit
 from uuid import UUID
 
 from django.conf import settings
-from pathlib import Path
-
 from django.core import signing
 from django.core.management import call_command
 from django.db import IntegrityError, connection, transaction
@@ -18,16 +17,23 @@ from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from . import directory, entra_groups as entra
-from .models import AuditEvent, DirectorySyncState, TrainingGroup, TrainingGroupMembership, User
+from . import directory
+from . import entra_groups as entra
+from .models import (
+    AuditEvent,
+    DirectorySyncState,
+    TrainingGroup,
+    TrainingGroupMembership,
+    User,
+)
 from .test_directory import Response, person
 
 TENANT = 'abcdefab-1234-4234-8234-abcdefabcdef'
 GROUP = 'abcdefab-1234-4234-8234-abcdefabcdea'
 OTHER = 'abcdefab-1234-4234-8234-abcdefabcdeb'
-SETTINGS = dict(DEBUG=True, ENTRA_TENANT_ID=TENANT, GRAPH_DIRECTORY_TENANT_ID=TENANT,
-                GRAPH_DIRECTORY_CLIENT_ID=OTHER, GRAPH_DIRECTORY_CLIENT_SECRET='invented-secret',
-                DIRECTORY_SYNC_INTERVAL_HOURS=0, DIRECTORY_EMAIL_DOMAINS=[])
+SETTINGS = {'DEBUG': True, 'ENTRA_TENANT_ID': TENANT, 'GRAPH_DIRECTORY_TENANT_ID': TENANT,
+                'GRAPH_DIRECTORY_CLIENT_ID': OTHER, 'GRAPH_DIRECTORY_CLIENT_SECRET': 'invented-secret',
+                'DIRECTORY_SYNC_INTERVAL_HOURS': 0, 'DIRECTORY_EMAIL_DOMAINS': []}
 
 
 def record(oid=GROUP, **extra):
@@ -201,8 +207,8 @@ class EntraGraphTests(TestCase):
     def test_effective_deadline_is_earlier_and_bounds_socket_timeout(self):
         for supplied, effective, timeout in [(105, 105, 5), (300, 190, 15), (None, 190, 15)]:
             with self.subTest(deadline=supplied), patch('training.directory.time.monotonic', return_value=100) as clock:
-                def late_response(request, **kwargs):
-                    self.assertEqual(kwargs['timeout'], timeout)
+                def late_response(request, *, expected=timeout, effective=effective, **kwargs):
+                    self.assertEqual(kwargs['timeout'], expected)
                     clock.return_value = effective
                     return Response({'value': []})
                 with self.assertRaises(directory.GraphDeadlineExceeded) as caught:
@@ -235,9 +241,12 @@ class EntraGraphTests(TestCase):
                 client.acquire_token_for_client.side_effect = token
                 return client
             opener = Mock()
-            with patch('training.directory.requests.Session', return_value=http), patch('training.directory.msal.ConfidentialClientApplication', side_effect=application):
-                with self.assertRaises(directory.GraphDeadlineExceeded) as caught:
-                    entra.member_ids(GROUP, opener=opener, deadline=10)
+            with (
+                patch('training.directory.requests.Session', return_value=http),
+                patch('training.directory.msal.ConfidentialClientApplication', side_effect=application),
+                self.assertRaises(directory.GraphDeadlineExceeded) as caught,
+            ):
+                entra.member_ids(GROUP, opener=opener, deadline=10)
             self.assertEqual(caught.exception.deadline, 10)
             self.assertEqual(timeouts, [10, 2])
             opener.open.assert_not_called()
@@ -280,7 +289,7 @@ class EntraLinkTests(TestCase):
     def test_counts_case_insensitive_matching_and_counts_only_audit(self):
         count_before = User.objects.count()
         preview = self.post(entra_id=GROUP)
-        self.assertEqual(preview.data['counts'], dict(entra_members=2, with_account=1, to_add=1, to_remove=1, without_account=1, current_members=1))
+        self.assertEqual(preview.data['counts'], {'entra_members': 2, 'with_account': 1, 'to_add': 1, 'to_remove': 1, 'without_account': 1, 'current_members': 1})
         self.assertEqual(list(self.group.members.all()), [self.manual])
         decoded = signing.loads(preview.data['preview'], salt='entra-group')
         self.assertNotIn(str(UUID(int=99)), json.dumps(decoded))
@@ -408,7 +417,7 @@ class EntraLinkTests(TestCase):
         extras = [User.objects.create_user('invented-extra-' + str(i)) for i in range(9)]
         TrainingGroupMembership.objects.bulk_create([TrainingGroupMembership(group=self.group, user=user, added_by=self.admin) for user in extras])
         self.fake.ids = []
-        self.assertEqual(entra.sync_all(), dict(synced=0, unchanged=0, failed=0, guarded=1, deferred=0))
+        self.assertEqual(entra.sync_all(), {'synced': 0, 'unchanged': 0, 'failed': 0, 'guarded': 1, 'deferred': 0})
         self.group.refresh_from_db()
         self.assertEqual(self.group.entra_sync_result['status'], 'guard')
         self.assertEqual(self.group.members.count(), 10)
@@ -445,7 +454,7 @@ class EntraLinkTests(TestCase):
             return original_open(request, timeout)
         with patch.object(self.fake, 'open', side_effect=fail_one), self.assertLogs('training.entra_groups', level='WARNING') as logs:
             result = entra.sync_all()
-        self.assertEqual(result, dict(synced=0, unchanged=1, failed=1, guarded=0, deferred=0))
+        self.assertEqual(result, {'synced': 0, 'unchanged': 1, 'failed': 1, 'guarded': 0, 'deferred': 0})
         self.assertEqual(logs.output, ['WARNING:training.entra_groups:Entra group sync failed: failed'])
         self.assertEqual(self.group.members.count(), 1)
         other.refresh_from_db()
@@ -536,17 +545,20 @@ class EntraLinkTests(TestCase):
             for apply in [False, True]:
                 with self.subTest(mode=mode, apply=apply):
                     self.group.refresh_from_db()
-                    options = dict(actor=self.admin, oid=GROUP, group=None if mode == 'create' else self.group,
-                                   name='Invented new group' if mode == 'create' else '', mode='sync' if mode == 'sync' else 'link')
+                    options = {'actor': self.admin, 'oid': GROUP, 'group': None if mode == 'create' else self.group,
+                                   'name': 'Invented new group' if mode == 'create' else '', 'mode': 'sync' if mode == 'sync' else 'link'}
                     preview = entra.preview_or_apply(**options)['preview']
                     with patch('training.directory.time.monotonic', return_value=0) as clock:
                         def slow(request, timeout):
                             result = original_open(request, timeout)
                             clock.return_value += 31 if '/transitiveMembers/' in request.full_url else 60
                             return result
-                        with patch.object(self.fake, 'open', side_effect=slow), patch('training.directory.graph_fetch', wraps=original_fetch) as fetch:
-                            with self.assertRaises(directory.GraphDeadlineExceeded) as caught:
-                                entra.preview_or_apply(**options, apply=apply, preview=preview)
+                        with (
+                            patch.object(self.fake, 'open', side_effect=slow),
+                            patch('training.directory.graph_fetch', wraps=original_fetch) as fetch,
+                            self.assertRaises(directory.GraphDeadlineExceeded) as caught,
+                        ):
+                            entra.preview_or_apply(**options, apply=apply, preview=preview)
                         self.assertEqual(caught.exception.deadline, 90)
                         self.assertEqual([call.kwargs['deadline'] for call in fetch.call_args_list], [90, 90])
                     self.assertFalse(TrainingGroup.objects.filter(name='Invented new group').exists())
@@ -559,14 +571,14 @@ class EntraLinkTests(TestCase):
         for remaining in [9, 10]:
             with self.subTest(remaining=remaining), patch('training.directory.time.monotonic', return_value=100 - remaining) as clock:
                 original_open = self.fake.open
-                def cutoff(request, timeout):
+                def cutoff(request, timeout, *, remaining=remaining, original_open=original_open):
                     self.assertLessEqual(timeout, remaining)
                     result = original_open(request, timeout)
                     clock.return_value = 100
                     return result
                 with patch.object(self.fake, 'open', side_effect=cutoff) as fetch:
                     result = entra.sync_all(deadline=100)
-                self.assertEqual(result, dict(synced=0, unchanged=0, failed=0, guarded=0, deferred=1))
+                self.assertEqual(result, {'synced': 0, 'unchanged': 0, 'failed': 0, 'guarded': 0, 'deferred': 1})
                 self.assertEqual(fetch.call_count, 0 if remaining == 9 else 1)
             self.assertEqual(TrainingGroup.objects.values().get(pk=self.group.pk), before)
             self.assertEqual(list(AuditEvent.objects.values()), events)
@@ -582,7 +594,7 @@ class EntraLinkTests(TestCase):
                 return result
             with patch.object(self.fake, 'open', side_effect=cutoff), self.assertLogs('training.entra_groups', level='WARNING'):
                 counts = entra.sync_all(deadline=100)
-        self.assertEqual(counts, dict(synced=0, unchanged=0, failed=1, guarded=0, deferred=0))
+        self.assertEqual(counts, {'synced': 0, 'unchanged': 0, 'failed': 1, 'guarded': 0, 'deferred': 0})
         event = AuditEvent.objects.get(action='group.entra_error')
         self.assertEqual(event.detail['code'], 'invalid_listing')
         self.assertIsNone(event.actor_id)
@@ -628,7 +640,7 @@ class EntraLinkTests(TestCase):
                 return result
             with patch.object(self.fake, 'open', side_effect=spend_budget):
                 counts = entra.sync_all(deadline=100)
-        self.assertEqual(counts, dict(synced=1, unchanged=0, failed=0, guarded=0, deferred=4))
+        self.assertEqual(counts, {'synced': 1, 'unchanged': 0, 'failed': 0, 'guarded': 0, 'deferred': 4})
         with patch('training.entra_groups.sync_one', return_value='unchanged') as sync:
             entra.sync_all()
         self.assertEqual(sync.call_args_list[0].args[0].pk, next_never.pk)
@@ -651,8 +663,8 @@ class EntraLinkTests(TestCase):
 
     def test_no_assignment_enrollment_or_attempt_mutations(self):
         from .models import Course, Enrollment, LearningAssignment
-        from .tests import make_exam
         from .services import identity_for_user, start_attempt
+        from .tests import make_exam
         course = Course.objects.create(title='Invented Lesson', owner=self.admin, published=True)
         assignment = LearningAssignment.objects.create(user=self.manual, course=course, created_by=self.admin)
         enrollment = Enrollment.objects.create(user=self.manual, course=course)
@@ -689,20 +701,22 @@ class EntraDirectoryCommitTests(TransactionTestCase):
             with patch('training.entra_groups.read_group', side_effect=read):
                 response = self.client.post('/api/directory/run/', {'apply': True}, format='json')
         self.assertEqual(response.status_code, 200, response.data)
-        self.assertEqual(response.data['groups'], dict(synced=1, unchanged=0, failed=0, guarded=0, deferred=0))
+        self.assertEqual(response.data['groups'], {'synced': 1, 'unchanged': 0, 'failed': 0, 'guarded': 0, 'deferred': 0})
         self.assertEqual(self.group.members.count(), 1)
         self.assertEqual(AuditEvent.objects.get(action='group.entra_ok').actor_id, self.admin.pk)
         self.assertEqual(self.group.memberships.get().added_by_id, self.admin.pk)
 
     def test_callback_waits_for_outer_commit_and_never_runs_on_rollback_or_preview(self):
-        with patch('training.directory.graph_listing', return_value=[]), patch('training.entra_groups.sync_all', return_value=dict(synced=0, unchanged=1, failed=0, guarded=0, deferred=0)) as sync:
+        with patch('training.directory.graph_listing', return_value=[]), patch('training.entra_groups.sync_all', return_value={'synced': 0, 'unchanged': 1, 'failed': 0, 'guarded': 0, 'deferred': 0}) as sync:
             directory.sync_directory()
             sync.assert_not_called()
-            with self.assertRaises(RuntimeError):
-                with transaction.atomic():
-                    directory.sync_directory(apply=True)
-                    sync.assert_not_called()
-                    raise RuntimeError('rollback')
+            with (
+                self.assertRaises(RuntimeError),
+                transaction.atomic(),
+            ):
+                directory.sync_directory(apply=True)
+                sync.assert_not_called()
+                raise RuntimeError('rollback')
             sync.assert_not_called()
             with transaction.atomic():
                 result = directory.sync_directory(apply=True)
@@ -739,7 +753,7 @@ class EntraDirectoryCommitTests(TransactionTestCase):
                 response = self.client.post('/api/directory/run/', {'apply': True}, format='json')
             sync.assert_called_once_with(actor=self.admin, deadline=120)
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data['groups'], dict(synced=0, unchanged=0, failed=0, guarded=0, deferred=1))
+        self.assertEqual(response.data['groups'], {'synced': 0, 'unchanged': 0, 'failed': 0, 'guarded': 0, 'deferred': 1})
         self.assertEqual(self.fake.calls, [])
         self.assertEqual(TrainingGroup.objects.values().get(pk=self.group.pk), before)
         self.assertFalse(AuditEvent.objects.filter(action__startswith='group.').exists())
