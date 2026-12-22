@@ -1,12 +1,12 @@
 """Synthetic coverage of scheduled venues, private materials and attendance exports."""
-from urllib.parse import quote
-from copy import copy
 import io
 import tempfile
 import zipfile
-from datetime import datetime, timedelta, timezone as dt_timezone
+from copy import copy
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
+from urllib.parse import quote
 
 from django.contrib.auth.models import AnonymousUser
 from django.core import signing
@@ -16,16 +16,26 @@ from django.db import close_old_connections, connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TestCase, override_settings
 from django.utils import timezone
-from ._test_helpers import set_options
 from openpyxl import load_workbook
 from pypdf import PdfReader
 from rest_framework.exceptions import ValidationError
 from rest_framework.test import APIClient
 
+from ._test_helpers import set_options
 from .access import ROLE_POLICY, manages_course
 from .course_sessions import session_data
 from .materials import MAX_BYTES, inspect_file
-from .models import Attempt, AuditEvent, Course, CourseMaterial, CourseSession, Enrollment, OutboundEmail, ScormPackage, User
+from .models import (
+    Attempt,
+    AuditEvent,
+    Course,
+    CourseMaterial,
+    CourseSession,
+    Enrollment,
+    OutboundEmail,
+    ScormPackage,
+    User,
+)
 from .notifications import enrollment_notification, message_content
 from .services import identity_for_user
 from .tests import make_exam, package_zip
@@ -72,8 +82,8 @@ class OnsiteTests(TestCase):
         return load_workbook(io.BytesIO(response.content)), response
 
     def test_automatic_attendance_survives_concurrent_manual_mark(self):
-        from datetime import timedelta
         from unittest.mock import patch
+
         from .attendance import record_content_access
         from .models import Enrollment
         self.course.venue = 'online'
@@ -336,8 +346,9 @@ class OnsiteTests(TestCase):
         self.row.refresh_from_db();self.assertIsNone(self.row.attended_at)
 
     def test_scorm_file_access_records_first_success_only(self):
-        from .scorm import content_file
         from django.test import RequestFactory
+
+        from .scorm import content_file
         self.course.venue='online';self.course.save()
         package=ScormPackage.objects.create(course=self.course,version='1.2',launch_path='index.html',title='Synthetic')
         path=Path(self.temp.name)/'packages'/str(package.pk);path.mkdir(parents=True);(path/'index.html').write_text('Synthetic')
@@ -352,8 +363,9 @@ class OnsiteTests(TestCase):
         self.assertEqual(self.row.progress,0)
 
     def test_scorm_assets_do_not_record_or_query_attendance(self):
-        from .scorm import content_file
         from django.test import RequestFactory
+
+        from .scorm import content_file
         self.course.venue='online';self.course.save()
         package=ScormPackage.objects.create(course=self.course,version='1.2',launch_path='index.html',title='Synthetic')
         path=Path(self.temp.name)/'packages'/str(package.pk);path.mkdir(parents=True);(path/'app.js').write_text('// synthetic')
@@ -389,6 +401,27 @@ class OnsiteTests(TestCase):
         self.assertGreaterEqual(ws.column_dimensions['G'].width,30)
         self.assertEqual(response['Cache-Control'],'private, no-store')
 
+    def sign_in_rows(self, page, heading):
+        # pypdf versions differ on whether cells on a row share one line.
+        text = page.extract_text()
+        self.assertIn(f'No. Name {heading} Department Signature', ' '.join(text.split()))
+        if heading == 'Email':
+            self.assertNotIn('Employee ID', text)
+            self.assertNotIn(self.learner.employee_id, text)
+        else:
+            self.assertNotIn(self.learner.email, text)
+        rows = []
+        for line in text.split('Signature', 1)[1].splitlines():
+            if line.startswith('Page ') or not line.strip():
+                continue
+            number, _, cells = line.strip().partition(' ')
+            if number.isdecimal():
+                rows.append((int(number), cells))
+            else:
+                index, previous = rows[-1]
+                rows[-1] = (index, f'{previous} {line}'.strip())
+        return rows
+
     def test_signin_option_combinations_in_excel_and_pdf(self):
         self.session.capacity = 3
         self.session.save()
@@ -411,12 +444,10 @@ class OnsiteTests(TestCase):
                     self.assertEqual([ws.cell(i, 1).value for i in range(7, ws.max_row + 1)], list(range(1, total + 1)))
                     response = self.client.get(self.session_base + 'export/', {'kind': 'sign-in-pdf'})
                     self.assertEqual(response.status_code, 200)
-                    text = '\n'.join(page.extract_text() for page in PdfReader(io.BytesIO(response.content)).pages)
-                    self.assertIn(f'No.\nName\n{heading}\nDepartment\nSignature', text)
-                    self.assertIn(value, text)
-                    self.assertNotIn(self.learner.employee_id if email else self.learner.email, text)
-                    table = text.split('Signature\n', 1)[1]
-                    self.assertEqual([int(line) for line in table.splitlines() if line.isdecimal()], list(range(1, total + 1)))
+                    reader = PdfReader(io.BytesIO(response.content))
+                    rows = [row for page in reader.pages for row in self.sign_in_rows(page, heading)]
+                    self.assertEqual(rows, [(1, f'Zeta Person {value} Synthetic team')] +
+                                     [(n, '') for n in range(2, total + 1)])
                     attendance = self.workbook('attendance')[0].active
                     self.assertEqual([cell.value for cell in attendance[6]], ['Name', 'Employee ID', 'Department', 'Job title', 'Email',
                                      'Registration', 'Attendance', 'Source', 'Time', 'Course completed'])
@@ -448,21 +479,13 @@ class OnsiteTests(TestCase):
                 response=self.client.get(self.session_base+'export/',{'kind':'sign-in-pdf'})
                 self.assertEqual(response.status_code,200)
                 reader=PdfReader(io.BytesIO(response.content))
-                pdf_rows=[]
-                for page in reader.pages:
-                    text=page.extract_text()
-                    self.assertIn('No.\nName\nEmail\nDepartment\nSignature',text)
-                    self.assertNotIn('Employee ID',text)
-                    self.assertNotIn(self.learner.employee_id,text)
-                    # Every cell after a row number belongs to that row until the next number.
-                    for line in text.split('Signature\n',1)[1].splitlines():
-                        if line.startswith('Page ') or not line.strip():continue
-                        if line.isdecimal():pdf_rows.append((int(line),[]))
-                        else:pdf_rows[-1][1].append(line)
-                self.assertEqual([number for number,cells in pdf_rows],list(range(1,total+1)))
-                self.assertEqual([cells[0] for number,cells in pdf_rows[:3]],['Alpha Person','Beta Person','Zeta Person'])
-                self.assertIn(self.learner.email,pdf_rows[2][1])
-                self.assertEqual([cells for number,cells in pdf_rows[3:]],[[] for _ in range(total-3)])
+                pdf_rows = [row for page in reader.pages for row in self.sign_in_rows(page, 'Email')]
+                self.assertEqual(pdf_rows, [
+                    (1, 'Alpha Person'),
+                    (2, 'Beta Person'),
+                    (3, f'Zeta Person {self.learner.email} Synthetic team'),
+                    *[(n, '') for n in range(4, total + 1)],
+                ])
 
     def test_attendance_export_keeps_columns_values_and_registered_rows_only(self):
         self.session.capacity=12;self.session.save()
@@ -474,7 +497,7 @@ class OnsiteTests(TestCase):
                          'Synthetic tester','zeta@example.test','Confirmed','No record',None,None,'No'])
 
     def test_export_timezone_and_locales(self):
-        self.session.starts_at=datetime(2026,1,15,15,tzinfo=dt_timezone.utc);self.session.ends_at=self.session.starts_at+timedelta(hours=1);self.session.save()
+        self.session.starts_at=datetime(2026,1,15,15,tzinfo=UTC);self.session.ends_at=self.session.starts_at+timedelta(hours=1);self.session.save()
         for language,title,location in (('zh-hant','點名單','地點'),('es','Hoja de asistencia','Ubicación'),('en','Sign-in sheet','Location')):
             response=self.client.get(self.session_base+'export/',{'timezone':'America/New_York'},HTTP_ACCEPT_LANGUAGE=language)
             self.assertEqual(response.status_code,200)
@@ -569,9 +592,11 @@ class OnsiteTests(TestCase):
             self.assertEqual('Meeting link:' in message.body_text,message.recipient_user_id==self.learner.pk)
 
     def test_upload_failure_cleans_file_and_rolls_back_metadata(self):
-        with patch('training.materials.audit', side_effect=RuntimeError('Synthetic write failure')):
-            with self.assertRaises(RuntimeError):
-                self.upload()
+        with (
+            patch('training.materials.audit', side_effect=RuntimeError('Synthetic write failure')),
+            self.assertRaises(RuntimeError),
+        ):
+            self.upload()
         self.assertFalse(CourseMaterial.objects.exists())
         self.assertEqual(list((Path(self.temp.name)/'materials').iterdir()), [])
 
@@ -579,9 +604,12 @@ class OnsiteTests(TestCase):
         result=self.upload().data
         row=CourseMaterial.objects.get(pk=result['id'])
         path=Path(self.temp.name)/'materials'/row.file_key
-        with self.captureOnCommitCallbacks(execute=True), patch('training.materials.audit', side_effect=RuntimeError('Synthetic write failure')):
-            with self.assertRaises(RuntimeError):
-                self.client.delete(self.base+f'materials/{row.pk}/')
+        with (
+            self.captureOnCommitCallbacks(execute=True),
+            patch('training.materials.audit', side_effect=RuntimeError('Synthetic write failure')),
+            self.assertRaises(RuntimeError),
+        ):
+            self.client.delete(self.base+f'materials/{row.pk}/')
         self.assertTrue(path.exists())
         self.assertTrue(CourseMaterial.objects.filter(pk=row.pk).exists())
 
