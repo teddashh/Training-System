@@ -8,11 +8,15 @@ import socket
 import stat
 import threading
 import uuid
-from contextlib import contextmanager
-from datetime import datetime, timezone
+from contextlib import contextmanager, suppress
+from datetime import UTC, datetime
 
 import smbclient
-from smbprotocol.exceptions import SMBAuthenticationError, SMBConnectionClosed, SMBResponseException
+from smbprotocol.exceptions import (
+    SMBAuthenticationError,
+    SMBConnectionClosed,
+    SMBResponseException,
+)
 from smbprotocol.open import CreateOptions, FilePipePrinterAccessMask
 
 
@@ -98,7 +102,7 @@ def bounded(task, *args):
     def run():
         try:
             outcome.append((task(*args), None))
-        except BaseException as error:  # handed to the caller below
+        except BaseException as error:  # noqa: BLE001 - Transfer even exit signals to the caller for re-raising.
             outcome.append((None, error))
 
     worker = threading.Thread(target=run, name='results-folder', daemon=True)
@@ -106,12 +110,10 @@ def bounded(task, *args):
     worker.join(LIMIT)
     if not outcome:
         _stuck = worker
-        for cache in list(_open):
+        for cache in _open.copy():
             for transport in list(cache.values()):
-                try:
+                with suppress(Exception):
                     transport.disconnect(close=False)
-                except Exception:
-                    pass
         raise FolderError('unreachable')
     value, error = outcome[0]
     if error is not None:
@@ -123,8 +125,8 @@ def bounded(task, *args):
 def connection(folder, account, password):
     cache = {}
     _open.append(cache)
-    options = dict(username=account, password=password, port=445, require_signing=True,
-                   auth_protocol='negotiate', connection_timeout=15, connection_cache=cache)
+    options = {'username': account, 'password': password, 'port': 445, 'require_signing': True,
+                   'auth_protocol': 'negotiate', 'connection_timeout': 15, 'connection_cache': cache}
     try:
         server = folder.split('\\')[2]
         transport = smbclient._pool.Connection(smbclient.ClientConfig().client_guid, server, 445,
@@ -146,12 +148,10 @@ def connection(folder, account, password):
             transport = cache.pop(key)
             try:
                 transport.disconnect(timeout=15)
-            except Exception:
+            except Exception:  # noqa: BLE001 - A failed graceful close must still release the socket.
                 # A graceful SMB close may fail; still close the underlying socket.
-                try:
+                with suppress(Exception):
                     transport.disconnect(close=False)
-                except Exception:
-                    pass
         _open[:] = [item for item in _open if item is not cache]
 
 
@@ -183,7 +183,7 @@ def _deliver(folder, account, password, exam_id, body, now):
                 if ntstatus(error) not in FILE_REASONS:
                     raise
                 secondary = True
-                stamp = (now or datetime.now(timezone.utc)).astimezone(timezone.utc).strftime('%Y%m%d-%H%M%S')
+                stamp = (now or datetime.now(UTC)).astimezone(UTC).strftime('%Y%m%d-%H%M%S')
                 name = f'exam-{exam_id}-passed-as400-{stamp}.csv'
                 _write(folder, name, body, 'xb', options)
             return name, secondary
@@ -191,7 +191,7 @@ def _deliver(folder, account, password, exam_id, body, now):
         if secondary:
             raise FolderError('denied' if error.code == 'failed' else error.code, secondary=True) from None
         raise
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 - Return only a folder code, never network credentials or paths.
         code = error_code(error)
         # A second file-specific failure is a folder write refusal.
         if secondary and code in ('denied', 'failed'):
@@ -216,5 +216,5 @@ def _prove(folder, account, password):
                 pass
     except FolderError:
         raise
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 - The probe shares the write operation’s privacy boundary.
         raise FolderError(error_code(error)) from None

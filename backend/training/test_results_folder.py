@@ -8,7 +8,8 @@ import socket
 import stat
 import threading
 from contextlib import ExitStack
-from datetime import datetime, timedelta, timezone as utc_timezone
+from datetime import datetime, timedelta
+from datetime import timezone as utc_timezone
 from types import SimpleNamespace
 from unittest import skipUnless
 from unittest.mock import Mock, patch
@@ -19,26 +20,39 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 from rest_framework.test import APIClient
-from smbprotocol.exceptions import SMBAuthenticationError, SMBResponseException, SMBOSError
+from smbprotocol.exceptions import (
+    SMBAuthenticationError,
+    SMBOSError,
+    SMBResponseException,
+)
 from smbprotocol.header import SMB2HeaderResponse
 from smbprotocol.open import CreateOptions, FilePipePrinterAccessMask
 
-from . import results_folder as folders, results_folder_writer as writer
+from . import results_folder as folders
+from . import results_folder_writer as writer
+from ._test_helpers import set_options
 from .csv_exports import csv_bytes
 from .exam_exports import PASSED_COLUMNS
-from .management.commands.run_scheduler import scheduler_tick
-from .models import (Attempt, AuditEvent, Exam, Identity, PassedResultFolder,
-                     ResultsFolderAccount, SystemSettings, User)
 from .i18n import translate
+from .management.commands.run_scheduler import scheduler_tick
+from .models import (
+    Attempt,
+    AuditEvent,
+    Exam,
+    Identity,
+    PassedResultFolder,
+    ResultsFolderAccount,
+    SystemSettings,
+    User,
+)
 from .runtime_settings import decrypt
-from ._test_helpers import set_options
 
 FOLDER = r'\\files.example.test\Share\Records'
 ACCOUNT = r'EXAMPLE\svc-training'
 PASSWORD = 'synthetic-password'
 BASE = '/api/results-folder/'
-LOCAL = dict(ENVIRONMENT_LABEL='', SETTINGS_ENCRYPTION_KEY='',
-             INTERFACE_LANGUAGES=['en', 'zh-TW', 'es'], INTERFACE_LANGUAGES_SERVER=True)
+LOCAL = {'ENVIRONMENT_LABEL': '', 'SETTINGS_ENCRYPTION_KEY': '',
+             'INTERFACE_LANGUAGES': ['en', 'zh-TW', 'es'], 'INTERFACE_LANGUAGES_SERVER': True}
 
 
 class NoSockets:
@@ -127,8 +141,8 @@ class ResultsFolderTests(NoSockets, TestCase):
         return PassedResultFolder.objects.get(exam=self.exam)
 
     def attempt(self, **extra):
-        values = dict(exam=self.exam, identity=self.identity, number=1, status='graded',
-                      pass_score=70, deadline=timezone.now(), submitted_at=timezone.now(), score=80, passed=True)
+        values = {'exam': self.exam, 'identity': self.identity, 'number': 1, 'status': 'graded',
+                      'pass_score': 70, 'deadline': timezone.now(), 'submitted_at': timezone.now(), 'score': 80, 'passed': True}
         values.update(extra)
         return Attempt.objects.create(**values)
 
@@ -139,14 +153,14 @@ class ResultsFolderTests(NoSockets, TestCase):
 
     def test_empty_get_no_settings_dependency_and_exact_contract(self):
         settings_before = list(SystemSettings.objects.values())
-        self.assertEqual(self.client.get(BASE).json(), dict(account='', password_set=False, refused=False, rules=[]))
+        self.assertEqual(self.client.get(BASE).json(), {'account': '', 'password_set': False, 'refused': False, 'rules': []})
         self.assertFalse(ResultsFolderAccount.objects.exists())
         self.assertEqual(list(SystemSettings.objects.values()), settings_before)
         created = self.add_rule(folder='//files.example.test/Share/Records/')
         self.assertEqual(created.status_code, 201)
-        self.assertEqual(created.json(), dict(id=self.rule().pk,
-            exam=dict(id=self.exam.pk, title=self.exam.title, record_id=self.exam.record_id),
-            folder=FOLDER, file_name='', rows=0, written_at=None, error='', retry_at=None))
+        self.assertEqual(created.json(), {'id': self.rule().pk,
+            'exam': {'id': self.exam.pk, 'title': self.exam.title, 'record_id': self.exam.record_id},
+            'folder': FOLDER, 'file_name': '', 'rows': 0, 'written_at': None, 'error': '', 'retry_at': None})
 
     def test_secret_encryption_empty_retention_audit_and_no_network_in_requests(self):
         settings_before = list(SystemSettings.objects.values())
@@ -186,9 +200,9 @@ class ResultsFolderTests(NoSockets, TestCase):
             self.assertEqual(self.save_account(account=account).status_code, 400)
 
     def routes(self, rule_id=123):
-        return [('get', BASE, {}), ('put', BASE, dict(account=ACCOUNT, password=PASSWORD)),
-                ('post', BASE + 'test/', dict(folder=FOLDER)),
-                ('post', BASE + 'rules/', dict(exam=self.exam.pk, folder=FOLDER)),
+        return [('get', BASE, {}), ('put', BASE, {'account': ACCOUNT, 'password': PASSWORD}),
+                ('post', BASE + 'test/', {'folder': FOLDER}),
+                ('post', BASE + 'rules/', {'exam': self.exam.pk, 'folder': FOLDER}),
                 ('delete', BASE + f'rules/{rule_id}/', {}),
                 ('post', BASE + f'rules/{rule_id}/write/', {})]
 
@@ -247,8 +261,8 @@ class ResultsFolderTests(NoSockets, TestCase):
         self.assertEqual(duplicate.status_code, 400)
         self.assertEqual(duplicate.json(), ['This exam already has a folder.'])
         for exam in (None, 0, '1', True, -1):
-            self.assertEqual(self.client.post(BASE + 'rules/', dict(exam=exam, folder=FOLDER), format='json').status_code, 400)
-        self.assertEqual(self.client.post(BASE + 'rules/', dict(exam=999999, folder=FOLDER), format='json').status_code, 404)
+            self.assertEqual(self.client.post(BASE + 'rules/', {'exam': exam, 'folder': FOLDER}, format='json').status_code, 400)
+        self.assertEqual(self.client.post(BASE + 'rules/', {'exam': 999999, 'folder': FOLDER}, format='json').status_code, 404)
         for path in ('rules/999999/', 'rules/999999/write/'):
             method = self.client.delete if path.endswith('999999/') else self.client.post
             self.assertEqual(method(BASE + path).status_code, 404)
@@ -620,7 +634,7 @@ class SMBWriterTests(NoSockets, SimpleTestCase):
             self.fake.closed_files.clear()
             # Fail once, then clear the cause before the fallback is opened.
             original_open = self.fake.open_file
-            def open_once(path, **options):
+            def open_once(path, *, where=where, original_open=original_open, **options):
                 if options['mode'] == 'xb':
                     setattr(self.fake, where, None)
                 return original_open(path, **options)
@@ -692,6 +706,20 @@ class SMBWriterTests(NoSockets, SimpleTestCase):
         self.assertEqual(caught.exception.code, 'unreachable')
         self.assertEqual(self.fake.opened, [])
         self.closed()
+
+    def test_timeout_closes_remaining_connections_when_first_worker_removes_its_cache(self):
+        first, second = Mock(), Mock()
+        caches = [{'a': first}, {'b': second}]
+        first.disconnect.side_effect = lambda **kwargs: caches.pop(0)
+        with (
+            patch.object(writer, '_open', caches),
+            patch.object(writer, '_stuck', None),
+            patch.object(writer, 'threading'),
+            self.assertRaises(writer.FolderError),
+        ):
+            writer.bounded(Mock())
+        first.disconnect.assert_called_once_with(close=False)
+        second.disconnect.assert_called_once_with(close=False)
 
     def test_a_server_that_stops_answering_is_cut_off_at_the_time_limit(self):
         release, entered = threading.Event(), threading.Event()
@@ -786,9 +814,11 @@ class SMBWriterTests(NoSockets, SimpleTestCase):
             original_register(server, **options)
         self.fake.disconnect_error = [RuntimeError(PASSWORD), None]
         self.fake.session_error = response_error(0xC000006D)
-        with patch.object(self.fake, 'register_session', side_effect=register):
-            with self.assertRaises(writer.FolderError):
-                self.write()
+        with (
+            patch.object(self.fake, 'register_session', side_effect=register),
+            self.assertRaises(writer.FolderError),
+        ):
+            self.write()
         extra.disconnect.assert_called_once_with(timeout=15)
         self.closed()
 
@@ -806,7 +836,7 @@ class FolderSchedulerTests(NoSockets, SimpleTestCase):
             calls = []
             with ExitStack() as stack:
                 for name in names:
-                    def duty(*args, name=name):
+                    def duty(*args, name=name, calls=calls, failed=failed):
                         calls.append(name)
                         if name == failed:
                             raise RuntimeError(PASSWORD)
@@ -828,30 +858,33 @@ class RealSMBTests(TestCase):
     """Owner-run only. Leaves CSV files in the throwaway folder; never deletes them."""
     def test_route_primary_locked_fallback_and_wrong_password(self):
         set_options(as400_results=True)
-        import smbclient
         import uuid
+
+        import smbclient
         folder = folders.validate_folder(os.environ['SMB_TEST_FOLDER'])
         account = folders.validate_account(os.environ['SMB_TEST_ACCOUNT'])
         password = os.environ['SMB_TEST_PASSWORD']
         admin = User.objects.create_user('synthetic-smb-admin', role='admin')
         client = APIClient()
         client.force_authenticate(admin)
-        self.assertEqual(client.put(BASE, dict(account=account, password=password), format='json').status_code, 200)
+        self.assertEqual(client.put(BASE, {'account': account, 'password': password}, format='json').status_code, 200)
         # A real write refusal is intentionally surfaced only as a code/sentence.
-        self.assertEqual(client.post(BASE + 'test/', dict(folder=folder), format='json').status_code, 200)
+        self.assertEqual(client.post(BASE + 'test/', {'folder': folder}, format='json').status_code, 200)
         exam_id = 1000000 + uuid.uuid4().int % 100000000
         body = csv_bytes(PASSED_COLUMNS, [], spreadsheet=False)
         name, secondary = writer.write(folder, account, password, exam_id, body)
         self.assertFalse(secondary)
         self.assertEqual(name, f'exam-{exam_id}-passed-as400.csv')
-        with writer.connection(folder, account, password) as options:
-            with smbclient.open_file(folder + '\\' + name, mode='rb', share_access='r', **options):
-                fallback, secondary = writer.write(folder, account, password, exam_id, body)
+        with (
+            writer.connection(folder, account, password) as options,
+            smbclient.open_file(folder + '\\' + name, mode='rb', share_access='r', **options),
+        ):
+            fallback, secondary = writer.write(folder, account, password, exam_id, body)
         self.assertTrue(secondary)
         self.assertRegex(fallback, rf'^exam-{exam_id}-passed-as400-\d{{8}}-\d{{6}}\.csv$')
-        client.put(BASE, dict(account=account, password='synthetic-wrong-' + uuid.uuid4().hex), format='json')
+        client.put(BASE, {'account': account, 'password': 'synthetic-wrong-' + uuid.uuid4().hex}, format='json')
         ResultsFolderAccount.objects.update(tested_at=None)
-        response = client.post(BASE + 'test/', dict(folder=folder), format='json')
+        response = client.post(BASE + 'test/', {'folder': folder}, format='json')
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.json(), {'detail': folders.MESSAGES['refused']})
         self.assertTrue(ResultsFolderAccount.objects.get().refused)
