@@ -99,6 +99,7 @@ MATERIAL_ACCESS = [('download', 'View and download'), ('view', 'View only')]
 
 
 class Course(models.Model):
+    starter_key = models.CharField(max_length=70, unique=True, null=True, editable=False)
     content_timing = models.CharField(max_length=8, choices=MATERIAL_TIMING, default='always', db_default='always')
     reminders = models.BooleanField(default=False, db_default=False)
     registration_key = models.CharField(max_length=64, null=True, blank=True, unique=True, db_default=None, editable=False)

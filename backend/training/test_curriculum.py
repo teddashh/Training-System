@@ -1,0 +1,68 @@
+from unittest.mock import patch
+
+from django.test import TestCase
+from rest_framework.test import APIClient
+
+from .models import AuditEvent, Course, Enrollment, Exam, OutboundEmail, User
+
+URL = '/api/settings/curriculum/'
+
+
+class CurriculumTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.owner = User.objects.create_user('owner', role='admin')
+        self.client.force_authenticate(self.owner)
+
+    def install(self, country, ids):
+        return self.client.post(URL, {'country': country, 'ids': ids}, format='json')
+
+    def test_admin_only_and_invalid_requests_do_not_create_drafts(self):
+        for country, ids in [('US', []), ('us', ['x']), ('TW', ['shift-handover', 'x']),
+                             ('TW', ['shift-handover'] * 2), ([], [{}]), ('US', [[]])]:
+            self.assertEqual(self.install(country, ids).status_code, 400)
+        for role in ('learner', 'training_admin', 'instructor'):
+            self.client.force_authenticate(User.objects.create_user(role, role=role))
+            self.assertEqual(self.client.get(URL, {'country': 'TW'}).status_code, 403)
+            self.assertEqual(self.install('TW', ['shift-handover']).status_code, 403)
+        self.assertFalse(Course.objects.exists())
+
+    def test_install_both_packs_creates_only_linked_versioned_drafts(self):
+        for country in ('TW', 'US'):
+            response = self.client.get(URL, {'country': country})
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response['Cache-Control'], 'no-store')
+            items = response.data['items']
+            self.assertEqual(len(items), 12)
+            ids = [item['id'] for item in items]
+            self.assertEqual(self.install(country, ids).data['created'], 12)
+            for item in items:
+                course = Course.objects.get(title=item['title'])
+                self.assertEqual(course.owner, self.owner)
+                self.assertFalse(course.published)
+                self.assertEqual(course.current_version, 1)
+                self.assertEqual(len(course.blocks), 6)
+                exam = course.assessments.get()
+                self.assertEqual(exam.course_id, course.pk)
+                self.assertFalse(exam.published)
+                self.assertEqual(exam.audience, 'course')
+                self.assertEqual(exam.current_version, 1)
+                self.assertEqual(exam.questions.count(), 5)
+                for q, expected in zip(exam.questions.all(), item['questions'], strict=True):
+                    self.assertEqual(q.options, expected['choices'])
+                    self.assertEqual(q.solution, [expected['answer']])
+            course.title = 'Edited'
+            course.save()
+            self.assertEqual(self.install(country, ids).data['created'], 0)
+            course.refresh_from_db()
+            self.assertEqual(course.title, 'Edited')
+        self.assertEqual(Exam.objects.count(), 24)
+        self.assertFalse(Enrollment.objects.exists())
+        self.assertFalse(OutboundEmail.objects.exists())
+
+    def test_atomic_even_when_audit_fails(self):
+        with patch('training.curriculum.audit', side_effect=RuntimeError('failed')), self.assertRaises(RuntimeError):
+            self.install('TW', ['shift-handover'])
+        self.assertFalse(Course.objects.exists())
+        self.assertFalse(Exam.objects.exists())
+        self.assertFalse(AuditEvent.objects.filter(action='course.created').exists())

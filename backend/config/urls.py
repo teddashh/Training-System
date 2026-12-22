@@ -1,3 +1,4 @@
+from training.curriculum import curriculum
 from training.documents import convert_document
 from django.contrib import admin
 from django.http import JsonResponse
@@ -50,6 +51,7 @@ urlpatterns = [
     path('api/guest/materials/<int:material_id>/view-status/', guest_materials.view_status),
     path('api/guest/materials/<int:material_id>/stream/', guest_materials.stream),
     path('api/settings/', settings_views.settings_detail),
+    path('api/settings/curriculum/', curriculum),
     path('api/settings/logo/', settings_views.settings_logo),
     path('api/settings/<str:section>/', settings_views.settings_update),
     path('api/organization/logo/<str:digest>/', settings_views.organization_logo),

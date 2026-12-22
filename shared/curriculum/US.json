@@ -1,0 +1,866 @@
+[
+  {
+    "id": "vendor-payments",
+    "title": "Verify a vendor’s new payment instructions",
+    "summary": "Check a bank change before the next ACH run, document who confirmed it and respond quickly if a transfer went to the wrong account.",
+    "lessons": [
+      {
+        "heading": "Spot what changed",
+        "body": "A supplier sends a $7,240 invoice for cartons your team received on Monday. The amount matches the purchase order. A note at the bottom asks for the next ACH deposit to go to a new bank. Separate those two decisions. Receiving can confirm the goods arrived. Accounts payable still needs to establish who controls the new destination. Hold the change while you verify it, even if the email thread includes earlier conversations."
+      },
+      {
+        "heading": "Make an independent call",
+        "body": "Look up the supplier’s billing contact in a record approved before the request arrived. Call that number and ask the authorized person to describe the change and its effective date. A phone number in the new invoice could reach the same person who sent it. If the contact is away, follow the escalation path in your purchasing procedure. Record the outcome in the restricted vendor file and route it for the required approval."
+      },
+      {
+        "heading": "Act when money has moved",
+        "body": "Suppose the supplier calls on Friday to ask why payment is late. You find a transfer to a destination the supplier denies using. Alert your payment lead immediately so the designated person can contact the bank about recovery. Preserve the original message and transaction reference for the response team. Check for pending transfers using the same destination. Ask the payment lead to hold them while the team investigates."
+      }
+    ],
+    "questions": [
+      {
+        "prompt": "A new routing number arrives in a familiar thread. Receiving confirms delivery. What is still unresolved?",
+        "choices": [
+          "Whether the shipment arrived",
+          "Whether the supplier authorized the destination",
+          "Whether the buyer expected that quantity"
+        ],
+        "answer": 1,
+        "explanation": "Matching the shipment confirms the purchase. A compromised mailbox can still redirect a real payment."
+      },
+      {
+        "prompt": "Which contact is best for checking a change requested in an attachment?",
+        "choices": [
+          "The sender’s new direct line in the signature",
+          "The hotline printed on the attachment",
+          "The approved billing contact recorded last quarter"
+        ],
+        "answer": 2,
+        "explanation": "The existing contact comes from a record independent of the request."
+      },
+      {
+        "prompt": "The approved contact is away and the batch closes in ten minutes. What should the clerk do?",
+        "choices": [
+          "Keep the change pending and escalate under the payment procedure",
+          "Send a small deposit to see whether the new account works",
+          "Use the new account once and verify at month end"
+        ],
+        "answer": 0,
+        "explanation": "A successful deposit cannot identify the rightful owner. The payment lead can address the deadline."
+      },
+      {
+        "prompt": "What belongs in the restricted record after a callback?",
+        "choices": [
+          "A note that the invoice looks genuine",
+          "A copy of the original request marked received",
+          "The contact used, confirmation outcome, effective date and approval status"
+        ],
+        "answer": 2,
+        "explanation": "The next approver needs evidence of what was verified and when the change takes effect."
+      },
+      {
+        "prompt": "A vendor denies receiving yesterday’s transfer. Which response is most useful now?",
+        "choices": [
+          "Wait for a written complaint before alerting the bank",
+          "Notify the payment lead for immediate bank contact and preserve the evidence",
+          "Issue a replacement payment and reconcile later"
+        ],
+        "answer": 1,
+        "explanation": "Prompt bank contact gives the response team an opportunity to pursue recovery and limit additional transfers."
+      }
+    ],
+    "source": "https://www.fbi.gov/how-we-can-help-you/common-frauds-and-scams/business-email-compromise"
+  },
+  {
+    "id": "receiving-lots",
+    "title": "Trace a shipment from dock receipt to customer order",
+    "summary": "Practice receiving split lots, resolving a label mismatch and tracing cases across two outbound orders at a produce distributor.",
+    "lessons": [
+      {
+        "heading": "Connect the paperwork to the cases",
+        "body": "A produce distributor receives twelve cases of cut fruit under one purchase order. The labels show eight cases from lot F17 and four from lot F18. Record both groups with the supplier, receiving location, date, quantity and unit of measure in the receiving system. Attach the shipment reference. The purchase order identifies the purchase, while the lot codes let coworkers locate a particular group of cases after the order splits."
+      },
+      {
+        "heading": "Resolve a mismatch at receiving",
+        "body": "The packing slip says F18 but a case label reads F81. Keep both readings in the discrepancy record. Follow the warehouse hold procedure for the affected case and ask the receiving lead to reconcile the difference with the supplier. Avoid guessing which digits were reversed. When a correction is authorized, retain the original observation, the evidence for the change and the name of the person who cleared it."
+      },
+      {
+        "heading": "Practice a trace in both directions",
+        "body": "The team ships five F17 cases to a café and two F17 cases to a school kitchen. One F17 case stays in stock. Start a practice trace with the lot code and list each shipment, destination and remaining quantity. Then start with the café order and trace it back to the supplier receipt. Investigate unexplained differences before you sign off. Use your site’s current product procedures for actual holds and releases."
+      }
+    ],
+    "questions": [
+      {
+        "prompt": "Twelve cases share a purchase order but have two lot codes. Which entry supports a future trace?",
+        "choices": [
+          "Two lot lines with counts linked to one receipt",
+          "One line with the first code and all twelve cases",
+          "One line with the purchase order and total weight"
+        ],
+        "answer": 0,
+        "explanation": "A separate quantity per lot lets the team account for each group later."
+      },
+      {
+        "prompt": "One case reads F81 while the slip says F18. What should receiving do first?",
+        "choices": [
+          "Correct the label to agree with the other cases",
+          "Record both readings and apply the discrepancy hold procedure",
+          "Use F18 for now and ask the next shift to check"
+        ],
+        "answer": 1,
+        "explanation": "The difference needs resolution before anyone relies on a guessed lot assignment."
+      },
+      {
+        "prompt": "Eight F17 cases arrived. Five went to a café and two to a school. No other movements occurred. What remains?",
+        "choices": [
+          "One F17 case",
+          "Five F17 cases",
+          "Three F17 cases"
+        ],
+        "answer": 0,
+        "explanation": "The two shipments account for seven of the eight incoming F17 cases."
+      },
+      {
+        "prompt": "A café reports a problem with its delivery. Where should the clerk begin a backward trace?",
+        "choices": [
+          "List every supplier invoice paid on delivery day",
+          "Review the warehouse’s current stock count alone",
+          "Find the café shipment and follow its lot lines to the receipt"
+        ],
+        "answer": 2,
+        "explanation": "Shipment detail links the customer to the specific lots received from a supplier."
+      },
+      {
+        "prompt": "A report shows 24 units shipped against a receipt of two cases. What should you check before declaring a shortage?",
+        "choices": [
+          "The number of units per case and how each movement was recorded",
+          "The carrier’s delivery window",
+          "The number of open customer accounts"
+        ],
+        "answer": 0,
+        "explanation": "Quantities must use a common unit before you can reconcile them."
+      }
+    ],
+    "source": "https://www.fda.gov/food/food-safety-modernization-act-fsma/frequently-asked-questions-fsma-food-traceability-rule"
+  },
+  {
+    "id": "close-call",
+    "title": "Report a close call on the warehouse floor",
+    "summary": "Write a factual report, identify conditions that contributed to a close call and check whether the corrective action worked.",
+    "lessons": [
+      {
+        "heading": "Call attention to the immediate problem",
+        "body": "At 8:10 a.m., a powered cart and a pedestrian stop short of each other at the aisle four crossing. Nobody reports an injury. Move to a safe location and use the site’s urgent reporting procedure for any continuing danger. Tell the shift lead where it happened and whether people are still approaching the crossing. Leave traffic control and equipment handling to the workers assigned and trained for those jobs."
+      },
+      {
+        "heading": "Separate observation from inference",
+        "body": "From your position near the packing table, you saw stacked cartons beside the crossing and heard a horn after the cart stopped. Include those details and where you stood in your report. You could not see the operator’s hands or the pedestrian’s line of sight. Leave those points open for investigation. Record the approximate time and any recent changes in the area so the team can reconstruct the sequence."
+      },
+      {
+        "heading": "Look for conditions the team can change",
+        "body": "The receiving team started using the corner for overflow after a rack went out of service. Ask where overflow should go during a rack outage and who checks that crossings stay clear at peak volume. Assign a named lead to review the alternate staging plan by Friday. Arrange an observation during the next busy delivery period and record whether the new arrangement works under the conditions that produced the close call."
+      }
+    ],
+    "questions": [
+      {
+        "prompt": "People are still approaching the crossing. What takes priority?",
+        "choices": [
+          "Finish the written report before contacting the lead",
+          "Alert the designated team from a safe location using the site procedure",
+          "Stand in the crossing to direct carts yourself"
+        ],
+        "answer": 1,
+        "explanation": "The continuing hazard needs prompt attention from the people responsible for traffic control."
+      },
+      {
+        "prompt": "Which sentence belongs in the witness account?",
+        "choices": [
+          "The operator must have been distracted by the schedule.",
+          "The pedestrian clearly forgot the crossing rule.",
+          "I saw three stacks of cartons beside the crossing from the packing table."
+        ],
+        "answer": 2,
+        "explanation": "The location and carton stacks are observations the investigation team can check."
+      },
+      {
+        "prompt": "Nobody was hurt. Why file the close call?",
+        "choices": [
+          "The report establishes who should be disciplined.",
+          "The same conditions could lead to an injury another time.",
+          "The report proves the crossing already works well."
+        ],
+        "answer": 1,
+        "explanation": "A close call gives the team a chance to address a hazard before someone is harmed."
+      },
+      {
+        "prompt": "What question best explores why the corner filled up?",
+        "choices": [
+          "Where do incoming cases go when the usual rack is unavailable?",
+          "Which worker can finish the report fastest?",
+          "How many employees passed orientation last year?"
+        ],
+        "answer": 0,
+        "explanation": "The alternate storage procedure may explain why the crew used the crossing."
+      },
+      {
+        "prompt": "A clear crossing passes inspection on a quiet Sunday. What would better test the fix?",
+        "choices": [
+          "Close the action because a photo shows the crossing empty.",
+          "Survey the office team about the new floor markings.",
+          "Observe the next peak delivery and record whether overflow stays clear."
+        ],
+        "answer": 2,
+        "explanation": "Peak delivery recreates the pressure that led to the original storage choice."
+      }
+    ],
+    "source": "https://www.osha.gov/incident-investigation"
+  },
+  {
+    "id": "service-privacy",
+    "title": "Handle customer information at the service desk",
+    "summary": "Keep repair tickets useful while limiting what you collect, who can open an attachment and what reaches a shared inbox.",
+    "lessons": [
+      {
+        "heading": "Collect only what the repair needs",
+        "body": "A customer asks for a replacement part and offers to email a photo of a full credit card statement as proof of purchase. Check the service desk procedure first. If an order number and item code will locate the purchase, ask for those details through the approved channel. Explain how to submit any additional proof the team actually needs. Keep unrelated financial information out of the repair ticket."
+      },
+      {
+        "heading": "Choose the smallest audience",
+        "body": "A technician needs the model number, fault description and service window. The ticket also holds billing notes and a customer’s alternate phone number. Use the technician view or create a limited work order in the approved system. Verify the assigned team before sharing it. If a contractor needs access for one visit, request the appropriate time limit and confirm who will remove access when the job ends."
+      },
+      {
+        "heading": "Handle an accidental disclosure",
+        "body": "An agent accidentally sends a receipt to another customer with a similar name. Start the internal incident process promptly. Record when the message went out, which channel it used, what categories of information it contained and who received it. Preserve the original in the restricted system. Avoid forwarding the receipt to a large group to explain the mistake. Follow the response lead’s directions about any further customer contact."
+      }
+    ],
+    "questions": [
+      {
+        "prompt": "An order number is enough to verify a purchase. What should the agent request?",
+        "choices": [
+          "A full statement in case billing needs it later",
+          "A personal ID photo to attach to every request",
+          "The order number through the approved channel"
+        ],
+        "answer": 2,
+        "explanation": "Collecting only the required detail reduces the information that could be exposed."
+      },
+      {
+        "prompt": "Which item belongs on a technician’s work order for a repair visit?",
+        "choices": [
+          "A previous payment dispute unrelated to the repair",
+          "The fault description and agreed service window",
+          "The customer’s entire account history"
+        ],
+        "answer": 1,
+        "explanation": "The technician needs the repair details and appointment information to complete the visit."
+      },
+      {
+        "prompt": "A contractor needs one ticket for a single visit. Which access plan fits?",
+        "choices": [
+          "Restrict access to the assigned work and schedule removal.",
+          "Grant access to all open tickets until the contract expires.",
+          "Send a permanent export to a personal mailbox."
+        ],
+        "answer": 0,
+        "explanation": "Access should match the assignment and end when the need ends."
+      },
+      {
+        "prompt": "You discover that a receipt reached the wrong customer. What is the next step?",
+        "choices": [
+          "Wait for the recipient to confirm opening the attachment.",
+          "Delete the sent message and send the correct one.",
+          "Report it promptly through the internal incident process."
+        ],
+        "answer": 2,
+        "explanation": "The response lead needs an early report to assess and limit the disclosure."
+      },
+      {
+        "prompt": "A manager asks for a team update about the incident. Which approach limits further exposure?",
+        "choices": [
+          "Share an approved summary and keep evidence in the restricted record.",
+          "Attach the receipt so everyone can identify the mistake.",
+          "Paste the recipient’s full address into the team chat."
+        ],
+        "answer": 0,
+        "explanation": "The team can learn what happened without receiving another copy of the customer’s data."
+      }
+    ],
+    "source": "https://www.ftc.gov/business-guidance/resources/protecting-personal-information-guide-business"
+  },
+  {
+    "id": "shift-handoff",
+    "title": "Hand off unfinished work between shifts",
+    "summary": "Transfer a delayed order to a new shift with clear ownership, a cutoff time and a plan if the carrier misses pickup.",
+    "lessons": [
+      {
+        "heading": "Lead with the decision that is due",
+        "body": "A Denver service center has one replacement part ready for an Oregon customer. The outgoing coordinator knows the carrier missed the first pickup. Start the handoff with the order number, the current location of the part and the next decision. The second pickup needs confirmation by 4 p.m. Mountain time today. Keep completed work separate from open actions so the next coordinator knows exactly what remains."
+      },
+      {
+        "heading": "Give the next person a fallback",
+        "body": "Put the carrier reference and the current shipping record in the shift log. Name the person responsible for checking the confirmation and what that person should do if it never arrives. For this order, the dispatch lead can arrange an alternate pickup until 4:30 p.m. Mountain time. Note that only dispatch can approve the additional charge. Include the customer’s promised update time, even if the shipment remains on hold."
+      },
+      {
+        "heading": "Confirm that someone took ownership",
+        "body": "Ask the incoming coordinator to repeat the order number, next check, deadline and escalation plan in their own words. If they say Pacific time, resolve the difference before ending the call. Record the accepted transfer in the shared log. When the incoming coordinator is unavailable, use the shift lead’s backup procedure. A note left in a queue gives no assurance that someone saw a deadline or took the assignment."
+      }
+    ],
+    "questions": [
+      {
+        "prompt": "What should come first when only a minute remains for a handoff?",
+        "choices": [
+          "A list of shipments completed earlier in the day",
+          "The open order, present status and next decision deadline",
+          "The history of negotiations with the carrier"
+        ],
+        "answer": 1,
+        "explanation": "The next person needs enough context to act before the cutoff."
+      },
+      {
+        "prompt": "The log says “check by four” and the teams work in two time zones. What is missing?",
+        "choices": [
+          "The date and time zone of the deadline",
+          "The number of operators on the shift",
+          "The customer’s billing ZIP code"
+        ],
+        "answer": 0,
+        "explanation": "A date and named time zone make the cutoff unambiguous across locations."
+      },
+      {
+        "prompt": "The carrier has not confirmed by the agreed cutoff. Only dispatch can approve extra cost. What now?",
+        "choices": [
+          "Book the alternate pickup personally and request approval tomorrow.",
+          "Wait for the next carrier statement.",
+          "Contact the dispatch lead while the alternate pickup is available."
+        ],
+        "answer": 2,
+        "explanation": "The designated lead has both the authority and a limited window to act."
+      },
+      {
+        "prompt": "The incoming coordinator repeats the wrong order number. What should the outgoing coordinator do?",
+        "choices": [
+          "Mark the transfer complete because the deadline was correct.",
+          "Correct the number against the record and ask for confirmation again.",
+          "Leave a second note without discussing the mismatch."
+        ],
+        "answer": 1,
+        "explanation": "A repeat-back helps the team catch mistakes while both people can verify the record."
+      },
+      {
+        "prompt": "Nobody arrives to accept a time-sensitive order. Which action protects continuity?",
+        "choices": [
+          "Use the backup escalation procedure and record who accepts the work.",
+          "Assume the oldest ticket will appear first in the queue.",
+          "Assign the order to the absent person and sign out."
+        ],
+        "answer": 0,
+        "explanation": "The named backup can confirm responsibility before the deadline passes."
+      }
+    ],
+    "source": "https://www.ahrq.gov/teamstepps-program/curriculum/communication/tools/handoff.html"
+  },
+  {
+    "id": "gift-card-scams",
+    "title": "Recognize a gift card scam at checkout",
+    "summary": "Use a respectful checkout conversation to identify payment pressure, involve the store lead and explain where customers can report a scam.",
+    "lessons": [
+      {
+        "heading": "Notice the payment story",
+        "body": "A shopper brings four $200 gift cards to the register while speaking on the phone. A large purchase alone says little about the buyer’s intent. Listen for instructions to pay a supposed government debt, stay on the line or send photos of card numbers and PINs. Someone with those details may spend the balance while the shopper still has the physical cards. Follow your store’s review process when you hear those instructions."
+      },
+      {
+        "heading": "Start a respectful conversation",
+        "body": "Ask a neutral question in a place where other customers cannot overhear personal details. Try asking whether anyone on the phone told the shopper to buy the cards to settle a bill. Explain that a caller posing as a government official and demanding gift card codes is using a scam tactic. Offer to involve the store lead under the checkout policy. Let the customer keep control of their phone and belongings."
+      },
+      {
+        "heading": "Help after a code was shared",
+        "body": "A customer returns with receipts and says they already read the numbers aloud. Explain that they can contact the gift card company immediately through its official support channel, report the scam and ask about recovery. Encourage them to retain their receipts and cards. The Federal Trade Commission also accepts reports at ReportFraud.ftc.gov. Follow store policy for recording the incident and avoid promising that anyone can restore the balance."
+      }
+    ],
+    "questions": [
+      {
+        "prompt": "Which detail most strongly suggests a scam?",
+        "choices": [
+          "The shopper buys gifts for several relatives.",
+          "The shopper asks for separate gift receipts.",
+          "A caller demands card codes to settle an overdue tax bill."
+        ],
+        "answer": 2,
+        "explanation": "A demand for gift card codes to pay a government bill is a scam warning sign."
+      },
+      {
+        "prompt": "A customer looks pressured while speaking on the phone. How can a cashier begin?",
+        "choices": [
+          "Announce a possible scam across the checkout line.",
+          "Ask privately whether someone directed the purchase to pay a bill.",
+          "Take the phone and question the caller."
+        ],
+        "answer": 1,
+        "explanation": "A neutral question gives the customer room to explain without exposing personal details."
+      },
+      {
+        "prompt": "The customer says the cards will stay in their wallet. Why are photos of the codes risky?",
+        "choices": [
+          "Someone can use the card details without holding the plastic.",
+          "A photo automatically cancels the store receipt.",
+          "A balance can only move when the cashier rescans the card."
+        ],
+        "answer": 0,
+        "explanation": "The numbers and PIN may be enough to spend the funds."
+      },
+      {
+        "prompt": "A shopper already sent the codes. What help can you offer?",
+        "choices": [
+          "Promise the store can reverse every redeemed balance.",
+          "Suggest immediate contact with the card company and keeping the receipts.",
+          "Tell the shopper to wait for the caller’s refund date."
+        ],
+        "answer": 1,
+        "explanation": "The card company can check the balance and explain whether recovery is possible."
+      },
+      {
+        "prompt": "A buyer is uncomfortable discussing details at the register. What is an appropriate next step?",
+        "choices": [
+          "Ask nearby shoppers to confirm the buyer’s explanation.",
+          "Write down every card PIN for the lead to check later.",
+          "Offer a private conversation with the store lead under the review procedure."
+        ],
+        "answer": 2,
+        "explanation": "The store lead can apply the review process while protecting the customer’s privacy."
+      }
+    ],
+    "source": "https://consumer.ftc.gov/articles/avoiding-and-reporting-gift-card-scams"
+  },
+  {
+    "id": "customer-updates",
+    "title": "Write clear updates when a service appointment changes",
+    "summary": "Rewrite a confusing delay notice so customers know what changed, how to choose a new appointment and when they will hear back.",
+    "lessons": [
+      {
+        "heading": "Start with the customer’s decision",
+        "body": "A field team in Ohio loses its Tuesday appointment slots after a parts delay. The draft email opens with a paragraph about a change in the regional fulfillment process. Replace that opening with the fact the customer needs first. Your Tuesday repair appointment needs a new time. You can choose Wednesday morning or Thursday afternoon. Keep the reason brief and put any action deadline close to the choices."
+      },
+      {
+        "heading": "Turn internal terms into instructions",
+        "body": "The scheduling screen says the job is pending reallocation. Translate that status into a specific step. Ask the customer to choose one time in the appointment portal by noon Eastern on Monday, April 12. Explain how to reach scheduling if neither window works. Check that the link opens the right page and the options on that page match the message. Use a clear label such as Choose a repair time."
+      },
+      {
+        "heading": "Distinguish a request from a booking",
+        "body": "A customer who selects Wednesday morning may assume the visit is confirmed. Explain what happens after the selection. In this example, scheduling sends a confirmation by 5 p.m. Eastern the same day. Include a contact route if the confirmation never arrives. Ask a coworker to read the notice once and describe what changed, what to do and what to expect. Revise any step the reader had to guess."
+      }
+    ],
+    "questions": [
+      {
+        "prompt": "Which opening tells the customer what changed?",
+        "choices": [
+          "Our fulfillment process has undergone a regional change.",
+          "Your Tuesday repair visit needs a new time because the part is delayed.",
+          "This email concerns a service allocation update."
+        ],
+        "answer": 1,
+        "explanation": "The first sentence identifies the affected appointment and the reason for the change."
+      },
+      {
+        "prompt": "Which instruction makes the deadline clear to a customer traveling across states?",
+        "choices": [
+          "Respond by noon local time.",
+          "Send your selection before the scheduling cycle closes.",
+          "Choose a time by noon Eastern on Monday, April 12."
+        ],
+        "answer": 2,
+        "explanation": "A named zone and date identify one deadline regardless of the reader’s location."
+      },
+      {
+        "prompt": "A customer sees the phrase “pending reallocation.” What wording best explains the next step?",
+        "choices": [
+          "Choose Wednesday morning or Thursday afternoon in the appointment portal.",
+          "Your service allocation awaits resource assignment.",
+          "Review the standard procedure for unresolved slots."
+        ],
+        "answer": 0,
+        "explanation": "The customer can act on a specific choice and knows where to make it."
+      },
+      {
+        "prompt": "Selecting a time only submits a request. What else should the message say?",
+        "choices": [
+          "That every selection guarantees a technician immediately",
+          "When confirmation will arrive and who can help if it does not",
+          "That internal processing times depend on staffing"
+        ],
+        "answer": 1,
+        "explanation": "The reader needs a way to distinguish a request from a confirmed appointment."
+      },
+      {
+        "prompt": "A coworker reads the notice once. What question gives the best usability check?",
+        "choices": [
+          "What would you do next if neither offered time worked?",
+          "Did you like the heading color?",
+          "Did every department name appear in the notice?"
+        ],
+        "answer": 0,
+        "explanation": "Asking the reader to handle an exception reveals whether the message provides a usable contact route."
+      }
+    ],
+    "source": "https://www.archives.gov/open/plain-writing/10-principles.html"
+  },
+  {
+    "id": "accessible-guides",
+    "title": "Make a job aid usable with a keyboard and screen reader",
+    "summary": "Improve a returns guide with meaningful headings, labeled links, accessible tables and a practical check of the exported document.",
+    "lessons": [
+      {
+        "heading": "Build a structure readers can navigate",
+        "body": "A returns guide has six sections printed in large bold letters. A screen reader user asks how to jump directly to Damaged items. Apply built-in heading styles in a logical order, then inspect the document outline to see whether it matches the task sequence. Use real numbered lists for steps. Replace repeated links labeled Here with labels that identify the destination, such as Open the damaged item form."
+      },
+      {
+        "heading": "Explain the information in images and tables",
+        "body": "A photo shows where to find the return authorization number beneath the shipping barcode. Put that instruction into nearby text or a useful image description. Mark decorative flourishes as decorative in the authoring tool. For the refund table, identify the header row and keep each column tied to one meaning. If the only sign of a late return is a red cell, add a text label that communicates the same status."
+      },
+      {
+        "heading": "Test the file you distribute",
+        "body": "Export the guide to the format staff will actually use. Open that copy and follow the damaged item procedure using the keyboard. Check link destinations and the order in which focus moves. Review heading navigation, table headers and image descriptions with the available accessibility tools. Ask a colleague who uses assistive technology to try the task when possible. Fix issues in the source, export again and repeat the task."
+      }
+    ],
+    "questions": [
+      {
+        "prompt": "Large bold section titles are missing from the document outline. Which change helps navigation?",
+        "choices": [
+          "Increase the font size of each title.",
+          "Place each title inside a separate picture.",
+          "Apply built-in heading styles at the appropriate levels."
+        ],
+        "answer": 2,
+        "explanation": "Heading styles convey structure to tools that navigate by section."
+      },
+      {
+        "prompt": "Which link label is useful when heard on its own?",
+        "choices": [
+          "Open the damaged item form",
+          "Click here",
+          "More information"
+        ],
+        "answer": 0,
+        "explanation": "The label names the destination even when read outside the surrounding sentence."
+      },
+      {
+        "prompt": "A screenshot is the only place showing where to find the return number. What should the author add?",
+        "choices": [
+          "The screenshot’s file size and creation date",
+          "A second screenshot with a brighter border",
+          "A text instruction describing its location beneath the barcode"
+        ],
+        "answer": 2,
+        "explanation": "The location is the information readers need to complete the task."
+      },
+      {
+        "prompt": "A table marks late returns only in red. Which change preserves the meaning without color?",
+        "choices": [
+          "Use a darker shade of red for every late return.",
+          "Add a status label such as Late in the relevant cells.",
+          "Put a red square above the table."
+        ],
+        "answer": 1,
+        "explanation": "A status word communicates the same information when color is unavailable."
+      },
+      {
+        "prompt": "The source document passes its checker, but staff receive a PDF. What remains to test?",
+        "choices": [
+          "Print a page and compare the margins.",
+          "Confirm the source file still opens.",
+          "Open the exported PDF and navigate the procedure and links."
+        ],
+        "answer": 2,
+        "explanation": "Export can change the accessible structure or link behavior of the distributed file."
+      }
+    ],
+    "source": "https://www.section508.gov/create/documents/"
+  },
+  {
+    "id": "outage-orders",
+    "title": "Keep customer orders moving during an outage",
+    "summary": "Run a small business continuity exercise, record orders during downtime and reconcile them without double shipping.",
+    "lessons": [
+      {
+        "heading": "Choose the first function to restore",
+        "body": "A regional parts supplier loses access to its ordering system on a busy Monday. The team can answer calls, but it cannot confirm every item in stock. Decide which commitments matter first. The dispatch lead needs a list of orders already promised for same-day pickup. Identify the approved backup record, who can read it and how recently it was updated. Tell staff which promises they can still make."
+      },
+      {
+        "heading": "Use one controlled fallback record",
+        "body": "During the exercise, the shift lead activates a numbered paper log kept in a locked service area. Each request gets a unique reference, time, item, quantity, contact method and status. Mark whether the customer requested an item or someone actually handed it over. Limit the personal details to what the business needs. Identify one person responsible for the log on each shift and explain how custody transfers at closing."
+      },
+      {
+        "heading": "Reconcile before normal ordering resumes",
+        "body": "When the system returns, the recovery lead checks each paper reference against existing orders. A call placed just before the outage may already have created a ticket. Match the item, customer and time before creating another entry. Record the final order number beside the paper reference and flag uncertain matches for review. Count open requests and completed pickups separately. Use the exercise results to update the next drill."
+      }
+    ],
+    "questions": [
+      {
+        "prompt": "The backup stock list is four hours old. What should the desk do before guaranteeing pickup?",
+        "choices": [
+          "Treat every listed unit as available for another order.",
+          "Check current availability through the approved fallback process.",
+          "Promise all callers a pickup and resolve shortages later."
+        ],
+        "answer": 1,
+        "explanation": "A stock snapshot may miss orders placed since the last update."
+      },
+      {
+        "prompt": "Two staff members receive calls during downtime. What helps avoid duplicate records?",
+        "choices": [
+          "Use one controlled log with unique request references.",
+          "Give each worker an unnumbered personal notebook.",
+          "Ask both workers to start their own numbering at one."
+        ],
+        "answer": 0,
+        "explanation": "A shared sequence lets the recovery team distinguish separate requests."
+      },
+      {
+        "prompt": "A customer picks up the item while the system is offline. What detail prevents a second release?",
+        "choices": [
+          "Circle the item price on a separate list.",
+          "Remove the original request from the log.",
+          "Mark the handover as completed against the request reference."
+        ],
+        "answer": 2,
+        "explanation": "The recovery team needs to know which requests were already fulfilled."
+      },
+      {
+        "prompt": "An order created a minute before the outage resembles a paper request. What should recovery do?",
+        "choices": [
+          "Compare the details and flag any uncertainty before creating a new order.",
+          "Enter every paper row as a new shipment immediately.",
+          "Delete the online order and keep the paper request only."
+        ],
+        "answer": 0,
+        "explanation": "Matching the two records reduces the chance of shipping the same order twice."
+      },
+      {
+        "prompt": "Which result gives the owner useful evidence from a drill?",
+        "choices": [
+          "Staff thought the drill was interesting.",
+          "Two paper references lacked a final order number, so the lead adds a reconciliation check.",
+          "The system restarted before lunch."
+        ],
+        "answer": 1,
+        "explanation": "A measured gap points to a specific improvement that the next drill can test."
+      }
+    ],
+    "source": "https://www.sba.gov/blog/2019/2019-03/seven-ways-start-your-business-continuity-plan/"
+  },
+  {
+    "id": "inspection-records",
+    "title": "Document a measurement on the production floor",
+    "summary": "Check drawing revisions, select the approved gauge and leave enough evidence for quality staff to review a borderline measurement.",
+    "lessons": [
+      {
+        "heading": "Start with the drawing and the method",
+        "body": "A machine shop receives a drawing for a spacer with a nominal diameter of 1.000 inch. Revision C changes the allowed tolerance. Check the work order against the controlled drawing before measuring the first piece. Find the specified feature, units, approved measurement method and acceptance rule. If the work order still refers to revision B, pause the inspection decision and ask the quality lead which instruction governs the lot."
+      },
+      {
+        "heading": "Match the gauge to the job",
+        "body": "Two similar gauges sit at the station. The inspection plan lists an approved gauge type and a fixture for this feature. Check the instrument identifier against its calibration record and confirm its status under the shop procedure. A current sticker by itself cannot tell you that the method is suitable for this tolerance. If the required fixture is missing, contact the quality lead for an approved alternative before recording an acceptance result."
+      },
+      {
+        "heading": "Record the reading before deciding",
+        "body": "The display shows 1.0024 inches near an upper limit of 1.002 inches. Preserve the original reading, units, part and lot, gauge identifier and method reference. Apply the documented decision rule, including any instructions about precision or uncertainty. If that rule is unclear, refer the result to quality and keep the lot in its assigned review status. A later reviewer should be able to reconstruct the decision from the inspection record."
+      }
+    ],
+    "questions": [
+      {
+        "prompt": "The work order lists revision B and the controlled drawing lists C. How should the inspector proceed?",
+        "choices": [
+          "Use the revision with the wider tolerance.",
+          "Take the average of both tolerances.",
+          "Ask quality to resolve the revision before making the acceptance decision."
+        ],
+        "answer": 2,
+        "explanation": "The applicable drawing determines which specification the inspector should use."
+      },
+      {
+        "prompt": "A gauge has a current calibration sticker. What else matters before use?",
+        "choices": [
+          "Whether the approved method and fixture suit this measurement",
+          "Whether the gauge is the newest instrument on the bench",
+          "Whether the last shift used it for a different job"
+        ],
+        "answer": 0,
+        "explanation": "Calibration status alone cannot establish that a method suits the feature and tolerance."
+      },
+      {
+        "prompt": "The display reads 1.0024 inches. Which entry preserves the observation for review?",
+        "choices": [
+          "1.002 inches with a note that it looks close",
+          "1.0024 inches with the gauge ID and part reference",
+          "Acceptable with no numerical reading"
+        ],
+        "answer": 1,
+        "explanation": "Keeping the original reading and its context allows quality staff to apply the documented rule."
+      },
+      {
+        "prompt": "The required fixture is missing. What should the inspector do?",
+        "choices": [
+          "Request an approved alternative from the quality lead.",
+          "Use a similar fixture and omit it from the report.",
+          "Accept the lot based on yesterday’s first piece."
+        ],
+        "answer": 0,
+        "explanation": "A change in setup can affect the result and needs review under the inspection procedure."
+      },
+      {
+        "prompt": "A reviewer asks which instrument produced a reading. Which record provides the strongest link?",
+        "choices": [
+          "The name of the tool supplier on the shipping box",
+          "The gauge identifier linked to the measurement and its calibration record",
+          "A photo of the inspection bench taken last month"
+        ],
+        "answer": 1,
+        "explanation": "A unique identifier connects this reading to the instrument history."
+      }
+    ],
+    "source": "https://www.nist.gov/calibrations/traceability"
+  },
+  {
+    "id": "timesheet-corrections",
+    "title": "Correct a missed time punch before payroll closes",
+    "summary": "Reconstruct a missed punch, handle a shift that crosses midnight and check the approved correction against the time record.",
+    "lessons": [
+      {
+        "heading": "Start with the time actually worked",
+        "body": "A store employee is scheduled until 6 p.m. but stays to finish a customer return. The clock terminal is offline when the employee leaves. Use the workplace’s missed punch process to report the actual finish time. Record the work date and what happened while the details are fresh. A scheduled end time is a useful reference, but it may differ from the time the employee finished the work."
+      },
+      {
+        "heading": "Make an overnight entry unambiguous",
+        "body": "At a distribution center, a Sunday night shift continues into Monday morning. The employee notices a missing end punch after the date changes. Include the start date and time, the finish date and time and the work location in the correction request. Use the timekeeping system’s specified time zone. If you are unsure of the exact minute, say so and ask the timekeeper how to verify it from available records."
+      },
+      {
+        "heading": "Verify the correction and follow up",
+        "body": "The supervisor compares the request with the shift notes and returns it through the approved payroll channel. Check that the corrected entry appears on the right dates and does not duplicate a punch that arrived after the terminal reconnected. Keep the request reference for follow-up. If the period is already locked, tell payroll promptly and ask how the adjustment will be handled. Keep individual pay details in the designated private channel."
+      }
+    ],
+    "questions": [
+      {
+        "prompt": "A return keeps you working past your scheduled finish and the clock is down. What should you report?",
+        "choices": [
+          "The scheduled end time because it is already in the system",
+          "The time the next employee was scheduled to arrive",
+          "The time you actually finished and the reason for the missing punch"
+        ],
+        "answer": 2,
+        "explanation": "The schedule alone cannot show the additional time spent finishing the return."
+      },
+      {
+        "prompt": "A shift ends at 2 a.m. on Monday after starting Sunday. What makes the correction clear?",
+        "choices": [
+          "Only the Sunday date with two unlabeled times",
+          "Both calendar dates with their respective start and finish times",
+          "The usual shift length without dates"
+        ],
+        "answer": 1,
+        "explanation": "Explicit dates distinguish an overnight shift from a mistaken same-day entry."
+      },
+      {
+        "prompt": "You cannot recall the exact finish minute. What should you do?",
+        "choices": [
+          "Choose the minute that best matches the scheduled shift.",
+          "Copy a coworker’s finish time without checking.",
+          "Explain the uncertainty and ask the timekeeper how to verify the entry."
+        ],
+        "answer": 2,
+        "explanation": "The reviewer can help resolve uncertainty using the available evidence."
+      },
+      {
+        "prompt": "A terminal reconnects after a manual correction was approved. What should you check?",
+        "choices": [
+          "Whether a delayed punch created a duplicate entry",
+          "Whether other employees have the same hourly rate",
+          "Whether the next schedule uses the same shift name"
+        ],
+        "answer": 0,
+        "explanation": "A delayed record and a manual entry may now represent the same event."
+      },
+      {
+        "prompt": "You find the error after the pay period closes. Which step is appropriate?",
+        "choices": [
+          "Change the next shift’s start time to offset the difference.",
+          "Post the pay statement in a group chat for comparison.",
+          "Contact payroll privately with the correction reference and ask about adjustment."
+        ],
+        "answer": 2,
+        "explanation": "Payroll can handle a locked period while keeping the correction tied to the right dates."
+      }
+    ],
+    "source": "https://www.dol.gov/index.php/general/topic/workhours/hoursrecordkeeping"
+  },
+  {
+    "id": "honest-reviews",
+    "title": "Ask customers for honest online reviews",
+    "summary": "Design a fair review invitation, evaluate an agency’s offer and keep service recovery separate from pressure to change a rating.",
+    "lessons": [
+      {
+        "heading": "Choose customers fairly",
+        "body": "A home services business wants more reviews after installation visits. The marketing assistant suggests inviting only customers who gave the crew a perfect score on an internal survey. That approach leaves out customers with different experiences. Set a neutral selection rule, such as inviting every completed installation during a particular week, subject to the business’s contact preferences and the review platform’s rules. Use the same invitation regardless of survey score."
+      },
+      {
+        "heading": "Ask for the customer’s own account",
+        "body": "Write a short request that identifies the completed service and invites an honest review in the customer’s own words. Avoid supplying praise for the customer to paste into a review. If a manager proposes a discount for five stars, pause the campaign and ask for a policy review. Check the platform’s rules before considering any incentive. A simple invitation without rewards keeps the request easy for customers to understand."
+      },
+      {
+        "heading": "Review outside offers and complaints",
+        "body": "An agency promises fifty top ratings in a week but cannot explain which customers it will contact. Ask how it verifies real experiences, selects recipients and handles unfavorable feedback. Decline offers to invent reviews or suppress criticism. When a customer reports a missed appointment, start the normal service recovery process. Offer a new appointment under the standard policy and leave the customer free to decide what to write about the outcome."
+      }
+    ],
+    "questions": [
+      {
+        "prompt": "Which group is a fair starting point for a review campaign?",
+        "choices": [
+          "Only households that praised the installer in a survey",
+          "All completed installations that week eligible under contact and platform rules",
+          "Only customers who promised to recommend the business"
+        ],
+        "answer": 1,
+        "explanation": "A neutral selection rule includes people with a range of experiences."
+      },
+      {
+        "prompt": "Which invitation gives the customer room to describe the visit honestly?",
+        "choices": [
+          "Please describe your installation experience in your own words.",
+          "Please post five stars if you want to support your installer.",
+          "Copy our description of the crew’s excellent work."
+        ],
+        "answer": 0,
+        "explanation": "An open request lets the customer choose both the rating and the details."
+      },
+      {
+        "prompt": "A manager proposes a coupon only for five-star reviews. What should the assistant do?",
+        "choices": [
+          "Offer a larger coupon if the review includes a photo.",
+          "Keep the condition but mention it only after the customer clicks.",
+          "Pause the offer and suggest a neutral invitation without a reward."
+        ],
+        "answer": 2,
+        "explanation": "A reward tied to a positive score pressures customers to change what they report."
+      },
+      {
+        "prompt": "An agency guarantees fifty top ratings. Which question best tests its approach?",
+        "choices": [
+          "How do you verify real customers and handle unfavorable experiences?",
+          "How quickly can you hide the reviews that mention delays?",
+          "Which five-star template gets the most clicks?"
+        ],
+        "answer": 0,
+        "explanation": "The agency’s methods reveal whether its reviews reflect actual customer experiences."
+      },
+      {
+        "prompt": "A customer posts a low rating after a missed appointment. How should the service team respond?",
+        "choices": [
+          "Offer a replacement appointment only after the customer deletes the review.",
+          "Arrange service under the usual policy and leave any review change to the customer.",
+          "Require the new appointment to be described as excellent in advance."
+        ],
+        "answer": 1,
+        "explanation": "Service recovery should address the missed visit without making help conditional on a rating."
+      }
+    ],
+    "source": "https://www.ftc.gov/business-guidance/resources/soliciting-paying-online-reviews-guide-marketers"
+  }
+]

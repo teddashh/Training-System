@@ -1,0 +1,81 @@
+"""Import editable lessons and linked exams without publishing or assigning them."""
+import json
+from functools import lru_cache
+from pathlib import Path
+
+from django.conf import settings
+from django.db import transaction
+from rest_framework import serializers
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.response import Response
+
+from .email_views import EmailAdministrator
+from .models import Course, CourseAssessment, Exam, Question
+from .services import audit
+
+
+class Selection(serializers.Serializer):
+    country = serializers.ChoiceField(choices=('TW', 'US'))
+    ids = serializers.ListField(child=serializers.SlugField(max_length=64), allow_empty=False, max_length=100)
+
+
+@lru_cache(maxsize=2)
+def catalogue(country):
+    path = Path(settings.LOCALE_ROOT).parent / 'curriculum' / f'{country}.json'
+    return json.loads(path.read_text(encoding='utf-8'))
+
+
+@transaction.atomic
+def install(country, items, owner):
+    created = 0
+    for item in items:
+        blocks = [
+            block for lesson in item['lessons']
+            for block in ({'type': 'heading', 'text': lesson['heading']}, {'type': 'text', 'text': lesson['body']})
+        ]
+        course, new = Course.objects.get_or_create(
+            starter_key=f"{country}/{item['id']}",
+            defaults={'title': item['title'], 'description': item['summary'], 'owner': owner,
+                      'category': '台灣職場' if country == 'TW' else 'US workplace',
+                      'blocks': blocks, 'duration_minutes': 15},
+        )
+        if not new:
+            continue
+        exam = Exam.objects.create(
+            owner=owner, audience='course', duration_minutes=10, pass_score=80,
+            title=course.title + ('測驗' if country == 'TW' else ' quiz'), shuffle_options=True,
+        )
+        Question.objects.bulk_create([
+            Question(exam=exam, position=index, description=q['prompt'], options=q['choices'],
+                     solution=[q['answer']], points=20)
+            for index, q in enumerate(item['questions'])
+        ])
+        CourseAssessment.objects.create(course=course, exam=exam, created_by=owner)
+        audit(owner, 'exam.created', exam.pk, {'starter': course.starter_key})
+        audit(owner, 'course.created', course.pk, {'starter': course.starter_key})
+        created += 1
+    return created
+
+
+@api_view(['GET', 'POST'])
+@permission_classes([EmailAdministrator])
+def curriculum(request):
+    writing = request.method == 'POST'
+    selection = Selection(data=request.data if writing else request.query_params, partial=not writing)
+    selection.is_valid(raise_exception=True)
+    country = selection.validated_data.get('country')
+    if not country:
+        raise serializers.ValidationError({'country': 'TW / US'})
+    items = catalogue(country)
+    created = 0
+    if writing:
+        ids = selection.validated_data['ids']
+        requested = set(ids)
+        # Canonical catalogue order also fixes the lock order for overlapping imports.
+        chosen = [item for item in items if item['id'] in requested]
+        if len(chosen) != len(ids):
+            raise serializers.ValidationError({'ids': 'Invalid selection.'})
+        created = install(country, chosen, request.user)
+    keys = Course.objects.filter(starter_key__startswith=f'{country}/').values_list('starter_key', flat=True)
+    return Response({'items': items, 'installed': [key.split('/', 1)[1] for key in keys], 'created': created},
+                    headers={'Cache-Control': 'no-store'})
