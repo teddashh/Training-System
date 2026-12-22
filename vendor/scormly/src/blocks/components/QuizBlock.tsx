@@ -1,17 +1,20 @@
 import type { BlockComponentProps } from '../types'
-import type {
-  BlockOfType,
-  ChoiceOption,
-  FillBlanksQuestion,
-  MatchingPair,
-  Question,
-  SequenceItem,
+import {
+  feedbackShown,
+  type BlockOfType,
+  type ChoiceOption,
+  type FillBlanksQuestion,
+  type MatchingPair,
+  type Question,
+  type SequenceItem,
 } from '../../types/course'
 import { useCourseStore } from '../../store/courseStore'
 import { useT } from '../../i18n/I18nProvider'
 import { blankAnswers } from '../fillBlanks'
 import { TYPE_LABEL_KEYS, newItem, newOption, newPair } from '../quizQuestions'
 import AddQuestionMenu from './AddQuestionMenu'
+import ScoreSettings from './ScoreSettings'
+import AnswerFeedbackFields from './AnswerFeedback'
 
 const BLANK_MODES: FillBlanksQuestion['mode'][] = ['type', 'select']
 
@@ -23,7 +26,7 @@ export default function QuizBlock({
   const update = useCourseStore((s) => s.updateBlockData)
   const { t } = useT('quiz')
   const { t: ta } = useT('assessment')
-  const { questions, passingScore, showAnswers = true } = block.data
+  const { questions, passingScore, showAnswers = true, requireCorrect = false } = block.data
 
   function setQuestions(next: Question[], coalesceKey?: string) {
     update(lessonId, block.id, { questions: next }, coalesceKey)
@@ -40,11 +43,6 @@ export default function QuizBlock({
   function setPrompt(q: Question, prompt: string) {
     replaceQuestion(q.id, { ...q, prompt }, `quiz-prompt-${q.id}`)
   }
-
-  function setQuestionFeedback(q: Question, feedback: string) {
-    replaceQuestion(q.id, { ...q, feedback }, `quiz-qfb-${q.id}`)
-  }
-
 
   function removeQuestion(qId: string) {
     setQuestions(questions.filter((q) => q.id !== qId))
@@ -146,49 +144,28 @@ export default function QuizBlock({
 
   return (
     <div className="space-y-4">
-      <label className="flex items-center gap-3 text-sm">
-        <span className="text-xs font-medium text-gray-500">
-          {t('passingScore')}
-        </span>
-        <input
-          type="number"
-          min={0}
-          max={100}
-          value={passingScore}
-          onChange={(e) => {
-            const raw = Number(e.target.value)
-            const clamped = Number.isNaN(raw)
-              ? 0
-              : Math.min(100, Math.max(0, Math.round(raw)))
-            update(
-              lessonId,
-              block.id,
-              { passingScore: clamped },
-              `quiz-pass-${block.id}`,
-            )
-          }}
-          className="w-20 rounded-md border border-gray-300 px-3 py-2 outline-none focus:border-brand"
-        />
-      </label>
-
-      <label className="flex items-start gap-2.5 text-sm">
-        <input
-          type="checkbox"
-          checked={showAnswers}
-          onChange={(e) =>
-            update(lessonId, block.id, { showAnswers: e.target.checked })
-          }
-          className="mt-0.5 h-4 w-4 accent-brand"
-        />
-        <span>
-          <span className="block font-medium text-gray-700">
-            {t('showAnswers')}
+      <ScoreSettings
+        blockId={block.id}
+        passingScore={passingScore}
+        showAnswers={showAnswers}
+        showFeedback={feedbackShown('quiz', block.data)}
+        requireCorrect={requireCorrect}
+        onChange={(change, key) => update(lessonId, block.id, change, key)}
+      />
+      {questions.some((q) => q.type === 'single' || q.type === 'multiple') && (
+        <label className="flex items-start gap-2.5 text-sm">
+          <input
+            type="checkbox"
+            checked={block.data.shuffleOptions !== false}
+            onChange={(e) => update(lessonId, block.id, { shuffleOptions: e.target.checked })}
+            className="mt-0.5 h-4 w-4 accent-brand"
+          />
+          <span>
+            <span className="block font-medium text-gray-700">{t('shuffleOptions')}</span>
+            <span className="mt-0.5 block text-xs text-gray-500">{t('shuffleOptionsHelp')}</span>
           </span>
-          <span className="mt-0.5 block text-xs text-gray-500">
-            {t('showAnswersHelp')}
-          </span>
-        </span>
-      </label>
+        </label>
+      )}
 
       <div className="space-y-4">
         {questions.map((q, index) => (
@@ -240,18 +217,10 @@ export default function QuizBlock({
             </div>
 
             {selected && (
-              <label className="block text-sm">
-                <span className="mb-1 block text-xs font-medium text-gray-500">
-                  {t('questionFeedback')}
-                </span>
-                <textarea
-                  value={q.feedback ?? ''}
-                  placeholder={t('questionFeedbackPlaceholder')}
-                  rows={2}
-                  onChange={(e) => setQuestionFeedback(q, e.target.value)}
-                  className="w-full resize-y rounded-md border border-gray-300 px-3 py-2 text-gray-800 outline-none placeholder-gray-300 focus:border-brand"
-                />
-              </label>
+              <AnswerFeedbackFields
+                source={q}
+                onChange={(change, which) => replaceQuestion(q.id, { ...q, ...change }, `quiz-qfb-${which}-${q.id}`)}
+              />
             )}
           </div>
         ))}

@@ -1,15 +1,13 @@
-import { useMemo, useState } from 'react'
+import { useContext, useMemo, useState } from 'react'
 import type { PreviewProps } from '../types'
-import type { Question } from '../../types/course'
+import { answerFeedback, feedbackShown, type ChoiceOption, type Question } from '../../types/course'
 import { useT } from '../../i18n/I18nProvider'
-import { blankAnswers, isBlankCorrect } from '../../blocks/fillBlanks'
 import { shuffledOrder } from '../../blocks/ordering'
-import ScoreResult from './ScoreResult'
-import { useMarkDone } from '../progress'
+import ScoreResult, { useScoredDone } from './ScoreResult'
+import { PreviewAuthorTools } from '../progress'
+import { isAnswerCorrect, simulatedAnswers, type QuizAnswer as Answer } from '../simulateQuiz'
 import SequenceList, { currentOrder } from './SequenceList'
 import BlanksText from './BlanksText'
-
-type Answer = string | string[] | Record<string, string>
 
 // Fisher–Yates shuffle (pure; does not mutate the input array).
 function shuffle<T>(arr: T[]): T[] {
@@ -24,66 +22,70 @@ function shuffle<T>(arr: T[]): T[] {
 export default function QuizPreview({ block }: PreviewProps<'quiz'>) {
   const { t } = useT('preview')
   const { t: ta } = useT('assessment')
-  const { questions, passingScore, showAnswers = true } = block.data
+  const { questions, passingScore, showAnswers = true, requireCorrect = false, shuffleOptions = true } = block.data
   const [answers, setAnswers] = useState<Record<string, Answer>>({})
   const [submitted, setSubmitted] = useState(false)
   const [attempt, setAttempt] = useState(0)
-  const markDone = useMarkDone()
+  const authorTools = useContext(PreviewAuthorTools)
+  const { gateNote, finish } = useScoredDone(block.id, requireCorrect)
 
-  // Per attempt: scramble each matching question's right-column choices (one
+  // Per attempt: the order of a choice question's options (shuffleOptions),
+  // each matching question's right-column choices (one
   // per distinct answer, so several items can share a category) and each
   // sequence question's starting order. Stable across re-renders.
-  const { matchingChoices, startOrders } = useMemo(() => {
+  const { matchingChoices, startOrders, optionOrders } = useMemo(() => {
     const matchingChoices: Record<string, string[]> = {}
     const startOrders: Record<string, string[]> = {}
+    const optionOrders: Record<string, ChoiceOption[]> = {}
     for (const q of questions) {
+      if ((q.type === 'single' || q.type === 'multiple') && shuffleOptions) optionOrders[q.id] = shuffle(q.options)
       if (q.type === 'matching') matchingChoices[q.id] = shuffle([...new Set(q.pairs.map((p) => p.right))])
       if (q.type === 'sequence') startOrders[q.id] = shuffledOrder(q.items.map((it) => it.id))
     }
-    return { matchingChoices, startOrders }
+    return { matchingChoices, startOrders, optionOrders }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [questions, attempt])
+  }, [questions, attempt, shuffleOptions])
 
   function setAnswer(qId: string, value: Answer) {
     setAnswers((prev) => ({ ...prev, [qId]: value }))
   }
 
-  function sequenceOrder(q: Extract<Question, { type: 'sequence' }>): string[] {
+  function sequenceOrder(q: Extract<Question, { type: 'sequence' }>, from = answers): string[] {
     const ids = q.items.map((it) => it.id)
-    return currentOrder((answers[q.id] as string[] | undefined) ?? startOrders[q.id] ?? ids, ids)
+    return currentOrder((from[q.id] as string[] | undefined) ?? startOrders[q.id] ?? ids, ids)
   }
 
-  function isCorrect(q: Question): boolean {
-    const a = answers[q.id]
-    if (q.type === 'sequence') {
-      const order = sequenceOrder(q)
-      return q.items.every((it, i) => order[i] === it.id)
-    }
-    if (q.type === 'fillBlanks') {
-      const responses = (a as string[] | undefined) ?? []
-      const strict = q.mode === 'type' && !!q.caseSensitive
-      const blanks = blankAnswers(q.text)
-      return blanks.length > 0 && blanks.every((ans, i) => isBlankCorrect(ans, responses[i], strict))
-    }
-    if (q.type === 'single') {
-      const opt = q.options.find((o) => o.id === a)
-      return !!opt?.correct
-    }
-    if (q.type === 'multiple') {
-      const chosen = new Set(Array.isArray(a) ? a : [])
-      const correct = q.options.filter((o) => o.correct).map((o) => o.id)
-      return (
-        chosen.size === correct.length && correct.every((id) => chosen.has(id))
-      )
-    }
-    const map = (a as Record<string, string>) ?? {}
-    return q.pairs.every((p) => map[p.id] === p.right)
+  function isCorrect(q: Question, from = answers): boolean {
+    return isAnswerCorrect(q, q.type === 'sequence' ? sequenceOrder(q, from) : from[q.id])
   }
 
-  const correctCount = questions.filter(isCorrect).length
-  const score = questions.length
-    ? Math.round((correctCount / questions.length) * 100)
-    : 0
+  function scoreOf(from: Record<string, Answer>): number {
+    if (!questions.length) return 0
+    return Math.round((questions.filter((q) => isCorrect(q, from)).length / questions.length) * 100)
+  }
+  const score = scoreOf(answers)
+
+  // `given`: the answers being submitted (the author shortcut sets them in
+  // the same event, before state catches up).
+  function submit(given = answers) {
+    setSubmitted(true)
+    finish(scoreOf(given))
+  }
+
+  // Author shortcut in the preview: answer so the quiz passes / fails, then submit.
+  const simulated = useMemo(
+    () =>
+      authorTools
+        ? { pass: simulatedAnswers(questions, passingScore, 'pass'), fail: simulatedAnswers(questions, passingScore, 'fail') }
+        : null,
+    [authorTools, questions, passingScore],
+  )
+  function simulate(outcome: 'pass' | 'fail') {
+    const next = simulated?.[outcome]
+    if (!next) return
+    setAnswers(next)
+    submit(next)
+  }
 
   function reset() {
     setAnswers({})
@@ -91,14 +93,18 @@ export default function QuizPreview({ block }: PreviewProps<'quiz'>) {
     setAttempt((n) => n + 1)
   }
 
-  // Reveal correctness only when the quiz is configured to show answers.
+  // Two independent switches: `reveal` marks what was right, `explain` shows
+  // the author's feedback (which can be on while the answers stay hidden).
   const reveal = submitted && showAnswers
+  const explain = submitted && feedbackShown('quiz', block.data)
 
   return (
     <div className="space-y-4">
       {questions.map((q, qi) => {
         const ok = reveal && isCorrect(q)
         const bad = reveal && !isCorrect(q)
+        const right = isCorrect(q)
+        const note = explain ? answerFeedback(q, right) : ''
         return (
           <div
             key={q.id}
@@ -120,7 +126,7 @@ export default function QuizPreview({ block }: PreviewProps<'quiz'>) {
                 aria-labelledby={`${block.id}-${q.id}-prompt`}
                 className="space-y-2"
               >
-                {q.options.map((o) => {
+                {(optionOrders[q.id] ?? q.options).map((o) => {
                   const selected =
                     q.type === 'single'
                       ? answers[q.id] === o.id
@@ -152,8 +158,8 @@ export default function QuizPreview({ block }: PreviewProps<'quiz'>) {
                         }}
                       />
                       <span className="text-gray-800">{o.text}</span>
-                      {reveal && o.feedback && selected && (
-                        <span className="text-xs text-gray-500">— {o.feedback}</span>
+                      {explain && typeof o.feedback === 'string' && o.feedback && selected && (
+                        <span className="text-xs text-gray-500">: {o.feedback}</span>
                       )}
                     </label>
                   )
@@ -179,7 +185,7 @@ export default function QuizPreview({ block }: PreviewProps<'quiz'>) {
                       }}
                       className="flex-1 rounded-md border border-gray-300 px-3 py-2"
                     >
-                      <option value="">—</option>
+                      <option value="">…</option>
                       {(matchingChoices[q.id] ?? q.pairs.map((x) => x.right)).map((right) => (
                         <option key={right} value={right}>
                           {right}
@@ -221,13 +227,15 @@ export default function QuizPreview({ block }: PreviewProps<'quiz'>) {
               />
             )}
 
-            {reveal && (
+            {/* Feedback for a right / wrong answer says which it was, so it
+                carries the verdict even when the answers are hidden. */}
+            {(reveal || note) && (
               <p
-                className={`mt-3 text-sm font-medium ${ok ? 'text-green-700' : 'text-red-700'}`}
+                className={`mt-3 text-sm font-medium ${right ? 'text-green-700' : 'text-red-700'}`}
               >
-                <span aria-hidden>{ok ? '✓ ' : '✗ '}</span>
-                {ok ? t('correct') : t('incorrect')}
-                {q.feedback ? ` — ${q.feedback}` : ''}
+                <span aria-hidden>{right ? '✓ ' : '✗ '}</span>
+                {right ? t('correct') : t('incorrect')}
+                {note ? `: ${note}` : ''}
               </p>
             )}
           </div>
@@ -239,11 +247,12 @@ export default function QuizPreview({ block }: PreviewProps<'quiz'>) {
         score={score}
         passingScore={passingScore}
         submitLabel={questions.length > 1 ? t('submitAll') : undefined}
-        onSubmit={() => {
-          setSubmitted(true)
-          markDone(block.id)
-        }}
+        onSubmit={() => submit()}
         onRetry={reset}
+        gateNote={gateNote}
+        onSimulate={simulated ? simulate : undefined}
+        canPass={!!simulated?.pass}
+        canFail={!!simulated?.fail}
       />
     </div>
   )

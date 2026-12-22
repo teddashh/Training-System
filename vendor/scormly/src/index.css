@@ -17,6 +17,8 @@
   --color-gray-800: var(--ink);
   --color-gray-900: var(--ink);
   --color-brand: var(--brand-pink);
+  --color-accent2: var(--brand-blue);
+  --color-accent2-dark: var(--brand-blue);
   --color-brand-light: var(--pink-soft);
   --color-brand-dark: var(--brand-burgundy);
 }
@@ -27,6 +29,11 @@
  * bg-brand / text-brand utilities) and the button/interactive shape via radius tokens.
  */
 :root {
+  /* Second accent of a theme: decorative details of the course (labels,
+     numbers, table and card headers). Same contrast contract as the brand:
+     white text on accent2, accent2-dark text on white, both at 4.5:1. */
+  --color-accent2: #7c3aed;
+  --color-accent2-dark: #6d28d9;
   --radius-btn: 0.5rem;
   --radius-interactive: 0.5rem;
 }
@@ -35,6 +42,8 @@
   --color-brand: #db2777;
   --color-brand-light: #f9a8d4;
   --color-brand-dark: #be185d;
+  --color-accent2: #7c3aed;
+  --color-accent2-dark: #6d28d9;
   --radius-btn: 0.5rem;
   --radius-interactive: 0.5rem;
 }
@@ -43,6 +52,8 @@
   --color-brand: #0369a1;
   --color-brand-light: #7dd3fc;
   --color-brand-dark: #075985;
+  --color-accent2: #c2410c;
+  --color-accent2-dark: #9a3412;
   --radius-btn: 9999px;
   --radius-interactive: 1rem;
 }
@@ -51,6 +62,8 @@
   --color-brand: #15803d;
   --color-brand-light: #86efac;
   --color-brand-dark: #166534;
+  --color-accent2: #b45309;
+  --color-accent2-dark: #92400e;
   --radius-btn: 0.25rem;
   --radius-interactive: 0.25rem;
 }
@@ -59,6 +72,8 @@
   --color-brand: #c2410c;
   --color-brand-light: #fdba74;
   --color-brand-dark: #9a3412;
+  --color-accent2: #7e22ce;
+  --color-accent2-dark: #6b21a8;
   --radius-btn: 0.75rem;
   --radius-interactive: 0.75rem;
 }
@@ -68,6 +83,8 @@
   --color-brand: #334155;
   --color-brand-light: #94a3b8;
   --color-brand-dark: #1e293b;
+  --color-accent2: #2563eb;
+  --color-accent2-dark: #1d4ed8;
   --radius-btn: 0;
   --radius-interactive: 0;
 }
@@ -76,6 +93,8 @@
   --color-brand: #4f46e5;
   --color-brand-light: #a5b4fc;
   --color-brand-dark: #4338ca;
+  --color-accent2: #db2777;
+  --color-accent2-dark: #be185d;
   --radius-btn: 2px;
   --radius-interactive: 2px;
 }
@@ -84,6 +103,8 @@
   --color-brand: #dc2626;
   --color-brand-light: #fca5a5;
   --color-brand-dark: #b91c1c;
+  --color-accent2: #1e40af;
+  --color-accent2-dark: #1e3a8a;
   --radius-btn: 0;
   --radius-interactive: 2px;
 }
@@ -92,6 +113,8 @@
   --color-brand: #0f766e;
   --color-brand-light: #5eead4;
   --color-brand-dark: #115e59;
+  --color-accent2: #be185d;
+  --color-accent2-dark: #9d174d;
   --radius-btn: 1.25rem;
   --radius-interactive: 1.5rem;
 }
@@ -100,6 +123,8 @@
   --color-brand: #9333ea;
   --color-brand-light: #d8b4fe;
   --color-brand-dark: #7e22ce;
+  --color-accent2: #0f766e;
+  --color-accent2-dark: #115e59;
   --radius-btn: 9999px;
   --radius-interactive: 0.375rem;
 }
@@ -109,6 +134,8 @@
   --color-brand: #15803d;
   --color-brand-light: #86efac;
   --color-brand-dark: #166534;
+  --color-accent2: #b45309;
+  --color-accent2-dark: #92400e;
   --radius-btn: 0;
   --radius-interactive: 0;
   font-family: ui-monospace, "JetBrains Mono", "Fira Code", SFMono-Regular,
@@ -284,9 +311,244 @@ body {
   }
 }
 
+/*
+ * Landing header: "Open the builder", a glowing pill. The gradient rim
+ * turns only on hover / focus and the shine passes once in a while, so the
+ * button doesn't pull the eye from the page all the time.
+ */
+@property --launch-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+@keyframes launch-spin {
+  to {
+    --launch-angle: 360deg;
+  }
+}
+@keyframes launch-shine {
+  0%,
+  88% {
+    transform: translateX(-120%) skewX(-20deg);
+  }
+  100% {
+    transform: translateX(220%) skewX(-20deg);
+  }
+}
+.launch-btn {
+  position: relative;
+  border-radius: 9999px;
+  padding: 2px;
+  background: conic-gradient(
+    from var(--launch-angle),
+    var(--color-brand-dark),
+    var(--color-brand-light),
+    var(--color-brand),
+    var(--color-brand-dark)
+  );
+  box-shadow: 0 8px 28px -8px color-mix(in srgb, var(--color-brand) 70%, transparent);
+  animation: launch-spin 4s linear infinite paused;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.launch-btn:hover,
+.launch-btn:focus-visible {
+  animation-play-state: running;
+}
+.launch-btn:hover {
+  transform: translateY(-1px) scale(1.03);
+  box-shadow: 0 12px 34px -8px color-mix(in srgb, var(--color-brand) 85%, transparent);
+}
+.launch-btn:active {
+  transform: scale(0.98);
+}
+.launch-btn:focus-visible {
+  outline: 3px solid var(--color-brand-light);
+  outline-offset: 3px;
+}
+.launch-btn-inner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: linear-gradient(135deg, var(--color-brand), var(--color-brand-dark));
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #fff;
+}
+.launch-btn-inner::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.35), transparent);
+  animation: launch-shine 9s ease-in-out infinite;
+  pointer-events: none;
+}
+@media (max-width: 400px) {
+  .launch-btn-inner {
+    padding: 0.45rem 0.8rem;
+    font-size: 0.8125rem;
+  }
+}
+
+/* "How it works" walkthrough: the timer line under the active step, the mock
+   swapping in, and the upload bar of the last step. */
+@keyframes how-progress {
+  from {
+    width: 0;
+  }
+  to {
+    width: 100%;
+  }
+}
+.how-progress {
+  animation: how-progress 5s linear both;
+}
+.how-steps:hover .how-progress,
+.how-steps:focus-within .how-progress {
+  animation-play-state: paused;
+}
+.how-swap {
+  animation: demo-pop 0.35s ease both;
+}
+.how-upload {
+  animation: how-progress 1.2s 1s ease-out both;
+}
+
+/* The hero's main action: the same glowing pill, larger. */
+.launch-btn-lg .launch-btn-inner {
+  justify-content: center;
+  gap: 0.6rem;
+  padding: 0.9rem 1.75rem;
+  font-size: 1.0625rem;
+}
+
+/* The hero's side actions: light glass chips with a round icon. */
+.hero-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 9999px;
+  border: 1px solid rgb(17 24 39 / 0.1);
+  background: rgb(255 255 255 / 0.75);
+  padding: 0.35rem 0.9rem 0.35rem 0.35rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #1f2937;
+  box-shadow: 0 1px 2px rgb(17 24 39 / 0.06);
+  backdrop-filter: blur(8px);
+  transition: transform 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+.hero-chip:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--color-brand) 45%, transparent);
+  color: var(--color-brand-dark);
+  box-shadow: 0 8px 20px -10px color-mix(in srgb, var(--color-brand) 60%, transparent);
+}
+.hero-chip-icon {
+  display: flex;
+  height: 1.75rem;
+  width: 1.75rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--color-brand) 12%, white);
+  color: var(--color-brand-dark);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+.hero-chip:hover .hero-chip-icon {
+  background: var(--color-brand);
+  color: #fff;
+}
+
+/* The landing's bottom dock row scrolls sideways without a scrollbar. */
+.dock-row {
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.dock-row::-webkit-scrollbar {
+  display: none;
+}
+
+/* The landing's bottom dock slides up once the page has loaded. */
+@keyframes dock-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+.landing-dock {
+  animation: dock-in 0.6s 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+  pointer-events: none;
+}
+.landing-dock > * {
+  pointer-events: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .launch-btn,
+  .launch-btn-inner::after,
+  .landing-dock {
+    animation: none;
+  }
+  .hero-chip {
+    transition: none;
+  }
+  .how-progress,
+  .how-swap {
+    animation: none;
+  }
+  .how-upload {
+    animation: none;
+    width: 100%;
+  }
+}
+
 /* ──────────────────────────────────────────────────────────────────────────
  * Interactive landing demos (chat trainer, flashcards, tab swap).
  * ────────────────────────────────────────────────────────────────────────── */
+
+/* Loading screen of /app and /demo: in the page's HTML and in App.tsx's Suspense
+ * fallback (components/layout/AppLoader.tsx); keep the two in step. */
+.app-loader {
+  min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 1.6rem; background: #f9fafb;
+}
+.app-loader-mark { display: flex; align-items: center; gap: 0.65rem; }
+.app-loader-mark svg { animation: app-loader-hop 2.6s ease-in-out infinite; }
+.app-loader-brand { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.02em; color: #111827; }
+.app-loader-brand span { color: var(--color-brand); }
+/* A little page that builds itself, block by block, and starts over. */
+.app-loader-page {
+  display: flex; flex-direction: column; gap: 0.55rem; width: 13rem; padding: 0.95rem; border-radius: 1rem; background: #fff;
+  box-shadow: 0 14px 30px -14px rgba(17, 24, 39, 0.3), 0 0 0 1px rgba(17, 24, 39, 0.06);
+}
+.app-loader-page i { display: block; border-radius: 0.4rem; animation: app-loader-drop 2.6s cubic-bezier(0.22, 1, 0.36, 1) infinite both; }
+.app-loader-page i:nth-child(2) { animation-delay: 0.18s; }
+.app-loader-page i:nth-child(3) { animation-delay: 0.36s; }
+.app-loader-page i:nth-child(4) { animation-delay: 0.54s; }
+.app-loader-page i:nth-child(5) { animation-delay: 0.78s; }
+.app-loader-title { width: 58%; height: 0.8rem; background: var(--color-brand); }
+.app-loader-line { height: 0.5rem; background: #e5e7eb; }
+.app-loader-line.short { width: 72%; }
+.app-loader-image {
+  height: 3.4rem; border-radius: 0.6rem !important;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--color-brand) 28%, #fff), #dbeafe);
+}
+.app-loader-btn { width: 4.4rem; height: 1.15rem; border-radius: 9999px !important; background: var(--color-brand); }
+@keyframes app-loader-drop {
+  0% { opacity: 0; transform: translateY(-16px) scale(0.94); }
+  16%, 76% { opacity: 1; transform: none; }
+  92%, 100% { opacity: 0; transform: none; }
+}
+@keyframes app-loader-hop { 0%, 100% { transform: translateY(0); } 8% { transform: translateY(-5px); } 16% { transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .app-loader-mark svg, .app-loader-page i { animation: none; }
+}
 
 /* Phone frame for the auto-playing dialogue trainer. */
 .phone {
@@ -312,6 +574,9 @@ body {
   width: 1.4rem; height: 1.4rem; font-size: 0.7rem; align-self: flex-end;
   background: color-mix(in srgb, var(--color-brand) 20%, #fff); color: var(--color-brand-dark);
 }
+.chatd-ava { overflow: hidden; }
+.chatd-ava img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.chatd-header .chatd-ava { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.4); }
 .chatd-dot { display: inline-block; width: 0.45rem; height: 0.45rem; border-radius: 9999px; background: #4ade80; }
 .chatd-replay {
   margin-left: auto; border: 0; cursor: pointer; font: inherit; font-size: 0.72rem; font-weight: 600;
@@ -366,10 +631,9 @@ body {
 .fcard-front { background: linear-gradient(140deg, var(--color-brand), var(--color-brand-dark)); color: #fff; font-weight: 700; font-size: 1.05rem; }
 .fcard-back { background: #fff; color: #374151; font-size: 0.85rem; line-height: 1.4; border: 1px solid #e5e7eb; transform: rotateY(180deg); }
 
-.demo-swap { animation: demo-pop 0.35s ease both; }
 
 @media (prefers-reduced-motion: reduce) {
-  .chatd-in, .chatd-chip, .demo-swap { animation: none; }
+  .chatd-in, .chatd-chip { animation: none; }
   .chatd-typing i { animation: none; }
   .fcard-inner { transition: none; }
 }
@@ -399,12 +663,16 @@ body {
   outline-offset: 2px;
 }
 
-/* Text size: zoom scales rem-based Tailwind sizes and layout together. */
+/* Text size: zoom scales rem-based Tailwind sizes and layout together.
+   --page-w is measured outside the zoom, so full-width content inside it
+   (blocks.css .blk-full, .sc-lhead-band) gets it scaled back. */
 .a11y-text-large .a11y-content {
   zoom: 1.15;
+  --page-w: calc(var(--page-w-raw) / 1.15);
 }
 .a11y-text-xlarge .a11y-content {
   zoom: 1.3;
+  --page-w: calc(var(--page-w-raw) / 1.3);
 }
 
 /* Readable spacing (WCAG 1.4.12 text-spacing values, no extra fonts). */
@@ -570,7 +838,7 @@ body {
   from { transform: translateX(-100%); }
   to { transform: none; }
 }
-.drawer-in { animation: scormly-drawer-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.drawer-in { animation: scormly-drawer-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; will-change: transform; }
 @media (prefers-reduced-motion: reduce) {
   .drawer-in { animation: none; }
 }
@@ -578,6 +846,8 @@ body {
 /* Company chrome remains consistent while authors preview course-specific themes. */
 [data-theme="company"], .studio-chrome {
   --color-brand: var(--brand-pink);
+  --color-accent2: var(--brand-blue);
+  --color-accent2-dark: var(--brand-blue);
   --color-brand-light: var(--pink-soft);
   --color-brand-dark: var(--brand-burgundy);
   --radius-btn: var(--radius-control);
@@ -623,3 +893,60 @@ header.studio-chrome { height: 88px; box-shadow: none; border-top: 3px solid var
 
 .studio-brand img.uploaded-logo { max-height: 96px; object-fit: contain; }
 .studio-brand.compact img.uploaded-logo { max-height: 48px; }
+
+/* Commenting in the preview (PreviewOverlay): outline the block pointed at or
+ * commented on; its Comment button shows on hover / focus (always on touch). */
+.pv-commentable:is(:hover, :focus-within) {
+  outline: 2px dashed color-mix(in srgb, var(--color-brand) 45%, transparent);
+  outline-offset: 6px;
+}
+.pv-commentable.pv-comment-active {
+  outline: 2px solid #f59e0b;
+  outline-offset: 6px;
+}
+/* Edge-to-edge bands: keep the outline inside the screen. */
+.blk-full.pv-commentable:is(:hover, :focus-within, .pv-comment-active) { outline-offset: -3px; }
+/* Editor: the frame of a wide / full-width block breaks out of the column
+   with it (blocks.css .blk-wide / .blk-full), so the block stays inside its
+   selection ring. Wide: the block's width plus the frame's 1rem sides. Full:
+   the page's width, no sides, the ring drawn inside (it would be clipped). */
+.blk-shell-wide {
+  --wide-w: min(calc(var(--page-w, 100%) - 3rem), calc(var(--col-w, 768px) + 20rem));
+  width: calc(var(--wide-w) + 2rem);
+  margin-left: calc(50% - (var(--wide-w) + 2rem) / 2);
+}
+.blk-shell-full {
+  width: var(--page-w, 100%);
+  margin-left: calc(50% - var(--page-w, 100%) / 2);
+  padding-inline: 0;
+  border-radius: 0;
+}
+@media (max-width: 639px) { .blk-shell-wide { width: auto; margin-left: 0; } }
+
+/* While commenting, the comments bar (absolute) is the block's last child: the
+   compact / custom bottom pull (blocks.css) stays on the content above it. */
+.pv-commentable:is(.blk-pad-compact, .blk-pad-custom):not(.blk-has-bg) > :nth-last-child(2) {
+  margin-bottom: calc(-1 * var(--blk-pull));
+}
+.pv-comment-add { opacity: 0; transition: opacity 0.15s ease; }
+.pv-commentable:is(:hover, :focus-within, .pv-comment-active) .pv-comment-add { opacity: 1; }
+@media (hover: none) {
+  .pv-comment-add { opacity: 1; }
+}
+
+/* Lesson header styles in the editor (blocks.css .sc-lhead-*): the title field
+   keeps its hover / focus surface readable on an accent background, and a
+   page-wide header keeps the header's own inset. Unlayered: beats utilities. */
+.sc-lhead:is(.sc-lhead-panel, .sc-lhead-band) > .lesson-title-input:is(:hover, :focus) {
+  background: rgb(255 255 255 / 0.14);
+}
+.canvas-lesson-head > :is(.sc-lhead-band, .sc-lhead-tint) {
+  padding-inline: calc(max(1.5rem, (var(--page-w, 100%) - var(--col-w, 768px)) / 2) + 1rem);
+}
+
+/* The export dialog appears after a short wait (ExportProgressDialog). */
+@keyframes export-wait-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.export-wait { animation: export-wait-in 0.15s ease-out 0.35s both; }

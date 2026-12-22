@@ -25,6 +25,7 @@ import NoteView from './components/NoteView'
 import ImageTextPreview from './components/ImageTextPreview'
 import AttachmentPreview from './components/AttachmentPreview'
 import ColumnsPreview from './components/ColumnsPreview'
+import CardsPreview from './components/CardsPreview'
 import ProcessPreview from './components/ProcessPreview'
 import StepsPreview from './components/StepsPreview'
 import ComparisonPreview from './components/ComparisonPreview'
@@ -36,6 +37,7 @@ export default function BlockPreview({
   block,
   currentLessonId,
   onNavigate,
+  canOpenLesson,
   onContinue,
   continueLocked,
 }: {
@@ -44,6 +46,8 @@ export default function BlockPreview({
   currentLessonId?: string
   /** Navigate to a lesson by index (used by the course outline block). */
   onNavigate?: (lessonIndex: number) => void
+  /** Linear navigation: whether a lesson is open yet (course outline block). */
+  canOpenLesson?: (lessonIndex: number) => boolean
   /** Continue block click handler: reveals what follows, or leads on at the end. */
   onContinue?: (blockId: string) => void
   /** Restricted Continue whose tasks above aren't done yet. */
@@ -51,14 +55,19 @@ export default function BlockPreview({
 }) {
   switch (block.type) {
     case 'heading': {
-      const { level, text, align = 'left' } = block.data
+      const { level, text, align = 'left', eyebrow, subtitle } = block.data
       const Tag = `h${level}` as const
-      const cls =
-        level === 1
-          ? 'text-3xl font-bold'
-          : level === 2
-            ? 'text-2xl font-bold'
-            : 'text-xl font-semibold'
+      // Sizes: blocks.css .sc-h1..3 (the editor and the player use them too).
+      const cls = `sc-h${level}`
+      if (eyebrow || subtitle) {
+        return (
+          <div className={`sc-head sc-head-open sc-head-${align}`} style={{ textAlign: align }}>
+            {eyebrow && <p className="sc-head-eyebrow">{eyebrow}</p>}
+            <Tag className={`text-gray-900 ${cls}`}>{text}</Tag>
+            {subtitle && <RichHtml html={subtitle} className="sc-head-sub" />}
+          </div>
+        )
+      }
       return (
         <Tag className={`text-gray-900 ${cls}`} style={{ textAlign: align }}>
           {text}
@@ -76,9 +85,7 @@ export default function BlockPreview({
       const { ordered, items } = block.data
       const List = ordered ? 'ol' : 'ul'
       return (
-        <List
-          className={`space-y-1 pl-6 text-gray-800 ${ordered ? 'list-decimal' : 'list-disc'}`}
-        >
+        <List className="sc-list text-gray-800">
           {items.map((item, i) => (
             <li key={i}>{item}</li>
           ))}
@@ -86,7 +93,7 @@ export default function BlockPreview({
       )
     }
     case 'note':
-      return <NoteView variant={block.data.variant} text={block.data.text} />
+      return <NoteView {...block.data} />
     case 'image':
       return <ImagePreview block={block} />
     case 'gallery':
@@ -119,6 +126,7 @@ export default function BlockPreview({
           block={block}
           currentLessonId={currentLessonId}
           onNavigate={onNavigate}
+          canOpenLesson={canOpenLesson}
         />
       )
     case 'tabs':
@@ -145,6 +153,8 @@ export default function BlockPreview({
       return <AttachmentPreview block={block} />
     case 'columns':
       return <ColumnsPreview block={block} />
+    case 'cards':
+      return <CardsPreview block={block} />
     case 'process':
       return <ProcessPreview block={block} />
     case 'steps':

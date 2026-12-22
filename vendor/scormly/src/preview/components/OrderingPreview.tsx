@@ -12,11 +12,10 @@ import {
 import { sortableKeyboardCoordinates } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import type { PreviewProps } from '../types'
-import type { OrderingItem } from '../../types/course'
+import { answerFeedback, feedbackShown, type OrderingItem } from '../../types/course'
 import { useT } from '../../i18n/I18nProvider'
 import { scoreCategories, scoreSequence, shuffledOrder } from '../../blocks/ordering'
-import ScoreResult from './ScoreResult'
-import { useMarkDone } from '../progress'
+import ScoreResult, { useScoredDone } from './ScoreResult'
 import ResultMark from './ResultMark'
 import SequenceList, { currentOrder } from './SequenceList'
 
@@ -25,12 +24,12 @@ const POOL = '__pool__'
 
 export default function OrderingPreview({ block }: PreviewProps<'ordering'>) {
   const { t } = useT('assessment')
-  const { mode, prompt, items, categories, passingScore, showAnswers = true } = block.data
+  const { mode, prompt, items, categories, passingScore, showAnswers = true, requireCorrect } = block.data
   const ids = items.map((it) => it.id)
   const [order, setOrder] = useState<string[]>(() => shuffledOrder(ids))
   const [assigned, setAssigned] = useState<Record<string, string | undefined>>({})
   const [submitted, setSubmitted] = useState(false)
-  const markDone = useMarkDone()
+  const { gateNote, finish } = useScoredDone(block.id, requireCorrect)
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -132,9 +131,11 @@ export default function OrderingPreview({ block }: PreviewProps<'ordering'>) {
         passingScore={passingScore}
         onSubmit={() => {
           setSubmitted(true)
-          markDone(block.id)
+          finish(score)
         }}
         onRetry={retry}
+        gateNote={gateNote}
+        feedback={feedbackShown('ordering', block.data) ? answerFeedback(block.data, score >= 100) : undefined}
       />
     </div>
   )
@@ -227,7 +228,8 @@ function ItemChip({
         </button>
       )}
       {ok !== undefined && <ResultMark ok={ok} />}
-      <span className="min-w-0 flex-1 text-gray-800">{item.text}</span>
+      {/* Keeps ~12rem for the text: on a narrow row the select wraps under it. */}
+      <span className="min-w-0 flex-[1_1_12rem] text-gray-800">{item.text}</span>
       {note && <span className="text-xs text-gray-500">{note}</span>}
       <select
         value={value ?? ''}
@@ -236,7 +238,7 @@ function ItemChip({
         onChange={(e) => onChange(e.target.value || undefined)}
         className="sc-select max-w-full text-sm"
       >
-        <option value="">—</option>
+        <option value="">…</option>
         {categories.map((c) => (
           <option key={c.id} value={c.id}>
             {c.title}

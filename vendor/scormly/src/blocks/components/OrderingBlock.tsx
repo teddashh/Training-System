@@ -1,6 +1,8 @@
 import type { BlockComponentProps } from '../types'
-import type {
-  BlockOfType,
+import { SettingsBar } from '../../components/editor/controls'
+import {
+  feedbackShown,
+  type BlockOfType,
   OrderingCategory,
   OrderingData,
   OrderingItem,
@@ -9,6 +11,7 @@ import { useCourseStore } from '../../store/courseStore'
 import { uid } from '../../lib/id'
 import { useT, translate } from '../../i18n/I18nProvider'
 import ScoreSettings from './ScoreSettings'
+import AnswerFeedbackFields from './AnswerFeedback'
 
 const MODES: OrderingData['mode'][] = ['sequence', 'categories']
 
@@ -78,20 +81,22 @@ export default function OrderingBlock({
   return (
     <div className="space-y-4">
       {selected && (
-        <div className="flex flex-wrap gap-2">
-          {MODES.map((m) => (
-            <button
-              key={m}
-              type="button"
-              onClick={() => m !== mode && patch({ mode: m })}
-              className={`rounded-md px-4 py-2 text-sm font-medium ${
-                mode === m ? 'bg-brand text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-              }`}
-            >
-              {t(m === 'sequence' ? 'modeSequence' : 'modeCategories')}
-            </button>
-          ))}
-        </div>
+        <SettingsBar>
+          <div className="flex flex-wrap gap-2">
+            {MODES.map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => m !== mode && patch({ mode: m })}
+                className={`rounded-md px-4 py-2 text-sm font-medium ${
+                  mode === m ? 'bg-brand text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                }`}
+              >
+                {t(m === 'sequence' ? 'modeSequence' : 'modeCategories')}
+              </button>
+            ))}
+          </div>
+        </SettingsBar>
       )}
 
 
@@ -233,7 +238,13 @@ export default function OrderingBlock({
           blockId={block.id}
           passingScore={block.data.passingScore}
           showAnswers={block.data.showAnswers ?? true}
+          showFeedback={feedbackShown('ordering', block.data)}
+          requireCorrect={!!block.data.requireCorrect}
           onChange={(change, key) => patch(change, key)}
+        />
+        <AnswerFeedbackFields
+          source={block.data}
+          onChange={(change, which) => patch(change, `ordering-fb-${which}-${block.id}`)}
         />
         </div>
       )}

@@ -3,6 +3,10 @@ import type { LocaleTable } from '../types'
 // Welcome screen (project open/create) and project/save UI strings.
 const welcome: LocaleTable = {
   en: {
+    leaveTitle: "Leave this project?",
+    leaveDownload: "Download .zip and leave",
+    leaveDiscard: "Leave without saving",
+    leaveStay: "Stay",
     tagline: "Create content, preview it, then publish to a course.",
     createTitle: "Save in a folder",
     createText: "Keep an editable copy on your computer.",
@@ -66,6 +70,10 @@ const welcome: LocaleTable = {
     reportIssue: 'Report an issue',
   },
   uk: {
+    leaveTitle: "Вийти з проєкту?",
+    leaveDownload: "Завантажити .zip і вийти",
+    leaveDiscard: "Вийти без збереження",
+    leaveStay: "Залишитись",
     tagline: 'Local-first конструктор курсів з експортом у SCORM',
     createTitle: 'Створити новий проєкт',
     createText: 'Оберіть папку на комп’ютері. Training Content Studio зберігатиме проєкт і медіа в неї.',

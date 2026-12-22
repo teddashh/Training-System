@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { openCompanyCourse, useCompanyCourse, workspaceBase } from '../lib/companyCourse'
 import Header from './layout/Header'
+import { warmExportChunks } from '../export/runExport'
 import Sidebar from './layout/Sidebar'
 import Workspace from './layout/Workspace'
 import WelcomeScreen from './welcome/WelcomeScreen'
@@ -10,8 +11,10 @@ import ProjectSettings from './editor/ProjectSettings'
 import Toaster from './editor/Toaster'
 import ShortcutsHelp from './editor/ShortcutsHelp'
 import ExportCheckDialog from './editor/ExportCheckDialog'
+import ExportProgressDialog from './editor/ExportProgressDialog'
 import HelpLayer from './help/HelpLayer'
-import { runExport, useExportStore } from '../export/runExport'
+import ReviewPanel from './review/ReviewPanel'
+import { useExportStore } from '../export/runExport'
 import ThemeProvider from '../theme/ThemeProvider'
 import { useUndoRedoShortcuts } from '../hooks/useUndoRedoShortcuts'
 import { useEditorShortcuts } from '../hooks/useEditorShortcuts'
@@ -23,7 +26,7 @@ import { useT, useLang } from '../i18n/I18nProvider'
 import { hasUnsavedZipChanges } from '../lib/exportProjectZip'
 import { setMemoryUserInstructions } from '../lib/userInstructions'
 
-// Course builder (editor). Rendered on the #/app route. Shows the welcome screen
+// Course builder (editor). Rendered on the /app route. Shows the welcome screen
 // until a project folder is opened (or the user opts to continue without saving).
 export default function Builder() {
   useUndoRedoShortcuts()
@@ -37,23 +40,32 @@ export default function Builder() {
   const setSettingsOpen = useCourseStore((s) => s.setSettingsOpen)
   const shortcutsOpen = useCourseStore((s) => s.shortcutsOpen)
   const exportPending = useExportStore((s) => s.pending !== null)
+  const exporting = useExportStore((s) => s.exporting)
   const { projectKey, demo } = useRoute()
   const { lang } = useLang()
   const { t } = useT('common')
-  const { t: tw } = useT('welcome')
   const companyCourse = useCompanyCourse(state => state.binding?.course)
-  const [skipped, setSkipped] = useState(false)
+  const skipped = useCourseStore((s) => s.tabOnly)
   const openSample = () => {
-    useCourseStore.getState().loadSampleCourse(lang)
-    setSkipped(true)
+    void useCourseStore.getState().loadSampleCourse(lang).then(() => useCourseStore.getState().setTabOnly(true))
   }
 
-  // #/demo (from the landing page) opens the sample course directly, unless a
+  // /demo (from the landing page) opens the sample course directly, unless a
   // project folder is already open in this tab.
   useEffect(() => {
     if (demo && !useCourseStore.getState().directoryHandle) openSample()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [demo])
+  // Once the editor has settled, fetch what an export needs (see warmExportChunks).
+  useEffect(() => {
+    // Safari has no requestIdleCallback.
+    if (!('requestIdleCallback' in window)) {
+      const timer = setTimeout(warmExportChunks, 3000)
+      return () => clearTimeout(timer)
+    }
+    const id = requestIdleCallback(warmExportChunks, { timeout: 10000 })
+    return () => cancelIdleCallback(id)
+  }, [])
   // Try to restore the project named in the URL (after a page refresh / shared link).
   const [restoring, setRestoring] = useState(true)
   const [openError, setOpenError] = useState('')
@@ -83,7 +95,7 @@ export default function Builder() {
       const s = useCourseStore.getState()
       const atRisk = s.directoryHandle
         ? hasPendingSave() || s.saveState === 'error'
-        : (skipped || s.projectName !== null) && s.past.length > 0 && hasUnsavedZipChanges()
+        : (skipped || s.projectName !== null) && hasUnsavedZipChanges()
       if (!atRisk) return
       if (s.directoryHandle) void flushSave()
       e.preventDefault()
@@ -117,7 +129,7 @@ export default function Builder() {
             // default may not match the user's selected language).
             useCourseStore.getState().newDemoCourse()
             setMemoryUserInstructions(null)
-            setSkipped(true)
+            useCourseStore.getState().setTabOnly(true)
           }}
         />
       </>
@@ -131,26 +143,17 @@ export default function Builder() {
         <a className="py-3 text-brand" href={workspaceBase + 'authoring'}>← {t('backToCourses')}</a><span className="studio-course-context text-gray-600" title={companyCourse?.title}>{companyCourse ? t('editingCourse', { title: companyCourse.title }) : t('studioTitle')}</span>
       </div>
       <Header />
-      {!directoryHandle && (
-        <div className="flex shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-amber-200 bg-amber-50 px-4 py-2 text-center text-xs text-amber-900 sm:text-sm">
-          <span>{tw('noFolderBanner')}</span>
-          <button
-            type="button"
-            onClick={() => void runExport('project')}
-            className="font-semibold underline underline-offset-2 hover:text-amber-700"
-          >
-            {t('downloadProject')}
-          </button>
-        </div>
-      )}
       <div className="flex min-h-0 flex-1">
         <Sidebar />
         <Workspace />
+        {/* The preview shows its own panel (one at a time: they share element ids). */}
+        {!previewOpen && <ReviewPanel />}
       </div>
       {previewOpen && <PreviewOverlay />}
       {settingsOpen && <ProjectSettings onClose={() => setSettingsOpen(false)} />}
       {shortcutsOpen && <ShortcutsHelp />}
       {exportPending && <ExportCheckDialog />}
+      {exporting && <ExportProgressDialog />}
       <HelpLayer />
       <Toaster />
     </ThemeProvider>

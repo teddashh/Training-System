@@ -3,7 +3,7 @@
 // can read, edit, and author Scormly courses by editing project.json directly.
 //
 // BLOCK_DOCS is typed as Record<BlockType, ...>, so adding a new block type to
-// the union forces a matching entry here — the guide can't silently fall behind.
+// the union forces a matching entry here, so the guide can't silently fall behind.
 
 import type { BlockType, Course } from '../types/course'
 
@@ -19,7 +19,7 @@ interface BlockDoc {
 const BLOCK_DOCS: Record<BlockType, BlockDoc> = {
   heading: {
     summary: 'Section heading (H1–H3).',
-    data: `{ level: 1 | 2 | 3, text: string, align?: 'left' | 'center' | 'right' }`,
+    data: `{ level: 1 | 2 | 3, text: string, align?: 'left' | 'center' | 'right', eyebrow?: string, subtitle?: string }  // eyebrow: small accent line above the heading; subtitle: lead-in line under it, inline rich text (<strong>, <em>, <u>, <a>); both optional: use them to open a section (such a heading sits closer to the block after it, and settings.spacing 'spacious' on it adds air above only)`,
   },
   paragraph: {
     summary: 'Rich text paragraph.',
@@ -31,7 +31,7 @@ const BLOCK_DOCS: Record<BlockType, BlockDoc> = {
   },
   note: {
     summary: 'Callout box with an icon.',
-    data: `{ variant: 'note' | 'tip' | 'success' | 'warning', text: string }  // note = blue info, tip = theme color, success = green, warning = amber`,
+    data: `{ variant: 'note' | 'tip' | 'success' | 'warning', text: string, html?: string, title?: string, titleStyle?: 'label' | 'semibold' | 'strong' | 'heading', icon?: boolean, color?: string }  // note = blue info, tip = theme color, success = green, warning = amber; text: the plain text; html: the same text as inline rich text (<strong>, <em>, <u>, <a>, <br>), wins over text (keep text as its plain version); title: small label above the text, e.g. "Key terms" (plain text only: no Markdown or HTML, ** and <strong> would show as typed); titleStyle: 'label' (default) = small uppercase label, 'semibold' / 'strong' = the same uppercase label, semi-bold / bold and darker, 'heading' = a bold title in normal case; icon: false hides the icon; color '#rrggbb': the note's own color instead of its variant's`,
   },
   image: {
     summary: 'Single image with optional caption, in one of four sizes.',
@@ -58,8 +58,8 @@ const BLOCK_DOCS: Record<BlockType, BlockDoc> = {
     data: `{ code: string, language?: string }`,
   },
   table: {
-    summary: 'Simple table; every row has the same number of columns.',
-    data: `{ header: boolean, rows: string[][], width?: 'full' | 'auto', align?: 'left' | 'center' | 'right' }  // header=true → first row is <th>; width: full (default) or fit content; align places an 'auto' table`,
+    summary: 'Simple table; every row has the same number of columns. With layout "cards" it compares items side by side as cards.',
+    data: `{ header: boolean, rows: string[][], width?: 'full' | 'auto', align?: 'left' | 'center' | 'right', style?: 'grid' | 'lines' | 'stripes' | 'panel', headerColor?: 'theme' | 'dark' | '#rrggbb', layout?: 'table' | 'cards' }  // cells are plain text, **double asterisks** make bold; header=true → first row is <th>; width: full (default) or fit content; align places an 'auto' table; style: grid (default, boxed cells), lines (rules between rows), stripes (tinted alternate rows), panel (rounded frame, colored header, bold first column: good for reference tables); headerColor colors the panel header and the card titles: theme (default, the theme's second color), dark, or a hex color; rowMarks: one entry per row ('' | 'highlight' | 'muted') to tint or grey out a row, e.g. ['', '', 'highlight']. highlightColumn (cards only): the column number of the card to frame (1 = first card). layout 'cards': every column after the first is a card (rows[0] = the card titles, rows[0][0] unused; column 0 = the label shown above each value), e.g. [["", "Plan A", "Plan B"], ["Price", "$10", "$20"], ["Best for", "Teams", "Companies"]]; best with 2-4 cards and short labels`,
   },
   quote: {
     summary: 'Highlighted quotation in one of five styles.',
@@ -67,11 +67,11 @@ const BLOCK_DOCS: Record<BlockType, BlockDoc> = {
   },
   continue: {
     summary: 'Continue button / page gate.',
-    data: `{ mode: 'unrestricted' | 'restricted', label: string, nextCard?: boolean }  // hides later blocks until clicked (restricted: locked until the quizzes, exercises, reflections and required videos above are done, and required to leave the lesson); as the lesson's last block it replaces the "Next lesson" card unless nextCard is true`,
+    data: `{ mode: 'unrestricted' | 'restricted', label: string, nextCard?: boolean, newPage?: boolean }  // hides later blocks until clicked (restricted: locked until the quizzes, exercises, reflections and required videos above it on its page are done (a quiz or exercise with requireCorrect: solved), and required to leave the lesson); newPage: true mid-lesson ends a page: the learner sees one page at a time and the button (or Next) opens the next one; as the lesson's last block it replaces the "Next lesson" card unless nextCard is true`,
   },
   divider: {
     summary: 'Horizontal separator.',
-    data: `{ style: 'solid' | 'dashed' | 'dotted' | 'gradient' | 'dots' | 'ornament' | 'wave' | 'label' | 'spacer', label?: string }  // gradient = fading accent line; dots/ornament/wave = decorative separators; label = line with centered text (label, e.g. "Part 2"); spacer = empty vertical space`,
+    data: `{ style: 'solid' | 'dashed' | 'dotted' | 'double' | 'gradient' | 'bar' | 'dots' | 'ornament' | 'arrow' | 'wave' | 'label' | 'spacer', label?: string }  // gradient = fading accent line; bar = short centered accent bar; dots/ornament/arrow/wave = decorative separators (arrow: a down chevron in a ring, "read on"); label = line with centered text (label, e.g. "Part 2"); spacer = empty vertical space`,
   },
   courseOutline: {
     summary: 'Auto-generated links to the other lessons (excludes the lesson it is in).',
@@ -94,7 +94,9 @@ const BLOCK_DOCS: Record<BlockType, BlockDoc> = {
     data: `{
     characterName: string,
     startNodeId: string,
-    layout?: 'classic' | 'chat',  // 'chat' = phone-messenger style (default 'classic')
+    layout?: 'classic' | 'chat' | 'scene',  // 'chat' = phone-messenger style; 'scene' = background picture with a large character and the line in a bubble (default 'classic')
+    background?: string,          // scene layout: background picture (assets/ path, 16:9 works best)
+    sceneImages?: { neutral?: string, happy?: string, concerned?: string },  // scene layout: waist-up poses (3:4, transparent) instead of characterImages
     userAvatar?: string,          // chat layout: learner's avatar on their replies (assets/ path)
     characterImages: { neutral?: string, happy?: string, concerned?: string },
     nodes: {
@@ -109,18 +111,21 @@ const BLOCK_DOCS: Record<BlockType, BlockDoc> = {
     summary: 'Graded test: one Submit for all its questions (single / multiple choice, matching, put in order, fill in the blanks).',
     data: `{
     passingScore: number,  // 0–100
-    showAnswers?: boolean,  // reveal correct answers after submitting (default true)
+    showAnswers?: boolean,  // after submitting, mark which answers were right and reveal the correct ones (order, blanks) (default true)
+    showFeedback?: boolean,  // after submitting, show the feedback texts; independent of showAnswers, so false + true gives explanations without the answers (when omitted it follows showAnswers)
+    shuffleOptions?: boolean,  // show the options of single / multiple questions in a random order on every attempt (default true); set false when an option depends on its place ("All of the above", "Both A and B")
+    requireCorrect?: boolean,  // the learner can't move on (Next, page breaks, restricted Continue, the next lesson) until every answer is right (100%); retries are unlimited
     questions: (
-      | { id: string, type: 'single' | 'multiple', prompt: string, feedback?: string,
+      | { id: string, type: 'single' | 'multiple', prompt: string, feedbackCorrect?: string, feedbackIncorrect?: string,
           options: { id: string, text: string, correct: boolean, feedback?: string }[] }
-      | { id: string, type: 'matching', prompt: string, feedback?: string,
+      | { id: string, type: 'matching', prompt: string, feedbackCorrect?: string, feedbackIncorrect?: string,
           pairs: { id: string, left: string, right: string }[] }
-      | { id: string, type: 'sequence', prompt: string, feedback?: string,
+      | { id: string, type: 'sequence', prompt: string, feedbackCorrect?: string, feedbackIncorrect?: string,
           items: { id: string, text: string }[] }  // listed in the correct order; shown shuffled
-      | { id: string, type: 'fillBlanks', prompt: string, feedback?: string,
+      | { id: string, type: 'fillBlanks', prompt: string, feedbackCorrect?: string, feedbackIncorrect?: string,
           text: string, mode: 'type' | 'select', caseSensitive?: boolean }  // blanks as in the fillBlanks block
     )[]
-  }`,
+  }  // feedbackCorrect / feedbackIncorrect: optional explanation shown under the question when it is answered right / wrong (needs showFeedback; it keeps its ✓ / ✗ verdict when showAnswers is false), as is an option's \`feedback\` once that option is selected; an older single \`feedback\` on a question shows either way`,
   },
   hotspot: {
     summary: 'Image with numbered clickable markers; each opens a card with a title and text (not scored).',
@@ -145,17 +150,23 @@ const BLOCK_DOCS: Record<BlockType, BlockDoc> = {
     items: { id: string, text: string, categoryId?: string }[],  // sequence: list items in the CORRECT order (shown shuffled); categories: categoryId = the item's correct category
     categories: { id: string, title: string }[],  // used in 'categories' mode
     passingScore: number,  // 0–100; score = % of items placed correctly
-    showAnswers?: boolean  // reveal correct positions/categories after submitting (default true)
+    showAnswers?: boolean,  // reveal correct positions/categories after submitting (default true)
+    showFeedback?: boolean,  // show feedbackCorrect / feedbackIncorrect with the result (default true); independent of showAnswers
+    requireCorrect?: boolean,  // as on the quiz: hold the learner until it scores 100%
+    feedbackCorrect?: string, feedbackIncorrect?: string  // optional explanation shown with the result: everything right (100%) / anything wrong
   }`,
   },
   fillBlanks: {
     summary: 'Scored fill-in-the-blanks exercise.',
     data: `{
-    text: string,  // blanks in square brackets: "The capital of France is [Paris|Paname]." — '|' separates accepted answers, the first is canonical
+    text: string,  // blanks in square brackets: "The capital of France is [Paris|Paname]."; '|' separates accepted answers, the first is canonical
     mode: 'type' | 'select',  // type = text inputs; select = dropdowns listing every blank's canonical answer
     passingScore: number,  // 0–100; score = % of blanks answered correctly
     showAnswers?: boolean,  // default true
-    caseSensitive?: boolean  // default false
+    showFeedback?: boolean,  // show feedbackCorrect / feedbackIncorrect with the result (default true); independent of showAnswers
+    requireCorrect?: boolean,  // as on the quiz: hold the learner until it scores 100%
+    caseSensitive?: boolean,  // default false
+    feedbackCorrect?: string, feedbackIncorrect?: string  // optional explanation shown with the result: everything right (100%) / anything wrong
   }`,
   },
   imageText: {
@@ -174,7 +185,7 @@ const BLOCK_DOCS: Record<BlockType, BlockDoc> = {
     summary: 'Process diagram: numbered steps drawn as circles joined by arrows, chevrons, a cycle or a pyramid (not scored).',
     data: `{
     layout: 'flow' | 'chevrons' | 'cycle' | 'pyramid',
-    variant?: 'solid' | 'soft' | 'outline',  // default 'solid'; 'soft' = tinted shapes (flow: tinted cards); 'outline' = outlined number circles (flow only — other layouts show solid)
+    variant?: 'solid' | 'soft' | 'outline',  // default 'solid'; 'soft' = tinted shapes (flow: tinted cards); 'outline' = outlined number circles (flow only; other layouts show solid)
     steps: { id: string, title: string, text: string, html?: string }[]  // html: the description as inline rich text (<strong>, <em>, <u>, <a href target="_blank" rel="noopener noreferrer">, <br>); when set it wins over text (keep text as its plain version)
   }  // 2–8 steps; flow shows at most 4 per row (rows balanced); keep titles short (1–3 words) and text to a sentence. flow = numbered circles joined by arrows (soft = each step on a tinted card); chevrons = arrow band with text under each; cycle = steps on a ring the learner opens one by one (text shown in the middle, so keep it short); pyramid = stacked levels, the first step on top`,
   },
@@ -185,10 +196,14 @@ const BLOCK_DOCS: Record<BlockType, BlockDoc> = {
     steps: { id: string, title: string, html: string, src?: string, alt?: string }[]
   }  // html: rich text like paragraph; src: optional picture under the text (assets/images/ path) with its alt text`,
   },
+  cards: {
+    summary: 'Cards (tiles) with an optional label, a title and text: key points, platforms, teams, terms with their codes.',
+    data: `{ items: { id: string, badge: string, badgeColor?: string, title: string, html: string, highlight?: boolean, tone?: 'positive' | 'negative', color?: string }[], layout?: 'grid' | 'rows', labelStyle?: 'pill' | 'text', titleStyle?: 'plain' | 'band', numbered?: boolean, perRow?: 2 | 3 | 4 }  // badge: small label above the title ('' = none; badgeColor 'accent' (the theme's main color), 'grey' or '#rrggbb' gives it another color than the theme's second accent), drawn as a tinted pill or, with labelStyle 'text', as small grey capitals; html: rich text like paragraph, keep it short; highlight: accent tint for the card that matters most; tone: green (a good outcome, do) or red (a bad one, don't); color '#rrggbb': the card's own tint, wins over highlight and tone; titleStyle band: the title on a tinted strip across the card, with a ruled list under it (good for a few options with bullet points); layout rows: a ruled list, one card per line (number, label over title, text beside), good for terms or for who-does-what steps (label = who, title = what); numbered: 1, 2, 3 on the cards; perRow: cards per line on wide screens (default: as many as fit)`,
+  },
   comparison: {
     summary: 'Comparison cards: pros and cons, or options side by side.',
     data: `{
-    columns: { id: string, title: string, tone: 'pro' | 'con' | 'neutral', items: string[] }[],  // 2–4 columns; tone sets the item marker: pro = green check, con = red cross, neutral = dot
+    columns: { id: string, title: string, tone: 'pro' | 'con' | 'neutral', items: string[] }[],  // 2–4 columns; tone sets the item marker: pro = green check, con = red cross, neutral = dot; an item is plain text where **double asterisks** make bold
     versus?: boolean  // a "VS" badge between exactly two columns
   }`,
   },
@@ -214,10 +229,10 @@ function blockReference(): string {
 export function buildAgentGuide(course: Course): string {
   const firstLesson = course.lessons[0]?.id ?? 'lesson-...'
 
-  return `# Scormly course — agent guide
+  return `# Scormly course: agent guide
 
 This folder is a **Scormly** project. The entire course lives in
-[\`project.json\`](./project.json) — a single JSON file you can read and edit
+[\`project.json\`](./project.json), a single JSON file you can read and edit
 directly to author or modify the course. Scormly is a local-first course builder
 that exports to SCORM 1.2 / 2004 and cmi5 (xAPI).
 
@@ -228,7 +243,7 @@ that exports to SCORM 1.2 / 2004 and cmi5 (xAPI).
 ## Read first: the author's instructions
 
 [\`user-instructions.md\`](./user-instructions.md) holds the author's own
-notes for you — who the learners are, tone and style, terms to use or avoid,
+notes for you: who the learners are, tone and style, terms to use or avoid,
 house rules. Read it before you change anything and follow it. Where it
 conflicts with the data format described here, the format wins. Scormly never
 rewrites that file (unlike this one); edit it only when the author asks you to.
@@ -237,7 +252,8 @@ rewrites that file (unlike this one); edit it only when the author asks you to.
 
 \`\`\`
 Course
-└─ lessons: Lesson[]
+├─ units?: Unit[]        (optional lesson groups)
+└─ lessons: Lesson[]     (a lesson joins a unit with unitId)
    └─ blocks: Block[]
 \`\`\`
 
@@ -250,32 +266,47 @@ Course
   description: string,
   coverImage?: string,
   theme: 'company' | 'rose' | 'ocean' | 'forest' | 'sunset' | 'mono' | 'indigo' | 'crimson' | 'mint' | 'grape' | 'terminal' | 'custom',
-  customTheme?: { accent: string, shape: 'sharp' | 'soft' | 'rounded' | 'pill' },  // used by theme 'custom'; accent '#rrggbb' (darkened automatically if white text on it would be hard to read)
+  customTheme?: { accent: string, accent2?: string, shape: 'sharp' | 'soft' | 'rounded' | 'pill' },  // used by theme 'custom'; accent '#rrggbb' (darkened automatically if white text on it would be hard to read); accent2 '#rrggbb': the second color, for details (labels, card numbers, a heading's eyebrow, table and card headers); missing = the accent
   settings: {
     completion: 'view' | 'quiz',   // 'quiz' also requires every scored block (quiz, ordering, fillBlanks) answered
     scored: boolean,               // report a pass/fail result
     passingScore: number,          // 0–100, used when scored
-    navigation: 'free' | 'linear', // linear: Next unlocks once the lesson's gates/quizzes are done
+    navigation: 'free' | 'linear', // linear: Next unlocks once the lesson's gates/quizzes are done; later lessons stay locked in the lesson lists
     playerLanguage?: 'auto' | 'en' | 'zh-TW' | 'uk' | 'es' | 'fr' | 'de' | 'it' | 'nl' | 'pt', // player UI language; 'auto' (default) = contentLanguage if the player has it, else LMS/browser language
     showProgress?: boolean,        // show "Lesson n of N" in the player header (default true)
     finishMessage?: string,        // completion-screen text; empty/omitted = built-in message
+    finishAction?: 'screen' | 'exit', // Finish shows the completion screen with an Exit button (default), or saves and exits to the LMS right away; an unfinished or failed course always shows the screen
     contentLanguage?: string,      // BCP 47 language of the course content (e.g. 'en', 'uk', 'pt-BR'); sets lang for screen readers
     contentWidth?: 'narrow' | 'normal' | 'wide' | 'full',  // lesson column width (default 'wide')
     typography?: 'modern' | 'editorial' | 'rounded',       // font style (default 'modern'; editorial = serif headings)
+    blockSpacing?: 'compact' | 'normal' | 'spacious',      // standard block padding: what a block's spacing 'normal' (or none) means (default 'normal')
+    lineSpacing?: 'tight' | 'normal' | 'relaxed',          // line height of body text in every block (default 'normal')
+    paragraphSpacing?: 'tight' | 'normal' | 'relaxed',     // space between paragraphs, list items, a heading and its eyebrow / subtitle, a note's title and text (default 'normal')
+    lessonHeader?: 'plain' | 'accent' | 'side' | 'panel' | 'band' | 'tint', // look of every lesson's title (default 'plain'; accent = bar under it, side = accent bar beside it, panel = accent-colored panel, band / tint = accent / light background across the page)
+    lessonHeaderAlign?: 'left' | 'center',                 // lesson title alignment (default 'left')
+    lessonHeaderNumber?: boolean,                          // the "Lesson 1 of 4" line above the lesson title (default: as showProgress)
+    lessonHeaderSize?: 'small' | 'normal' | 'large',       // lesson title size (default 'normal')
     blockAnimation?: 'none' | 'fade' | 'slide' | 'zoom',   // block entrance as the learner scrolls (default 'fade')
-    lessonTransition?: 'none' | 'fade' | 'slide'           // animation between lessons (default 'fade')
+    lessonTransition?: 'none' | 'fade' | 'slide',          // animation between lessons (default 'fade')
+    unitNumbering?: 'unit' | 'dotted' | 'none',  // with units: "Unit 2 · Lesson 1" (default), "Lesson 2.1", or "Lesson 5" counted through the course
+    unitLabel?: string,            // learner-facing word for a unit, e.g. "Module"; empty = "Unit" in the player language
+    courseLabel?: string,          // what the player's buttons and messages call the package instead of a course, e.g. "lesson" ("Start lesson", "Lesson complete") for a course that is one lesson of a bigger one in the LMS; empty = course. Written in the player's language, in the form that follows "Start …" (with its article in French, Spanish, Italian, Portuguese: "la leçon")
+    lessonLabel?: string,          // what the player calls a lesson of this course, e.g. "part" ("Part 2 of 5"); empty = lesson. Singular, no article
+    lessonsLabel?: string          // the same for several, e.g. "parts" (the lessons menu, "4 parts"); set both together
   },
   intro?: {                        // optional cover page before the first lesson (not a lesson)
     enabled: boolean,
     layout: 'cover' | 'split' | 'minimal',  // cover = text over coverImage; split = image beside text; minimal = no image
     eyebrow?: string,              // small label above the title, e.g. "Onboarding · 15 min"
     buttonLabel?: string,          // start button text; empty = built-in "Start course"
-    showOutline?: boolean,         // list the lessons under the button (default true)
+    startPosition?: 'top' | 'bottom', // start button under the title (default) or after the blocks below, so learners read them first
+    showOutline?: boolean,         // list the lessons at the end of the cover page and show their number by the start button (default true)
     blocks?: Block[]               // extra content under the title: text and media blocks only
                                    // (heading, paragraph, list, note, quote, columns, table, code, image,
                                    // gallery, imageText, video, audio, embed, attachment, divider,
-                                   // process, steps, comparison, beforeAfter)
+                                   // process, steps, comparison, cards, beforeAfter)
   },                               // the cover page shows the course title, description and coverImage
+  units?: { id: string, title: string }[],  // optional units (modules, sections) grouping the lessons
   lessons: Lesson[]
 }
 \`\`\`
@@ -283,19 +314,26 @@ Course
 ### Lesson
 
 \`\`\`ts
-{ id: string, title: string, status: 'draft' | 'published', blocks: Block[] }
+{ id: string, title: string, status: 'draft' | 'published', blocks: Block[], unitId?: string }
 \`\`\`
+
+\`unitId\` puts the lesson in one of \`course.units\` (omit it for a lesson
+outside the units). Keep \`lessons\` grouped: first the lessons without a unit,
+then each unit's lessons together, in the order of \`units\` (Scormly regroups
+them on load otherwise).
 
 ### Block
 
-Every block is \`{ id: string, type: BlockType, settings: { spacing?: 'compact' | 'normal' | 'spacious', background?: 'none' | 'muted' | 'soft' | 'accent' | 'gradient' | 'dark' | 'image', backgroundImage?: string, width?: 'narrow' | 'normal' | 'wide' | 'full' }, data: <type-specific> }\`.
+Every block is \`{ id: string, type: BlockType, settings: { spacing?: 'compact' | 'normal' | 'spacious' | 'custom', paddingTop?: number, paddingBottom?: number, lineSpacing?: 'tight' | 'normal' | 'relaxed', paragraphSpacing?: 'tight' | 'normal' | 'relaxed' | 'custom', paragraphGap?: number, background?: 'none' | 'muted' | 'soft' | 'accent' | 'gradient' | 'dark' | 'image', backgroundImage?: string, width?: 'narrow' | 'normal' | 'wide' | 'full' }, data: <type-specific> }\`.
 The \`type\` field selects the shape of \`data\` (a discriminated union).
 
 \`settings.background\` paints the block as a panel in a color derived from the
 theme (muted = light gray, soft = accent tint, accent / gradient = accent color
 with white text, dark = near-black with white text, image = \`backgroundImage\`
 (assets/images/ path) dimmed under white text); consecutive blocks with
-the same background join into one panel. \`settings.spacing\` is its inner padding.
+the same background join into one panel. \`settings.spacing\` is its inner padding; on a block without a background, \`compact\` moves it closer to the blocks around it (use it to keep related blocks together) and \`spacious\` adds air. \`normal\` (or no value) is the course's standard, \`course.settings.blockSpacing\`: change that to make every such block more compact or spacious at once, never by setting \`spacing\` on every block.
+\`spacing: 'custom'\` sets the padding above and below the content exactly: \`paddingTop\` / \`paddingBottom\` in whole px, 0 to 160 (a missing value is 0; the presets ignore them). On a block without a background 0 is as close as \`compact\`, 16 matches \`normal\` and 44 \`spacious\` (at the default text size: custom stays in px when a learner enlarges the text, the presets grow with it). It also applies where joined panels meet, so prefer the presets unless a block needs a precise gap.
+Text spacing follows \`course.settings.lineSpacing\` / \`paragraphSpacing\`; a block's own \`lineSpacing\` / \`paragraphSpacing\` replace them for that block ('normal' too). \`paragraphSpacing: 'custom'\` sets the space between its parts exactly: \`paragraphGap\` in whole px, 0 to 64 (a heading's eyebrow / subtitle, paragraphs, list items, a note's title). Set them on a block only where it should read differently from the rest; the learner's readable-spacing option still wins.
 \`settings.width\`: 'narrow' (~60% of the column, centered), 'normal' (default),
 'wide' (breaks out past the column), 'full' stretches the block edge to edge of the page: with a
 background it becomes a full-width band (content stays in the column); without
@@ -310,21 +348,32 @@ ${blockReference()}
 - **IDs**: every \`id\` (course, lesson, block, and nested items like quiz
   options, scenario nodes, tabs) must be unique within the file. Any unique
   string works; the app uses a short prefix + random suffix (e.g. \`block-x7f3a9\`).
+- **Colors**: the course theme gives two colors, the accent (buttons, links)
+  and a second color for details; blocks take them by themselves, so leave
+  colors alone unless there is a reason. Where a color means something, set
+  it on the block: a card's \`color\` or \`tone\`, a card label's
+  \`badgeColor\`, a note's \`color\`, a table's \`headerColor\` (all
+  \`'#rrggbb'\`; text on them is kept readable automatically). Use one or two
+  extra colors per course and keep each to one meaning (for example blue for
+  one team, green for "allowed"). There is no color inside text: rich text has
+  no colored spans.
 - **Adding content**: append a block object to a lesson's \`blocks\` array, or a
   whole lesson to \`lessons\`. Order in the array = order shown to the learner.
-- **Rich text** (the \`html\` of \`paragraph\`, \`tabs\`, \`accordion\`, \`columns\`,
+- **Rich text** (the \`html\` of \`paragraph\`, \`tabs\`, \`accordion\`, \`columns\`, \`cards\`,
   \`imageText\` and \`steps\`) is a small subset of HTML: paragraphs, bold /
   italic / underline, lists, links (\`<a href … target="_blank" rel="noopener
   noreferrer">\`; web, mailto: or tel: addresses only) and inline images with
   relative \`assets/\` paths, plus tables as described under \`paragraph\`.
-  A process step's \`html\` is inline only (bold, italic, underline, links,
-  line breaks) — no lists, tables or images inside diagram shapes.
+  A process step's \`html\`, a note's \`html\` and a heading's \`subtitle\` are
+  inline only (bold, italic, underline, links, line breaks); no lists, tables
+  or images there. Table cells and comparison points are plain text where
+  \`**double asterisks**\` make bold.
 - **Media**: reference files by relative path under \`assets/images/\`,
-  \`assets/videos/\`, \`assets/audio/\`, \`assets/captions/\` (WebVTT) or \`assets/files/\`
-  (attachments). Put the files there too. A \`data:\` URL
-  also works but bloats the file.
+  \`assets/files/\` (attachments), \`assets/videos/\`, \`assets/audio/\`, \`assets/captions/\` (WebVTT),
 - **Media formats**: images PNG/JPEG/WebP/GIF/SVG, video MP4/WebM, audio
   MP3/OGG/WAV/M4A, captions WebVTT (.vtt). Other formats are rejected by the app.
+  Attachments may be any document or archive except web pages and scripts
+  (HTML, JS, SVG, XML).
 - **Accessibility**: give every informative image a meaningful \`alt\` (or set
   \`decorative: true\` when it adds no information); give videos \`captions\`
   and/or a \`transcript\`, audio a \`transcript\`, embeds a \`title\`; set
@@ -346,21 +395,30 @@ ${blockReference()}
 - **Continue gates**: a \`continue\` block in the middle of a lesson hides the
   blocks after it until the learner clicks it; split long lessons into parts
   with it. A \`restricted\` one also waits for the quizzes, exercises,
-  reflections and required videos above it. One at the very end of a lesson
-  leads to the next lesson.
+  reflections and required videos above it (on its page); a quiz or exercise
+  with \`requireCorrect\` counts only once every answer is right. One at the very end
+  of a lesson leads to the next lesson. With \`newPage: true\` it splits the
+  lesson into pages shown one at a time instead of revealing the rest below.
+- **Units**: to organise many lessons, add \`units\` and give each lesson the
+  \`unitId\` of its unit (see Lesson above).
+- **Custom HTML** (\`html\`): follow "Custom HTML blocks" below.
 - **Scenarios**: \`startNodeId\` and every non-null \`nextNodeId\` must be the
   \`id\` of a node in the same scenario.
-- **Don't** invent block \`type\`s or \`data\` fields beyond those listed above —
-  unknown blocks are ignored by the player.
+- **Don't** invent block \`type\`s or \`data\` fields beyond those listed above:
+  unknown blocks are ignored by the player (and flagged before export).
 
-## Before you finish — quality checklist
+## Before you finish: quality checklist
 
 Scormly runs these checks before exporting and warns the author; a course that
 passes them is ready to export:
 
 - the course has at least one lesson, and no lesson is empty;
 - image / video / audio blocks have a \`src\`, galleries have at least one
-  image, embeds have a \`url\`;
+  image, embeds have a \`url\`, custom HTML blocks have code or a page,
+  attachments at least one file, and a quote in the \`image\` style its
+  background \`image\`;
+- image hotspots have an image and at least one marker, and timelines at
+  least one item;
 - quizzes have questions; every question has text, enough options/pairs and a
   correct answer (sequence questions: 2+ items; fill-in questions: a blank);
 - ordering blocks have at least 2 items with text; in categories mode at least
@@ -368,40 +426,80 @@ passes them is ready to export:
 - fill-in-the-blanks blocks contain at least one \`[blank]\`;
 - scenarios start at an existing node and have no links to missing nodes;
 - process diagrams have at least 2 steps, step-by-step guides at least one
-  step, every comparison column at least one point, before / after blocks
-  both images, and reflections a question;
+  step, every comparison column at least one point, cards blocks at least one
+  card, before / after blocks both images, and reflections a question;
 - accessibility: non-decorative images (image, gallery, hotspot, before /
   after, step-by-step pictures, images in rich text) have alt text, videos
-  have captions or a transcript, audio has a transcript, embeds have a title,
+  have captions or a transcript, audio has a transcript, embeds and custom
+  HTML blocks have a title,
   and the course content language is set.
 
 ## Typical agent workflow
 
 1. Read \`project.json\` (and this guide) to understand the current course.
-2. Make your edits — add lessons/blocks, rewrite text, build quizzes — keeping
+2. Make your edits (add lessons/blocks, rewrite text, build quizzes), keeping
    ids unique and the JSON valid.
 3. Walk through the checklist above.
 4. Ask the author to reopen the project in Scormly (the folder, or the \`.zip\`
-   you return — see below) to review, preview and export (SCORM 2004 / 1.2 or
+   you return; see below) to review, preview and export (SCORM 2004 / 1.2 or
    cmi5). Exporting happens in the app, not from the file.
+
+## Review comments (\`comments.json\`)
+
+The author and reviewers leave comments on blocks in Scormly, kept in
+[\`comments.json\`](./comments.json) beside \`project.json\` (no file means no
+comments). They are notes for the people making the course: learners never see
+them and exports leave them out.
+
+\`\`\`json
+{
+  "version": 1,
+  "threads": [
+    {
+      "id": "c-1",
+      "blockId": "<id of a block in project.json>",
+      "resolved": false,
+      "updatedAt": "2026-11-09T10:00:00.000Z",
+      "comments": [
+        { "id": "m-1", "author": "Olena", "text": "Shorten this paragraph.", "createdAt": "2026-11-09T10:00:00.000Z" }
+      ]
+    }
+  ]
+}
+\`\`\`
+
+- A thread is about one block (\`blockId\`): its first comment opens it, the
+  rest are replies, oldest first. An edited comment has \`editedAt\`; a resolved
+  thread has \`resolvedBy\` and \`resolvedAt\`. Times are ISO 8601 (UTC).
+- Read the open threads before you change a block: they often say what the
+  author wants changed there.
+- When the author asks you to work through the comments: make the change in
+  \`project.json\`, add a reply saying what you did (\`author\`: e.g. "AI
+  assistant"), and set \`resolved: true\`, \`resolvedBy\`, \`resolvedAt\` and
+  \`updatedAt\`. Leave threads you didn't act on open.
+- Don't delete or reword other people's comments, keep ids unique, and keep a
+  block's \`id\` when you edit the block: it's how its comments find it.
 
 ## Working from a .zip
 
 The author may hand you the project as a \`.zip\` (Scormly: **Save .zip** or
 **Download project**). It holds \`project.json\`, this \`AGENTS.md\` and the
-\`assets/\` folder. To work on it:
+\`assets/\` folder (and \`comments.json\` when there are review comments). To
+work on it:
 
 1. Unzip it and edit \`project.json\` as described above (valid JSON, unique
    ids). Put any new media under \`assets/images/\`, \`assets/videos/\`,
-   \`assets/audio/\`, \`assets/captions/\` or \`assets/files/\` and reference it
-   by that relative path — don't embed files as base64 \`data:\` URLs.
+   \`assets/audio/\`, \`assets/captions/\`, \`assets/files/\` or
+   \`assets/html/<folder>/\` (custom HTML pages) and reference it
+   by that relative path; don't embed files as base64 \`data:\` URLs.
 2. Keep \`user-instructions.md\` in the archive, and the course \`id\` as it is: when the \`.zip\` comes back, Scormly uses
    it to recognize the project and offers to update the author's copy (a
    changed id opens as a separate project).
 3. Zip it again with \`project.json\` at the root of the archive (zipping the
-   project folder itself also works), keeping \`AGENTS.md\` and \`assets/\`.
+   project folder itself also works), keeping \`AGENTS.md\`, \`comments.json\`
+   and \`assets/\`.
 4. Give the \`.zip\` back to the author, who opens it with **Open .zip** on
-   Scormly's start screen or in the project menu — no folder needed, in any
+   Scormly's start screen or in the project menu, no folder needed, in any
    browser. Small structural slips (missing or duplicate ids, missing fields)
    are repaired on open and reported; still, follow the shapes above.
 
@@ -429,7 +527,7 @@ The author may hand you the project as a \`.zip\` (Scormly: **Save .zip** or
 \`\`\`
 
 _Generated by Scormly. It is rewritten whenever the project is opened in a newer
-version, so don't keep notes here — edits will be replaced. Scormly never reads
+version, so don't keep notes here: edits will be replaced. Scormly never reads
 it back; deleting it is harmless (it is recreated on the next open)._
 `
 }

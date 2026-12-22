@@ -4,6 +4,12 @@ import type { LocaleTable } from '../types'
 // "What's new" dialog.
 const help: LocaleTable = {
   en: {
+    tourCommentsTitle: "Review comments",
+    tourCommentsText: "Leave notes on any block, here or in Preview, for colleagues or for yourself. They travel with the project .zip and never reach the exported course.",
+    faqQ11: "How do comments work?",
+    faqA11: "Select a block and click Comment in its toolbar (Ctrl+Alt+M, ⌘⌥A on a Mac) to leave a note for a colleague or for yourself. There are no accounts: you type your name once and this browser remembers it. The Comments button in the header lists them, and you can reply, resolve or delete them there. In Preview the same button lets you comment while you go through the course as a learner: point at a block and click Comment. Comments are kept in the project’s comments.json, travel in the project .zip and never reach the exported course. When a colleague’s .zip of the project comes back, their comments are added to yours. Or choose “Add comments only” to keep your course as it is.",
+    faqQ12: "Can an AI assistant work through the comments?",
+    faqA12: "Yes. AGENTS.md describes comments.json, so give the assistant the project folder or its .zip and ask, for example: “Read AGENTS.md and work through the open comments in comments.json.” It changes the course, replies to each comment with what it did and marks it resolved. Open the project (or the .zip it gives back) and read its replies in the Comments panel; reopen a comment if the change isn’t right.",
     help: 'Help',
     menuTour: 'Take the tour',
     menuWhatsNew: "What's new",
@@ -82,6 +88,12 @@ const help: LocaleTable = {
     whatsNewTitle: "What's new",
   },
   uk: {
+    tourCommentsTitle: "Коментарі",
+    tourCommentsText: "Залишайте нотатки до будь-якого блоку (тут або в Перегляді) для колег чи для себе. Вони передаються разом із .zip проєкту й ніколи не потрапляють в експортований курс.",
+    faqQ11: "Як працюють коментарі?",
+    faqA11: "Виділіть блок і натисніть «Коментар» на його панелі (Ctrl+Alt+M, на Mac ⌘⌥A), щоб лишити нотатку колезі чи собі на потім. Облікових записів немає: ім’я вводите один раз, і браузер його запам’ятовує. Кнопка «Коментарі» в шапці показує всі коментарі, і там можна відповісти, позначити вирішеним чи видалити. У перегляді та сама кнопка дає коментувати, поки проходите курс як слухач: наведіть на блок і натисніть «Коментар». Коментарі зберігаються у файлі проєкту comments.json, їдуть разом із .zip проєкту й ніколи не потрапляють в експортований курс. Коли .zip проєкту повертається від колеги, його коментарі додаються до ваших. Або виберіть «Лише додати коментарі», щоб курс лишився як є.",
+    faqQ12: "Чи може ШІ-асистент опрацювати коментарі?",
+    faqA12: "Так. AGENTS.md описує comments.json, тож дайте асистентові папку проєкту або його .zip і попросіть, наприклад: «Прочитай AGENTS.md і опрацюй відкриті коментарі в comments.json». Він змінить курс, відповість на кожен коментар, що саме зробив, і позначить його вирішеним. Відкрийте проєкт (або .zip, який він поверне) і перегляньте відповіді в панелі «Коментарі»; якщо зміна не підходить, відкрийте коментар знову.",
     help: 'Довідка',
     menuTour: 'Пройти тур',
     menuWhatsNew: 'Що нового',

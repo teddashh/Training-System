@@ -4,6 +4,7 @@ import Logo from './Logo'
 import ThemePicker from '../editor/ThemePicker'
 import LanguagePicker from '../editor/LanguagePicker'
 import ProjectMenu from '../editor/ProjectMenu'
+import TabOnlyNotice from '../editor/TabOnlyNotice'
 import { useCourseStore } from '../../store/courseStore'
 import { useT, useLang } from '../../i18n/I18nProvider'
 import { saveProject } from '../../lib/projectService'
@@ -16,6 +17,8 @@ import { useHelpStore } from '../../help/helpStore'
 import { KEYS } from '../../lib/keyboard'
 import { useRoute } from '../../hooks/useRoute'
 import { BROWSER_KEY_PREFIX } from '../../lib/browserProjects'
+import { useReviewStore } from '../../store/reviewStore'
+import { CommentIcon, useOpenComments } from '../review/reviewUi'
 
 export default function Header() {
   const [moreOpen, setMoreOpen] = useState(false)
@@ -42,6 +45,11 @@ export default function Header() {
   const { t } = useT('common')
   const { t: tw } = useT('welcome')
   const { t: tp } = useT('preview')
+  const { t: tr } = useT('review')
+  const reviewOpen = useReviewStore((s) => s.panelOpen)
+  const setReviewOpen = useReviewStore((s) => s.setPanelOpen)
+  const openComments = useOpenComments()
+  const commentsLabel = openComments ? `${tr('button')} (${openComments})` : tr('button')
   const { lang, setLang, languages } = useLang()
   const moreRef = useRef<HTMLDivElement>(null)
   const moreTriggerRef = useRef<HTMLButtonElement>(null)
@@ -72,6 +80,7 @@ export default function Header() {
           <Logo compact />
         </div>
         <div className="hidden xl:block"><ProjectMenu /></div>
+        {!directoryHandle && <TabOnlyNotice />}
       </div>
 
       {/* Desktop controls */}
@@ -108,6 +117,25 @@ export default function Header() {
 
         <button
           type="button"
+          onClick={() => setReviewOpen(!reviewOpen)}
+          data-tour="comments"
+          aria-pressed={reviewOpen}
+          aria-label={commentsLabel}
+          title={tr('buttonTitle')}
+          className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm font-medium hover:bg-gray-100 ${
+            reviewOpen ? 'bg-gray-100 text-gray-900' : 'text-gray-600'
+          }`}
+        >
+          <CommentIcon />
+          <span className="hidden xl:inline">{tr('button')}</span>
+          {openComments > 0 && (
+            <span className="rounded-full bg-amber-100 px-1.5 text-xs font-semibold tabular-nums text-amber-900">
+              {openComments}
+            </span>
+          )}
+        </button>
+        <button
+          type="button"
           data-tour="preview"
           onClick={() => setPreviewOpen(true)}
           className="rounded-md px-3 py-1.5 text-sm font-medium text-gray-600 hover:bg-gray-100"
@@ -138,10 +166,11 @@ export default function Header() {
             onClick={() => void runExport('project')}
             disabled={exporting}
             title={`${tw('saveZipTitle')} (${KEYS.save})`}
+            aria-label={tw('saveZip')}
             className={zipButton}
           >
             <DownloadIcon />
-            {tw('saveZip')}
+            <span className="hidden lg:inline">{tw('saveZip')}</span>
           </button>
         )}
         <ExportMenu />
@@ -211,6 +240,13 @@ export default function Header() {
                 disabled={exporting}
                 onClick={() => {
                   requestExport('cmi5')
+                  setMoreOpen(false)
+                }}
+              />
+              <MoreItem
+                label={commentsLabel}
+                onClick={() => {
+                  setReviewOpen(true)
                   setMoreOpen(false)
                 }}
               />

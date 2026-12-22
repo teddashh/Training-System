@@ -46,3 +46,9 @@ export function navigate(view: View | 'demo', projectKey?: string | null) {
     window.location.hash = '/'
   }
 }
+
+export function clearProjectKey() {
+  if (typeof window === 'undefined') return
+  const route = parse()
+  if (route.projectKey || route.demo) navigate('app')
+}

@@ -11,6 +11,7 @@ import { useDialog } from '../../hooks/useDialog'
 import { useCourseStore } from '../../store/courseStore'
 import { useLang, useT } from '../../i18n/I18nProvider'
 import ThemeChooser from './ThemeChooser'
+import SpacingSettings from './SpacingSettings'
 import { readUserInstructions, writeUserInstructions } from '../../lib/userInstructions'
 import { saveAsset, toastUploadError } from '../../lib/assets'
 import { useAssetUrl } from '../../hooks/useAssetUrl'
@@ -26,7 +27,11 @@ import {
   type NavigationMode,
   type Typography,
   type PlayerLanguage,
+  type UnitNumbering,
 } from '../../types/course'
+import { hasUnits, unitNumbering } from '../../lib/units'
+import { COURSE_WORDING, wordingFor, wordingLanguage } from '../../lib/courseWording'
+import { useWordingT } from '../../preview/useCourseWording'
 
 const IMAGE_ACCEPT = 'image/png,image/jpeg,image/webp,image/gif,image/svg+xml'
 
@@ -284,7 +289,7 @@ function GeneralPanel() {
         {course.coverImage ? (
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
             <img
-              src={coverUrl}
+              src={coverUrl || undefined}
               alt=""
               className="aspect-video w-full rounded-xl border border-gray-200 bg-gray-50 object-cover shadow-sm sm:w-96"
             />
@@ -392,6 +397,10 @@ function AppearancePanel() {
         </div>
       </Group>
 
+      <Group label={td('spacingTitle')} help={td('spacingHelp')}>
+        <SpacingSettings />
+      </Group>
+
       <Field label={td('blockAnimation')} htmlFor="settings-block-animation" help={td('blockAnimationHelp')}>
         <select
           id="settings-block-animation"
@@ -426,10 +435,14 @@ function AppearancePanel() {
 }
 
 function LearnerPanel() {
-  const stored = useCourseStore((s) => s.course.settings)
+  const course = useCourseStore((s) => s.course)
+  const stored = course.settings
   const updateSettings = useCourseStore((s) => s.updateSettings)
   const { t } = useT('settings')
+  const { t: td } = useT('design')
   const settings = stored ?? DEFAULT_COURSE_SETTINGS
+  // "Lesson 2 of 5" in the author's own words for a lesson, if any.
+  const showProgressExample = useWordingT(course, useT('preview').t)('progress', { n: 2, total: 5 })
 
   return (
     <Panel intro={t('learnerIntro')}>
@@ -459,12 +472,56 @@ function LearnerPanel() {
         </select>
       </Field>
 
+      <CourseLabelField />
+
       <Toggle
         checked={settings.showProgress !== false}
         onChange={(showProgress) => updateSettings({ showProgress })}
         label={t('showProgressLabel')}
-        help={t('showProgressHelp')}
+        help={t('showProgressHelp', { example: showProgressExample })}
       />
+
+      <LessonLabelField />
+
+      {hasUnits(course) && (
+        <>
+          <Group label={t('unitNumbering')} help={t('unitNumberingHelp')} radio>
+            <RadioCards<UnitNumbering>
+              name="settings-unit-numbering"
+              value={unitNumbering(course)}
+              onChange={(unitNumbering) => updateSettings({ unitNumbering })}
+              options={[
+                ['unit', t('unitNumUnit'), t('unitNumUnitHelp')],
+                ['dotted', t('unitNumDotted'), t('unitNumDottedHelp')],
+                ['none', t('unitNumNone'), t('unitNumNoneHelp')],
+              ]}
+            />
+          </Group>
+
+          <Field label={t('unitLabel')} htmlFor="settings-unit-label" help={t('unitLabelHelp')}>
+            <input
+              id="settings-unit-label"
+              type="text"
+              value={settings.unitLabel ?? ''}
+              placeholder={td('unitWord')}
+              onChange={(e) => updateSettings({ unitLabel: e.target.value }, 'unit-label')}
+              className={`${inputClass} sm:w-auto sm:min-w-80`}
+            />
+          </Field>
+        </>
+      )}
+
+      <Group label={t('finishActionLabel')} radio>
+        <RadioCards<'screen' | 'exit'>
+          name="settings-finish-action"
+          value={settings.finishAction === 'exit' ? 'exit' : 'screen'}
+          onChange={(finishAction) => updateSettings({ finishAction })}
+          options={[
+            ['screen', t('finishActionScreen'), t('finishActionScreenHelp')],
+            ['exit', t('finishActionExit'), t('finishActionExitHelp')],
+          ]}
+        />
+      </Group>
 
       <Field label={t('finishMessage')} htmlFor="settings-finish-message" help={t('finishMessageHelp')}>
         <textarea
@@ -477,6 +534,172 @@ function LearnerPanel() {
         />
       </Field>
     </Panel>
+  )
+}
+
+// What the player calls the package ("Start lesson" for a course that is one
+// lesson of a bigger one in the LMS), with the phrases the learner will read.
+function CourseLabelField() {
+  const settings = useCourseStore((s) => s.course.settings) ?? DEFAULT_COURSE_SETTINGS
+  const updateSettings = useCourseStore((s) => s.updateSettings)
+  const { t } = useT('settings')
+  const { lang } = useLang()
+  const language = wordingLanguage(settings.playerLanguage, lang)
+  const { course: defaultWord, suggestions, phrases: templates } = COURSE_WORDING[language]
+  const word = settings.courseLabel?.trim() ?? ''
+  const shown = word || suggestions[0]
+  const phrases = wordingFor(language, { course: shown })
+
+  return (
+    <div>
+      <label htmlFor="settings-course-label" className="mb-2 block text-sm font-medium text-gray-900">
+        {t('courseLabel')}
+      </label>
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          id="settings-course-label"
+          type="text"
+          lang={language}
+          maxLength={40}
+          value={settings.courseLabel ?? ''}
+          placeholder={defaultWord}
+          aria-describedby="settings-course-label-help"
+          onChange={(e) => updateSettings({ courseLabel: e.target.value }, 'course-label')}
+          className={`${inputClass} sm:w-56`}
+        />
+        <WordChips
+          language={language}
+          options={['', ...suggestions].map((option) => ({
+            label: option || defaultWord,
+            active: option === word,
+            pick: () => updateSettings({ courseLabel: option }),
+          }))}
+        />
+      </div>
+      <span id="settings-course-label-help" className="mt-1.5 block text-sm text-gray-500">
+        {t('courseLabelHelp', { start: (templates.startCourse ?? '').replace(/\{c\}/i, '…') })}
+      </span>
+      <WordingExample language={language} word={word ? '' : shown}>
+        <span className="btn-primary pointer-events-none text-sm">
+          {phrases.startCourse} <span aria-hidden>→</span>
+        </span>
+        <span className="text-[15px] font-semibold text-gray-900">{phrases.courseComplete}</span>
+        <span className="btn-secondary pointer-events-none text-sm">{phrases.review}</span>
+      </WordingExample>
+    </div>
+  )
+}
+
+// What the player calls a lesson of this course ("Part 2 of 5") and several
+// of them ("Parts", "4 parts"): two words, as no rule makes one from the other.
+function LessonLabelField() {
+  const settings = useCourseStore((s) => s.course.settings) ?? DEFAULT_COURSE_SETTINGS
+  const lessonCount = useCourseStore((s) => s.course.lessons.length)
+  const updateSettings = useCourseStore((s) => s.updateSettings)
+  const { t } = useT('settings')
+  const { lang } = useLang()
+  const language = wordingLanguage(settings.playerLanguage, lang)
+  const { one: defaultOne, many: defaultMany, suggestions } = COURSE_WORDING[language].lesson
+  const one = settings.lessonLabel?.trim() ?? ''
+  const many = settings.lessonsLabel?.trim() ?? ''
+  const example = !one && !many
+  const phrases = wordingFor(language, {
+    lesson: one || (example ? suggestions[0][0] : defaultOne),
+    lessons: many || (example ? suggestions[0][1] : defaultMany),
+  })
+  const fillVars = (text = '', n: number) => text.replace('{n}', String(n)).replace('{total}', String(Math.max(n, 5)))
+  const field = (id: string, label: string, key: 'lessonLabel' | 'lessonsLabel', placeholder: string) => (
+    <label htmlFor={id} className="block">
+      <span className="mb-1 block text-xs font-medium text-gray-500">{label}</span>
+      <input
+        id={id}
+        type="text"
+        lang={language}
+        maxLength={40}
+        value={settings[key] ?? ''}
+        placeholder={placeholder}
+        aria-describedby="settings-lesson-label-help"
+        onChange={(e) => updateSettings({ [key]: e.target.value }, key)}
+        className={`${inputClass} sm:w-44`}
+      />
+    </label>
+  )
+
+  return (
+    <fieldset className="min-w-0">
+      <legend className="mb-2 block text-sm font-medium text-gray-900">{t('lessonLabel')}</legend>
+      <div className="flex flex-wrap items-end gap-2">
+        {field('settings-lesson-label', t('lessonLabelOne'), 'lessonLabel', defaultOne)}
+        {field('settings-lessons-label', t('lessonLabelMany'), 'lessonsLabel', defaultMany)}
+        <WordChips
+          language={language}
+          className="pb-1"
+          options={[['', ''] as [string, string], ...suggestions].map(([a, b]) => ({
+            label: a ? `${a} / ${b}` : `${defaultOne} / ${defaultMany}`,
+            active: a === one && b === many,
+            pick: () => updateSettings({ lessonLabel: a, lessonsLabel: b }),
+          }))}
+        />
+      </div>
+      <span id="settings-lesson-label-help" className="mt-1.5 block text-sm text-gray-500">
+        {t('lessonLabelHelp', { example: fillVars(COURSE_WORDING[language].lesson.onePhrases.progress, 2).replace('{L}', '…') })}
+      </span>
+      <WordingExample language={language} word={example ? `${suggestions[0][0]} / ${suggestions[0][1]}` : ''}>
+        <span className="text-sm font-medium text-gray-600">{fillVars(phrases.progress, 2)}</span>
+        <span className="text-[15px] font-semibold text-gray-900">{phrases.lessonsMenu}</span>
+        <span className="text-sm text-gray-600">{fillVars(phrases.lessonsCount, Math.max(lessonCount, 2))}</span>
+        <span className="btn-secondary pointer-events-none text-sm">
+          {phrases.nextLesson} <span aria-hidden>→</span>
+        </span>
+      </WordingExample>
+    </fieldset>
+  )
+}
+
+// Ready-made words to pick; the first one is the default (clears the field).
+function WordChips({
+  language,
+  options,
+  className = '',
+}: {
+  language: string
+  options: { label: string; active: boolean; pick: () => void }[]
+  className?: string
+}) {
+  const { t } = useT('settings')
+  return (
+    <div role="group" aria-label={t('courseLabelSuggest')} lang={language} className={`flex flex-wrap gap-1.5 ${className}`}>
+      {options.map(({ label, active, pick }) => (
+        <button
+          key={label}
+          type="button"
+          aria-pressed={active}
+          onClick={pick}
+          className={`rounded-full border px-3 py-1.5 text-sm transition ${
+            active
+              ? 'border-brand bg-brand-light font-medium text-brand-dark'
+              : 'border-gray-300 bg-white text-gray-700 hover:border-gray-400 hover:bg-gray-50'
+          }`}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+// The phrases the learner will read; `word` set = an example for an empty field.
+function WordingExample({ language, word, children }: { language: string; word: string; children: ReactNode }) {
+  const { t } = useT('settings')
+  return (
+    <div className="mt-3 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3.5">
+      <p className="text-xs font-medium text-gray-500">
+        {word ? t('courseLabelExample', { word }) : t('courseLabelPreview')}
+      </p>
+      <div lang={language} className="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-2.5">
+        {children}
+      </div>
+    </div>
   )
 }
 
@@ -590,6 +813,7 @@ function AiPanel() {
           className={`${inputClass} resize-y font-mono text-[13px] leading-relaxed`}
         />
       </Field>
+      <p className="text-sm text-gray-500">{t('aiComments')}</p>
     </Panel>
   )
 }

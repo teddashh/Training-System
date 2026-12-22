@@ -1,18 +1,24 @@
 import {
+  useContext,
   useEffect,
+  useLayoutEffect,
   useReducer,
   useRef,
   useState,
   type ChangeEvent,
+  type ClipboardEvent,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from 'react'
 import { useT } from '../../i18n/I18nProvider'
+import { cleanPaste } from './pasteClean'
 import { saveAsset, resolveAssetUrl } from '../../lib/assets'
 import { KEYS } from '../../lib/keyboard'
 import { safeRichHtml } from '../../lib/safeRichHtml'
 import ContextMenu, { type ContextMenuItem } from './ContextMenu'
+import { createPortal } from 'react-dom'
+import { BlockBar, BlockBarSlot } from './BlockBar'
 import {
   RT_TABLE_STYLES,
   adjacentCell,
@@ -97,6 +103,9 @@ interface RichTextEditorProps {
   /** Inline formatting only (bold, italic, underline, links): for short
    *  texts inside shapes, such as process diagram steps. */
   inline?: boolean
+  /** 'basic' leaves out alignment, images and tables: for text in a narrow
+   *  place, such as a card. Default 'full'. */
+  tools?: 'full' | 'basic'
 }
 
 // Lightweight rich-text editor: a contentEditable area plus a formatting toolbar
@@ -108,6 +117,7 @@ export default function RichTextEditor({
   placeholder,
   className,
   inline = false,
+  tools = 'full',
 }: RichTextEditorProps) {
   const { t } = useT('richtext')
   const ref = useRef<HTMLDivElement>(null)
@@ -128,6 +138,96 @@ export default function RichTextEditor({
   const [picker, setPicker] = useState(false)
   // Link editor: the URL being typed, and the link the caret was in (if any).
   const [link, setLink] = useState<{ url: string; anchor: HTMLAnchorElement | null } | null>(null)
+  // The toolbar never takes space in the text, so focusing it moves nothing.
+  // It floats just above the field; for a field at the top of a selected
+  // block it sits on the block's shelf instead, under the block's settings
+  // (BlockBar), which a bar above the field would cover.
+  const floating = inline || tools === 'basic'
+  const shelf = useContext(BlockBarSlot)
+  // On the shelf the bar stays once shown, until the block is deselected or
+  // another field of it takes the focus: clicking a setting (a color) would
+  // otherwise take the bar away from under the settings and move them.
+  const [stay, setStay] = useState(false)
+  useEffect(() => {
+    if (!shelf) return setStay(false)
+    const other = (e: Event) => (e as CustomEvent).detail !== ref.current && setStay(false)
+    // A plain field of the block (a note's label) as well; not a setting.
+    const shell = shelf.parentElement
+    const onFocusIn = (e: FocusEvent) => {
+      const field = e.target as HTMLElement
+      if (ref.current?.contains(field) || shelf.contains(field)) return
+      if (field.matches('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) setStay(false)
+    }
+    shelf.addEventListener(FIELD_FOCUS, other)
+    shell?.addEventListener('focusin', onFocusIn)
+    return () => {
+      shelf.removeEventListener(FIELD_FOCUS, other)
+      shell?.removeEventListener('focusin', onFocusIn)
+    }
+  }, [shelf])
+  // Also when the click that focused the text is the one that selected the
+  // block: its shelf comes after the focus.
+  useEffect(() => {
+    if (!focused || !shelf) return
+    setStay(true)
+    shelf.dispatchEvent(new CustomEvent(FIELD_FOCUS, { detail: ref.current }))
+  }, [focused, shelf])
+  const [onShelf, setOnShelf] = useState(false)
+  const showBar = focused || !!link || picker || (stay && onShelf && !!shelf)
+  const barRef = useRef<HTMLDivElement>(null)
+  const rowRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const root = rootRef.current
+    if (!showBar || !root) return
+    setOnShelf(!!shelf && root.getBoundingClientRect().top - shelf.getBoundingClientRect().bottom < 48)
+  }, [showBar, shelf])
+  // Near the field the bar is drawn in a fixed layer over the page, so no
+  // parent's overflow (an accordion item) clips it: its row of buttons just
+  // above the field (the table, link and picker tools open under the row),
+  // from the field's left edge or hanging from its right one when it would
+  // leave the canvas; at the canvas top when the field's top is scrolled
+  // away, gone when the whole field is.
+  const floatBar = showBar && !(onShelf && shelf)
+  const [at, setAt] = useState<{ left: number; top: number; hidden: boolean } | null>(null)
+  useLayoutEffect(() => {
+    const root = rootRef.current
+    const win = root?.ownerDocument.defaultView
+    if (!floatBar || !root || !win) return setAt(null)
+    let frame = 0
+    const place = () => {
+      frame = 0
+      const bar = barRef.current
+      const row = rowRef.current
+      if (!bar || !row) return
+      const r = root.getBoundingClientRect()
+      const area = root.closest('.canvas')?.getBoundingClientRect()
+      const minTop = (area?.top ?? 0) + 4
+      const right = (area?.right ?? win.innerWidth) - 12
+      // The row's height in the bar, with the bar's padding and border.
+      const rowH = row.getBoundingClientRect().bottom - bar.getBoundingClientRect().top + 5
+      const width = bar.offsetWidth
+      setAt({
+        left: r.left + width <= right ? r.left : Math.max(8, Math.min(r.right, right) - width),
+        top: Math.max(r.top - rowH - 6, minTop),
+        hidden: r.bottom < minTop + rowH || r.top > (area?.bottom ?? win.innerHeight),
+      })
+    }
+    const schedule = () => {
+      if (!frame) frame = win.requestAnimationFrame(place)
+    }
+    place()
+    win.addEventListener('scroll', schedule, true)
+    win.addEventListener('resize', schedule)
+    const ro = new win.ResizeObserver(schedule)
+    ro.observe(root)
+    if (barRef.current) ro.observe(barRef.current)
+    return () => {
+      win.cancelAnimationFrame(frame)
+      win.removeEventListener('scroll', schedule, true)
+      win.removeEventListener('resize', schedule)
+      ro.disconnect()
+    }
+  }, [floatBar])
   // Re-render after table edits that change the DOM but not React state.
   const [, bump] = useReducer((n: number) => n + 1, 0)
 
@@ -221,14 +321,16 @@ export default function RichTextEditor({
   useEffect(() => {
     if (!imgSel) return
     function onDown(e: PointerEvent) {
-      if (!rootRef.current?.contains(e.target as Node)) clearImageSelection()
+      // The toolbar may sit on the block's shelf, outside the root.
+      const target = e.target as Node
+      if (!rootRef.current?.contains(target) && !barRef.current?.contains(target)) clearImageSelection()
     }
     document.addEventListener('pointerdown', onDown)
     return () => document.removeEventListener('pointerdown', onDown)
   }, [imgSel])
 
   // Seed/resync from the model only when NOT focused (so typing never moves the
-  // caret). Compares against modelHtml() — the DOM shows resolved object URLs for
+  // caret). Compares against modelHtml(): the DOM shows resolved object URLs for
   // asset images while the model stores relative paths.
   useEffect(() => {
     const el = ref.current
@@ -278,8 +380,21 @@ export default function RichTextEditor({
     onChange(modelHtml())
   }
 
+  // Pasted text keeps only what the toolbar offers (no colors, fonts or sizes).
+  function onPaste(e: ClipboardEvent<HTMLDivElement>) {
+    const html = e.clipboardData.getData('text/html')
+    const plain = e.clipboardData.getData('text/plain')
+    if (!html && !plain) return
+    e.preventDefault()
+    document.execCommand('insertHTML', false, safeRichHtml(cleanPaste(html, plain, inline, tools === 'basic')))
+    // A pasted project image arrives with its assets/ path: show it.
+    resolveAssetImages()
+    emit()
+  }
+
   function exec(command: string, value?: string) {
-    ref.current?.focus()
+    // The bar may have stayed up after a block setting took the focus.
+    if (document.activeElement !== ref.current) restoreSelection()
     document.execCommand(command, false, value)
     emit()
   }
@@ -457,7 +572,7 @@ export default function RichTextEditor({
       // Stored in assets/ when a project is open (relative path), else a data URL.
       path = await saveAsset(file, 'image')
     } catch {
-      return // unsupported format — ignore
+      return // unsupported format, ignore
     }
     const displaySrc = (await resolveAssetUrl(path)) ?? path
 
@@ -547,9 +662,20 @@ export default function RichTextEditor({
           items={tableMenuItems(tableMenu.cell)}
         />
       )}
-      {(focused || link || picker) && (
-        <div className="relative mb-2 rounded-md border border-gray-200 bg-white p-1 shadow-sm">
-          <div className="flex flex-wrap items-center gap-0.5">
+      {showBar && (
+        <BarLayer
+          shelf={onShelf ? shelf : undefined}
+          layer={rootRef.current?.closest<HTMLElement>('[data-theme]') ?? rootRef.current?.ownerDocument.body}
+          at={at}
+        >
+        {/* As wide as its buttons, not the text below. */}
+        <div
+          ref={barRef}
+          className={`${
+            onShelf && shelf ? 'w-max max-w-full' : 'w-max max-w-[min(42rem,calc(100vw-1.5rem))]'
+          } rounded-lg border border-gray-200/80 bg-white p-1 text-gray-600 shadow-[0_1px_2px_rgba(15,23,42,0.06),0_6px_16px_-8px_rgba(15,23,42,0.25)]`}
+        >
+          <div ref={rowRef} className={`flex items-center gap-0.5 ${floating ? 'flex-nowrap' : 'flex-wrap'}`}>
             <ToolButton label={t('bold')} keys={KEYS.bold} active={fmt.bold} onClick={() => run('bold')}>
               <IconBold />
             </ToolButton>
@@ -559,13 +685,17 @@ export default function RichTextEditor({
             <ToolButton label={t('underline')} keys={KEYS.underline} active={fmt.underline} onClick={() => run('underline')}>
               <IconUnderline />
             </ToolButton>
+            <Divider />
             <ToolButton label={t('link')} keys={KEYS.link} active={fmt.link || !!link} onClick={() => (link ? setLink(null) : openLink())}>
               <IconLink />
             </ToolButton>
             {inline ? (
-              <ToolButton label={t('clearFormat')} keys={KEYS.clearFormat} onClick={() => run('clear')}>
-                <IconClear />
-              </ToolButton>
+              <>
+                <Divider />
+                <ToolButton label={t('clearFormat')} keys={KEYS.clearFormat} onClick={() => run('clear')}>
+                  <IconClear />
+                </ToolButton>
+              </>
             ) : (
               <>
                 <Divider />
@@ -575,6 +705,8 @@ export default function RichTextEditor({
                 <ToolButton label={t('numberedList')} keys={KEYS.numberedList} active={fmt.ol} onClick={() => run('ol')}>
                   <IconNumbered />
                 </ToolButton>
+                {tools === 'full' && (
+                  <>
                 <Divider />
                 <ToolButton label={t('alignLeft')} keys={KEYS.alignLeft} onClick={() => run('left')}>
                   <IconAlign align="left" />
@@ -606,6 +738,9 @@ export default function RichTextEditor({
                 >
                   <IconTable />
                 </ToolButton>
+                  </>
+                )}
+                <Divider />
                 <ToolButton label={t('clearFormat')} keys={KEYS.clearFormat} onClick={() => run('clear')}>
                   <IconClear />
                 </ToolButton>
@@ -653,6 +788,7 @@ export default function RichTextEditor({
             />
           )}
         </div>
+        </BarLayer>
       )}
 
       {/* Kept outside the toolbar so it survives the blur when the OS file
@@ -672,12 +808,7 @@ export default function RichTextEditor({
         suppressContentEditableWarning
         data-placeholder={placeholder}
         onInput={emit}
-        onPaste={(e) => {
-          e.preventDefault()
-          const pastedHtml = e.clipboardData.getData('text/html')
-          if (pastedHtml) exec('insertHTML', safeRichHtml(pastedHtml))
-          else exec('insertText', e.clipboardData.getData('text/plain'))
-        }}
+        onPaste={onPaste}
         onDrop={(e) => {
           e.preventDefault()
           exec('insertText', e.dataTransfer.getData('text/plain'))
@@ -694,8 +825,37 @@ export default function RichTextEditor({
   )
 }
 
+// Sent on the block's shelf when one of its text fields takes the focus.
+const FIELD_FOCUS = 'scormly-field-focus'
+
+// The formatting bar on the selected block's shelf (under its settings,
+// nearest the text), or in the fixed layer at `at` (hidden until placed).
+function BarLayer({
+  shelf,
+  layer,
+  at,
+  children,
+}: {
+  shelf: HTMLElement | null | undefined
+  layer: HTMLElement | undefined
+  at: { left: number; top: number; hidden: boolean } | null
+  children: ReactNode
+}) {
+  if (shelf) return <BlockBar order={1}>{children}</BlockBar>
+  if (!layer) return null
+  return createPortal(
+    <div
+      className="fixed z-40"
+      style={{ left: at?.left ?? 0, top: at?.top ?? 0, visibility: !at || at.hidden ? 'hidden' : undefined }}
+    >
+      {children}
+    </div>,
+    layer,
+  )
+}
+
 function Divider() {
-  return <span className="mx-0.5 h-5 w-px bg-gray-200" />
+  return <span aria-hidden className="mx-1 h-4 w-px shrink-0 bg-gray-200" />
 }
 
 function ToolButton({
@@ -726,8 +886,8 @@ function ToolButton({
       onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
       disabled={disabled}
-      className={`flex h-8 w-8 items-center justify-center rounded disabled:opacity-30 ${
-        active ? 'bg-brand/10 text-brand-dark' : 'text-gray-600 hover:bg-gray-100 disabled:hover:bg-transparent'
+      className={`flex h-7 w-7 items-center justify-center rounded-md transition-colors disabled:opacity-30 ${
+        active ? 'bg-brand/10 text-brand-dark' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900 disabled:hover:bg-transparent'
       }`}
     >
       {children}
@@ -1070,8 +1230,10 @@ const IconTrash = () => (
     <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
   </SVG>
 )
+// "Tx": a letter T with a cross beside its foot.
 const IconClear = () => (
   <SVG>
-    <path d="M6 4h12M9 4l-1 16M15 4l1 16M4 8h16" />
+    <path d="M4 5h13M10.5 5v14M8 19h5" />
+    <path d="M16 14l5 5M21 14l-5 5" />
   </SVG>
 )

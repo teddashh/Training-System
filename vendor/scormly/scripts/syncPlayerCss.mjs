@@ -5,11 +5,12 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
-const START = '/* >>> shared block design (generated from src/styles/blocks.css — do not edit here) */'
+const START = '/* >>> shared block design (generated from src/styles/blocks.css; do not edit here) */'
 const END = '/* <<< shared block design */'
 
 export function playerBlockCss(source) {
   return source
+    .replace(/--color-accent2/g, '--accent2')
     .replace(/var\(--color-brand-dark\)/g, 'var(--brand-dark)')
     .replace(/var\(--color-brand\)/g, 'var(--brand)')
     .replace(/var\(--radius-interactive\)/g, 'var(--radius-surface)')

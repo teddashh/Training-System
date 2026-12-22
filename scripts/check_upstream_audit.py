@@ -120,6 +120,12 @@ def validate(data, upstream_root=None):
         require(re.fullmatch(r"[0-9a-f]{64}", entry["source_sha256"]), "Invalid source hash")
         require(digest(local) == entry["local_sha256"], f"Studio evidence changed: {entry['path']}; review then run --refresh-studio --write")
 
+    excluded = {str(safe_relative(entry["path"])) for entry in data["studio_excluded"]}
+    require(not seen.intersection(excluded), "Studio file both retained and excluded")
+    require(len(excluded) == len(data["studio_excluded"]), "Duplicate Studio exclusion")
+    for path in excluded:
+        require(not (ROOT / "vendor/scormly" / path).exists(), f"Review newly included Studio file: {path}")
+
     if upstream_root:
         roots = {"yaksh": ROOT / "legacy/yaksh", "scorm": upstream_root / "scorm-lms",
                  "studio": upstream_root / "scormly", "dashboard": upstream_root / "dashboard"}
@@ -133,8 +139,8 @@ def validate(data, upstream_root=None):
                 require(source["line"] <= len(path.read_text(errors="replace").splitlines()), f"Source line out of range: {path}")
         tracked = subprocess.check_output(["git", "-C", str(roots["studio"]), "ls-files", "-z"], text=True).split("\0")
         files = {p for p in tracked if p and (roots["studio"] / p).is_file()}
-        require(files == seen, "Scormly inventory does not match every upstream tracked file")
-        for entry in data["studio_files"]:
+        require(files == seen | excluded, "Scormly inventory does not match every upstream tracked file")
+        for entry in data["studio_files"] + data["studio_excluded"]:
             require(digest(roots["studio"] / entry["path"]) == entry["source_sha256"], f"Wrong upstream file hash: {entry['path']}")
 
 
@@ -175,7 +181,7 @@ def render(data):
     lines += ["", "## Findings that affect acceptance", "",
         "- **Yaksh:** integer, numeric-with-tolerance, ordering and configurable text assessments, shared retry intervals, sequential navigation, response visibility, private instructor previews and live monitoring, saved-answer inspection, audited extensions/reopening, reviewed marks CSV imports and course enrollment approvals now have end-to-end acceptance. The active application still lacks programming/file assessments, native course modules and prerequisites, weighted course grading, forums, bulk automatic regrading. Exact legacy API compatibility is also incomplete.",
         "- **SCORM LMS:** the current single-SCO runtime persists learning state, but lacks the source's complete typed data model, cumulative time handling, manifest-backed context and session reporting. The source demo itself does not implement full SCORM 2004 sequencing.",
-        "- **Scormly:** all tracked source files and all 32 block types are retained. Many capabilities still need individual authoring → export → LMS interaction acceptance. Local folders, OPFS and cmi5/LRS behavior need separate environment checks.",
+        "- **Scormly:** The integrated editor supports 33 block types. The source inventory lists exclusions for executable HTML widgets, standalone routing, branding, locale infrastructure and associated assets and tests. Many capabilities still need individual authoring → export → LMS interaction acceptance. Local folders, OPFS and cmi5/LRS behavior need separate environment checks.",
         "- **School dashboard:** several advertised workflows are placeholders. Only subject/class/teacher write actions are implemented upstream; most other forms log to the console, and most generic delete mappings point to subject deletion. Finance and performance examples contain fixed values. Scheduled sessions, attendance and rosters exist; full attendance charts, cohorts, supervisor relationships, calendar views and announcements remain missing.",
         "- **Company mapping:** school parents/classes/schedules are interpreted as supervisors/training cohorts/training sessions. This preserves the useful workflows in company terminology; no school reference code or assets are copied. The dashboard README claims MIT, but the referenced license file is absent at the pinned revision.",
         "- **Visual reference:** The interface uses deployment brand packs and Fluent workspace conventions; see DESIGN.md. Upstream source identities and attribution remain intact.",
@@ -193,7 +199,7 @@ def render(data):
         "1. **Learning structure:** modules, lessons/files/video, prerequisites, course instructors/TAs, deep cloning, import/export, progress and weighted course grades (unresolved rows in Y08–Y21; Y07 admission review is implemented).",
         "2. **Assessment parity:** file/code responses, sandboxed evaluators, partial credit, native question imports, special attempts, mixed pools, practice and bulk regrading (unresolved rows in Y22–Y47; Y24, Y25, Y26, Y36, Y37, Y43, Y45 and Y46 are implemented).",
         "3. **SCORM data model:** manifest context and launch selection, typed/version-specific APIs, entry/exit, cumulative time, preferences, objectives/interactions and session reporting (S02, S04, S06–S20).",
-        "4. **Authoring acceptance:** exercise every block in editor, preview and published player; verify project round-trip, undo, storage, accessibility, responsive layouts and cmi5 against a real LRS (B01–B32, A01–A23).",
+        "4. **Authoring acceptance:** exercise every block in editor, preview and published player; verify project round-trip, undo, storage, accessibility, responsive layouts and cmi5 against a real LRS (B01–B33, A01–A23).",
         "5. **Company training operations:** supervisor relationships, named cohorts, full attendance charts and calendars, announcements and scoped profile/transcript views (D03, D06–D14, D16, D20).",
         "6. **Final acceptance:** all unresolved feature rows need implemented evidence or an explicit scope decision; then run live identity, migration, browser/accessibility and workload acceptance on the target deployment. No source placeholder is counted as an implemented feature.", "",
     ]

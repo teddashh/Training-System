@@ -34,7 +34,7 @@ export default function BlanksText({
   )
 
   return (
-    <p className="leading-loose whitespace-pre-wrap text-gray-800">
+    <p className="whitespace-pre-wrap leading-[2.4] text-gray-800">
       {segments.map((s, i) => {
         if (s.kind === 'text') return <span key={i}>{s.text}</span>
         const ok = isBlankCorrect(s.answers, responses[s.index], strict)
@@ -54,7 +54,7 @@ export default function BlanksText({
                 onChange={(e) => onChange(s.index, e.target.value)}
                 className={`rounded-md border px-2 py-0.5 text-gray-800 outline-none ${tone}`}
               >
-                <option value="">—</option>
+                <option value="">…</option>
                 {options.map((o) => (
                   <option key={o} value={o}>
                     {o}

@@ -1,4 +1,4 @@
-import { Fragment, useRef } from 'react'
+import { Fragment, useCallback, useLayoutEffect, useRef } from 'react'
 import {
   DndContext,
   KeyboardSensor,
@@ -14,8 +14,10 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
 import { useCourseStore, selectActiveLesson, INTRO_ID } from '../../store/courseStore'
-import { CONTENT_WIDTH_PX, DEFAULT_CONTENT_WIDTH } from '../../types/course'
+import LessonHeaderStylePicker from '../editor/LessonHeaderStyle'
+import { CONTENT_WIDTH_PX, DEFAULT_CONTENT_WIDTH, lessonHeaderClass, lessonNumberShown } from '../../types/course'
 import IntroEditor from '../editor/IntroEditor'
+import { courseTextSpacingClass } from '../../blocks/styleClasses'
 import type { Block } from '../../types/course'
 
 // Blocks with the same background (and width) join into one panel, like in
@@ -29,6 +31,9 @@ import { usePageWidthVar } from '../../hooks/usePageWidthVar'
 import BlockShell from '../editor/BlockShell'
 import AddBlockMenu from '../editor/AddBlockMenu'
 import { useT } from '../../i18n/I18nProvider'
+import { AutoTextarea } from '../editor/controls'
+import { lessonKicker } from '../../lib/units'
+import { useWordingT } from '../../preview/useCourseWording'
 
 export default function Workspace() {
   const activeLesson = useCourseStore(selectActiveLesson)
@@ -37,27 +42,48 @@ export default function Workspace() {
   const renameLesson = useCourseStore((s) => s.renameLesson)
   const addLesson = useCourseStore((s) => s.addLesson)
   const lessonCount = useCourseStore((s) => s.course.lessons.length)
+  const { t } = useT('common')
+  // The lesson's number line as the learner reads it (their word for a lesson).
+  const td = useWordingT(useCourseStore((s) => s.course), useT('design').t)
   const lessonIndex = useCourseStore((s) => s.course.lessons.findIndex((l) => l.id === s.activeLessonId))
+  // "Unit 2 · Lesson 1" when the course has units, as the learner sees it.
+  const kicker = useCourseStore((s) => lessonKicker(s.course, lessonIndex, td))
   const introActive = useCourseStore((s) => s.activeLessonId === INTRO_ID)
   const contentWidth = useCourseStore((s) => s.course.settings?.contentWidth ?? DEFAULT_CONTENT_WIDTH)
   const typography = useCourseStore((s) => s.course.settings?.typography ?? 'modern')
-  const { t } = useT('common')
-  const { t: td } = useT('design')
-  const mainRef = useRef<HTMLElement>(null)
-  usePageWidthVar(mainRef)
+  const textSpacing = useCourseStore((s) => courseTextSpacingClass(s.course.settings))
+  const numberShown = useCourseStore((s) => lessonNumberShown(s.course.settings))
+  const lessonHeader = useCourseStore((s) => lessonHeaderClass(s.course.settings))
+  const pageWidthRef = usePageWidthVar()
+  const mainRef = useRef<HTMLElement | null>(null)
+  const setMain = useCallback(
+    (el: HTMLElement | null) => {
+      mainRef.current = el
+      pageWidthRef(el)
+    },
+    [pageWidthRef],
+  )
+  // Another lesson (or the cover page) opens at its top, not at the scroll
+  // position of the one before. A layout effect: a block selected along with
+  // the lesson (a comment, a pre-export issue) still scrolls into view after.
+  const activeId = useCourseStore((s) => s.activeLessonId)
+  useLayoutEffect(() => {
+    if (mainRef.current) mainRef.current.scrollTop = 0
+  }, [activeId])
 
   return (
     <main
-      ref={mainRef}
+      ref={setMain}
       data-tour="canvas"
-      className={`canvas typo-${typography} flex-1 overflow-y-auto overflow-x-hidden`}
+      className={`canvas typo-${typography} ${textSpacing} flex-1 overflow-y-auto overflow-x-hidden`}
       style={{ '--col-w': `${CONTENT_WIDTH_PX[contentWidth]}px` } as React.CSSProperties}
       onClick={() => selectBlock(null)}
     >
       <div
         className="mx-auto px-4 py-6 sm:px-6 sm:py-12"
         // Lessons and the cover page share the course's content width (+ padding).
-        style={{ maxWidth: CONTENT_WIDTH_PX[contentWidth] + 48 }}
+        // --shelf-room: room for a selected first block's settings (BlockShell).
+        style={{ maxWidth: CONTENT_WIDTH_PX[contentWidth] + 48, marginTop: 'var(--shelf-room, 0px)' }}
       >
         {introActive ? (
           <IntroEditor>
@@ -65,17 +91,22 @@ export default function Workspace() {
           </IntroEditor>
         ) : activeLesson ? (
           <>
-            <header className="canvas-lesson-head mb-10 px-4" onClick={(e) => e.stopPropagation()}>
-              <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-brand-dark">
-                {t('lesson')} {lessonIndex + 1}
-              </p>
-              <input
+            <header className="canvas-lesson-head relative mb-10 px-4" onClick={(e) => e.stopPropagation()}>
+              <LessonHeaderStylePicker />
+              <div className={lessonHeader}>
+              {numberShown && (
+                <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-brand-dark">
+                  {kicker ?? td('lessonOnly', { n: lessonIndex + 1 })}
+                </p>
+              )}
+              <AutoTextarea
                 value={activeLesson.title}
                 aria-label={t('lessonTitle')}
                 placeholder={t('lessonTitle')}
-                onChange={(e) => renameLesson(activeLesson.id, e.target.value)}
-                className="lesson-title-input -mx-2 w-[calc(100%+1rem)] rounded-lg bg-transparent px-2 py-1 text-4xl font-bold tracking-tight text-gray-900 outline-none transition hover:bg-white/60 focus:bg-white focus:ring-2 focus:ring-brand/30"
+                onChange={(e) => renameLesson(activeLesson.id, e.target.value.replace(/\n/g, ' '))}
+                className="lesson-title-input block -mx-2 w-[calc(100%+1rem)] rounded-lg bg-transparent px-2 py-1 text-4xl font-bold tracking-tight text-gray-900 outline-none transition hover:bg-white/60 focus:bg-white focus:ring-2 focus:ring-brand/30"
               />
+              </div>
             </header>
 
             <BlockList lessonId={activeLesson.id} blocks={activeLesson.blocks} emptyHint={t('emptyHint')} />

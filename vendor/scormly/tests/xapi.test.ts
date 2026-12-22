@@ -9,6 +9,7 @@ const CMI5_CAT = 'https://w3id.org/xapi/cmi5/context/categories/cmi5'
 const MOVEON_CAT = 'https://w3id.org/xapi/cmi5/context/categories/moveon'
 const PROGRESS_EXT = 'https://w3id.org/xapi/cmi5/result/extensions/progress'
 const SESSION_EXT = 'https://w3id.org/xapi/cmi5/context/extensions/sessionid'
+const MASTERY_EXT = 'https://w3id.org/xapi/cmi5/context/extensions/masteryscore'
 
 const V = {
   initialized: 'http://adlnet.gov/expapi/verbs/initialized',
@@ -27,7 +28,7 @@ function hasCategory(stmt: { context?: { contextActivities?: { category?: Array<
   return cats.some((c) => c.id === id)
 }
 
-describe('xAPI — inactive without launch params', () => {
+describe('xAPI: inactive without launch params', () => {
   test('init returns false and available() is false when no cmi5 params', () => {
     const { SCORM } = loadXapi() // no params → no launch
     expect(SCORM.init()).toBe(false)
@@ -51,7 +52,7 @@ describe('xAPI — inactive without launch params', () => {
   })
 })
 
-describe('xAPI — launch handshake', () => {
+describe('xAPI: launch handshake', () => {
   test('POSTs the one-time fetch URL and pulls LaunchData + suspendData', async () => {
     const { SCORM, calls, wait } = loadXapi({
       params: defaultLaunch(),
@@ -130,7 +131,7 @@ describe('xAPI — launch handshake', () => {
   })
 })
 
-describe('xAPI — full session statement order', () => {
+describe('xAPI: full session statement order', () => {
   test('emits initialized → progressed → passed[objective] → answered → passed[result] → completed → commented → terminated', async () => {
     const { SCORM, statements, wait } = loadXapi({
       params: defaultLaunch(),
@@ -182,7 +183,7 @@ describe('xAPI — full session statement order', () => {
     expect(progressed[0].result?.extensions?.[PROGRESS_EXT]).toBe(10)
     expect(progressed[1].result?.extensions?.[PROGRESS_EXT]).toBe(50)
     // progressed is only "cmi5 allowed" (not a cmi5-defined verb), so it must
-    // not carry the cmi5 category — nor the moveOn one.
+    // not carry the cmi5 category, nor the moveOn one.
     expect(hasCategory(progressed[0], CMI5_CAT)).toBe(false)
     expect(hasCategory(progressed[0], MOVEON_CAT)).toBe(false)
   })
@@ -262,7 +263,7 @@ describe('xAPI — full session statement order', () => {
   })
 })
 
-describe('xAPI — answered (interaction) statements', () => {
+describe('xAPI: answered (interaction) statements', () => {
   test('answered carries full definition (interactionType, choices, correctResponsesPattern)', async () => {
     const { SCORM, statements, wait } = loadXapi({
       params: defaultLaunch(),
@@ -293,7 +294,7 @@ describe('xAPI — answered (interaction) statements', () => {
     expect(ans.result?.success).toBe(true)
     expect(ans.result?.response).toBe('opt1')
     expect(ans.result?.duration).toBe('PT8S')
-    // answered must NOT carry the cmi5 category — it isn't cmi5-defined.
+    // answered must NOT carry the cmi5 category: it isn't cmi5-defined.
     expect(hasCategory(ans, CMI5_CAT)).toBe(false)
   })
 
@@ -321,7 +322,7 @@ describe('xAPI — answered (interaction) statements', () => {
   })
 })
 
-describe('xAPI — array responses', () => {
+describe('xAPI: array responses', () => {
   test('sequencing / matching arrays use the [,] and [.] delimiters', async () => {
     const { SCORM, statements, wait } = loadXapi({
       params: defaultLaunch(),
@@ -353,7 +354,7 @@ describe('xAPI — array responses', () => {
   })
 })
 
-describe('xAPI — objectives', () => {
+describe('xAPI: objectives', () => {
   test('setObjective sends a statement scoped to the objective activity', async () => {
     const { SCORM, statements, wait } = loadXapi({
       params: defaultLaunch(),
@@ -379,7 +380,7 @@ describe('xAPI — objectives', () => {
   })
 })
 
-describe('xAPI — State API for resume', () => {
+describe('xAPI: State API for resume', () => {
   test('setSuspend PUTs to stateId=suspendData', async () => {
     const { SCORM, stateCalls, wait } = loadXapi({
       params: defaultLaunch(),
@@ -394,7 +395,7 @@ describe('xAPI — State API for resume', () => {
     expect(puts[puts.length - 1].body).toBe('{"l":4}')
   })
 
-  test('rapid setSuspend calls coalesce — only the latest blob is needed', async () => {
+  test('rapid setSuspend calls coalesce: only the latest blob is needed', async () => {
     const { SCORM, stateCalls, wait } = loadXapi({
       params: defaultLaunch(),
       launchData: { launchMode: 'Normal' },
@@ -411,7 +412,7 @@ describe('xAPI — State API for resume', () => {
   })
 })
 
-describe('xAPI — launchMode Browse/Review locks out tracking', () => {
+describe('xAPI: launchMode Browse/Review locks out tracking', () => {
   test('Review mode: no statements after initialized except terminated', async () => {
     const { SCORM, statements, wait } = loadXapi({
       params: defaultLaunch(),
@@ -429,7 +430,7 @@ describe('xAPI — launchMode Browse/Review locks out tracking', () => {
     SCORM.finish()
     await wait()
     const verbs = statements().map((s) => s.verb.id)
-    // initialized is fired before LaunchData lands, so it slips through — but
+    // initialized is fired before LaunchData lands, so it slips through, but
     // every tracking-bearing statement must be suppressed. `terminated` and
     // `abandoned` also no-op in non-Normal mode.
     expect(verbs).not.toContain(V.completed)
@@ -458,7 +459,7 @@ describe('xAPI — launchMode Browse/Review locks out tracking', () => {
   })
 })
 
-describe('xAPI — abandon', () => {
+describe('xAPI: abandon', () => {
   // abandoned is LMS-issued only (cmi5 §9.3.9); the AU never sends it.
   test('reportAbandoned never emits abandoned from the AU', async () => {
     const { SCORM, statements, wait } = loadXapi({
@@ -487,7 +488,7 @@ describe('xAPI — abandon', () => {
   })
 })
 
-describe('xAPI — LMS context readers', () => {
+describe('xAPI: LMS context readers', () => {
   test('getLearner returns id/name from the cmi5 actor', () => {
     const { SCORM } = loadXapi({
       params: defaultLaunch({
@@ -531,7 +532,7 @@ describe('xAPI — LMS context readers', () => {
   })
 })
 
-describe('xAPI — cmi5 conformance guards', () => {
+describe('xAPI: cmi5 conformance guards', () => {
   test('never sends passed below the LaunchData masteryScore, even if the player says passed', async () => {
     const { SCORM, statements, wait } = loadXapi({
       params: defaultLaunch(),
@@ -676,7 +677,7 @@ describe('xAPI — cmi5 conformance guards', () => {
   })
 })
 
-describe('xAPI — contextTemplate is never overwritten (cmi5 §9.6.3.1, §10)', () => {
+describe('xAPI: contextTemplate is never overwritten (cmi5 §9.6.3.1, §10)', () => {
   test('uses the LMS-issued session ID from the contextTemplate in every statement', async () => {
     const { SCORM, statements, wait } = loadXapi({
       params: defaultLaunch(),
@@ -701,7 +702,7 @@ describe('xAPI — contextTemplate is never overwritten (cmi5 §9.6.3.1, §10)',
   })
 })
 
-describe('xAPI — learner preferences', () => {
+describe('xAPI: learner preferences', () => {
   test('surfaces audioPreference off (to be applied at startup, cmi5 §11.2)', async () => {
     const { SCORM, wait } = loadXapi({
       params: defaultLaunch(),
@@ -714,7 +715,7 @@ describe('xAPI — learner preferences', () => {
   })
 })
 
-describe('xAPI — LMS that drops statements with a 200', () => {
+describe('xAPI: LMS that drops statements with a 200', () => {
   test('warns when the LMS answers {"success":false} (TalentLMS with xAPI disabled)', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const { SCORM, wait } = loadXapi({
@@ -739,5 +740,94 @@ describe('xAPI — LMS that drops statements with a 200', () => {
     await wait()
     expect(warn).not.toHaveBeenCalled()
     warn.mockRestore()
+  })
+})
+
+describe('xAPI: masteryScore context extension (cmi5 §9.6.3.2)', () => {
+  test('passed / failed carry the LaunchData masteryScore, completed does not', async () => {
+    const run = async (raw: number) => {
+      const { SCORM, statements, wait } = loadXapi({
+        params: defaultLaunch(),
+        launchData: { launchMode: 'Normal', masteryScore: 0.8 },
+      })
+      SCORM.init()
+      await wait()
+      SCORM.setScore(raw, 0, 100)
+      SCORM.report(true, raw >= 80 ? 'passed' : 'failed')
+      SCORM.finish()
+      await wait()
+      return statements()
+    }
+    const passedRun = await run(90)
+    expect(passedRun.find((s) => s.verb.id === V.passed)?.context?.extensions?.[MASTERY_EXT]).toBe(0.8)
+    const completed = passedRun.find((s) => s.verb.id === V.completed)
+    expect(completed?.context?.extensions && MASTERY_EXT in completed.context.extensions).toBe(false)
+    const failedRun = await run(50)
+    expect(failedRun.find((s) => s.verb.id === V.failed)?.context?.extensions?.[MASTERY_EXT]).toBe(0.8)
+  })
+
+  test('is left out when the LMS sent no masteryScore', async () => {
+    const { SCORM, statements, wait } = loadXapi({ params: defaultLaunch(), launchData: { launchMode: 'Normal' } })
+    SCORM.init()
+    await wait()
+    SCORM.setScore(90, 0, 100)
+    await wait()
+    const passed = statements().find((s) => s.verb.id === V.passed)
+    expect(passed).toBeTruthy()
+    expect(passed?.context?.extensions && MASTERY_EXT in passed.context.extensions).toBe(false)
+  })
+})
+
+describe('xAPI: result statements posted while the page unloads', () => {
+  test('are saved as unconfirmed, not as sent', async () => {
+    const { SCORM, statements, stateCalls, wait } = loadXapi({
+      params: defaultLaunch(),
+      launchData: { launchMode: 'Normal', masteryScore: 0.5 },
+    })
+    SCORM.init()
+    await wait()
+    SCORM.setSuspend('{"l":1}')
+    SCORM.setScore(90, 0, 100)
+    SCORM.finish(true)
+    await wait()
+    const passed = statements().find((s) => s.verb.id === V.passed) as unknown as { id: string }
+    const puts = stateCalls().filter((c) => c.method === 'PUT')
+    const saved = JSON.parse(String(puts[puts.length - 1].body)) as { x5: { p: number; u: Record<string, string> } }
+    expect(saved.x5.p).toBe(0)
+    expect(saved.x5.u.passed).toBe(passed.id)
+  })
+
+  const resumeBlob = JSON.stringify({ l: 1, x5: { c: 0, p: 0, f: 0, u: { passed: 'abc-123' } } })
+
+  test('next launch: found in the LRS, so not sent again', async () => {
+    const { SCORM, calls, statements, wait } = loadXapi({
+      params: defaultLaunch(),
+      launchData: { launchMode: 'Normal', masteryScore: 0.5 },
+      resumeBlob,
+    })
+    SCORM.init()
+    await wait()
+    expect(calls.some((c) => c.method === 'GET' && c.url.indexOf('statements?statementId=abc-123') >= 0)).toBe(true)
+    expect(SCORM.getSuspend()).toBe('{"l":1}')
+    SCORM.setScore(90, 0, 100)
+    await wait()
+    expect(statements().some((s) => s.verb.id === V.passed)).toBe(false)
+  })
+
+  test('next launch: not in the LRS, so sent again', async () => {
+    const { SCORM, statements, stateCalls, wait } = loadXapi({
+      params: defaultLaunch(),
+      launchData: { launchMode: 'Normal', masteryScore: 0.5 },
+      resumeBlob,
+      statementLookupOk: false,
+    })
+    SCORM.init()
+    await wait()
+    SCORM.setSuspend('{"l":1}')
+    SCORM.setScore(90, 0, 100)
+    await wait()
+    expect(statements().filter((s) => s.verb.id === V.passed).length).toBe(1)
+    const puts = stateCalls().filter((c) => c.method === 'PUT')
+    expect(JSON.parse(String(puts[puts.length - 1].body)).x5).toEqual({ c: 0, p: 1, f: 0 })
   })
 })

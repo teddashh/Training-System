@@ -15683,5 +15683,1640 @@
     "en": "The old registration link will stop working immediately.",
     "zh-TW": "原報名連結將立即失效。",
     "es": "El enlace de inscripción anterior dejará de funcionar de inmediato."
+  },
+  "studio.blocks.divider_double": {
+    "en": "Double line",
+    "es": "Línea doble",
+    "zh-TW": "雙線"
+  },
+  "studio.blocks.divider_bar": {
+    "en": "Accent bar",
+    "es": "Barra de acento",
+    "zh-TW": "強調色條"
+  },
+  "studio.blocks.divider_arrow": {
+    "en": "Arrow",
+    "es": "Flecha",
+    "zh-TW": "箭頭"
+  },
+  "studio.blocks.variant_table_table": {
+    "en": "Table",
+    "es": "Tabla",
+    "zh-TW": "表格"
+  },
+  "studio.blocks.variant_table_cards": {
+    "en": "Comparison cards",
+    "es": "Tarjetas comparativas",
+    "zh-TW": "比較卡片"
+  },
+  "studio.blocks.variant_heading_plain": {
+    "en": "Heading",
+    "es": "Título",
+    "zh-TW": "標題"
+  },
+  "studio.blocks.variant_heading_section": {
+    "en": "Section opener",
+    "es": "Inicio de sección",
+    "zh-TW": "章節開場"
+  },
+  "studio.blocks.variant_cards_plain": {
+    "en": "Cards",
+    "es": "Tarjetas",
+    "zh-TW": "卡片"
+  },
+  "studio.blocks.variant_cards_numbered": {
+    "en": "Numbered",
+    "es": "Numeradas",
+    "zh-TW": "編號"
+  },
+  "studio.blocks.variant_cards_labels": {
+    "en": "With labels",
+    "es": "Con etiquetas",
+    "zh-TW": "含標籤"
+  },
+  "studio.blocks.variant_cards_rows": {
+    "en": "List of terms",
+    "es": "Lista de términos",
+    "zh-TW": "詞彙表"
+  },
+  "studio.blocks.variant_scenario_scene": {
+    "en": "Scene (background)",
+    "es": "Escena (fondo)",
+    "zh-TW": "情境（背景）"
+  },
+  "studio.blocks.variant_continue_page": {
+    "en": "New page",
+    "es": "Página nueva",
+    "zh-TW": "新頁"
+  },
+  "studio.blocks.variant_divider_double": {
+    "en": "Double line",
+    "es": "Línea doble",
+    "zh-TW": "雙線"
+  },
+  "studio.blocks.variant_divider_bar": {
+    "en": "Accent bar",
+    "es": "Barra de acento",
+    "zh-TW": "強調色條"
+  },
+  "studio.blocks.variant_divider_arrow": {
+    "en": "Arrow",
+    "es": "Flecha",
+    "zh-TW": "箭頭"
+  },
+  "studio.blocks.cards": {
+    "en": "Cards",
+    "es": "Tarjetas",
+    "zh-TW": "卡片"
+  },
+  "studio.blocks.cardsDesc": {
+    "en": "Tiles with a label, a title and text",
+    "es": "Fichas con etiqueta, título y texto",
+    "zh-TW": "顯示標籤、標題與內文的卡片"
+  },
+  "studio.common.exportingHint": {
+    "en": "Keep this tab open. A course with large videos takes a while.",
+    "es": "Mantén esta pestaña abierta. Un curso con videos grandes tarda un poco.",
+    "zh-TW": "請保持此分頁開啟。匯出大型影片需要一些時間。"
+  },
+  "studio.common.exportFailedApp": {
+    "en": "Export could not start: a part of Training Content Studio failed to load. The app was updated while this tab was open, or you are offline. Save your project, then reload the page and try again.",
+    "es": "No se pudo iniciar la exportación: no se cargó una parte de Training Content Studio. La aplicación se actualizó mientras esta pestaña estaba abierta, o no tienes conexión. Guarda tu proyecto, recarga la página y vuelve a intentarlo.",
+    "zh-TW": "無法載入編輯工具，可能已離線或應用程式已更新。請儲存專案，重新整理頁面後再試一次。"
+  },
+  "studio.common.exportTooLarge": {
+    "en": "The course is larger than 4 GB, the most a .zip package holds. Make the videos smaller, then try again.",
+    "es": "El curso supera los 4 GB, el límite de un paquete .zip. Reduce los videos e inténtalo de nuevo.",
+    "zh-TW": "課程超過 ZIP 檔案的 4 GB 上限。請縮小影片後再試一次。"
+  },
+  "studio.common.scComment": {
+    "en": "Comment on the block",
+    "es": "Comentar el bloque",
+    "zh-TW": "在此區塊留言"
+  },
+  "studio.common.unitDeleted": {
+    "en": "Unit “{title}” deleted",
+    "es": "Unidad “{title}” eliminada",
+    "zh-TW": "已刪除章節「{title}」"
+  },
+  "studio.common.repairUnits": {
+    "en": "The unit list was not a list. Removed.",
+    "es": "La lista de unidades no era una lista. Se eliminó.",
+    "zh-TW": "章節清單格式錯誤，已移除。"
+  },
+  "studio.common.repairUnitDropped": {
+    "en": "An invalid unit was removed.",
+    "es": "Se eliminó una unidad no válida.",
+    "zh-TW": "已移除無效章節。"
+  },
+  "studio.common.repairUnitId": {
+    "en": "Unit {n} had a missing or duplicate id. A new one was assigned.",
+    "es": "La unidad {n} no tenía id o lo tenía duplicado. Se asignó uno nuevo.",
+    "zh-TW": "章節 {n} 的識別碼遺漏或重複，已重新指定。"
+  },
+  "studio.common.repairUnitTitle": {
+    "en": "Unit {n} had no title. Set to “{title}”.",
+    "es": "La unidad {n} no tenía título. Se estableció “{title}”.",
+    "zh-TW": "章節 {n} 沒有標題，已設為「{title}」。"
+  },
+  "studio.common.repairLessonUnit": {
+    "en": "Lesson {n} pointed to a unit that does not exist. Moved out of units.",
+    "es": "La lección {n} apuntaba a una unidad inexistente. Se sacó de las unidades.",
+    "zh-TW": "單元 {n} 所屬的章節不存在，已改為獨立單元。"
+  },
+  "studio.common.repairUnitOrder": {
+    "en": "Lessons were regrouped so that each unit’s lessons are together.",
+    "es": "Las lecciones se reagruparon para que las de cada unidad vayan juntas.",
+    "zh-TW": "已將各章節的單元排在一起。"
+  },
+  "studio.common.chkCardsEmpty": {
+    "en": "Cards block has no cards",
+    "es": "El bloque Tarjetas no tiene tarjetas",
+    "zh-TW": "卡片區塊沒有卡片"
+  },
+  "studio.common.catDividers": {
+    "en": "Dividers",
+    "es": "Separadores",
+    "zh-TW": "分隔線"
+  },
+  "studio.common.allProjects": {
+    "en": "Projects…",
+    "es": "Proyectos…",
+    "zh-TW": "專案…"
+  },
+  "studio.common.allProjectsHint": {
+    "en": "Create a new one, open another or switch",
+    "es": "Crear uno nuevo, abrir otro o cambiar de proyecto",
+    "zh-TW": "建立、開啟或切換專案"
+  },
+  "studio.common.addUnit": {
+    "en": "Add unit",
+    "es": "Añadir unidad",
+    "zh-TW": "新增章節"
+  },
+  "studio.common.addUnitHelp": {
+    "en": "Group lessons into units (modules, sections)",
+    "es": "Agrupar las lecciones en unidades (módulos, secciones)",
+    "zh-TW": "將單元分為章節或模組"
+  },
+  "studio.common.renameUnit": {
+    "en": "Rename unit",
+    "es": "Cambiar el nombre de la unidad",
+    "zh-TW": "重新命名章節"
+  },
+  "studio.common.deleteUnit": {
+    "en": "Delete unit (its lessons stay)",
+    "es": "Eliminar la unidad (sus lecciones se conservan)",
+    "zh-TW": "刪除章節（保留單元）"
+  },
+  "studio.common.moveUnitUp": {
+    "en": "Move unit up",
+    "es": "Subir la unidad",
+    "zh-TW": "上移章節"
+  },
+  "studio.common.moveUnitDown": {
+    "en": "Move unit down",
+    "es": "Bajar la unidad",
+    "zh-TW": "下移章節"
+  },
+  "studio.common.addLessonToUnit": {
+    "en": "Add a lesson to this unit",
+    "es": "Añadir una lección a esta unidad",
+    "zh-TW": "在此章節新增單元"
+  },
+  "studio.common.emptyUnit": {
+    "en": "No lessons yet. Drag one here or add one.",
+    "es": "Todavía no hay lecciones. Arrastra una aquí o añade una nueva.",
+    "zh-TW": "還沒有單元。請拖曳到這裡或新增單元。"
+  },
+  "studio.common.moveToUnit": {
+    "en": "Move to unit",
+    "es": "Mover a una unidad",
+    "zh-TW": "移到章節"
+  },
+  "studio.common.noUnit": {
+    "en": "No unit",
+    "es": "Sin unidad",
+    "zh-TW": "不屬於任何章節"
+  },
+  "studio.common.unitTitle": {
+    "en": "Unit title",
+    "es": "Título de la unidad",
+    "zh-TW": "章節標題"
+  },
+  "studio.common.unitActions": {
+    "en": "Unit actions",
+    "es": "Acciones de la unidad",
+    "zh-TW": "章節操作"
+  },
+  "studio.content.unitN": {
+    "en": "Unit {n}",
+    "es": "Unidad {n}",
+    "zh-TW": "章節 {n}"
+  },
+  "studio.content.headingEyebrow": {
+    "en": "Section",
+    "es": "Sección",
+    "zh-TW": "段落"
+  },
+  "studio.content.headingSubtitle": {
+    "en": "A short line that says what this part is about.",
+    "es": "Una línea breve que dice de qué trata esta parte.",
+    "zh-TW": "用一句話說明本段重點。"
+  },
+  "studio.content.cardTitle": {
+    "en": "Card {n}",
+    "es": "Tarjeta {n}",
+    "zh-TW": "卡片 {n}"
+  },
+  "studio.content.cardText": {
+    "en": "Describe this point in a sentence or two.",
+    "es": "Describe este punto en una o dos frases.",
+    "zh-TW": "用一到兩句話說明重點。"
+  },
+  "studio.content.cardBadge": {
+    "en": "Label",
+    "es": "Etiqueta",
+    "zh-TW": "標籤"
+  },
+  "studio.design.pad_custom": {
+    "en": "Custom",
+    "es": "Propio",
+    "zh-TW": "自訂"
+  },
+  "studio.design.padTop": {
+    "en": "Top",
+    "es": "Arriba",
+    "zh-TW": "上方"
+  },
+  "studio.design.padBottom": {
+    "en": "Bottom",
+    "es": "Abajo",
+    "zh-TW": "下方"
+  },
+  "studio.design.padUnit": {
+    "en": "px",
+    "es": "px",
+    "zh-TW": "像素"
+  },
+  "studio.design.textSpacing": {
+    "en": "Text spacing",
+    "es": "Espaciado del texto",
+    "zh-TW": "文字間距"
+  },
+  "studio.design.lineSpacing": {
+    "en": "Line spacing",
+    "es": "Interlineado",
+    "zh-TW": "行距"
+  },
+  "studio.design.paragraphSpacing": {
+    "en": "Paragraph spacing",
+    "es": "Entre párrafos",
+    "zh-TW": "段落間距"
+  },
+  "studio.design.ts_tight": {
+    "en": "Tight",
+    "es": "Compacto",
+    "zh-TW": "緊密"
+  },
+  "studio.design.ts_normal": {
+    "en": "Normal",
+    "es": "Normal",
+    "zh-TW": "一般"
+  },
+  "studio.design.ts_relaxed": {
+    "en": "Relaxed",
+    "es": "Amplio",
+    "zh-TW": "寬鬆"
+  },
+  "studio.design.gapSize": {
+    "en": "Space",
+    "es": "Espacio",
+    "zh-TW": "間距"
+  },
+  "studio.design.textSpacingHelp": {
+    "en": "Paragraph spacing is the space between paragraphs, list items, or a heading and its subtitle. Left as it is, the block follows the course’s setting.",
+    "es": "El espacio entre párrafos separa los párrafos, los elementos de una lista o un título de su subtítulo. Si no lo cambias aquí, el bloque sigue el ajuste del curso.",
+    "zh-TW": "段落間距用於段落之間、清單項目之間，以及標題與副標題之間。預設採用課程設定。"
+  },
+  "studio.design.useCourseSpacing": {
+    "en": "Use the course’s spacing",
+    "es": "Como en el curso",
+    "zh-TW": "採用課程間距"
+  },
+  "studio.design.padStandardIs": {
+    "en": "Standard in this course: {value}",
+    "es": "Estándar de este curso: {value}",
+    "zh-TW": "本課程的預設值為 {value}"
+  },
+  "studio.design.spacingTitle": {
+    "en": "Spacing",
+    "es": "Espaciado",
+    "zh-TW": "間距"
+  },
+  "studio.design.blockPadding": {
+    "en": "Block padding",
+    "es": "Márgenes de los bloques",
+    "zh-TW": "區塊內距"
+  },
+  "studio.design.spacingHelp": {
+    "en": "The standard for every block. Blocks whose padding you set to compact, spacious or custom keep it, and any block can change its own text spacing in its style menu.",
+    "es": "El estándar de todos los bloques. Los bloques a los que pusiste un margen compacto, amplio o propio lo conservan, y cada bloque puede cambiar el espaciado de su texto en su menú de estilo.",
+    "zh-TW": "所有區塊的預設值。已設為緊密、寬鬆或自訂的區塊會保留內距。您也可以在個別區塊的樣式選單設定文字間距。"
+  },
+  "studio.design.sampleNote": {
+    "en": "A block can have its own spacing: open its style menu.",
+    "es": "Un bloque puede tener su propio espaciado: abre su menú de estilo.",
+    "zh-TW": "若要調整個別區塊的間距，請開啟樣式選單。"
+  },
+  "studio.design.sampleHeading": {
+    "en": "Before you start",
+    "es": "Antes de empezar",
+    "zh-TW": "開始之前"
+  },
+  "studio.design.sampleSubtitle": {
+    "en": "A short lead-in under the heading",
+    "es": "Una breve introducción bajo el título",
+    "zh-TW": "標題下方的簡短引言"
+  },
+  "studio.design.sampleText1": {
+    "en": "Lessons use this spacing for their text, so longer passages stay easy to read on any screen.",
+    "es": "Las lecciones usan este espaciado en su texto, así los pasajes largos se leen con facilidad en cualquier pantalla.",
+    "zh-TW": "此文字間距適用於各種螢幕，讓較長的單元內容也易於閱讀。"
+  },
+  "studio.design.sampleText2": {
+    "en": "A second paragraph shows the space between paragraphs.",
+    "es": "Un segundo párrafo muestra el espacio entre párrafos.",
+    "zh-TW": "第二段用於預覽段落間距。"
+  },
+  "studio.design.startPosition": {
+    "en": "Start button",
+    "es": "Botón de inicio",
+    "zh-TW": "開始按鈕"
+  },
+  "studio.design.startPosition_top": {
+    "en": "Under the title",
+    "es": "Bajo el título",
+    "zh-TW": "標題下方"
+  },
+  "studio.design.startPosition_bottom": {
+    "en": "After the content",
+    "es": "Tras el contenido",
+    "zh-TW": "內容之後"
+  },
+  "studio.design.pageOf": {
+    "en": "Page {n} of {total}",
+    "es": "Página {n} de {total}",
+    "zh-TW": "第 {n} 頁，共 {total} 頁"
+  },
+  "studio.design.unitWord": {
+    "en": "Unit",
+    "es": "Unidad",
+    "zh-TW": "章節"
+  },
+  "studio.design.unitHeading": {
+    "en": "{unit} {u}",
+    "es": "{unit} {u}",
+    "zh-TW": "{unit} {u}"
+  },
+  "studio.design.unitLesson": {
+    "en": "{unit} {u} · Lesson {n}",
+    "es": "{unit} {u} · Lección {n}",
+    "zh-TW": "{unit} {u} · 單元 {n}"
+  },
+  "studio.design.dottedLesson": {
+    "en": "Lesson {u}.{n}",
+    "es": "Lección {u}.{n}",
+    "zh-TW": "單元 {u}.{n}"
+  },
+  "studio.design.lessonOnly": {
+    "en": "Lesson {n}",
+    "es": "Lección {n}",
+    "zh-TW": "單元 {n}"
+  },
+  "studio.design.lessonHeader": {
+    "en": "Title style",
+    "es": "Estilo del título",
+    "zh-TW": "標題樣式"
+  },
+  "studio.design.lessonHeaderHelp": {
+    "en": "One look for the title of every lesson in the course.",
+    "es": "Un mismo aspecto para el título de todas las lecciones del curso.",
+    "zh-TW": "所有單元標題統一採用此樣式。"
+  },
+  "studio.design.lessonHeader_plain": {
+    "en": "Plain",
+    "es": "Sencillo",
+    "zh-TW": "簡潔"
+  },
+  "studio.design.lessonHeaderAlign": {
+    "en": "Alignment",
+    "es": "Alineación",
+    "zh-TW": "對齊方式"
+  },
+  "studio.design.lessonAlign_left": {
+    "en": "Left",
+    "es": "Izquierda",
+    "zh-TW": "靠左"
+  },
+  "studio.design.lessonAlign_center": {
+    "en": "Center",
+    "es": "Centrado",
+    "zh-TW": "置中"
+  },
+  "studio.design.lessonHeaderSize": {
+    "en": "Size",
+    "es": "Tamaño",
+    "zh-TW": "大小"
+  },
+  "studio.design.lessonSize_small": {
+    "en": "Small",
+    "es": "Pequeño",
+    "zh-TW": "小"
+  },
+  "studio.design.lessonSize_normal": {
+    "en": "Normal",
+    "es": "Normal",
+    "zh-TW": "一般"
+  },
+  "studio.design.lessonSize_large": {
+    "en": "Large",
+    "es": "Grande",
+    "zh-TW": "大"
+  },
+  "studio.design.lessonHeaderNumber": {
+    "en": "Lesson number above the title",
+    "es": "Número de la lección sobre el título",
+    "zh-TW": "在標題上方顯示單元編號"
+  },
+  "studio.design.lessonHeader_accent": {
+    "en": "Accent bar",
+    "es": "Barra de acento",
+    "zh-TW": "強調色條"
+  },
+  "studio.design.lessonHeader_side": {
+    "en": "Side bar",
+    "es": "Barra lateral",
+    "zh-TW": "側邊色條"
+  },
+  "studio.design.lessonHeader_panel": {
+    "en": "Color panel",
+    "es": "Panel de color",
+    "zh-TW": "色塊"
+  },
+  "studio.design.lessonHeader_band": {
+    "en": "Color band",
+    "es": "Franja de color",
+    "zh-TW": "色帶"
+  },
+  "studio.design.lessonHeader_tint": {
+    "en": "Light band",
+    "es": "Franja clara",
+    "zh-TW": "淺色色帶"
+  },
+  "studio.help.tourCommentsTitle": {
+    "en": "Review comments",
+    "es": "Comentarios de revisión",
+    "zh-TW": "審閱留言"
+  },
+  "studio.help.tourCommentsText": {
+    "en": "Leave notes on any block, here or in Preview, for colleagues or for yourself. They travel with the project .zip and never reach the exported course.",
+    "es": "Deja notas en cualquier bloque, aquí o en la vista previa, para tus colegas o para ti. Viajan con el .zip del proyecto y nunca llegan al curso exportado.",
+    "zh-TW": "您可以在編輯或預覽時為任何區塊留言。留言會隨專案 ZIP 檔儲存，學員看不到。"
+  },
+  "studio.help.faqQ11": {
+    "en": "How do comments work?",
+    "es": "¿Cómo funcionan los comentarios?",
+    "zh-TW": "如何使用留言？"
+  },
+  "studio.help.faqA11": {
+    "en": "Select a block and click Comment in its toolbar (Ctrl+Alt+M, ⌘⌥A on a Mac) to leave a note for a colleague or for yourself. There are no accounts: you type your name once and this browser remembers it. The Comments button in the header lists them, and you can reply, resolve or delete them there. In Preview the same button lets you comment while you go through the course as a learner: point at a block and click Comment. Comments are kept in the project’s comments.json, travel in the project .zip and never reach the exported course. When a colleague’s .zip of the project comes back, their comments are added to yours. Or choose “Add comments only” to keep your course as it is.",
+    "es": "Selecciona un bloque y haz clic en Comentar en su barra de herramientas (Ctrl+Alt+M, ⌘⌥A en Mac) para dejar una nota a un colega o a ti mismo. No hay cuentas: escribes tu nombre una vez y este navegador lo recuerda. El botón Comentarios de la cabecera los muestra todos; ahí puedes responderlos, resolverlos o eliminarlos. En la vista previa, el mismo botón te permite comentar mientras recorres el curso como un alumno: señala un bloque y haz clic en Comentar. Los comentarios se guardan en el archivo comments.json del proyecto, viajan en el .zip del proyecto y nunca llegan al curso exportado. Cuando vuelve el .zip de un colega, sus comentarios se añaden a los tuyos; o elige “Añadir solo los comentarios” para dejar tu curso como está.",
+    "zh-TW": "選取區塊後按工具列的「留言」，或按 Ctrl+Alt+M（Mac 為 ⌘⌥A）。瀏覽器會記住您輸入的署名。按頁首的「留言」即可查看、回覆、標示為已解決或刪除留言。在預覽模式中，將游標移至區塊即可留言。留言會儲存於專案的 comments.json，隨專案 ZIP 檔傳送，學員看不到。匯入同事修改的 ZIP 檔時會合併留言。若想保留目前的課程內容，請選擇「僅加入留言」。"
+  },
+  "studio.help.faqQ12": {
+    "en": "Can an AI assistant work through the comments?",
+    "es": "¿Puede un asistente de IA ocuparse de los comentarios?",
+    "zh-TW": "AI 助理可以處理留言嗎？"
+  },
+  "studio.help.faqA12": {
+    "en": "Yes. AGENTS.md describes comments.json, so give the assistant the project folder or its .zip and ask, for example: “Read AGENTS.md and work through the open comments in comments.json.” It changes the course, replies to each comment with what it did and marks it resolved. Open the project (or the .zip it gives back) and read its replies in the Comments panel; reopen a comment if the change isn’t right.",
+    "es": "Sí. AGENTS.md describe comments.json, así que dale al asistente la carpeta del proyecto o su .zip y pídele, por ejemplo: “Lee AGENTS.md y ocúpate de los comentarios abiertos de comments.json”. Cambiará el curso, responderá a cada comentario explicando lo que hizo y lo marcará como resuelto. Abre el proyecto (o el .zip que te devuelva) y lee sus respuestas en el panel Comentarios; vuelve a abrir un comentario si el cambio no te convence.",
+    "zh-TW": "可以。AGENTS.md 說明了 comments.json 的格式。若組織允許分享專案，可請助理依 AGENTS.md 處理開放中的留言，修改內容、回覆並標示為已解決。開啟更新後的專案或 ZIP 檔，在留言面板檢查回覆。若仍需調整，可重新開啟留言。"
+  },
+  "studio.newblocks.cardBadgeColor": {
+    "en": "Label color",
+    "es": "Color de la etiqueta",
+    "zh-TW": "標籤顏色"
+  },
+  "studio.newblocks.cardBadgeColor_theme": {
+    "en": "Theme: second color",
+    "es": "Tema: segundo color",
+    "zh-TW": "主題輔色"
+  },
+  "studio.newblocks.cardBadgeColor_accent": {
+    "en": "Theme: main color",
+    "es": "Tema: color principal",
+    "zh-TW": "主題主色"
+  },
+  "studio.newblocks.cardBadgeColor_grey": {
+    "en": "Grey",
+    "es": "Gris",
+    "zh-TW": "灰色"
+  },
+  "studio.newblocks.cardBadgeColor_custom": {
+    "en": "Your own color",
+    "es": "Tu propio color",
+    "zh-TW": "自訂顏色"
+  },
+  "studio.newblocks.cardLook": {
+    "en": "Card look",
+    "es": "Aspecto de la tarjeta",
+    "zh-TW": "卡片樣式"
+  },
+  "studio.newblocks.cardLook_plain": {
+    "en": "plain",
+    "es": "normal",
+    "zh-TW": "簡潔"
+  },
+  "studio.newblocks.cardLook_highlight": {
+    "en": "highlighted",
+    "es": "destacada",
+    "zh-TW": "強調"
+  },
+  "studio.newblocks.cardLook_positive": {
+    "en": "green",
+    "es": "verde",
+    "zh-TW": "綠色"
+  },
+  "studio.newblocks.cardLook_negative": {
+    "en": "red",
+    "es": "roja",
+    "zh-TW": "紅色"
+  },
+  "studio.newblocks.cardsTitle": {
+    "en": "Title",
+    "es": "Título",
+    "zh-TW": "標題"
+  },
+  "studio.newblocks.cardsTitle_plain": {
+    "en": "Plain",
+    "es": "Normal",
+    "zh-TW": "簡潔"
+  },
+  "studio.newblocks.cardsTitle_band": {
+    "en": "Strip",
+    "es": "Franja",
+    "zh-TW": "色條"
+  },
+  "studio.newblocks.cardsLabel": {
+    "en": "Label",
+    "es": "Etiqueta",
+    "zh-TW": "標籤"
+  },
+  "studio.newblocks.cardsLabel_pill": {
+    "en": "Pill",
+    "es": "Píldora",
+    "zh-TW": "膠囊形"
+  },
+  "studio.newblocks.cardsLabel_text": {
+    "en": "Text",
+    "es": "Texto",
+    "zh-TW": "文字"
+  },
+  "studio.newblocks.rowMark": {
+    "en": "Row mark",
+    "es": "Marca de fila",
+    "zh-TW": "列標記"
+  },
+  "studio.newblocks.rowMark_none": {
+    "en": "none",
+    "es": "ninguna",
+    "zh-TW": "無"
+  },
+  "studio.newblocks.rowMark_highlight": {
+    "en": "highlighted",
+    "es": "destacada",
+    "zh-TW": "強調"
+  },
+  "studio.newblocks.rowMark_muted": {
+    "en": "muted",
+    "es": "atenuada",
+    "zh-TW": "淡色"
+  },
+  "studio.newblocks.cardHighlight": {
+    "en": "Highlight this card",
+    "es": "Destacar esta tarjeta",
+    "zh-TW": "強調這張卡片"
+  },
+  "studio.newblocks.cardsLayout": {
+    "en": "Layout",
+    "es": "Disposición",
+    "zh-TW": "版面配置"
+  },
+  "studio.newblocks.cardsLayout_grid": {
+    "en": "Grid",
+    "es": "Cuadrícula",
+    "zh-TW": "格狀"
+  },
+  "studio.newblocks.cardsLayout_rows": {
+    "en": "Rows",
+    "es": "Filas",
+    "zh-TW": "橫列"
+  },
+  "studio.newblocks.cardsPerRow": {
+    "en": "Per row",
+    "es": "Por fila",
+    "zh-TW": "每列張數"
+  },
+  "studio.newblocks.cardsPerRow_auto": {
+    "en": "Auto",
+    "es": "Auto",
+    "zh-TW": "自動"
+  },
+  "studio.newblocks.cardsNumbered": {
+    "en": "Numbers",
+    "es": "Números",
+    "zh-TW": "編號"
+  },
+  "studio.newblocks.addCard": {
+    "en": "Add card",
+    "es": "Añadir tarjeta",
+    "zh-TW": "新增卡片"
+  },
+  "studio.newblocks.removeCard": {
+    "en": "Remove card",
+    "es": "Eliminar tarjeta",
+    "zh-TW": "移除卡片"
+  },
+  "studio.newblocks.cardBadge": {
+    "en": "Label",
+    "es": "Etiqueta",
+    "zh-TW": "標籤"
+  },
+  "studio.newblocks.cellBoldHint": {
+    "en": "Bold: select text and press {key}, or type **text**",
+    "es": "Negrita: selecciona el texto y pulsa {key}, o escribe **texto**",
+    "zh-TW": "將文字設為粗體可選取後按 {key}，或輸入 **文字**"
+  },
+  "studio.newblocks.tableHead": {
+    "en": "Header color",
+    "es": "Color del encabezado",
+    "zh-TW": "標題列顏色"
+  },
+  "studio.newblocks.tableHead_theme": {
+    "en": "Theme",
+    "es": "Tema",
+    "zh-TW": "主題"
+  },
+  "studio.newblocks.tableHead_dark": {
+    "en": "Dark",
+    "es": "Oscuro",
+    "zh-TW": "深色"
+  },
+  "studio.newblocks.tableHead_custom": {
+    "en": "Custom",
+    "es": "Personalizado",
+    "zh-TW": "自訂"
+  },
+  "studio.newblocks.tableStyle": {
+    "en": "Design",
+    "es": "Diseño",
+    "zh-TW": "設計"
+  },
+  "studio.newblocks.tableStyle_grid": {
+    "en": "Grid",
+    "es": "Cuadrícula",
+    "zh-TW": "格狀"
+  },
+  "studio.newblocks.tableStyle_lines": {
+    "en": "Lines",
+    "es": "Líneas",
+    "zh-TW": "線條"
+  },
+  "studio.newblocks.tableStyle_stripes": {
+    "en": "Stripes",
+    "es": "Franjas",
+    "zh-TW": "條紋"
+  },
+  "studio.newblocks.tableStyle_panel": {
+    "en": "Panel",
+    "es": "Panel",
+    "zh-TW": "面板"
+  },
+  "studio.newblocks.tableLayout": {
+    "en": "Show as",
+    "es": "Mostrar como",
+    "zh-TW": "顯示方式"
+  },
+  "studio.newblocks.tableLayout_table": {
+    "en": "Table",
+    "es": "Tabla",
+    "zh-TW": "表格"
+  },
+  "studio.newblocks.tableLayout_cards": {
+    "en": "Cards",
+    "es": "Tarjetas",
+    "zh-TW": "卡片"
+  },
+  "studio.newblocks.cardTitle": {
+    "en": "Card title",
+    "es": "Título de la tarjeta",
+    "zh-TW": "卡片標題"
+  },
+  "studio.newblocks.cardLabel": {
+    "en": "Label",
+    "es": "Etiqueta",
+    "zh-TW": "標籤"
+  },
+  "studio.newblocks.cardValue": {
+    "en": "Text",
+    "es": "Texto",
+    "zh-TW": "文字"
+  },
+  "studio.preview.watchToContinue": {
+    "en": "Watch the video to continue.",
+    "es": "Mira el video para continuar.",
+    "zh-TW": "請觀看影片後繼續。"
+  },
+  "studio.preview.answerToContinue": {
+    "en": "Answer correctly to continue.",
+    "es": "Responde correctamente para continuar.",
+    "zh-TW": "請答對後再繼續。"
+  },
+  "studio.preview.device": {
+    "en": "Screen",
+    "es": "Pantalla",
+    "zh-TW": "螢幕"
+  },
+  "studio.preview.device_desktop": {
+    "en": "Desktop",
+    "es": "Escritorio",
+    "zh-TW": "桌上型電腦"
+  },
+  "studio.preview.device_tablet": {
+    "en": "Tablet",
+    "es": "Tableta",
+    "zh-TW": "平板"
+  },
+  "studio.preview.device_phone": {
+    "en": "Phone",
+    "es": "Teléfono",
+    "zh-TW": "手機"
+  },
+  "studio.preview.autoTest": {
+    "en": "Complete the test",
+    "es": "Completar la prueba",
+    "zh-TW": "完成測驗"
+  },
+  "studio.preview.autoTestHint": {
+    "en": "Preview only: answers the questions and submits, so you can check the result.",
+    "es": "Solo en la vista previa: responde las preguntas y las envía, para que puedas comprobar el resultado.",
+    "zh-TW": "僅供預覽。系統會自動作答並提交，讓您檢查結果。"
+  },
+  "studio.preview.autoPass": {
+    "en": "Passed",
+    "es": "Aprobado",
+    "zh-TW": "通過"
+  },
+  "studio.preview.autoFail": {
+    "en": "Not passed",
+    "es": "No aprobado",
+    "zh-TW": "未通過"
+  },
+  "studio.preview.autoPassOff": {
+    "en": "This test can’t be passed. Check its correct answers.",
+    "es": "Esta prueba no se puede aprobar. Revisa sus respuestas correctas.",
+    "zh-TW": "這份測驗無法通過。請檢查正確答案。"
+  },
+  "studio.preview.autoFailOff": {
+    "en": "This test can’t be failed. Check its passing score.",
+    "es": "Esta prueba no se puede suspender. Revisa su puntuación mínima.",
+    "zh-TW": "這份測驗一定會通過。請檢查及格分數。"
+  },
+  "studio.quiz.showFeedback": {
+    "en": "Show feedback",
+    "es": "Mostrar la retroalimentación",
+    "zh-TW": "顯示回饋"
+  },
+  "studio.quiz.showFeedbackHelp": {
+    "en": "After submitting, show the explanations you wrote. Works without showing the correct answers, so trying again still makes sense.",
+    "es": "Tras enviar, muestra las explicaciones que has escrito. Funciona sin mostrar las respuestas correctas, para que volver a intentarlo tenga sentido.",
+    "zh-TW": "提交後顯示您撰寫的解析。可以隱藏正確答案，讓學員再次練習。"
+  },
+  "studio.quiz.shuffleOptions": {
+    "en": "Shuffle answer options",
+    "es": "Mezclar las opciones de respuesta",
+    "zh-TW": "隨機排列選項"
+  },
+  "studio.quiz.shuffleOptionsHelp": {
+    "en": "Single and multiple choice questions show their options in a new random order on every attempt. Turn off when an option depends on its place, like “All of the above”.",
+    "es": "Las preguntas de respuesta única o múltiple muestran sus opciones en un orden aleatorio nuevo en cada intento. Desactívalo si una opción depende de su posición, como «Todas las anteriores».",
+    "zh-TW": "每次作答時，單選與複選題會隨機排列選項。若有「以上皆是」等與順序有關的選項，請關閉此設定。"
+  },
+  "studio.quiz.requireCorrect": {
+    "en": "Require correct answers",
+    "es": "Exigir respuestas correctas",
+    "zh-TW": "必須全部答對"
+  },
+  "studio.quiz.requireCorrectHelp": {
+    "en": "Learners can't move on until all their answers are correct. They can try again as many times as they need.",
+    "es": "El alumno no puede continuar hasta que todas sus respuestas sean correctas. Puede intentarlo tantas veces como necesite.",
+    "zh-TW": "學員必須全部答對才能繼續。作答次數不限。"
+  },
+  "studio.quiz.feedbackCorrect": {
+    "en": "If the answer is correct",
+    "es": "Si la respuesta es correcta",
+    "zh-TW": "答對時"
+  },
+  "studio.quiz.feedbackIncorrect": {
+    "en": "If the answer is wrong",
+    "es": "Si la respuesta es incorrecta",
+    "zh-TW": "答錯時"
+  },
+  "studio.review.button": {
+    "en": "Comments",
+    "es": "Comentarios",
+    "zh-TW": "留言"
+  },
+  "studio.review.buttonTitle": {
+    "en": "Review: comments on blocks, for colleagues or for yourself",
+    "es": "Revisión: comentarios en los bloques, para tus colegas o para ti",
+    "zh-TW": "在區塊上留下審閱意見"
+  },
+  "studio.review.title": {
+    "en": "Comments",
+    "es": "Comentarios",
+    "zh-TW": "留言"
+  },
+  "studio.review.close": {
+    "en": "Close comments",
+    "es": "Cerrar comentarios",
+    "zh-TW": "關閉留言"
+  },
+  "studio.review.commentingAs": {
+    "en": "Commenting as",
+    "es": "Comentas como",
+    "zh-TW": "留言署名"
+  },
+  "studio.review.you": {
+    "en": "you",
+    "es": "tú",
+    "zh-TW": "您"
+  },
+  "studio.review.change": {
+    "en": "Change",
+    "es": "Cambiar",
+    "zh-TW": "變更"
+  },
+  "studio.review.whoTitle": {
+    "en": "Who’s commenting?",
+    "es": "¿Quién comenta?",
+    "zh-TW": "留言者是誰？"
+  },
+  "studio.review.whoHint": {
+    "en": "No accounts needed: your name is kept in this browser and shown on your comments.",
+    "es": "No hacen falta cuentas: tu nombre se guarda en este navegador y aparece en tus comentarios.",
+    "zh-TW": "瀏覽器會記住您的署名並顯示在留言上。"
+  },
+  "studio.review.nameLabel": {
+    "en": "Your name",
+    "es": "Tu nombre",
+    "zh-TW": "您的姓名"
+  },
+  "studio.review.namePlaceholder": {
+    "en": "e.g. Ksiu",
+    "es": "p. ej. Ksiu",
+    "zh-TW": "例如小安"
+  },
+  "studio.review.pickName": {
+    "en": "Or pick a name from this project:",
+    "es": "O elige un nombre de este proyecto:",
+    "zh-TW": "或選擇專案中已有的署名"
+  },
+  "studio.review.continue": {
+    "en": "Continue",
+    "es": "Continuar",
+    "zh-TW": "繼續"
+  },
+  "studio.review.cancel": {
+    "en": "Cancel",
+    "es": "Cancelar",
+    "zh-TW": "取消"
+  },
+  "studio.review.nameFirst": {
+    "en": "Enter your name above to comment.",
+    "es": "Escribe tu nombre arriba para comentar.",
+    "zh-TW": "請先在上方輸入姓名。"
+  },
+  "studio.review.scopePage": {
+    "en": "This lesson",
+    "es": "Esta lección",
+    "zh-TW": "此單元"
+  },
+  "studio.review.scopeCourse": {
+    "en": "Whole course",
+    "es": "Todo el curso",
+    "zh-TW": "整門課程"
+  },
+  "studio.review.scope": {
+    "en": "Show comments for",
+    "es": "Mostrar comentarios de",
+    "zh-TW": "留言範圍"
+  },
+  "studio.review.showResolved": {
+    "en": "Show resolved ({n})",
+    "es": "Mostrar resueltos ({n})",
+    "zh-TW": "顯示已解決的留言（{n}）"
+  },
+  "studio.review.empty": {
+    "en": "No comments here yet.",
+    "es": "Aún no hay comentarios aquí.",
+    "zh-TW": "目前沒有留言。"
+  },
+  "studio.review.emptyResolved": {
+    "en": "All comments here are resolved.",
+    "es": "Todos los comentarios de aquí están resueltos.",
+    "zh-TW": "所有留言都已解決。"
+  },
+  "studio.review.emptyHint": {
+    "en": "Select a block and click Comment in its toolbar ({key}). Leave notes for colleagues, or for yourself for later.",
+    "es": "Selecciona un bloque y haz clic en Comentar en su barra de herramientas ({key}). Deja notas para tus colegas, o para ti para más adelante.",
+    "zh-TW": "選取區塊後按工具列的「留言」（{key}），即可留下備註或提供意見給同事。"
+  },
+  "studio.review.emptyHintPreview": {
+    "en": "Point at a block and click Comment. Leave notes for colleagues, or for yourself for later.",
+    "es": "Señala un bloque y haz clic en Comentar. Deja notas para tus colegas, o para ti para más adelante.",
+    "zh-TW": "指向區塊後按「留言」，即可留下備註或提供意見給同事。"
+  },
+  "studio.review.previewButtonTitle": {
+    "en": "Comment on blocks while you go through the course",
+    "es": "Comentar los bloques mientras recorres el curso",
+    "zh-TW": "瀏覽課程時在區塊留言"
+  },
+  "studio.review.newComment": {
+    "en": "New comment",
+    "es": "Nuevo comentario",
+    "zh-TW": "新增留言"
+  },
+  "studio.review.placeholder": {
+    "en": "Write a comment…",
+    "es": "Escribe un comentario…",
+    "zh-TW": "撰寫留言…"
+  },
+  "studio.review.replyPlaceholder": {
+    "en": "Reply…",
+    "es": "Responder…",
+    "zh-TW": "回覆…"
+  },
+  "studio.review.post": {
+    "en": "Comment",
+    "es": "Comentar",
+    "zh-TW": "留言"
+  },
+  "studio.review.reply": {
+    "en": "Reply",
+    "es": "Responder",
+    "zh-TW": "回覆"
+  },
+  "studio.review.save": {
+    "en": "Save",
+    "es": "Guardar",
+    "zh-TW": "儲存"
+  },
+  "studio.review.sendHint": {
+    "en": "{key} to send",
+    "es": "{key} para enviar",
+    "zh-TW": "按 {key} 送出"
+  },
+  "studio.review.edit": {
+    "en": "Edit",
+    "es": "Editar",
+    "zh-TW": "編輯"
+  },
+  "studio.review.delete": {
+    "en": "Delete",
+    "es": "Eliminar",
+    "zh-TW": "刪除"
+  },
+  "studio.review.deleteThread": {
+    "en": "Delete thread",
+    "es": "Eliminar el hilo",
+    "zh-TW": "刪除討論串"
+  },
+  "studio.review.edited": {
+    "en": "edited",
+    "es": "editado",
+    "zh-TW": "已編輯"
+  },
+  "studio.review.resolve": {
+    "en": "Resolve",
+    "es": "Resolver",
+    "zh-TW": "標示為已解決"
+  },
+  "studio.review.reopen": {
+    "en": "Reopen",
+    "es": "Reabrir",
+    "zh-TW": "重新開啟"
+  },
+  "studio.review.resolvedBy": {
+    "en": "Resolved by {name}",
+    "es": "Resuelto por {name}",
+    "zh-TW": "{name} 已解決"
+  },
+  "studio.review.resolved": {
+    "en": "Resolved",
+    "es": "Resuelto",
+    "zh-TW": "已解決"
+  },
+  "studio.review.deletedBlock": {
+    "en": "Deleted block",
+    "es": "Bloque eliminado",
+    "zh-TW": "已刪除的區塊"
+  },
+  "studio.review.deletedBlocks": {
+    "en": "Deleted blocks",
+    "es": "Bloques eliminados",
+    "zh-TW": "已刪除的區塊"
+  },
+  "studio.review.deletedHint": {
+    "en": "The block was deleted; undo brings it back with its comments.",
+    "es": "El bloque se eliminó; al deshacer vuelve con sus comentarios.",
+    "zh-TW": "區塊已刪除。復原後可一併還原留言。"
+  },
+  "studio.review.showBlock": {
+    "en": "Show the block",
+    "es": "Mostrar el bloque",
+    "zh-TW": "顯示區塊"
+  },
+  "studio.review.badge": {
+    "en": "Comments: {n}",
+    "es": "Comentarios: {n}",
+    "zh-TW": "留言數為 {n}"
+  },
+  "studio.review.addComment": {
+    "en": "Comment",
+    "es": "Comentar",
+    "zh-TW": "留言"
+  },
+  "studio.review.addCommentMenu": {
+    "en": "Add comment",
+    "es": "Añadir comentario",
+    "zh-TW": "新增留言"
+  },
+  "studio.review.lessonOpen": {
+    "en": "Open comments: {n}",
+    "es": "Comentarios abiertos: {n}",
+    "zh-TW": "未解決的留言有 {n} 則"
+  },
+  "studio.review.threadDeleted": {
+    "en": "Comment thread deleted",
+    "es": "Hilo de comentarios eliminado",
+    "zh-TW": "已刪除討論串"
+  },
+  "studio.review.commentDeleted": {
+    "en": "Comment deleted",
+    "es": "Comentario eliminado",
+    "zh-TW": "已刪除留言"
+  },
+  "studio.review.fileUnreadable": {
+    "en": "comments.json isn’t valid JSON, so the project’s comments couldn’t be loaded. A copy is kept as {file}.",
+    "es": "comments.json no es un JSON válido, así que no se pudieron cargar los comentarios del proyecto. Se conserva una copia como {file}.",
+    "zh-TW": "comments.json 格式錯誤，無法載入專案留言。已將副本儲存為 {file}。"
+  },
+  "studio.review.fileReadFailed": {
+    "en": "The project’s comments couldn’t be read; new comments won’t be saved over them.",
+    "es": "No se pudieron leer los comentarios del proyecto; los comentarios nuevos no se guardarán encima de ellos.",
+    "zh-TW": "無法讀取專案留言。新留言將不會覆蓋原有留言。"
+  },
+  "studio.review.zipUnreadable": {
+    "en": "The comments in this .zip couldn’t be read (comments.json isn’t valid JSON).",
+    "es": "No se pudieron leer los comentarios de este .zip (comments.json no es un JSON válido).",
+    "zh-TW": "ZIP 檔中的 comments.json 格式錯誤，無法讀取留言。"
+  },
+  "studio.review.zipMerged": {
+    "en": "Comments from the .zip added: {n} new.",
+    "es": "Comentarios del .zip añadidos: {n} nuevos.",
+    "zh-TW": "已從 ZIP 檔新增 {n} 則留言。"
+  },
+  "studio.review.zipComments": {
+    "en": "The .zip has comments ({n}). You can add just them and keep the course as it is here.",
+    "es": "El .zip tiene comentarios ({n}). Puedes añadir solo los comentarios y dejar el curso como está aquí.",
+    "zh-TW": "ZIP 檔有 {n} 則留言。您可以僅加入留言，保留現有課程。"
+  },
+  "studio.review.zipCommentsOnly": {
+    "en": "Add comments only",
+    "es": "Añadir solo los comentarios",
+    "zh-TW": "僅加入留言"
+  },
+  "studio.review.aiHint": {
+    "en": "An AI assistant can work through the open comments for you.",
+    "es": "Un asistente de IA puede ocuparse de los comentarios abiertos por ti.",
+    "zh-TW": "您可以請 AI 助理處理未解決的留言。"
+  },
+  "studio.review.aiHintLink": {
+    "en": "How?",
+    "es": "¿Cómo?",
+    "zh-TW": "如何操作？"
+  },
+  "studio.scenario.newPage": {
+    "en": "Start a new page",
+    "es": "Empezar una página nueva",
+    "zh-TW": "另起新頁"
+  },
+  "studio.scenario.newPageHelp": {
+    "en": "The learner sees only the blocks up to this button; clicking it (or Next) opens the next page, and Previous goes back a page.",
+    "es": "El alumno solo ve los bloques hasta este botón; al pulsarlo (o Siguiente) se abre la página siguiente, y Anterior vuelve una página atrás.",
+    "zh-TW": "學員只能看到此按鈕之前的區塊。按此按鈕或「下一步」可前往下一頁，按「上一個」則返回前一頁。"
+  },
+  "studio.scenario.pageStarts": {
+    "en": "Page {n}",
+    "es": "Página {n}",
+    "zh-TW": "第 {n} 頁"
+  },
+  "studio.scenario.layoutScene": {
+    "en": "Scene (background)",
+    "es": "Escena (fondo)",
+    "zh-TW": "情境（背景）"
+  },
+  "studio.scenario.wizTitle": {
+    "en": "Scenario wizard",
+    "es": "Asistente de escenario",
+    "zh-TW": "情境精靈"
+  },
+  "studio.scenario.wizOpen": {
+    "en": "Setup wizard",
+    "es": "Asistente de configuración",
+    "zh-TW": "設定精靈"
+  },
+  "studio.scenario.wizStep": {
+    "en": "Step {n} of {total}",
+    "es": "Paso {n} de {total}",
+    "zh-TW": "步驟 {n}／{total}"
+  },
+  "studio.scenario.wizBack": {
+    "en": "Back",
+    "es": "Atrás",
+    "zh-TW": "上一步"
+  },
+  "studio.scenario.wizNext": {
+    "en": "Next",
+    "es": "Siguiente",
+    "zh-TW": "下一步"
+  },
+  "studio.scenario.wizCreate": {
+    "en": "Create",
+    "es": "Crear",
+    "zh-TW": "建立"
+  },
+  "studio.scenario.wizCreating": {
+    "en": "Creating…",
+    "es": "Creando…",
+    "zh-TW": "建立中…"
+  },
+  "studio.scenario.wizCancel": {
+    "en": "Cancel",
+    "es": "Cancelar",
+    "zh-TW": "取消"
+  },
+  "studio.scenario.wizClose": {
+    "en": "Close",
+    "es": "Cerrar",
+    "zh-TW": "關閉"
+  },
+  "studio.scenario.wizNone": {
+    "en": "none",
+    "es": "ninguno",
+    "zh-TW": "無"
+  },
+  "studio.scenario.wizLayoutTitle": {
+    "en": "How should the dialogue look?",
+    "es": "¿Qué aspecto debe tener el diálogo?",
+    "zh-TW": "如何呈現對話？"
+  },
+  "studio.scenario.wizLayoutClassicDesc": {
+    "en": "An avatar, the line and answer buttons. The simplest option.",
+    "es": "Un avatar, la frase y botones de respuesta. La opción más sencilla.",
+    "zh-TW": "簡單呈現頭像、對話內容及回答按鈕。"
+  },
+  "studio.scenario.wizLayoutChatDesc": {
+    "en": "A messenger chat: the conversation builds up with reply bubbles.",
+    "es": "Un chat de mensajería: la conversación va creciendo con globos de respuesta.",
+    "zh-TW": "即時通訊模式。以訊息泡泡顯示雙方對話。"
+  },
+  "studio.scenario.wizLayoutSceneDesc": {
+    "en": "A scene: a background place, a large character and the line in a bubble.",
+    "es": "Una escena: un lugar de fondo, un personaje grande y la frase en un globo.",
+    "zh-TW": "場景模式。以背景、大型角色和對話泡泡呈現。"
+  },
+  "studio.scenario.wizCharacterTitle": {
+    "en": "Who does the learner talk to?",
+    "es": "¿Con quién habla el alumno?",
+    "zh-TW": "學員要與誰對話？"
+  },
+  "studio.scenario.wizOwnCharacter": {
+    "en": "My own character",
+    "es": "Mi propio personaje",
+    "zh-TW": "自訂角色"
+  },
+  "studio.scenario.wizOwnCharacterHelp": {
+    "en": "You can upload the pictures in the editor afterwards.",
+    "es": "Podrá subir las imágenes en el editor después.",
+    "zh-TW": "稍後可在編輯器上傳圖片。"
+  },
+  "studio.scenario.wizBackgroundTitle": {
+    "en": "Where does the conversation take place?",
+    "es": "¿Dónde tiene lugar la conversación?",
+    "zh-TW": "對話發生在哪裡？"
+  },
+  "studio.scenario.wizNoBackground": {
+    "en": "No background",
+    "es": "Sin fondo",
+    "zh-TW": "無背景"
+  },
+  "studio.scenario.wizAvatarTitle": {
+    "en": "Who is the learner?",
+    "es": "¿Quién es el alumno?",
+    "zh-TW": "學員扮演誰？"
+  },
+  "studio.scenario.wizNoAvatar": {
+    "en": "No avatar",
+    "es": "Sin avatar",
+    "zh-TW": "無頭像"
+  },
+  "studio.scenario.wizDialogueTitle": {
+    "en": "Write the first exchange",
+    "es": "Escriba el primer intercambio",
+    "zh-TW": "撰寫第一輪對話"
+  },
+  "studio.scenario.wizDialogueHelp": {
+    "en": "The character speaks, the learner picks an answer, the character reacts. You can extend the branches in the editor afterwards.",
+    "es": "El personaje habla, el alumno elige una respuesta y el personaje reacciona. Podrá ampliar las ramas en el editor después.",
+    "zh-TW": "角色先開口，學員選擇回答後，角色會做出回應。之後可在編輯器擴充對話分支。"
+  },
+  "studio.scenario.wizOpening": {
+    "en": "The character opens with",
+    "es": "El personaje empieza con",
+    "zh-TW": "角色的開場白"
+  },
+  "studio.scenario.wizOpeningPh": {
+    "en": "Hi! I need help with my order…",
+    "es": "¡Hola! Necesito ayuda con mi pedido…",
+    "zh-TW": "您好，我想詢問訂單的狀況…"
+  },
+  "studio.scenario.wizAnswerN": {
+    "en": "Answer {n}",
+    "es": "Respuesta {n}",
+    "zh-TW": "回答 {n}"
+  },
+  "studio.scenario.wizAnswerPh": {
+    "en": "What the learner can say",
+    "es": "Lo que puede decir el alumno",
+    "zh-TW": "學員可以說的話"
+  },
+  "studio.scenario.wizReplyPh": {
+    "en": "How the character reacts (optional)",
+    "es": "Cómo reacciona el personaje (opcional)",
+    "zh-TW": "角色的回應（選填）"
+  },
+  "studio.scenario.wizOutcome": {
+    "en": "Outcome",
+    "es": "Resultado",
+    "zh-TW": "結果"
+  },
+  "studio.scenario.wizOutcomeGood": {
+    "en": "Good",
+    "es": "Buena",
+    "zh-TW": "良好"
+  },
+  "studio.scenario.wizOutcomeNeutral": {
+    "en": "Neutral",
+    "es": "Neutra",
+    "zh-TW": "普通"
+  },
+  "studio.scenario.wizOutcomeBad": {
+    "en": "Poor",
+    "es": "Mala",
+    "zh-TW": "不佳"
+  },
+  "studio.scenario.wizAddAnswer": {
+    "en": "Add answer",
+    "es": "Añadir respuesta",
+    "zh-TW": "新增回答"
+  },
+  "studio.scenario.wizNeedDialogue": {
+    "en": "Fill in the opening line and at least two answers.",
+    "es": "Rellene la primera frase y al menos dos respuestas.",
+    "zh-TW": "請填寫開場白及至少兩個回答。"
+  },
+  "studio.scenario.wizReviewTitle": {
+    "en": "Ready to create",
+    "es": "Listo para crear",
+    "zh-TW": "準備建立"
+  },
+  "studio.scenario.wizAnswersCount": {
+    "en": "Answers: {n}",
+    "es": "Respuestas: {n}",
+    "zh-TW": "共 {n} 個回答"
+  },
+  "studio.scenario.wizReplaceWarn": {
+    "en": "This replaces the current dialogue and pictures of the scenario (you can undo it).",
+    "es": "Esto sustituye el diálogo y las imágenes actuales del escenario (se puede deshacer).",
+    "zh-TW": "此操作會取代目前情境的對話和圖片，之後可復原。"
+  },
+  "studio.scenario.libraryChoose": {
+    "en": "Choose from library",
+    "es": "Elegir de la biblioteca",
+    "zh-TW": "從素材庫選取"
+  },
+  "studio.scenario.libraryCharacters": {
+    "en": "Character library",
+    "es": "Biblioteca de personajes",
+    "zh-TW": "角色素材庫"
+  },
+  "studio.scenario.libraryAvatars": {
+    "en": "Learner avatars",
+    "es": "Avatares del alumno",
+    "zh-TW": "學員頭像"
+  },
+  "studio.scenario.libraryBackgrounds": {
+    "en": "Backgrounds",
+    "es": "Fondos",
+    "zh-TW": "背景"
+  },
+  "studio.scenario.libraryLoading": {
+    "en": "Loading…",
+    "es": "Cargando…",
+    "zh-TW": "載入中…"
+  },
+  "studio.scenario.libraryError": {
+    "en": "The library could not be loaded.",
+    "es": "No se pudo cargar la biblioteca.",
+    "zh-TW": "無法載入素材庫。"
+  },
+  "studio.scenario.avatarN": {
+    "en": "Avatar {n}",
+    "es": "Avatar {n}",
+    "zh-TW": "頭像 {n}"
+  },
+  "studio.scenario.sceneImages": {
+    "en": "Waist-up pose by emotion",
+    "es": "Pose de medio cuerpo según la emoción",
+    "zh-TW": "不同情緒的半身姿勢"
+  },
+  "studio.scenario.background": {
+    "en": "Background picture",
+    "es": "Imagen de fondo",
+    "zh-TW": "背景圖片"
+  },
+  "studio.scenario.removeBackground": {
+    "en": "Remove background",
+    "es": "Quitar el fondo",
+    "zh-TW": "移除背景"
+  },
+  "studio.settings.aiComments": {
+    "en": "Comments: AGENTS.md also describes comments.json, so you can ask an assistant to work through the open comments: it changes the course, replies with what it did and marks them resolved.",
+    "es": "Comentarios: AGENTS.md también describe comments.json, así que puedes pedirle a un asistente que revise los comentarios abiertos: modifica el curso, responde con lo que hizo y los marca como resueltos.",
+    "zh-TW": "AGENTS.md 也說明了 comments.json 的格式。您可請助理處理未解決的留言，修改課程、回覆並標示為已解決。"
+  },
+  "studio.settings.customAccent2": {
+    "en": "Second color",
+    "es": "Segundo color",
+    "zh-TW": "輔色"
+  },
+  "studio.settings.customAccent2Help": {
+    "en": "The second color paints details of the course: labels, numbers, the line above a heading, table and card headers.",
+    "es": "El segundo color se usa en los detalles del curso: etiquetas, números, antetítulos y encabezados de tablas y tarjetas.",
+    "zh-TW": "輔色用於標籤、編號、標題上方的文字、表頭及卡片標題。"
+  },
+  "studio.settings.themeSampleLabel": {
+    "en": "Label",
+    "es": "Etiqueta",
+    "zh-TW": "標籤"
+  },
+  "studio.settings.courseLabel": {
+    "en": "Name for the course",
+    "es": "Nombre para el curso",
+    "zh-TW": "課程名稱用詞"
+  },
+  "studio.settings.courseLabelHelp": {
+    "en": "Is this one lesson or module of a bigger course in your LMS? Write what learners should see instead of “course”: in the player’s language, the way it reads in “{start}”. Empty = “course”.",
+    "es": "¿Es una lección o un módulo de un curso más amplio en tu LMS? Escribe lo que el alumno debe ver en lugar de “curso”: en el idioma del reproductor, tal como se lee en “{start}”. Vacío = “curso”.",
+    "zh-TW": "這是大型課程中的一個單元或模組嗎？請用播放器的語言輸入取代「課程」的詞，例如「{start}」中的用詞。留空時使用「課程」。"
+  },
+  "studio.settings.courseLabelSuggest": {
+    "en": "Suggestions",
+    "es": "Sugerencias",
+    "zh-TW": "建議"
+  },
+  "studio.settings.courseLabelExample": {
+    "en": "For example, with “{word}” learners see",
+    "es": "Por ejemplo, con “{word}” el alumno ve",
+    "zh-TW": "使用「{word}」時，學員會看到"
+  },
+  "studio.settings.courseLabelPreview": {
+    "en": "Learners will see",
+    "es": "El alumno verá",
+    "zh-TW": "學員會看到"
+  },
+  "studio.settings.lessonLabel": {
+    "en": "Name for a lesson",
+    "es": "Nombre para una lección",
+    "zh-TW": "單元名稱用詞"
+  },
+  "studio.settings.lessonLabelOne": {
+    "en": "One",
+    "es": "Una",
+    "zh-TW": "單數"
+  },
+  "studio.settings.lessonLabelMany": {
+    "en": "Several",
+    "es": "Varias",
+    "zh-TW": "複數"
+  },
+  "studio.settings.lessonLabelHelp": {
+    "en": "What learners see instead of “lesson” inside this course: the word for one and for several, the way it reads in “{example}”. Empty = “lesson”.",
+    "es": "Lo que el alumno ve en lugar de “lección” dentro de este curso: la palabra en singular y en plural, tal como se lee en “{example}”. Vacío = “lección”.",
+    "zh-TW": "輸入取代本課程中「單元」的單數與複數用詞，例如「{example}」中的用詞。留空時使用「單元」。"
+  },
+  "studio.settings.unitNumbering": {
+    "en": "Lesson numbers in units",
+    "es": "Numeración de las lecciones en unidades",
+    "zh-TW": "章節內的單元編號"
+  },
+  "studio.settings.unitNumberingHelp": {
+    "en": "How lessons are numbered in the lesson menu, on the cover page and above each lesson title.",
+    "es": "Cómo se numeran las lecciones en el menú, en la portada y sobre el título de cada lección.",
+    "zh-TW": "單元選單、封面及單元標題上方的編號方式。"
+  },
+  "studio.settings.unitNumUnit": {
+    "en": "“Unit 2 · Lesson 1”",
+    "es": "“Unidad 2 · Lección 1”",
+    "zh-TW": "「章節 2 · 單元 1」"
+  },
+  "studio.settings.unitNumUnitHelp": {
+    "en": "Lessons are numbered within each unit.",
+    "es": "Las lecciones se numeran dentro de cada unidad.",
+    "zh-TW": "每個章節內分別編號。"
+  },
+  "studio.settings.unitNumDotted": {
+    "en": "“Lesson 2.1”",
+    "es": "“Lección 2.1”",
+    "zh-TW": "「單元 2.1」"
+  },
+  "studio.settings.unitNumDottedHelp": {
+    "en": "The unit number, a dot and the lesson number.",
+    "es": "El número de la unidad, un punto y el número de la lección.",
+    "zh-TW": "先列章節編號，接著以小數點分隔單元編號。"
+  },
+  "studio.settings.unitNumNone": {
+    "en": "“Lesson 5”",
+    "es": "“Lección 5”",
+    "zh-TW": "「單元 5」"
+  },
+  "studio.settings.unitNumNoneHelp": {
+    "en": "Lessons are numbered through the whole course; units only group them.",
+    "es": "Las lecciones se numeran a lo largo de todo el curso; las unidades solo las agrupan.",
+    "zh-TW": "全部單元連續編號，章節僅供分組。"
+  },
+  "studio.settings.unitLabel": {
+    "en": "Name for a unit",
+    "es": "Nombre de una unidad",
+    "zh-TW": "章節名稱用詞"
+  },
+  "studio.settings.unitLabelHelp": {
+    "en": "The word learners see, e.g. “Module”, “Section” or “Chapter”. Empty = “Unit” in the player’s language.",
+    "es": "La palabra que ve el alumno, p. ej. “Módulo”, “Sección” o “Capítulo”. Vacío = “Unidad” en el idioma del reproductor.",
+    "zh-TW": "學員看到的名稱，例如「模組」、「部分」或「章」。留空時採用播放器語言的「章節」。"
+  },
+  "studio.settings.finishActionLabel": {
+    "en": "When the learner clicks Finish",
+    "es": "Cuando el alumno hace clic en Finalizar",
+    "zh-TW": "學員按下完成後"
+  },
+  "studio.settings.finishActionScreen": {
+    "en": "Show the completion screen",
+    "es": "Mostrar la pantalla de finalización",
+    "zh-TW": "顯示完成畫面"
+  },
+  "studio.settings.finishActionScreenHelp": {
+    "en": "The result, a button to review the course and Exit course.",
+    "es": "El resultado, un botón para repasar el curso y Salir del curso.",
+    "zh-TW": "顯示結果，以及複習課程和離開課程的按鈕。"
+  },
+  "studio.settings.finishActionExit": {
+    "en": "Exit right away",
+    "es": "Salir de inmediato",
+    "zh-TW": "直接離開"
+  },
+  "studio.settings.finishActionExitHelp": {
+    "en": "Saves the progress and ends the session in the LMS without an extra click. If the LMS doesn’t let the course close itself, learners see that their progress is saved and they can go back. An unfinished course or a failed test still shows the completion screen.",
+    "es": "Guarda el progreso y termina la sesión en el LMS sin un clic adicional. Si el LMS no permite que el curso se cierre solo, el alumno ve que su progreso se ha guardado y que puede volver. Un curso sin terminar o una prueba no superada muestra igualmente la pantalla de finalización.",
+    "zh-TW": "儲存進度並結束學習平台的工作階段。若無法自動關閉視窗，會提示學員進度已儲存，可以返回平台。課程尚未完成或測驗未通過時仍會顯示完成畫面。"
+  },
+  "studio.text.eyebrowPlaceholder": {
+    "en": "Line above (optional)",
+    "es": "Antetítulo (opcional)",
+    "zh-TW": "標題上方文字（選填）"
+  },
+  "studio.text.subtitlePlaceholder": {
+    "en": "Subtitle (optional)",
+    "es": "Subtítulo (opcional)",
+    "zh-TW": "副標題（選填）"
+  },
+  "studio.text.addEyebrow": {
+    "en": "Line above",
+    "es": "Línea encima",
+    "zh-TW": "標題上方文字"
+  },
+  "studio.text.addSubtitle": {
+    "en": "Subtitle",
+    "es": "Subtítulo",
+    "zh-TW": "副標題"
+  },
+  "studio.text.addNoteTitle": {
+    "en": "Label",
+    "es": "Etiqueta",
+    "zh-TW": "標籤"
+  },
+  "studio.text.noteTitleStyle": {
+    "en": "Label style",
+    "es": "Estilo de la etiqueta",
+    "zh-TW": "標籤樣式"
+  },
+  "studio.text.noteTitle_label": {
+    "en": "Small",
+    "es": "Pequeña",
+    "zh-TW": "小字"
+  },
+  "studio.text.noteTitle_semibold": {
+    "en": "Semi-bold",
+    "es": "Seminegrita",
+    "zh-TW": "半粗體"
+  },
+  "studio.text.noteTitle_strong": {
+    "en": "Bold",
+    "es": "Negrita",
+    "zh-TW": "粗體"
+  },
+  "studio.text.noteTitle_heading": {
+    "en": "Title",
+    "es": "Título",
+    "zh-TW": "標題"
+  },
+  "studio.text.addAuthor": {
+    "en": "Author",
+    "es": "Autor",
+    "zh-TW": "作者"
+  },
+  "studio.text.addRole": {
+    "en": "Role",
+    "es": "Cargo",
+    "zh-TW": "職務"
+  },
+  "studio.text.noteIcon": {
+    "en": "Icon",
+    "es": "Icono",
+    "zh-TW": "圖示"
+  },
+  "studio.text.noteColor": {
+    "en": "Color",
+    "es": "Color",
+    "zh-TW": "顏色"
+  },
+  "studio.text.noteColor_type": {
+    "en": "The type’s color",
+    "es": "Color del tipo",
+    "zh-TW": "類型預設色"
+  },
+  "studio.text.noteColor_custom": {
+    "en": "Your own color",
+    "es": "Tu propio color",
+    "zh-TW": "自訂顏色"
+  },
+  "studio.text.noteTitlePlaceholder": {
+    "en": "Label (optional)",
+    "es": "Etiqueta (opcional)",
+    "zh-TW": "標籤（選填）"
+  },
+  "studio.welcome.leaveTitle": {
+    "en": "Leave this project?",
+    "es": "¿Salir de este proyecto?",
+    "zh-TW": "要離開此專案嗎？"
+  },
+  "studio.welcome.leaveDownload": {
+    "en": "Download .zip and leave",
+    "es": "Descargar .zip y salir",
+    "zh-TW": "下載備份後離開"
+  },
+  "studio.welcome.leaveDiscard": {
+    "en": "Leave without saving",
+    "es": "Salir sin guardar",
+    "zh-TW": "不儲存並離開"
+  },
+  "studio.welcome.leaveStay": {
+    "en": "Stay",
+    "es": "Quedarme",
+    "zh-TW": "留在專案"
   }
 }

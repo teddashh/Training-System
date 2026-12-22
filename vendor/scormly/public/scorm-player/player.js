@@ -5,7 +5,7 @@
 (function () {
   'use strict';
 
-  // [brand, brand-dark, button radius, surface radius] — mirrors the builder
+  // [brand, brand-dark, button radius, surface radius], mirrors the builder
   // themes in src/index.css so exports look like the preview.
   var THEME_ACCENT = {
     rose: ['#db2777', '#be185d', '0.5rem', '0.5rem'],
@@ -20,21 +20,38 @@
     terminal: ['#15803d', '#166534', '0', '0'],
   };
 
+  // Second accent per theme [accent2, accent2-dark]: decorative details
+  // (labels, numbers, table and card headers). Same values as index.css.
+  var THEME_ACCENT2 = {
+    rose: ['#7c3aed', '#6d28d9'],
+    ocean: ['#c2410c', '#9a3412'],
+    forest: ['#b45309', '#92400e'],
+    sunset: ['#7e22ce', '#6b21a8'],
+    mono: ['#2563eb', '#1d4ed8'],
+    indigo: ['#db2777', '#be185d'],
+    crimson: ['#1e40af', '#1e3a8a'],
+    mint: ['#be185d', '#9d174d'],
+    grape: ['#0f766e', '#115e59'],
+    terminal: ['#b45309', '#92400e'],
+  };
+
   var T = {
-    "zh-TW": {"prev":"上一個","next":"下一步","progress":"單元 {n}／{total}","empty":"此單元尚無內容。","submit":"提交答案","submitAll":"提交答案","retry":"再試一次","correct":"正確","incorrect":"錯誤","yourScore":"您的成績：{s}%","passed":"通過","failed":"未通過","restart":"重新開始","end":"結束","finish":"完成","exitCourse":"離開課程","courseComplete":"課程完成","courseCompleteText":"您已完成課程，可以關閉此視窗。","courseIncomplete":"課程尚未完成","courseIncompleteText":"還有活動尚未作答。完成後即可結束課程；進度已儲存。","unfinishedLessons":"未完成單元","courseFailed":"課程尚未通過","courseFailedText":"需要達到 {p}% 才能通過。請重做這些單元的測驗；進度已儲存。","retakeLessons":"需要重考的單元","review":"複習課程","watchToContinue":"請觀看影片後繼續。","close":"關閉","hotspotMarker":"標記 {n}：{title}","hotspotProgress":"已探索 {n}／{total}","stepOf":"步驟 {n}／{total}","goToStep":"前往步驟 {n}","sequenceHint":"拖曳項目或使用箭頭，將項目排成正確順序。","categoriesHint":"拖曳項目至類別，或從清單選擇類別。","unsorted":"尚未分類","chooseCategory":"選擇類別","dragItem":"拖曳以重新排序","moveUp":"上移","moveDown":"下移","correctPosition":"正確位置：{n}","correctCategory":"正確答案：{c}","correctAnswer":"答案：{a}","blankN":"填空 {n}","skipToContent":"跳至內容","lessonNav":"單元導覽","a11ySettings":"無障礙設定","textSize":"文字大小","textNormal":"一般","textLarge":"大","textXLarge":"特大","highContrast":"高對比","readableSpacing":"易讀間距","reduceMotion":"減少動畫","captionsDefault":"預設開啟字幕","captions":"字幕","transcript":"文字稿","embedTitle":"嵌入內容","lessonAnnounce":"第 {n}／{total} 課：{title}","cardFront":"正面","cardBack":"背面","flipHint":"按 Enter 或空白鍵翻卡。","startCourse":"開始課程","continueCourse":"繼續課程","lessonsCount":"{n} 個單元","nextLesson":"下一單元","lessonsMenu":"單元","courseHome":"課程首頁","closeMenu":"關閉","progressPct":"已完成 {n}%","download":"下載","carousel":"圖片輪播","slideOf":"圖片 {n}／{total}","prevSlide":"上一張圖片","nextSlide":"下一張圖片","goToSlide":"顯示圖片 {n}","openStep":"步驟 {n}：{title}","exploredOf":"已探索 {n}／{total}","back":"返回","startOver":"重新開始","baSlider":"拖曳以比較「{before}」與「{after}」","answerPlaceholder":"輸入您的答案…","submitAnswer":"提交答案","answerSaved":"您的答案已儲存。","editAnswer":"編輯答案","sampleAnswer":"範例答案","continueLocked":"完成上方任務後即可繼續。"},
+    "zh-TW": {"exitedText":"進度已儲存，您現在可以回到學習平台。","answerToContinue":"請答對後再繼續。","pageOf":"第 {n} 頁，共 {total} 頁","unitWord":"章節","unitHeading":"{unit} {u}","unitLesson":"{unit} {u} · 單元 {n}","dottedLesson":"單元 {u}.{n}","lessonOnly":"單元 {n}","prev":"上一個","next":"下一步","progress":"單元 {n}／{total}","empty":"此單元尚無內容。","submit":"提交答案","submitAll":"提交答案","retry":"再試一次","correct":"正確","incorrect":"錯誤","yourScore":"您的成績：{s}%","passed":"通過","failed":"未通過","restart":"重新開始","end":"結束","finish":"完成","exitCourse":"離開課程","courseComplete":"課程完成","courseCompleteText":"您已完成課程，可以關閉此視窗。","courseIncomplete":"課程尚未完成","courseIncompleteText":"還有活動尚未作答。完成後即可結束課程；進度已儲存。","unfinishedLessons":"未完成單元","courseFailed":"課程尚未通過","courseFailedText":"需要達到 {p}% 才能通過。請重做這些單元的測驗；進度已儲存。","retakeLessons":"需要重考的單元","review":"複習課程","watchToContinue":"請觀看影片後繼續。","close":"關閉","hotspotMarker":"標記 {n}：{title}","hotspotProgress":"已探索 {n}／{total}","stepOf":"步驟 {n}／{total}","goToStep":"前往步驟 {n}","sequenceHint":"拖曳項目或使用箭頭，將項目排成正確順序。","categoriesHint":"拖曳項目至類別，或從清單選擇類別。","unsorted":"尚未分類","chooseCategory":"選擇類別","dragItem":"拖曳以重新排序","moveUp":"上移","moveDown":"下移","correctPosition":"正確位置：{n}","correctCategory":"正確答案：{c}","correctAnswer":"答案：{a}","blankN":"填空 {n}","skipToContent":"跳至內容","lessonNav":"單元導覽","a11ySettings":"無障礙設定","textSize":"文字大小","textNormal":"一般","textLarge":"大","textXLarge":"特大","highContrast":"高對比","readableSpacing":"易讀間距","reduceMotion":"減少動畫","captionsDefault":"預設開啟字幕","captions":"字幕","transcript":"文字稿","embedTitle":"嵌入內容","lessonAnnounce":"第 {n}／{total} 課：{title}","cardFront":"正面","cardBack":"背面","flipHint":"按 Enter 或空白鍵翻卡。","startCourse":"開始課程","continueCourse":"繼續課程","lessonsCount":"{n} 個單元","nextLesson":"下一單元","lessonsMenu":"單元","courseHome":"課程首頁","closeMenu":"關閉","progressPct":"已完成 {n}%","download":"下載","carousel":"圖片輪播","slideOf":"圖片 {n}／{total}","prevSlide":"上一張圖片","nextSlide":"下一張圖片","goToSlide":"顯示圖片 {n}","openStep":"步驟 {n}：{title}","exploredOf":"已探索 {n}／{total}","back":"返回","startOver":"重新開始","baSlider":"拖曳以比較「{before}」與「{after}」","answerPlaceholder":"輸入您的答案…","submitAnswer":"提交答案","answerSaved":"您的答案已儲存。","editAnswer":"編輯答案","sampleAnswer":"範例答案","continueLocked":"完成上方任務後即可繼續。"},
     en: { prev: 'Previous', next: 'Next', progress: 'Lesson {n} of {total}',
       empty: 'This lesson has no content yet.', submit: 'Submit answer', submitAll: 'Submit answers', retry: 'Try again',
       correct: 'Correct', incorrect: 'Incorrect', yourScore: 'Your score: {s}%',
       passed: 'Passed', failed: 'Not passed', restart: 'Restart', end: 'The end',
-      finish: 'Finish', exitCourse: 'Exit course', courseComplete: 'Course complete',
+      finish: 'Finish', exitCourse: 'Exit course', exitedText: 'Your progress is saved. You can now return to your learning platform.',
+      courseComplete: 'Course complete',
       courseCompleteText: 'You have reached the end of the course. You can close this window.',
       courseIncomplete: 'The course is not complete yet',
-      courseIncompleteText: 'Some activities still need your answer. Finish them to complete the course — your progress is saved.',
+      courseIncompleteText: 'Some activities still need your answer. Finish them to complete the course. Your progress is saved.',
       unfinishedLessons: 'Unfinished lessons',
       courseFailed: 'The course is not passed yet',
-      courseFailedText: 'You need {p}% to pass. Retake the tests in these lessons — your progress is saved.',
+      courseFailedText: 'You need {p}% to pass. Retake the tests in these lessons. Your progress is saved.',
       retakeLessons: 'Lessons with tests to retake',
       review: 'Review the course', watchToContinue: 'Watch the video to continue.',
+      answerToContinue: 'Answer correctly to continue.',
       close: 'Close', hotspotMarker: 'Marker {n}: {title}', hotspotProgress: 'Explored {n} of {total}',
       stepOf: 'Step {n} of {total}', goToStep: 'Go to step {n}',
       sequenceHint: 'Drag the items, or use the arrows, to put them in the right order.',
@@ -55,20 +72,23 @@
       openStep: 'Step {n}: {title}', exploredOf: 'Explored {n} of {total}', back: 'Back', startOver: 'Start over',
       baSlider: 'Compare: drag to show more of “{before}” or “{after}”',
       answerPlaceholder: 'Type your answer…', submitAnswer: 'Submit', answerSaved: 'Your answer is saved.',
-      editAnswer: 'Edit answer', sampleAnswer: 'Sample answer', continueLocked: 'Complete the tasks above to continue.' },
+      editAnswer: 'Edit answer', sampleAnswer: 'Sample answer', continueLocked: 'Complete the block above to continue.',
+      pageOf: 'Page {n} of {total}', unitWord: 'Unit', unitHeading: '{unit} {u}', unitLesson: '{unit} {u} · Lesson {n}', dottedLesson: 'Lesson {u}.{n}', lessonOnly: 'Lesson {n}' },
     uk: { prev: 'Назад', next: 'Далі', progress: 'Урок {n} з {total}',
       empty: 'У цьому уроці ще немає контенту.', submit: 'Відповісти', submitAll: 'Надіслати відповіді', retry: 'Спробувати ще раз',
       correct: 'Правильно', incorrect: 'Неправильно', yourScore: 'Ваш результат: {s}%',
       passed: 'Складено', failed: 'Не складено', restart: 'Спочатку', end: 'Кінець',
-      finish: 'Завершити', exitCourse: 'Вийти з курсу', courseComplete: 'Курс завершено',
+      finish: 'Завершити', exitCourse: 'Вийти з курсу', exitedText: 'Ваш прогрес збережено. Тепер можна повернутися до навчальної платформи.',
+      courseComplete: 'Курс завершено',
       courseCompleteText: 'Ви пройшли курс до кінця. Це вікно можна закрити.',
       courseIncomplete: 'Курс ще не завершено',
-      courseIncompleteText: 'Деякі завдання ще чекають на вашу відповідь. Виконайте їх, щоб завершити курс — ваш прогрес збережено.',
+      courseIncompleteText: 'Деякі завдання ще чекають на вашу відповідь. Виконайте їх, щоб завершити курс. Ваш прогрес збережено.',
       unfinishedLessons: 'Незавершені уроки',
       courseFailed: 'Курс ще не складено',
-      courseFailedText: 'Щоб скласти, потрібно {p}%. Перескладіть тести в цих уроках — ваш прогрес збережено.',
+      courseFailedText: 'Щоб скласти, потрібно {p}%. Перескладіть тести в цих уроках. Ваш прогрес збережено.',
       retakeLessons: 'Уроки з тестами для перескладання',
       review: 'Переглянути курс', watchToContinue: 'Перегляньте відео, щоб продовжити.',
+      answerToContinue: 'Відповідайте правильно, щоб продовжити.',
       close: 'Закрити', hotspotMarker: 'Мітка {n}: {title}', hotspotProgress: 'Переглянуто {n} з {total}',
       stepOf: 'Крок {n} з {total}', goToStep: 'Перейти до кроку {n}',
       sequenceHint: 'Перетягніть елементи або скористайтеся стрілками, щоб розставити їх у правильному порядку.',
@@ -89,12 +109,14 @@
       openStep: 'Крок {n}: {title}', exploredOf: 'Переглянуто {n} з {total}', back: 'Назад', startOver: 'Спочатку',
       baSlider: 'Порівняння: тягніть, щоб показати більше «{before}» або «{after}»',
       answerPlaceholder: 'Напишіть свою відповідь…', submitAnswer: 'Надіслати', answerSaved: 'Вашу відповідь збережено.',
-      editAnswer: 'Змінити відповідь', sampleAnswer: 'Приклад відповіді', continueLocked: 'Виконайте завдання вище, щоб продовжити.' },
+      editAnswer: 'Змінити відповідь', sampleAnswer: 'Приклад відповіді', continueLocked: 'Завершіть блок вище, щоб продовжити.',
+      pageOf: 'Сторінка {n} з {total}', unitWord: 'Розділ', unitHeading: '{unit} {u}', unitLesson: '{unit} {u} · Урок {n}', dottedLesson: 'Урок {u}.{n}', lessonOnly: 'Урок {n}' },
     es: { prev: 'Anterior', next: 'Siguiente', progress: 'Lección {n} de {total}',
       empty: 'Esta lección aún no tiene contenido.', submit: 'Enviar respuesta', submitAll: 'Enviar respuestas', retry: 'Intentar de nuevo',
       correct: 'Correcto', incorrect: 'Incorrecto', yourScore: 'Tu puntuación: {s} %',
       passed: 'Aprobado', failed: 'No aprobado', restart: 'Reiniciar', end: 'Fin',
-      finish: 'Finalizar', exitCourse: 'Salir del curso', courseComplete: 'Curso completado',
+      finish: 'Finalizar', exitCourse: 'Salir del curso', exitedText: 'Tu progreso se ha guardado. Ya puedes volver a tu plataforma de aprendizaje.',
+      courseComplete: 'Curso completado',
       courseCompleteText: 'Has llegado al final del curso. Ya puedes cerrar esta ventana.',
       courseIncomplete: 'El curso aún no está completado',
       courseIncompleteText: 'Algunas actividades todavía esperan tu respuesta. Complétalas para terminar el curso; tu progreso se ha guardado.',
@@ -103,6 +125,7 @@
       courseFailedText: 'Necesitas un {p} % para aprobar. Repite las pruebas de estas lecciones; tu progreso se ha guardado.',
       retakeLessons: 'Lecciones con pruebas por repetir',
       review: 'Repasar el curso', watchToContinue: 'Mira el video para continuar.',
+      answerToContinue: 'Responde correctamente para continuar.',
       close: 'Cerrar', hotspotMarker: 'Marcador {n}: {title}', hotspotProgress: 'Explorados: {n} de {total}',
       stepOf: 'Paso {n} de {total}', goToStep: 'Ir al paso {n}',
       sequenceHint: 'Arrastra los elementos, o usa las flechas, para ponerlos en el orden correcto.',
@@ -123,20 +146,23 @@
       openStep: 'Paso {n}: {title}', exploredOf: 'Explorados: {n} de {total}', back: 'Atrás', startOver: 'Empezar de nuevo',
       baSlider: 'Comparación: arrastra para ver más de «{before}» o de «{after}»',
       answerPlaceholder: 'Escribe tu respuesta…', submitAnswer: 'Enviar', answerSaved: 'Tu respuesta se ha guardado.',
-      editAnswer: 'Editar la respuesta', sampleAnswer: 'Respuesta de ejemplo', continueLocked: 'Completa las tareas anteriores para continuar.' },
+      editAnswer: 'Editar la respuesta', sampleAnswer: 'Respuesta de ejemplo', continueLocked: 'Completa el bloque anterior para continuar.',
+      pageOf: 'Página {n} de {total}', unitWord: 'Unidad', unitHeading: '{unit} {u}', unitLesson: '{unit} {u} · Lección {n}', dottedLesson: 'Lección {u}.{n}', lessonOnly: 'Lección {n}' },
     fr: { prev: 'Précédent', next: 'Suivant', progress: 'Leçon {n} sur {total}',
       empty: 'Cette leçon n’a pas encore de contenu.', submit: 'Valider la réponse', submitAll: 'Valider les réponses', retry: 'Réessayer',
       correct: 'Correct', incorrect: 'Incorrect', yourScore: 'Votre score : {s} %',
       passed: 'Réussi', failed: 'Non réussi', restart: 'Recommencer', end: 'Fin',
-      finish: 'Terminer', exitCourse: 'Quitter le cours', courseComplete: 'Cours terminé',
+      finish: 'Terminer', exitCourse: 'Quitter le cours', exitedText: 'Votre progression est enregistrée. Vous pouvez maintenant revenir à votre plateforme de formation.',
+      courseComplete: 'Cours terminé',
       courseCompleteText: 'Vous avez atteint la fin du cours. Vous pouvez fermer cette fenêtre.',
       courseIncomplete: 'Le cours n’est pas encore terminé',
-      courseIncompleteText: 'Certaines activités attendent encore votre réponse. Terminez-les pour achever le cours — votre progression est enregistrée.',
+      courseIncompleteText: 'Certaines activités attendent encore votre réponse. Terminez-les pour achever le cours. Votre progression est enregistrée.',
       unfinishedLessons: 'Leçons non terminées',
       courseFailed: 'Le cours n’est pas encore validé',
-      courseFailedText: 'Il faut {p} % pour valider le cours. Repassez les tests de ces leçons — votre progression est enregistrée.',
+      courseFailedText: 'Il faut {p} % pour valider le cours. Repassez les tests de ces leçons. Votre progression est enregistrée.',
       retakeLessons: 'Leçons dont les tests sont à repasser',
       review: 'Revoir le cours', watchToContinue: 'Regardez la vidéo pour continuer.',
+      answerToContinue: 'Répondez correctement pour continuer.',
       close: 'Fermer', hotspotMarker: 'Repère {n} : {title}', hotspotProgress: 'Explorés : {n} sur {total}',
       stepOf: 'Étape {n} sur {total}', goToStep: 'Aller à l’étape {n}',
       sequenceHint: 'Faites glisser les éléments, ou utilisez les flèches, pour les remettre dans le bon ordre.',
@@ -157,12 +183,14 @@
       openStep: 'Étape {n} : {title}', exploredOf: 'Explorés : {n} sur {total}', back: 'Retour', startOver: 'Recommencer',
       baSlider: 'Comparer : faites glisser pour voir davantage « {before} » ou « {after} »',
       answerPlaceholder: 'Saisissez votre réponse…', submitAnswer: 'Envoyer', answerSaved: 'Votre réponse est enregistrée.',
-      editAnswer: 'Modifier la réponse', sampleAnswer: 'Exemple de réponse', continueLocked: 'Terminez les activités ci-dessus pour continuer.' },
+      editAnswer: 'Modifier la réponse', sampleAnswer: 'Exemple de réponse', continueLocked: 'Terminez le bloc ci-dessus pour continuer.',
+      pageOf: 'Page {n} sur {total}', unitWord: 'Unité', unitHeading: '{unit} {u}', unitLesson: '{unit} {u} · Leçon {n}', dottedLesson: 'Leçon {u}.{n}', lessonOnly: 'Leçon {n}' },
     de: { prev: 'Zurück', next: 'Weiter', progress: 'Lektion {n} von {total}',
       empty: 'Diese Lektion hat noch keinen Inhalt.', submit: 'Antwort absenden', submitAll: 'Antworten absenden', retry: 'Erneut versuchen',
       correct: 'Richtig', incorrect: 'Falsch', yourScore: 'Ihr Ergebnis: {s} %',
       passed: 'Bestanden', failed: 'Nicht bestanden', restart: 'Neu starten', end: 'Ende',
-      finish: 'Abschließen', exitCourse: 'Kurs verlassen', courseComplete: 'Kurs abgeschlossen',
+      finish: 'Abschließen', exitCourse: 'Kurs verlassen', exitedText: 'Ihr Fortschritt ist gespeichert. Sie können jetzt zu Ihrer Lernplattform zurückkehren.',
+      courseComplete: 'Kurs abgeschlossen',
       courseCompleteText: 'Sie haben das Ende des Kurses erreicht. Sie können dieses Fenster jetzt schließen.',
       courseIncomplete: 'Der Kurs ist noch nicht abgeschlossen',
       courseIncompleteText: 'Einige Aufgaben warten noch auf Ihre Antwort. Erledigen Sie sie, um den Kurs abzuschließen – Ihr Fortschritt ist gespeichert.',
@@ -171,6 +199,7 @@
       courseFailedText: 'Zum Bestehen benötigen Sie {p} %. Wiederholen Sie die Tests in diesen Lektionen – Ihr Fortschritt ist gespeichert.',
       retakeLessons: 'Lektionen mit zu wiederholenden Tests',
       review: 'Kurs noch einmal ansehen', watchToContinue: 'Sehen Sie sich das Video an, um fortzufahren.',
+      answerToContinue: 'Antworten Sie richtig, um fortzufahren.',
       close: 'Schließen', hotspotMarker: 'Markierung {n}: {title}', hotspotProgress: '{n} von {total} erkundet',
       stepOf: 'Schritt {n} von {total}', goToStep: 'Zu Schritt {n}',
       sequenceHint: 'Ziehen Sie die Elemente oder verwenden Sie die Pfeile, um sie in die richtige Reihenfolge zu bringen.',
@@ -191,12 +220,14 @@
       openStep: 'Schritt {n}: {title}', exploredOf: '{n} von {total} erkundet', back: 'Zurück', startOver: 'Von vorn beginnen',
       baSlider: 'Vergleich: Ziehen Sie, um mehr von „{before}“ oder „{after}“ zu sehen',
       answerPlaceholder: 'Ihre Antwort eingeben…', submitAnswer: 'Absenden', answerSaved: 'Ihre Antwort wurde gespeichert.',
-      editAnswer: 'Antwort bearbeiten', sampleAnswer: 'Beispielantwort', continueLocked: 'Erledigen Sie die Aufgaben oben, um fortzufahren.' },
+      editAnswer: 'Antwort bearbeiten', sampleAnswer: 'Beispielantwort', continueLocked: 'Schließen Sie den Block oben ab, um fortzufahren.',
+      pageOf: 'Seite {n} von {total}', unitWord: 'Einheit', unitHeading: '{unit} {u}', unitLesson: '{unit} {u} · Lektion {n}', dottedLesson: 'Lektion {u}.{n}', lessonOnly: 'Lektion {n}' },
     it: { prev: 'Indietro', next: 'Avanti', progress: 'Lezione {n} di {total}',
       empty: 'Questa lezione non ha ancora contenuti.', submit: 'Invia risposta', submitAll: 'Invia risposte', retry: 'Riprova',
       correct: 'Corretto', incorrect: 'Errato', yourScore: 'Il tuo punteggio: {s}%',
       passed: 'Superato', failed: 'Non superato', restart: 'Ricomincia', end: 'Fine',
-      finish: 'Termina', exitCourse: 'Esci dal corso', courseComplete: 'Corso completato',
+      finish: 'Termina', exitCourse: 'Esci dal corso', exitedText: 'I tuoi progressi sono salvati. Ora puoi tornare alla tua piattaforma di apprendimento.',
+      courseComplete: 'Corso completato',
       courseCompleteText: 'Hai raggiunto la fine del corso. Ora puoi chiudere questa finestra.',
       courseIncomplete: 'Il corso non è ancora completato',
       courseIncompleteText: 'Alcune attività attendono ancora la tua risposta. Completale per terminare il corso: i tuoi progressi sono salvati.',
@@ -205,6 +236,7 @@
       courseFailedText: 'Per superarlo serve il {p}%. Ripeti i test di queste lezioni: i tuoi progressi sono salvati.',
       retakeLessons: 'Lezioni con test da ripetere',
       review: 'Rivedi il corso', watchToContinue: 'Guarda il video per continuare.',
+      answerToContinue: 'Rispondi correttamente per continuare.',
       close: 'Chiudi', hotspotMarker: 'Indicatore {n}: {title}', hotspotProgress: 'Esplorati: {n} su {total}',
       stepOf: 'Passaggio {n} di {total}', goToStep: 'Vai al passaggio {n}',
       sequenceHint: 'Trascina gli elementi, o usa le frecce, per metterli nell’ordine corretto.',
@@ -225,12 +257,14 @@
       openStep: 'Passaggio {n}: {title}', exploredOf: 'Esplorati: {n} su {total}', back: 'Indietro', startOver: 'Ricomincia da capo',
       baSlider: 'Confronto: trascina per vedere di più «{before}» o «{after}»',
       answerPlaceholder: 'Scrivi la tua risposta…', submitAnswer: 'Invia', answerSaved: 'La tua risposta è stata salvata.',
-      editAnswer: 'Modifica la risposta', sampleAnswer: 'Risposta di esempio', continueLocked: 'Completa le attività qui sopra per continuare.' },
+      editAnswer: 'Modifica la risposta', sampleAnswer: 'Risposta di esempio', continueLocked: 'Completa il blocco qui sopra per continuare.',
+      pageOf: 'Pagina {n} di {total}', unitWord: 'Unità', unitHeading: '{unit} {u}', unitLesson: '{unit} {u} · Lezione {n}', dottedLesson: 'Lezione {u}.{n}', lessonOnly: 'Lezione {n}' },
     nl: { prev: 'Vorige', next: 'Volgende', progress: 'Les {n} van {total}',
       empty: 'Deze les heeft nog geen inhoud.', submit: 'Antwoord versturen', submitAll: 'Antwoorden versturen', retry: 'Opnieuw proberen',
       correct: 'Goed', incorrect: 'Fout', yourScore: 'Je score: {s}%',
       passed: 'Geslaagd', failed: 'Niet geslaagd', restart: 'Opnieuw beginnen', end: 'Einde',
-      finish: 'Afronden', exitCourse: 'Cursus verlaten', courseComplete: 'Cursus afgerond',
+      finish: 'Afronden', exitCourse: 'Cursus verlaten', exitedText: 'Je voortgang is opgeslagen. Je kunt nu teruggaan naar je leeromgeving.',
+      courseComplete: 'Cursus afgerond',
       courseCompleteText: 'Je hebt het einde van de cursus bereikt. Je kunt dit venster nu sluiten.',
       courseIncomplete: 'De cursus is nog niet afgerond',
       courseIncompleteText: 'Sommige opdrachten wachten nog op je antwoord. Rond ze af om de cursus te voltooien; je voortgang is opgeslagen.',
@@ -239,6 +273,7 @@
       courseFailedText: 'Je hebt {p}% nodig om te slagen. Maak de toetsen in deze lessen opnieuw; je voortgang is opgeslagen.',
       retakeLessons: 'Lessen met toetsen om opnieuw te maken',
       review: 'Cursus nog eens bekijken', watchToContinue: 'Bekijk de video om verder te gaan.',
+      answerToContinue: 'Antwoord correct om verder te gaan.',
       close: 'Sluiten', hotspotMarker: 'Markering {n}: {title}', hotspotProgress: '{n} van {total} bekeken',
       stepOf: 'Stap {n} van {total}', goToStep: 'Ga naar stap {n}',
       sequenceHint: 'Sleep de items, of gebruik de pijlen, om ze in de juiste volgorde te zetten.',
@@ -259,20 +294,23 @@
       openStep: 'Stap {n}: {title}', exploredOf: '{n} van {total} bekeken', back: 'Terug', startOver: 'Opnieuw beginnen',
       baSlider: 'Vergelijken: sleep om meer van ‘{before}’ of ‘{after}’ te zien',
       answerPlaceholder: 'Typ je antwoord…', submitAnswer: 'Versturen', answerSaved: 'Je antwoord is opgeslagen.',
-      editAnswer: 'Antwoord bewerken', sampleAnswer: 'Voorbeeldantwoord', continueLocked: 'Rond de opdrachten hierboven af om verder te gaan.' },
+      editAnswer: 'Antwoord bewerken', sampleAnswer: 'Voorbeeldantwoord', continueLocked: 'Rond het blok hierboven af om verder te gaan.',
+      pageOf: 'Pagina {n} van {total}', unitWord: 'Eenheid', unitHeading: '{unit} {u}', unitLesson: '{unit} {u} · Les {n}', dottedLesson: 'Les {u}.{n}', lessonOnly: 'Les {n}' },
     pt: { prev: 'Anterior', next: 'Próximo', progress: 'Lição {n} de {total}',
       empty: 'Esta lição ainda não tem conteúdo.', submit: 'Enviar resposta', submitAll: 'Enviar respostas', retry: 'Tentar novamente',
       correct: 'Correto', incorrect: 'Incorreto', yourScore: 'Sua pontuação: {s}%',
       passed: 'Aprovado', failed: 'Não aprovado', restart: 'Reiniciar', end: 'Fim',
-      finish: 'Concluir', exitCourse: 'Sair do curso', courseComplete: 'Curso concluído',
+      finish: 'Concluir', exitCourse: 'Sair do curso', exitedText: 'Seu progresso está salvo. Agora você pode voltar para a sua plataforma de aprendizagem.',
+      courseComplete: 'Curso concluído',
       courseCompleteText: 'Você chegou ao fim do curso. Já pode fechar esta janela.',
       courseIncomplete: 'O curso ainda não foi concluído',
-      courseIncompleteText: 'Algumas atividades ainda aguardam sua resposta. Conclua-as para terminar o curso — seu progresso está salvo.',
+      courseIncompleteText: 'Algumas atividades ainda aguardam sua resposta. Conclua-as para terminar o curso. Seu progresso está salvo.',
       unfinishedLessons: 'Lições não concluídas',
       courseFailed: 'A nota de aprovação ainda não foi atingida',
-      courseFailedText: 'São necessários {p}% para a aprovação. Refaça os testes destas lições — seu progresso está salvo.',
+      courseFailedText: 'São necessários {p}% para a aprovação. Refaça os testes destas lições. Seu progresso está salvo.',
       retakeLessons: 'Lições com testes para refazer',
       review: 'Revisar o curso', watchToContinue: 'Assista ao vídeo para continuar.',
+      answerToContinue: 'Responda corretamente para continuar.',
       close: 'Fechar', hotspotMarker: 'Marcador {n}: {title}', hotspotProgress: 'Explorados: {n} de {total}',
       stepOf: 'Etapa {n} de {total}', goToStep: 'Ir para a etapa {n}',
       sequenceHint: 'Arraste os itens, ou use as setas, para colocá-los na ordem correta.',
@@ -293,7 +331,8 @@
       openStep: 'Etapa {n}: {title}', exploredOf: 'Explorados: {n} de {total}', back: 'Voltar', startOver: 'Começar de novo',
       baSlider: 'Comparar: arraste para ver mais de “{before}” ou de “{after}”',
       answerPlaceholder: 'Digite sua resposta…', submitAnswer: 'Enviar', answerSaved: 'Sua resposta foi salva.',
-      editAnswer: 'Editar resposta', sampleAnswer: 'Exemplo de resposta', continueLocked: 'Conclua as tarefas acima para continuar.' },
+      editAnswer: 'Editar resposta', sampleAnswer: 'Exemplo de resposta', continueLocked: 'Conclua o bloco acima para continuar.',
+      pageOf: 'Página {n} de {total}', unitWord: 'Unidade', unitHeading: '{unit} {u}', unitLesson: '{unit} {u} · Lição {n}', dottedLesson: 'Lição {u}.{n}', lessonOnly: 'Lição {n}' },
   };
   function supportedLanguage(value) {
     var normalized = String(value || '').toLowerCase();
@@ -306,7 +345,10 @@
     return Object.prototype.hasOwnProperty.call(T, l) ? l : 'en';
   })();
   function t(key, vars) {
-    var s = (T[lang] && T[lang][key]) || T.en[key] || key;
+    // courseWording: the phrases that name the package, when the author calls
+    // it something other than a course (built at export, lib/courseWording.ts).
+    var w = state && state.course && state.course.courseWording;
+    var s = (w && w[lang] && w[lang][key]) || (T[lang] && T[lang][key]) || T.en[key] || key;
     if (vars) for (var k in vars) s = s.replace('{' + k + '}', vars[k]);
     return s;
   }
@@ -470,7 +512,9 @@
     if (state.onIntro) { announce(state.course.title || ''); return; }
     var lessons = state.course.lessons || [];
     var lesson = lessons[state.lessonIndex];
-    announce(t('lessonAnnounce', { n: state.lessonIndex + 1, total: lessons.length, title: lesson ? lesson.title || '' : '' }));
+    var text = t('lessonAnnounce', { n: state.lessonIndex + 1, total: lessons.length, title: lesson ? lesson.title || '' : '' });
+    var pages = pagesOf(lesson);
+    announce(pages.length > 1 ? text + '. ' + t('pageOf', { n: state.page + 1, total: pages.length }) : text);
   }
 
   function skipLink() {
@@ -488,8 +532,8 @@
   // score, per-block objectives, the 'quiz' completion rule, linear gating).
   var SCORED = { quiz: true, ordering: true, fillBlanks: true };
 
-  var state = { course: null, lessonIndex: 0, visited: {}, continued: {}, watched: {}, reflections: {}, quizResults: {}, quizzes: [], quizIndexById: {}, interactionIndex: 0, sessionStart: 0, complete: false, finished: false, summary: null, learner: null, lmsMode: 'normal',
-    onIntro: false, navDirection: null, revealed: {}, menuOpen: false };
+  var state = { course: null, lessonIndex: 0, visited: {}, continued: {}, cleared: {}, reflections: {}, quizResults: {}, quizzes: [], quizIndexById: {}, interactionIndex: 0, sessionStart: 0, complete: false, finished: false, summary: null, learner: null, lmsMode: 'normal',
+    onIntro: false, navDirection: null, revealed: {}, menuOpen: false, page: 0 };
   // Set at boot to the unload handler, so the completion screen's "Exit course"
   // button can end the LMS session the same way closing the window does.
   var endSession = null;
@@ -502,6 +546,10 @@
       : THEME_ACCENT[course.theme] || THEME_ACCENT.rose;
     document.documentElement.style.setProperty('--brand', accent[0]);
     document.documentElement.style.setProperty('--brand-dark', accent[1]);
+    var accent2 = tk ? [tk.accent2 || tk.brand, tk.accent2Dark || tk.brandDark]
+      : THEME_ACCENT2[course.theme] || THEME_ACCENT2.rose;
+    document.documentElement.style.setProperty('--accent2', accent2[0]);
+    document.documentElement.style.setProperty('--accent2-dark', accent2[1]);
     document.documentElement.style.setProperty('--radius-btn', accent[2]);
     document.documentElement.style.setProperty('--radius-surface', accent[3]);
     // Theme-specific extras beyond color/radius (e.g. terminal font) live in player.css.
@@ -532,7 +580,7 @@
     // finished state resumable; completion/success are already reported.
     // Set now, not only on unload: browsers block the synchronous XHR many
     // LMS APIs use to commit during page dismissal, and an exit that never
-    // reaches the LMS counts as a normal exit — the resume data is dropped.
+    // reaches the LMS counts as a normal exit, so the resume data is dropped.
     SCORM.setExit('suspend');
     // Registered right after init (not after the async cmi5 handshake) so a
     // learner who closes the window early still gets a proper terminate.
@@ -581,7 +629,7 @@
     applySuspend(saved);
     Object.keys(fresh).forEach(function (id) { state.quizResults[id] = fresh[id]; });
     if (atStart && state.onIntro) render(); // the cover's button now reads "Continue course"
-    else if (atStart && saved && typeof saved.l === 'number') { visit(saved.l); return; }
+    else if (atStart && saved && typeof saved.l === 'number') { visit(saved.l, savedPage(saved)); return; }
     else refreshGating();
     reportProgress();
   }
@@ -623,7 +671,10 @@
     // A fresh attempt opens on the cover page (when the course has one); a
     // resumed one goes straight back to the saved lesson.
     if (introOn() && !(saved && typeof saved.l === 'number')) { showIntro(false); return; }
-    visit(saved && typeof saved.l === 'number' ? saved.l : 0);
+    visit(saved && typeof saved.l === 'number' ? saved.l : 0, savedPage(saved));
+  }
+  function savedPage(saved) {
+    return saved && typeof saved.p === 'number' && saved.p > 0 ? Math.floor(saved.p) : 0;
   }
 
   // ── Layout: content width, typography, full-bleed width ──────────────────
@@ -634,10 +685,21 @@
     root.style.setProperty('--content-w', CONTENT_WIDTH[cfg.contentWidth] + 'px');
     root.style.setProperty('--col-w', CONTENT_WIDTH[cfg.contentWidth] + 'px');
     root.classList.add('typo-' + cfg.typography);
+    // Text spacing for the whole course (courseTextSpacingClass in styleClasses.ts).
+    if (cfg.lineSpacing !== 'normal') root.classList.add('sc-lh-' + cfg.lineSpacing);
+    if (cfg.paragraphSpacing !== 'normal') root.classList.add('sc-ps-' + cfg.paragraphSpacing);
     // Full-bleed images/cover pages span the viewport (minus the scrollbar).
     function pageWidth() { root.style.setProperty('--page-w', root.clientWidth + 'px'); }
     pageWidth();
     window.addEventListener('resize', pageWidth);
+  }
+
+  // Same classes as lessonHeaderClass() in src/types/course.ts.
+  function lessonHeadClass() {
+    var cfg = settings();
+    return 'sc-lhead sc-lhead-' + cfg.lessonHeader
+      + (cfg.lessonHeaderAlign === 'center' ? ' sc-lhead-center' : '')
+      + (cfg.lessonHeaderSize === 'small' ? ' sc-lhead-sm' : cfg.lessonHeaderSize === 'large' ? ' sc-lhead-lg' : '');
   }
 
   function introOn() { return !!(state.course.intro && state.course.intro.enabled); }
@@ -665,11 +727,21 @@
       return b.type === 'continue' && b.data.mode === 'restricted';
     });
   }
-  // Videos in a lesson that must be watched before advancing.
-  function requiredVideos(lesson) {
-    return (lesson.blocks || []).filter(function (b) {
-      return b.type === 'video' && b.data.requireWatch;
-    });
+  // Blocks that must be finished before advancing, whatever the gates:
+  // videos that require watching, scored blocks that require the right answers.
+  function isRequired(b) {
+    return (b.type === 'video' && !!b.data.requireWatch) || (!!SCORED[b.type] && !!b.data.requireCorrect);
+  }
+  // A required block finished (state.cleared stays set, so a later retry of a
+  // solved block doesn't lock the learner again). A solved block also counts by
+  // its 100% score: resume data too big for the LMS drops 'w' first.
+  function requiredDone(b) {
+    return !!state.cleared[b.id] || (!!SCORED[b.type] && state.quizResults[b.id] >= 100);
+  }
+  // Under a scored block that requires the right answers, until it is solved.
+  function scoreGate(b) {
+    return b.data.requireCorrect && !requiredDone(b)
+      ? h('p', { class: 'quiz-gate', text: t('answerToContinue') }) : null;
   }
   // Scored blocks (quizzes & exercises) in a lesson, and whether they've all
   // been answered.
@@ -679,14 +751,14 @@
     });
   }
   // Per-block gates that block advancing in any navigation mode: restricted
-  // Continue gates passed AND every required video watched.
+  // Continue gates passed AND every required block finished.
   function gatesSatisfied(lesson) {
     if (!lesson) return true;
     return lessonGates(lesson).every(function (b) { return state.continued[b.id]; })
-      && requiredVideos(lesson).every(function (b) { return state.watched[b.id]; });
+      && (lesson.blocks || []).filter(isRequired).every(requiredDone);
   }
   // Lessons still blocking course completion: not visited, gates or required
-  // videos open, or (under the 'quiz' rule) scored blocks unanswered.
+  // blocks open, or (under the 'quiz' rule) scored blocks unanswered.
   function unfinishedLessons() {
     var quizRule = settings().completion === 'quiz';
     var out = [];
@@ -711,21 +783,190 @@
     }
     return true;
   }
-  // Finished tasks for restricted Continue gates: scored blocks answered,
-  // reflections submitted, required videos watched.
+  // Finished tasks for restricted Continue gates: required blocks finished
+  // (videos watched, quizzes solved), other scored blocks answered,
+  // reflections submitted.
   function taskDone(b) {
+    if (isRequired(b)) return requiredDone(b);
     if (SCORED[b.type]) return state.quizResults[b.id] != null;
     if (b.type === 'reflection') return state.reflections[b.id] != null;
-    if (b.type === 'video' && b.data.requireWatch) return !!state.watched[b.id];
     return true;
   }
-  // A restricted Continue stays locked until every task above it is done.
+  // A restricted Continue stays locked until every task above it on its page
+  // is done. Any page break also waits for the required blocks on its page:
+  // past it they are out of sight, yet still needed to leave the lesson.
   function continueLocked(b) {
-    if (b.data.mode !== 'restricted' || state.continued[b.id]) return false;
+    if (state.continued[b.id]) return false;
     var lesson = (state.course.lessons || [])[state.lessonIndex];
     var blocks = (lesson && lesson.blocks) || [];
-    for (var k = 0, at = blocks.indexOf(b); k < at; k++) if (!taskDone(blocks[k])) return true;
+    var at = blocks.indexOf(b);
+    var restricted = b.data.mode === 'restricted';
+    if (!restricted && !isPageBreak(blocks, at)) return false;
+    var from = 0;
+    for (var j = 0; j < at; j++) if (isPageBreak(blocks, j)) from = j + 1;
+    for (var k = from; k < at; k++) {
+      var above = blocks[k];
+      if (restricted ? !taskDone(above) : isRequired(above) && !requiredDone(above)) return true;
+    }
     return false;
+  }
+
+  // ── Lesson pages ─────────────────────────────────────────────────────────
+  // A Continue set to start a new page (newPage), anywhere but the lesson's
+  // end, ends a page: only that page's blocks are shown. Mirrors
+  // src/lib/lessonPages.ts.
+  function isPageBreak(blocks, i) {
+    var b = blocks[i];
+    return !!b && b.type === 'continue' && !!b.data && b.data.newPage === true && i < blocks.length - 1;
+  }
+  // The lesson's pages, each ending with its page-break block.
+  function pagesOf(lesson) {
+    var blocks = (lesson && lesson.blocks) || [];
+    var pages = [[]];
+    blocks.forEach(function (b, i) {
+      pages[pages.length - 1].push(b);
+      if (isPageBreak(blocks, i)) pages.push([]);
+    });
+    return pages;
+  }
+  function currentPages() { return pagesOf((state.course.lessons || [])[state.lessonIndex]); }
+  // The block that ends the current page (null on the lesson's last page).
+  function currentPageBreak() {
+    var pages = currentPages();
+    if (state.page >= pages.length - 1) return null;
+    var page = pages[state.page];
+    return page[page.length - 1];
+  }
+  // The last page the learner has opened before: every page break up to it
+  // passed (where Previous from the next lesson lands).
+  function lastReachedPage(index) {
+    var pages = pagesOf((state.course.lessons || [])[index]);
+    var p = 0;
+    while (p < pages.length - 1 && state.continued[pages[p][pages[p].length - 1].id]) p++;
+    return p;
+  }
+  // Whether Next / the advance button may move on from here: to the next
+  // page past an unlocked page break, else out of the lesson.
+  // Restricted gates on the page must be passed first (Next would skip them).
+  function canAdvanceHere() {
+    var pageBreak = currentPageBreak();
+    if (!pageBreak) return canLeaveLesson(state.lessonIndex);
+    var page = currentPages()[state.page];
+    return !continueLocked(pageBreak) && page.every(function (b) {
+      return b === pageBreak || b.type !== 'continue' || b.data.mode !== 'restricted' || !!state.continued[b.id];
+    });
+  }
+  function goPage(p) {
+    var pages = currentPages();
+    p = Math.max(0, Math.min(p, pages.length - 1));
+    state.navDirection = p < state.page ? 'prev' : 'next';
+    state.page = p;
+    state.menuOpen = false;
+    render();
+    reportProgress();
+    focusLessonHeading(true);
+  }
+  // Next page past the current page break (marks it passed), or false.
+  function nextPage() {
+    var pageBreak = currentPageBreak();
+    if (!pageBreak) return false;
+    if (!canAdvanceHere()) return true;
+    state.continued[pageBreak.id] = true;
+    goPage(state.page + 1);
+    return true;
+  }
+  function prevPlace() {
+    if (state.page > 0) { goPage(state.page - 1); return; }
+    var i = state.lessonIndex;
+    if (i > 0) visit(i - 1, lastReachedPage(i - 1));
+    else if (introOn()) showIntro(true);
+  }
+
+  // ── Units ────────────────────────────────────────────────────────────────
+  // Optional lesson groups (course.units, lesson.unitId); course.lessons keeps
+  // each unit's lessons together. Mirrors src/lib/units.ts.
+  function courseUnits() {
+    var units = state.course.units;
+    return Array.isArray(units) ? units.filter(function (u) { return u && typeof u.id === 'string'; }) : [];
+  }
+  // [{ unit|null, number, lessons: [{ lesson, index, n }] }] in display order.
+  function lessonGroups() {
+    var lessons = state.course.lessons || [];
+    var units = courseUnits();
+    if (!units.length) {
+      return [{ unit: null, number: 0, lessons: lessons.map(function (l, k) { return { lesson: l, index: k, n: k + 1 }; }) }];
+    }
+    var loose = { unit: null, number: 0, lessons: [] };
+    var groups = units.map(function (u, k) { return { unit: u, number: k + 1, lessons: [] }; });
+    var byId = {};
+    groups.forEach(function (g) { byId[g.unit.id] = g; });
+    lessons.forEach(function (l, k) {
+      var g = (l.unitId && Object.prototype.hasOwnProperty.call(byId, l.unitId) && byId[l.unitId]) || loose;
+      g.lessons.push({ lesson: l, index: k, n: g.lessons.length + 1 });
+    });
+    return loose.lessons.length ? [loose].concat(groups) : groups;
+  }
+  function unitNumbering() {
+    var v = (state.course.settings || {}).unitNumbering;
+    return v === 'dotted' || v === 'none' ? v : 'unit';
+  }
+  function lessonPos(index) {
+    if (!courseUnits().length) return null;
+    var groups = lessonGroups();
+    for (var g = 0; g < groups.length; g++) {
+      for (var e = 0; e < groups[g].lessons.length; e++) {
+        if (groups[g].lessons[e].index === index) return { unitNumber: groups[g].number, n: groups[g].lessons[e].n };
+      }
+    }
+    return null;
+  }
+  // The lesson's number in the menu and outlines: "5", "1" (in its unit) or "2.1".
+  function lessonNum(index) {
+    var pos = lessonPos(index);
+    var style = unitNumbering();
+    if (!pos || style === 'none') return String(index + 1);
+    if (style === 'dotted' && pos.unitNumber) return pos.unitNumber + '.' + pos.n;
+    return String(pos.n);
+  }
+  function unitWord() {
+    var label = (state.course.settings || {}).unitLabel;
+    return (typeof label === 'string' && label.trim()) || t('unitWord');
+  }
+  function unitHeadingText(number) { return t('unitHeading', { unit: unitWord(), u: number }); }
+  // The line above the lesson title: "Unit 2 · Lesson 1" / "Lesson 2.1" with
+  // units, else "Lesson n of N"; plus "Page 2 of 3" on a paged lesson.
+  function lessonKicker(index) {
+    var lessons = state.course.lessons || [];
+    var pos = lessonPos(index);
+    var style = unitNumbering();
+    var text = !pos || style === 'none' ? t('progress', { n: index + 1, total: lessons.length })
+      : !pos.unitNumber ? t('lessonOnly', { n: pos.n })
+      : style === 'dotted' ? t('dottedLesson', { u: pos.unitNumber, n: pos.n })
+      : t('unitLesson', { unit: unitWord(), u: pos.unitNumber, n: pos.n });
+    var pages = pagesOf(lessons[index]);
+    return pages.length > 1 ? text + ' · ' + t('pageOf', { n: state.page + 1, total: pages.length }) : text;
+  }
+  // A list of lessons under unit headings (React: preview/GroupedLessons).
+  // include(index) filters lessons; row(lesson, index) builds each <li>.
+  var unitListSeq = 0;
+  function groupedList(listClass, include, row) {
+    var ol = h('ol', { class: listClass });
+    lessonGroups().forEach(function (g) {
+      var items = g.lessons.filter(function (e) { return include(e.index); });
+      if (!items.length) return;
+      if (!g.unit) { items.forEach(function (e) { ol.appendChild(row(e.lesson, e.index)); }); return; }
+      var id = 'unit-head-' + (++unitListSeq);
+      var inner = h('ol', { class: listClass, 'aria-labelledby': id });
+      items.forEach(function (e) { inner.appendChild(row(e.lesson, e.index)); });
+      // The unit's title; "Unit 2" only when it has none.
+      var title = typeof g.unit.title === 'string' ? g.unit.title.trim() : '';
+      ol.appendChild(h('li', { class: 'sc-unit' }, [
+        h('div', { class: 'sc-unit-head', id: id },
+          h('span', { class: 'sc-unit-name', lang: title ? contentLang() : null, text: title || unitHeadingText(g.number) })),
+        inner,
+      ]));
+    });
+    return ol;
   }
   // Whether a Continue block hides the blocks after it (any mode). One at the
   // very end of the lesson leads on instead, like the "Next lesson" card.
@@ -743,6 +984,8 @@
   function onContinue(b) {
     var lessons = state.course.lessons || [];
     state.continued[b.id] = true;
+    var blocks = lessons[state.lessonIndex].blocks;
+    if (isPageBreak(blocks, blocks.indexOf(b))) { goPage(state.page + 1); return; }
     reportProgress();
     if (isGate(b)) { revealAfter(b); return; }
     if (canLeaveLesson(state.lessonIndex)) {
@@ -756,7 +999,19 @@
   function revealAfter(b) {
     var blocks = state.course.lessons[state.lessonIndex].blocks;
     var top = window.pageYOffset;
+    // The blocks already on the page keep their elements: built again they
+    // would lose what the learner did in them (answers and their results, a
+    // playing video). Continue buttons are rebuilt: they show the new state.
+    var kept = {};
+    document.querySelectorAll('.blocks > .blk[data-block]').forEach(function (el) {
+      kept[el.getAttribute('data-block')] = el;
+    });
     render();
+    blocks.forEach(function (blk) {
+      if (blk.type === 'continue' || !kept[blk.id]) return;
+      var fresh = document.querySelector('.blocks > .blk[data-block="' + blk.id + '"]');
+      if (fresh) fresh.parentNode.replaceChild(kept[blk.id], fresh);
+    });
     window.scrollTo(0, top);
     var el = null;
     for (var k = blocks.indexOf(b) + 1; k < blocks.length && !el; k++) {
@@ -772,7 +1027,7 @@
 
   // Linear navigation: a lesson can be jumped to only when every lesson
   // before it has been visited and may be left (gates, required videos, quiz
-  // rule) — i.e. it is reachable by Next alone.
+  // rule), i.e. it is reachable by Next alone.
   function canReachLesson(index) {
     if (settings().navigation !== 'linear') return true;
     for (var k = 0; k < index; k++) {
@@ -782,13 +1037,19 @@
   }
 
   // Learner explicitly ends the course: report + commit the final state and
-  // show the completion screen. The session is NOT terminated here — "Review
+  // show the completion screen. The session is NOT terminated here: "Review
   // the course" (and a quiz retake during review) must stay tracked;
-  // Terminate happens on unload (onExit) or via the "Exit course" button.
+  // Terminate happens on unload (onExit) or via the "Exit course" button
+  // (which finishAction 'exit' presses for the learner).
   function finishCourse() {
     state.visited[state.lessonIndex] = true;
     state.finished = true;
     reportProgress();
+    // finishAction 'exit': no stop at the completion screen, unless something
+    // is left to do there (unfinished lessons, a failed test) or there is no
+    // LMS to go back to. If the page can't close, the screen below stays.
+    var sum = state.summary;
+    if (settings().finishAction === 'exit' && sum.completed && sum.success !== 'failed' && SCORM.available()) exitCourse();
     render();
     focusLessonHeading(true);
   }
@@ -796,21 +1057,35 @@
   function sessionSeconds() { return (Date.now() - state.sessionStart) / 1000; }
 
   // "Exit course" on the completion screen: terminate the LMS session, then
-  // leave — a SCORM 2004 LMS closes the course itself on the suspendAll
+  // leave; a SCORM 2004 LMS closes the course itself on the suspendAll
   // navigation request; cmi5 returns to the LaunchData returnURL once
   // `terminated` is sent; otherwise try closing the window (SCORM popups).
-  // When nothing works (1.2 SCO in an iframe) the completion screen stays,
-  // which already tells the learner the window can be closed.
+  // When nothing works (an LMS that shows the package in a frame of its own
+  // page, e.g. Frappe LMS; a 1.2 SCO; a page the script didn't open), the
+  // page is still there a moment later: the button gives way to a notice that
+  // the learner can go back to the LMS, so it isn't clicked again in vain.
   function exitCourse() {
+    if (state.exiting) return;
+    state.exiting = true;
     if (SCORM.requestExit) SCORM.requestExit();
     var pending = endSession ? endSession(false) : null;
     var url = SCORM.getReturnUrl && SCORM.getReturnUrl();
     var left = false;
+    var gone = false;
+    window.addEventListener('pagehide', function () { gone = true; });
     function leave() {
       if (left) return;
       left = true;
-      if (url) { location.assign(url); return; }
-      try { window.close(); } catch (e) { /* not a script-opened window */ }
+      if (url) location.assign(url);
+      else try { window.close(); } catch (e) { /* not a script-opened window */ }
+      setTimeout(function () {
+        if (gone) return;
+        state.exited = true;
+        if (!state.finished) return;
+        render();
+        var notice = document.getElementById('exit-notice');
+        if (notice) notice.focus();
+      }, url ? 3000 : 1000);
     }
     if (pending && typeof pending.then === 'function') {
       // Don't strand the learner if the LRS never answers.
@@ -824,8 +1099,8 @@
   // Mark a required video as watched and update gating without re-rendering
   // (which would reset the video element).
   function markWatched(id) {
-    if (state.watched[id]) return;
-    state.watched[id] = true;
+    if (state.cleared[id]) return;
+    state.cleared[id] = true;
     reportProgress();
     refreshGating();
   }
@@ -833,15 +1108,15 @@
   // in place (no full render).
   function refreshGating() {
     var btn = document.getElementById('advance-btn');
-    if (btn) btn.disabled = !canLeaveLesson(state.lessonIndex);
+    if (btn) btn.disabled = !canAdvanceHere();
     var card = document.getElementById('next-card');
     if (card) card.disabled = !canLeaveLesson(state.lessonIndex);
     var bar = document.querySelector('.progress-fill');
     if (bar) bar.style.width = progressPct() + '%';
-    document.querySelectorAll('.outline-item[data-lesson]').forEach(function (el) {
+    document.querySelectorAll('.outline-item[data-lesson], .menu-row[data-lesson]').forEach(function (el) {
       el.disabled = !canReachLesson(Number(el.getAttribute('data-lesson')));
     });
-    Object.keys(state.watched).forEach(function (id) {
+    Object.keys(state.cleared).forEach(function (id) {
       var hint = document.getElementById('vgate-' + id);
       if (hint) hint.style.display = 'none';
     });
@@ -856,13 +1131,15 @@
     });
   }
 
-  function visit(index) {
+  // page: the lesson page to open (default the first; clamped).
+  function visit(index, page) {
     var prevIndex = state.onIntro ? -1 : state.lessonIndex;
     state.navDirection = !lessonShown ? null : index < prevIndex ? 'prev' : 'next';
     if (index !== state.lessonIndex || state.onIntro) state.revealed = {};
     state.onIntro = false;
     state.menuOpen = false;
     state.lessonIndex = index;
+    state.page = Math.max(0, Math.min(page || 0, pagesOf((state.course.lessons || [])[index]).length - 1));
     state.visited[index] = true;
     render();
     reportProgress();
@@ -890,8 +1167,16 @@
       playerLanguage: typeof s.playerLanguage === 'string' && Object.prototype.hasOwnProperty.call(T, s.playerLanguage) ? s.playerLanguage : 'auto',
       showProgress: s.showProgress !== false,
       finishMessage: typeof s.finishMessage === 'string' ? s.finishMessage.trim() : '',
+      finishAction: s.finishAction === 'exit' ? 'exit' : 'screen',
       contentWidth: CONTENT_WIDTH[s.contentWidth] ? s.contentWidth : 'wide',
+      lessonHeader: ['accent', 'side', 'panel', 'band', 'tint'].indexOf(s.lessonHeader) !== -1 ? s.lessonHeader : 'plain',
+      lessonHeaderNumber: typeof s.lessonHeaderNumber === 'boolean' ? s.lessonHeaderNumber : s.showProgress !== false,
+      lessonHeaderAlign: s.lessonHeaderAlign === 'center' ? 'center' : 'left',
+      lessonHeaderSize: s.lessonHeaderSize === 'small' || s.lessonHeaderSize === 'large' ? s.lessonHeaderSize : 'normal',
       typography: s.typography === 'editorial' || s.typography === 'rounded' ? s.typography : 'modern',
+      blockSpacing: s.blockSpacing === 'compact' || s.blockSpacing === 'spacious' ? s.blockSpacing : 'normal',
+      lineSpacing: TEXT_SPACINGS[s.lineSpacing] ? s.lineSpacing : 'normal',
+      paragraphSpacing: TEXT_SPACINGS[s.paragraphSpacing] ? s.paragraphSpacing : 'normal',
       blockAnimation: s.blockAnimation === 'none' || s.blockAnimation === 'slide' || s.blockAnimation === 'zoom' ? s.blockAnimation : 'fade',
       lessonTransition: s.lessonTransition === 'none' || s.lessonTransition === 'slide' ? s.lessonTransition : 'fade',
     };
@@ -924,7 +1209,7 @@
     // No-op on SCORM, where setProgress already covers the progress measure.
     if (SCORM.setProgressed) SCORM.setProgressed(progressFraction);
 
-    // Scoring / pass-fail — only when enabled and the course has quizzes.
+    // Scoring / pass-fail, only when enabled and the course has quizzes.
     var success = null;
     var scoreValue = null;
     if (cfg.scored && hasQuiz && quizzesDone) {
@@ -959,11 +1244,11 @@
   }
 
   // ── Resume state (suspend_data) ──────────────────────────────────────────
-  // Keys: l=lesson, v=visited indices, q=scores by block id, c=passed
-  // restricted "Continue" gates, w=watched required videos. When the runtime
+  // Keys: l=lesson, p=page within it (omitted on the first), v=visited indices, q=scores by block id, c=passed
+  // restricted "Continue" gates, w=finished required blocks (watched videos, solved quizzes). When the runtime
   // reports a size limit (SCORM 1.2: 4096 chars) and the state outgrows it, it
-  // is shrunk step by step — never silently: block ids become ordinals and
-  // visited lists become ranges (z=1), then the gate/video maps are dropped.
+  // is shrunk step by step, never silently: block ids become ordinals and
+  // visited lists become ranges (z=1), then the gate/required-block maps are dropped.
   // Lesson position and scores are always kept.
   function blockOrdinals() {
     var list = [];
@@ -995,7 +1280,8 @@
     var visited = Object.keys(state.visited).map(Number);
     var str = JSON.stringify({
       l: state.lessonIndex, v: visited, q: state.quizResults,
-      c: Object.keys(state.continued), w: Object.keys(state.watched),
+      c: Object.keys(state.continued), w: Object.keys(state.cleared),
+      p: state.page || undefined,
     });
     var limit = (SCORM.suspendLimit && SCORM.suspendLimit()) || 0;
     if (!limit || str.length <= limit) return str;
@@ -1009,11 +1295,11 @@
       var n = ids.indexOf(id);
       if (n >= 0) q[n] = Math.round(state.quizResults[id]);
     });
-    var compact = { l: state.lessonIndex, z: 1, v: toRanges(visited), q: q,
-      c: toRanges(ord(Object.keys(state.continued))), w: toRanges(ord(Object.keys(state.watched))) };
+    var compact = { l: state.lessonIndex, p: state.page || undefined, z: 1, v: toRanges(visited), q: q,
+      c: toRanges(ord(Object.keys(state.continued))), w: toRanges(ord(Object.keys(state.cleared))) };
     var steps = [
       [],               // compact encoding only
-      ['w'],            // then forget watched videos
+      ['w'],            // then forget finished required blocks
       ['w', 'c'],       // then passed gates
       ['w', 'c', 'v'],  // then visited lessons
     ];
@@ -1040,13 +1326,13 @@
       state.quizResults = q;
       if (saved.v) fromRanges(saved.v).forEach(function (i) { state.visited[i] = true; });
       if (saved.c) fromRanges(saved.c).forEach(function (n) { if (ids[n]) state.continued[ids[n]] = true; });
-      if (saved.w) fromRanges(saved.w).forEach(function (n) { if (ids[n]) state.watched[ids[n]] = true; });
+      if (saved.w) fromRanges(saved.w).forEach(function (n) { if (ids[n]) state.cleared[ids[n]] = true; });
       return;
     }
     (saved.v || []).forEach(function (i) { state.visited[i] = true; });
     state.quizResults = saved.q || {};
     (saved.c || []).forEach(function (id) { state.continued[id] = true; });
-    (saved.w || []).forEach(function (id) { state.watched[id] = true; });
+    (saved.w || []).forEach(function (id) { state.cleared[id] = true; });
   }
 
   function render() {
@@ -1062,14 +1348,21 @@
     // Gates (restricted Continue + required videos), plus linear-mode quiz rule,
     // decide whether the learner may move on from this lesson.
     var canAdvance = canLeaveLesson(i);
-    var isLast = i >= lessons.length - 1;
+    var pages = pagesOf(lesson);
+    state.page = Math.max(0, Math.min(state.page, pages.length - 1));
+    var lastPage = state.page >= pages.length - 1;
+    var isLast = i >= lessons.length - 1 && lastPage;
 
-    // On the last lesson, "Next" becomes "Finish" (primary) to end the course.
+    // Next opens the lesson's next page first. On the last lesson's last page,
+    // "Next" becomes "Finish" (primary) to end the course.
     var advanceBtn = isLast
       ? h('button', { id: 'advance-btn', class: 'btn', text: t('finish'), disabled: canAdvance ? null : 'true',
           onclick: function () { if (canLeaveLesson(state.lessonIndex)) finishCourse(); } })
-      : h('button', { id: 'advance-btn', class: 'btn btn-outline', text: t('next'), disabled: canAdvance ? null : 'true',
-          onclick: function () { if (canLeaveLesson(state.lessonIndex)) visit(state.lessonIndex + 1); } });
+      : h('button', { id: 'advance-btn', class: 'btn btn-outline', text: t('next'), disabled: canAdvanceHere() ? null : 'true',
+          onclick: function () {
+            if (nextPage()) return;
+            if (canLeaveLesson(state.lessonIndex)) visit(state.lessonIndex + 1);
+          } });
 
     var titleRow = [
       h('span', { class: 'player-title', lang: contentLang(), text: state.course.title || '' }),
@@ -1085,14 +1378,14 @@
     if (state.lmsMode && state.lmsMode !== 'normal') {
       titleRow.push(h('span', { class: 'player-progress', text: '· ' + state.lmsMode }));
     }
-    var prevDisabled = i === 0 && !introOn();
+    var prevDisabled = i === 0 && state.page === 0 && !introOn();
     var header = h('header', { class: 'player-header' }, [
       h('div', { class: 'player-head-main' }, [menuButton()].concat(titleRow)),
       h('div', { class: 'player-actions' }, [
         renderA11yMenu(),
         h('nav', { class: 'player-nav', 'aria-label': t('lessonNav') }, [
           h('button', { class: 'btn btn-outline', text: t('prev'), disabled: prevDisabled ? 'true' : null,
-            onclick: function () { if (i > 0) visit(i - 1); else if (introOn()) showIntro(true); } }),
+            onclick: prevPlace }),
           advanceBtn,
         ]),
       ]),
@@ -1104,8 +1397,11 @@
     var gated = false;
     var lastShown = null;
     if (lesson && lesson.blocks && lesson.blocks.length) {
-      for (var bi = 0; bi < lesson.blocks.length; bi++) {
-        var b = lesson.blocks[bi];
+      // Only the current page; it ends with its page break (the way on).
+      var pageBlocks = pages[state.page];
+      if (!lastPage) gated = true;
+      for (var bi = 0; bi < pageBlocks.length; bi++) {
+        var b = pageBlocks[bi];
         var el = renderBlock(b);
         if (el) { blocksEl.appendChild(wrapBlock(b, el, anim)); lastShown = b; }
         // Hide everything after a Continue that hasn't been clicked yet.
@@ -1119,8 +1415,10 @@
     }
 
     var lessonEl = h('div', { class: 'lesson' + transitionClass(), lang: contentLang() }, [
-      settings().showProgress ? h('p', { class: 'lesson-kicker', text: t('progress', { n: i + 1, total: lessons.length }) }) : null,
-      h('h1', { class: 'lesson-title', tabindex: '-1', text: lesson ? lesson.title : '' }),
+      h('header', { class: lessonHeadClass() }, [
+        settings().lessonHeaderNumber ? h('p', { class: 'lesson-kicker', text: lessonKicker(i) }) : null,
+        h('h1', { class: 'lesson-title', tabindex: '-1', text: lesson ? lesson.title : '' }),
+      ]),
       blocksEl,
       // A Continue button at the very end already leads on; the card would repeat it.
       gated || (lastShown && lastShown.type === 'continue' && !lastShown.data.nextCard)
@@ -1191,20 +1489,20 @@
   function renderLessonMenu() {
     var lessons = state.course.lessons || [];
     var pct = progressPct();
-    var list = h('ol', { class: 'menu-list' });
-    function row(label, num, current, done, locked, onPick) {
-      list.appendChild(h('li', {}, h('button', { type: 'button', class: 'menu-row' + (current ? ' is-current' : ''),
-        'aria-current': current ? 'page' : null, disabled: locked ? 'true' : null, onclick: onPick }, [
+    function row(label, num, current, done, locked, onPick, index) {
+      return h('li', {}, h('button', { type: 'button', class: 'menu-row' + (current ? ' is-current' : ''),
+        'aria-current': current ? 'page' : null, 'data-lesson': index == null ? null : String(index),
+        disabled: locked ? 'true' : null, onclick: onPick }, [
         h('span', { class: 'menu-dot' + (done ? ' is-done' : ''), 'aria-hidden': 'true', text: done ? '✓' : num }),
         h('span', { class: 'menu-label', lang: contentLang(), text: label }),
-      ])));
+      ]));
     }
-    if (introOn()) row(t('courseHome'), '•', state.onIntro, false, false, function () { showIntro(true); });
-    lessons.forEach(function (lesson, k) {
-      row(lesson.title || t('progress', { n: k + 1, total: lessons.length }), String(k + 1),
+    var list = groupedList('menu-list', function () { return true; }, function (lesson, k) {
+      return row(lesson.title || t('progress', { n: k + 1, total: lessons.length }), lessonNum(k),
         !state.onIntro && !state.finished && k === state.lessonIndex, lessonComplete(k), !canReachLesson(k),
-        function () { if (canReachLesson(k)) visit(k); });
+        function () { if (canReachLesson(k)) visit(k); }, k);
     });
+    if (introOn()) list.insertBefore(row(t('courseHome'), '•', state.onIntro, false, false, function () { showIntro(true); }), list.firstChild);
     var panel = h('nav', { class: 'menu-panel', 'aria-label': t('lessonsMenu') }, [
       h('div', { class: 'menu-head' }, [
         h('div', { class: 'menu-title-row' }, [
@@ -1246,30 +1544,41 @@
       h('div', { class: 'player-actions' }, [renderA11yMenu()]),
       progressBar(),
     ]);
+    // Under the title, or after the author's blocks so they are read first.
+    var startAtEnd = intro.startPosition === 'bottom';
+    // Goes with the lesson list: turned off, the count is not shown either.
+    var count = intro.showOutline !== false ? t('lessonsCount', { n: lessons.length }) : '';
+    function start() { visit(firstOpenLesson()); }
+    var actions = !startAtEnd ? h('div', { class: 'sc-intro-actions' }, [
+      lessons.length ? h('button', { class: 'btn sc-intro-start', type: 'button', text: startLabel + ' →', onclick: start }) : null,
+      count ? h('span', { class: 'sc-intro-meta', text: count }) : null,
+    ]) : lessons.length ? h('button', { class: 'btn sc-intro-start sc-intro-bar', type: 'button', onclick: start }, [
+      h('span', { class: 'sc-intro-bar-text' }, [
+        h('span', { class: 'sc-intro-bar-title', text: startLabel }),
+        count ? h('span', { class: 'sc-intro-bar-meta', text: ' ' + count }) : null,
+      ]),
+      h('span', { class: 'sc-intro-bar-arrow', 'aria-hidden': 'true', text: '→' }),
+    ]) : null;
     var section = h('section', { class: 'sc-intro sc-intro-' + layout + (image ? '' : ' no-image') }, [
       image ? h('div', { class: 'sc-intro-media' }, h('img', { src: image, alt: '' })) : null,
       h('div', { class: 'sc-intro-content' }, [
         intro.eyebrow ? h('p', { class: 'sc-intro-eyebrow', text: intro.eyebrow }) : null,
         h('h1', { class: 'sc-intro-title', tabindex: '-1', text: course.title || '' }),
         course.description ? h('p', { class: 'sc-intro-text', text: course.description }) : null,
-        h('div', { class: 'sc-intro-actions' }, [
-          lessons.length ? h('button', { class: 'btn sc-intro-start', type: 'button', text: startLabel + ' →',
-            onclick: function () { visit(firstOpenLesson()); } }) : null,
-          h('span', { class: 'sc-intro-meta', text: t('lessonsCount', { n: lessons.length }) }),
-        ]),
+        startAtEnd ? null : actions,
       ]),
     ]);
     var outline = null;
     if (intro.showOutline !== false && lessons.length) {
-      var ol = h('ol');
-      lessons.forEach(function (lesson, k) {
+      var ol = groupedList('', function () { return true; }, function (lesson, k) {
         var done = lessonComplete(k);
-        ol.appendChild(h('li', {}, h('button', { type: 'button', disabled: canReachLesson(k) ? null : 'true',
+        var num = lessonNum(k);
+        return h('li', {}, h('button', { type: 'button', disabled: canReachLesson(k) ? null : 'true',
           onclick: function () { if (canReachLesson(k)) visit(k); } }, [
-          h('span', { class: 'sc-intro-num', text: k < 9 ? '0' + (k + 1) : String(k + 1) }),
+          h('span', { class: 'sc-intro-num', text: num.indexOf('.') < 0 && num.length < 2 ? '0' + num : num }),
           h('span', { class: 'sc-intro-ltitle', text: lesson.title || '' }),
           h('span', { class: 'sc-intro-arrow', 'aria-hidden': 'true', text: done ? '✓' : '→' }),
-        ])));
+        ]));
       });
       outline = h('nav', { class: 'sc-intro-outline', 'aria-label': t('lessonsMenu') }, ol);
     }
@@ -1284,7 +1593,7 @@
       });
     }
     var body = h('main', { class: 'player-body', id: 'main-content' },
-      h('div', { class: 'lesson lesson-intro' + transitionClass(), lang: contentLang() }, [section, blocks, outline]));
+      h('div', { class: 'lesson lesson-intro' + transitionClass(), lang: contentLang() }, [section, blocks, startAtEnd ? actions : null, outline]));
     app.appendChild(skipLink());
     app.appendChild(header);
     app.appendChild(body);
@@ -1296,7 +1605,24 @@
   // ── Block wrappers, entrance animations, lesson transitions ──────────────
   var BACKGROUNDS = { muted: 1, soft: 1, accent: 1, gradient: 1, dark: 1, image: 1 };
   var DARK_BG = { accent: 1, gradient: 1, dark: 1, image: 1 };
-  var PADDINGS = { compact: 1, normal: 1, spacious: 1 };
+  var PADDINGS = { compact: 1, normal: 1, spacious: 1, custom: 1 };
+  var PAD_MAX = 160;
+  var TEXT_SPACINGS = { tight: 1, normal: 1, relaxed: 1 };
+  var GAP_MAX = 64;
+
+  // Custom padding in px: whole, 0..PAD_MAX, anything else 0 (as padPx in
+  // the builder's styleClasses.ts).
+  function padPx(v) {
+    var n = typeof v === 'number' && isFinite(v) ? Math.round(v) : 0;
+    return Math.min(PAD_MAX, Math.max(0, n));
+  }
+
+  // Custom paragraph spacing in px: whole, 0..GAP_MAX, anything else 0 (as
+  // gapPx in styleClasses.ts).
+  function gapPx(v) {
+    var n = typeof v === 'number' && isFinite(v) ? Math.round(v) : 0;
+    return Math.min(GAP_MAX, Math.max(0, n));
+  }
 
   function blockAnimation() {
     if (motionReduced() || typeof IntersectionObserver === 'undefined') return 'none';
@@ -1309,22 +1635,42 @@
     return tr === 'slide' ? ' lesson-enter-slide-' + state.navDirection : ' lesson-enter-fade';
   }
 
-  // Panel styling (settings.background / spacing) + animation class. Blocks
+  // Panel styling (settings.background / spacing / custom padding) + animation class. Blocks
   // already revealed in this lesson (re-renders after a gate) don't animate again.
   function wrapBlock(b, el, anim) {
     var s = b.settings || {};
     var bg = BACKGROUNDS[s.background] ? s.background : null;
-    var cls = 'blk blk-pad-' + (PADDINGS[s.spacing] ? s.spacing : 'normal');
+    // A block's 'normal' is the course's standard padding (blockSpacingOf in styleClasses.ts).
+    var pad = PADDINGS[s.spacing] && s.spacing !== 'normal' ? s.spacing : settings().blockSpacing;
+    var cls = 'blk blk-pad-' + pad;
     if (s.width === 'narrow' || s.width === 'wide' || s.width === 'full') cls += ' blk-' + s.width;
+    // The block's own text spacing (blockWrapperProps in styleClasses.ts).
+    if (TEXT_SPACINGS[s.lineSpacing]) cls += ' sc-lh-' + s.lineSpacing;
+    if (TEXT_SPACINGS[s.paragraphSpacing]) cls += ' sc-ps-' + s.paragraphSpacing;
     if (bg) cls += ' blk-has-bg' + (DARK_BG[bg] ? ' blk-on-dark' : '');
     if (anim !== 'none' && !state.revealed[b.id]) cls += ' anim-' + anim;
     var w = h('div', { class: cls, 'data-bg': bg, 'data-block': b.id }, el);
+    if (pad === 'custom') {
+      w.style.setProperty('--blk-pt', padPx(s.paddingTop) + 'px');
+      w.style.setProperty('--blk-pb', padPx(s.paddingBottom) + 'px');
+    }
+    if (s.paragraphSpacing === 'custom') w.style.setProperty('--sc-gap', gapPx(s.paragraphGap) + 'px');
     // Photo panel: the image under a dimming gradient (same as the builder).
     if (bg === 'image' && s.backgroundImage) {
       w.style.backgroundImage = 'linear-gradient(rgb(10 12 20 / 0.55), rgb(10 12 20 / 0.62)), url("' +
         String(s.backgroundImage).replace(/"/g, '%22') + '")';
     }
     return w;
+  }
+
+  // Neighbours with one of these backgrounds read as one panel (blocks.css):
+  // the panel comes in as a whole, with its first block, so no seam opens
+  // between its parts while they move. Mirrors the builder's preview.
+  var PANEL_BGS = { muted: 1, soft: 1, accent: 1, gradient: 1, dark: 1 };
+  function joinsPrev(el) {
+    var bg = el.getAttribute('data-bg');
+    var prev = el.previousElementSibling;
+    return !!(bg && PANEL_BGS[bg] && prev && prev.classList.contains('blk') && prev.getAttribute('data-bg') === bg);
   }
 
   var revealObserver = null;
@@ -1334,19 +1680,32 @@
     if (!els.length || typeof IntersectionObserver === 'undefined') return;
     var last = 0;
     var step = 0;
+    function reveal(el, delay) {
+      el.style.animationDelay = delay;
+      el.classList.add('is-in');
+      state.revealed[el.getAttribute('data-block')] = true;
+    }
     revealObserver = new IntersectionObserver(function (entries) {
       entries.forEach(function (e) {
         if (!e.isIntersecting) return;
         var now = Date.now();
         step = now - last < 120 ? step + 1 : 0;
         last = now;
-        e.target.style.animationDelay = Math.min(step, 5) * 80 + 'ms';
-        e.target.classList.add('is-in');
-        state.revealed[e.target.getAttribute('data-block')] = true;
+        var delay = Math.min(step, 5) * 80 + 'ms';
+        reveal(e.target, delay);
+        // The rest of its panel comes in with it.
+        for (var next = e.target.nextElementSibling; next && joinsPrev(next); next = next.nextElementSibling) {
+          if (/\banim-/.test(next.className) && !next.classList.contains('is-in')) reveal(next, delay);
+        }
         revealObserver.unobserve(e.target);
       });
     }, { rootMargin: '0px 0px -8% 0px' });
-    Array.prototype.forEach.call(els, function (el) { revealObserver.observe(el); });
+    // Only the first waiting block of a panel is watched; the block before it
+    // may be shown already (a passed Continue between them renders nothing).
+    Array.prototype.forEach.call(els, function (el) {
+      var prev = el.previousElementSibling;
+      if (!joinsPrev(el) || !/\banim-/.test(prev.className) || prev.classList.contains('is-in')) revealObserver.observe(el);
+    });
   }
 
   // Completion screen shown after the learner clicks Finish.
@@ -1359,11 +1718,14 @@
       h('div', { class: 'player-actions' }, [
         renderA11yMenu(),
         h('nav', { class: 'player-nav', 'aria-label': t('lessonNav') }, [
-          h('button', { class: 'btn btn-outline', text: t('review'),
+          // The session is over once the learner exits: nothing more would
+          // reach the LMS, so there is nothing left to review or exit.
+          state.exiting ? null : h('button', { class: 'btn btn-outline', text: t('review'),
             onclick: function () { state.finished = false; render(); focusLessonHeading(true); } }),
-          // Exit back to the LMS — only shown when actually running in one.
-          SCORM.available()
-            ? h('button', { class: 'btn', text: t('exitCourse'), onclick: exitCourse })
+          // Exit back to the LMS, only shown when actually running in one.
+          SCORM.available() && !state.exiting
+            ? h('button', { class: 'btn', text: t('exitCourse'),
+                onclick: function (e) { e.currentTarget.disabled = true; exitCourse(); } })
             : null,
         ]),
       ]),
@@ -1373,7 +1735,7 @@
     // screen must not claim otherwise: list the unfinished lessons instead.
     // Failed: the LMS doesn't count the course as done either (cmi5 moveOn
     // CompletedAndPassed; SCORM success_status failed), so no "Course
-    // complete" / author's congratulations — show the pass mark and the
+    // complete" / author's congratulations: show the pass mark and the
     // lessons where points can still be won.
     var card = s.completed && s.success === 'failed' ? h('div', { class: 'finish-card' }, [
       h('div', { class: 'finish-check failed', 'aria-hidden': 'true', text: '!' }),
@@ -1386,13 +1748,17 @@
       h('h1', { class: 'finish-title', tabindex: '-1', text: t('courseComplete') }),
       s.score != null ? h('p', { class: 'finish-score', text: t('yourScore', { s: Math.round(s.score) }) }) : null,
       s.success ? h('p', { class: 'finish-status ' + s.success, text: s.success === 'passed' ? t('passed') : t('failed') }) : null,
-      h('p', { class: 'finish-text', text: settings().finishMessage || t('courseCompleteText') }),
+      // The built-in text says the window can be closed; once exiting, the
+      // page either closes or shows the notice below instead.
+      settings().finishMessage || !state.exiting
+        ? h('p', { class: 'finish-text', text: settings().finishMessage || t('courseCompleteText') }) : null,
     ]) : h('div', { class: 'finish-card' }, [
       h('div', { class: 'finish-check incomplete', 'aria-hidden': 'true', text: '!' }),
       h('h1', { class: 'finish-title', tabindex: '-1', text: t('courseIncomplete') }),
       h('p', { class: 'finish-text', text: t('courseIncompleteText') }),
       lessonLinks(unfinishedLessons(), t('unfinishedLessons')),
     ]);
+    if (state.exited) card.appendChild(h('p', { id: 'exit-notice', class: 'finish-exited', role: 'status', tabindex: '-1', text: t('exitedText') }));
     var body = h('main', { class: 'player-body', id: 'main-content' }, [h('div', { class: 'lesson' }, card)]);
     app.appendChild(skipLink());
     app.appendChild(header);
@@ -1401,6 +1767,7 @@
 
   // Completion-screen list of lesson buttons (by index) that reopen the lesson.
   function lessonLinks(indexes, label) {
+    if (state.exited) return null;
     var lessons = state.course.lessons || [];
     return h('ul', { class: 'finish-todo', 'aria-label': label }, indexes.map(function (i) {
       return h('li', {}, h('button', { class: 'btn btn-outline', lang: contentLang(),
@@ -1435,8 +1802,16 @@
   function renderBlock(b) {
     switch (b.type) {
       case 'heading': {
-        var el = h('h' + b.data.level, { text: b.data.text });
-        el.style.textAlign = b.data.align || 'left';
+        var el = h('h' + b.data.level, { class: 'sc-h' + b.data.level, text: b.data.text });
+        var halign = { center: 1, right: 1 }[b.data.align] ? b.data.align : 'left';
+        if (b.data.eyebrow || b.data.subtitle) {
+          el = h('div', { class: 'sc-head sc-head-open sc-head-' + halign }, [
+            b.data.eyebrow ? h('p', { class: 'sc-head-eyebrow', text: b.data.eyebrow }) : null,
+            el,
+            b.data.subtitle ? h('div', { class: 'sc-head-sub', html: b.data.subtitle }) : null,
+          ]);
+        }
+        el.style.textAlign = halign;
         return el;
       }
       case 'paragraph': {
@@ -1444,7 +1819,7 @@
         return h('div', { class: 'rich-text sc-para-' + pv, html: b.data.html });
       }
       case 'list': {
-        var list = h(b.data.ordered ? 'ol' : 'ul', { class: 'list' });
+        var list = h(b.data.ordered ? 'ol' : 'ul', { class: 'list sc-list' });
         (b.data.items || []).forEach(function (it) { list.appendChild(h('li', { text: it })); });
         return list;
       }
@@ -1452,7 +1827,14 @@
         var nv = NOTE_ICONS[b.data.variant] ? b.data.variant : 'note';
         var icon = h('span', { class: 'sc-note-icon', 'aria-hidden': 'true' });
         icon.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="' + NOTE_ICONS[nv] + '"/></svg>';
-        return h('div', { class: 'sc-note sc-note-' + nv }, [icon, h('p', { class: 'sc-note-text', text: b.data.text || '' })]);
+        var noteOwn = ownColor('note', b.data.color);
+        return h('div', { class: 'sc-note sc-note-' + nv + (noteOwn ? ' sc-note-own' : ''), style: noteOwn }, [
+          b.data.icon === false ? null : icon,
+          h('div', { class: 'sc-note-body' }, [
+            b.data.title ? h('p', { class: 'sc-note-title' + (['semibold', 'strong', 'heading'].indexOf(b.data.titleStyle) >= 0 ? ' sc-note-title-' + b.data.titleStyle : ''), text: b.data.title }) : null,
+            h('div', { class: 'sc-note-text', html: stepHtml(b.data) }),
+          ]),
+        ]);
       }
       case 'image': {
         if (!b.data.src) return null;
@@ -1495,8 +1877,10 @@
       case 'quote':
         return renderQuote(b);
       case 'continue': {
-        // A passed gate disappears; the blocks it was hiding are now shown.
-        if (state.continued[b.id] && isGate(b)) return null;
+        // A passed gate disappears; the blocks it was hiding are now shown. A
+        // page break stays: it is the way to the next page.
+        var lessonBlocks = ((state.course.lessons || [])[state.lessonIndex] || {}).blocks || [];
+        if (state.continued[b.id] && isGate(b) && !isPageBreak(lessonBlocks, lessonBlocks.indexOf(b))) return null;
         var locked = continueLocked(b);
         return h('div', { class: 'continue', 'data-continue': b.id, 'data-locked': locked ? '1' : null }, [
           h('button', { class: 'btn', type: 'button', disabled: locked ? 'true' : null,
@@ -1522,6 +1906,7 @@
       case 'imageText': return renderImageText(b);
       case 'attachment': return renderAttachment(b);
       case 'columns': return renderColumns(b);
+      case 'cards': return renderCards(b);
       case 'process': return renderProcess(b);
       case 'steps': return renderSteps(b);
       case 'comparison': return renderComparison(b);
@@ -1544,6 +1929,9 @@
     switch (d.style) {
       case 'spacer': return h('div', { class: 'sc-spacer', 'aria-hidden': 'true' });
       case 'gradient': return h('hr', { class: 'sc-divider sc-divider-gradient' });
+      case 'double': return h('hr', { class: 'sc-divider sc-divider-double' });
+      case 'bar': return h('hr', { class: 'sc-divider sc-divider-bar' });
+      case 'arrow': return h('div', { class: 'sc-divider sc-divider-arrow', role: 'separator' }, h('span', { 'aria-hidden': 'true' }));
       case 'dots': return h('div', { class: 'sc-divider sc-divider-dots', role: 'separator' }, [h('span'), h('span'), h('span')]);
       case 'ornament': return h('div', { class: 'sc-divider sc-divider-ornament', role: 'separator' }, h('span', { 'aria-hidden': 'true', text: '\u2726' }));
       case 'wave': return h('div', { class: 'sc-divider sc-divider-wave', role: 'separator' });
@@ -1590,6 +1978,56 @@
   }
 
   var GRIP_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg>';
+
+  // '#abc' / 'aabbcc' -> 'aabbcc'; null when not a hex color.
+  function hex6(color) {
+    var m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(color || '').trim());
+    return m ? (m[1].length === 3 ? m[1].replace(/./g, '$&$&') : m[1]).toLowerCase() : null;
+  }
+  // A color deepened until it reads as text on its own pale tint: darkened to
+  // 4.5:1 against white, then a quarter further (readableText in customTheme.ts).
+  function deepText(hex) {
+    var c = [0, 2, 4].map(function (i) { return parseInt(hex.slice(i, i + 2), 16); });
+    var onWhite = function (rgb) {
+      var l = rgb.map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+      return 1.05 / (0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2] + 0.05);
+    };
+    for (var i = 0; i < 40 && onWhite(c.map(Math.round)) < 4.5; i++) c = c.map(function (v) { return v * 0.95; });
+    return '#' + c.map(function (v) { var d = Math.round(v * 0.75).toString(16); return d.length < 2 ? '0' + d : d; }).join('');
+  }
+  // Variables for something with its own color (a card, a note, a label): the
+  // color and its text version. Null when the color isn't a hex.
+  function ownColor(name, color) {
+    var hex = hex6(color);
+    return hex ? '--sc-' + name + ':#' + hex + ';--sc-' + name + '-text:' + deepText(hex) : null;
+  }
+
+  // A card label's color: the theme's main color, grey or its own.
+  function badgeVars(color) {
+    if (color === 'accent') return '--sc-badge:var(--brand);--sc-badge-text:var(--brand-dark)';
+    return ownColor('badge', color === 'grey' ? '#6b7280' : color);
+  }
+
+  // Cards: tiles with an optional number and label, a title and rich text.
+  function renderCards(b) {
+    var d = b.data || {}, items = d.items || [];
+    if (!items.length) return null;
+    var rows = d.layout === 'rows';
+    var per = { 2: 1, 3: 1, 4: 1 }[d.perRow] ? d.perRow : 0;
+    var wrap = h('div', { class: 'sc-cards' + (rows ? ' sc-cards-rows' : '') + (d.labelStyle === 'text' ? ' sc-cards-text' : '') + (d.titleStyle === 'band' && !rows ? ' sc-cards-band' : ''), style: per && !rows ? '--per:' + per : null });
+    items.forEach(function (it, i) {
+      var own = ownColor('card', it.color);
+      wrap.appendChild(h('div', { class: 'sc-card' + (own ? ' sc-card-own' : (it.highlight ? ' sc-card-hl' : '') + (it.tone === 'positive' ? ' sc-card-pos' : it.tone === 'negative' ? ' sc-card-neg' : '')), style: own }, [
+        d.numbered || it.badge ? h('div', { class: 'sc-card-top' }, [
+          d.numbered ? h('span', { class: 'sc-card-num', text: String(i + 1) }) : null,
+          it.badge ? h('span', { class: 'sc-card-badge' + (badgeVars(it.badgeColor) ? ' sc-badge-own' : ''), text: it.badge, style: badgeVars(it.badgeColor) }) : null,
+        ]) : null,
+        it.title ? h('h3', { class: 'sc-card-title', text: it.title }) : null,
+        it.html ? h('div', { class: 'sc-card-text rich-text', html: it.html }) : null,
+      ]));
+    });
+    return wrap;
+  }
 
   // 2–4 side-by-side text columns (stacked on phones).
   function renderColumns(b) {
@@ -1759,7 +2197,7 @@
         c.title ? h('h3', { class: 'sc-compare-title', text: c.title }) : null,
         h('ul', { class: 'sc-compare-list' }, items.map(function (it) {
           return h('li', { class: 'sc-compare-item' }, [
-            h('span', { class: 'sc-compare-mark', 'aria-hidden': 'true' }), h('span', { text: it })]);
+            h('span', { class: 'sc-compare-mark', 'aria-hidden': 'true' }), h('span', null, cellNodes(it))]);
         })),
       ]));
     });
@@ -1930,13 +2368,13 @@
       });
       caption.textContent = imgs[index].caption || '';
     }
+    var prev = null;
+    var next = null;
     if (total > 1) {
-      var prev = h('button', { type: 'button', class: 'sc-carousel-btn sc-prev', 'aria-label': t('prevSlide'), onclick: function () { go(index - 1); } });
+      prev = h('button', { type: 'button', class: 'sc-carousel-btn sc-prev', 'aria-label': t('prevSlide'), onclick: function () { go(index - 1); } });
       prev.innerHTML = CHEVRON.left;
-      var next = h('button', { type: 'button', class: 'sc-carousel-btn sc-next', 'aria-label': t('nextSlide'), onclick: function () { go(index + 1); } });
+      next = h('button', { type: 'button', class: 'sc-carousel-btn sc-next', 'aria-label': t('nextSlide'), onclick: function () { go(index + 1); } });
       next.innerHTML = CHEVRON.right;
-      viewport.appendChild(prev);
-      viewport.appendChild(next);
       var startX = null;
       viewport.addEventListener('pointerdown', function (e) { startX = e.clientX; });
       viewport.addEventListener('pointercancel', function () { startX = null; });
@@ -1952,9 +2390,11 @@
       dots.push(d);
       return d;
     })) : null;
+    // Prev / next sit with the dots: over the image on wide screens, beside
+    // the dots on a phone (blocks.css).
     var root = h('div', { class: 'sc-carousel', role: 'region', 'aria-roledescription': 'carousel', 'aria-label': t('carousel'), tabindex: '0' }, [
       viewport,
-      h('div', { class: 'sc-carousel-foot' }, [caption, dotsEl]),
+      h('div', { class: 'sc-carousel-foot' }, [caption, dotsEl ? h('div', { class: 'sc-carousel-nav' }, [prev, dotsEl, next]) : null]),
     ]);
     root.addEventListener('keydown', function (e) {
       if (e.target !== root) return;
@@ -1987,30 +2427,29 @@
   // Course outline: links to every lesson; a click navigates the learner there.
   // The lesson list is derived live from the course (not stored in the block).
   function renderOutline(b) {
-    var lessons = state.course.lessons || [];
     var wrap = h('div', { class: 'outline' });
     if (b.data.title) wrap.appendChild(h('p', { class: 'outline-title', text: b.data.title }));
-    var ol = h('ol', { class: 'outline-list' });
-    var n = 0; // sequential number among shown lessons
-    lessons.forEach(function (lesson, i) {
-      if (i === state.lessonIndex) return; // exclude the current lesson
+    var grouped = courseUnits().length > 0;
+    var n = 0; // sequential number among shown lessons (without units)
+    // The current lesson is excluded.
+    var ol = groupedList('outline-list', function (i) { return i !== state.lessonIndex; }, function (lesson, i) {
       n++;
       // Linear mode: lessons not yet reachable by Next are shown but locked.
       var locked = !canReachLesson(i);
       var row = h('button', { class: 'outline-item', type: 'button', 'data-lesson': String(i), disabled: locked ? 'true' : null,
-        onclick: (function (idx) { return function () { if (canReachLesson(idx)) visit(idx); }; })(i) }, [
-        b.data.numbered ? h('span', { class: 'outline-num', text: String(n) }) : null,
+        onclick: function () { if (canReachLesson(i)) visit(i); } }, [
+        b.data.numbered ? h('span', { class: 'outline-num', text: grouped ? lessonNum(i) : String(n) }) : null,
         h('span', { class: 'outline-label', text: lesson.title || '' }),
         h('span', { class: 'outline-arrow', text: '→' }),
       ]);
-      ol.appendChild(h('li', {}, row));
+      return h('li', {}, row);
     });
     wrap.appendChild(ol);
     return wrap;
   }
 
   // Video block. Download is disabled (controlsList=nodownload + no context
-  // menu / PiP) — a deterrent, not DRM. When requireWatch is set, watching to
+  // menu / PiP): a deterrent, not DRM. When requireWatch is set, watching to
   // ~95% (or to the end) satisfies the lesson's advance gate.
   function renderVideo(b) {
     if (!b.data.src) return null;
@@ -2034,21 +2473,70 @@
     video.addEventListener('ended', function () { markWatched(b.id); });
 
     var wrap = h('div', { class: 'video-required' }, [video]);
-    if (!state.watched[b.id]) {
+    if (!state.cleared[b.id]) {
       wrap.appendChild(h('p', { id: 'vgate-' + b.id, class: 'video-gate', text: t('watchToContinue') }));
     }
     return withTranscript(wrap, b.data.transcript);
   }
 
+  // Header color of a table (data.headerColor): '' = the theme accent the
+  // stylesheet falls back to. Keep in sync with tableHeadStyle (styleClasses.ts).
+  function tableHead(color) {
+    var m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(color === 'dark' ? '#1f2937' : color || '').trim());
+    if (!m) return '';
+    var hex = m[1].length === 3 ? m[1].replace(/./g, '$&$&') : m[1];
+    var lum = function (h6) {
+      var c = [0, 2, 4].map(function (i) {
+        var v = parseInt(h6.slice(i, i + 2), 16) / 255;
+        return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+      });
+      return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    };
+    var l = lum(hex);
+    var white = 1.05 / (l + 0.05), ink = (l + 0.05) / (lum('111827') + 0.05);
+    return '--sc-thead-bg:#' + hex + ';--sc-thead-fg:' + (white >= ink ? '#fff' : '#111827') + ';';
+  }
+
+  // A cell is plain text where **double asterisks** mark bold (the markers
+  // hug the text, so "a ** b ** c" stays as typed).
+  function cellNodes(text) {
+    return String(text == null ? '' : text).split(/\*\*(\S(?:[\s\S]*?\S)?)\*\*/).map(function (part, i) {
+      return i % 2 ? h('strong', { text: part }) : part;
+    });
+  }
+
   function renderTable(b) {
     var rows = b.data.rows || [];
+    var head = tableHead(b.data.headerColor);
+    var marks = b.data.rowMarks || [];
+    var markClass = function (r) { return marks[r] === 'highlight' ? ' sc-row-hl' : marks[r] === 'muted' ? ' sc-row-muted' : ''; };
+    // Cards: every column after the first is a card, titled by the first row
+    // and labelled by the first column.
+    var count = rows.length ? (rows[0] || []).length - 1 : 0;
+    if (b.data.layout === 'cards' && count > 0) {
+      var cards = h('div', { class: 'sc-tcards', style: head + '--rows:' + rows.length });
+      for (var c = 1; c <= count; c++) {
+        var card = h('div', { class: 'sc-tcard' + (b.data.highlightColumn === c ? ' sc-tcard-hl' : '') }, [h('h3', { class: 'sc-tcard-title' }, cellNodes(rows[0][c]))]);
+        for (var r = 1; r < rows.length; r++) {
+          card.appendChild(h('div', { class: 'sc-tcard-cell' + markClass(r) }, [
+            rows[r][0] ? h('span', { class: 'sc-tcard-label' }, cellNodes(rows[r][0])) : null,
+            h('span', { class: 'sc-tcard-value' }, cellNodes(rows[r][c])),
+          ]));
+        }
+        cards.appendChild(card);
+      }
+      return cards;
+    }
     var auto = b.data.width === 'auto';
     var align = { center: 1, right: 1 }[b.data.align] ? b.data.align : 'left';
-    var table = h('table', { class: 'data-table ' + (auto ? 'sc-table sc-table-auto sc-table-' + align : 'sc-table') });
+    var design = { lines: 1, stripes: 1, panel: 1 }[b.data.style] ? ' sc-table-' + b.data.style : '';
+    var table = h('table', { class: 'data-table ' + (auto ? 'sc-table sc-table-auto sc-table-' + align : 'sc-table') + design + (head ? ' sc-thead-set' : ''), style: head || null });
     rows.forEach(function (row, ri) {
-      var tr = h('tr');
+      // Every second body row, for the striped design.
+      var body = b.data.header ? ri - 1 : ri;
+      var tr = h('tr', { class: (body > 0 && body % 2 ? 'sc-table-alt' : '') + (body >= 0 ? markClass(ri) : '') });
       row.forEach(function (cell) {
-        tr.appendChild(h(b.data.header && ri === 0 ? 'th' : 'td', { text: cell }));
+        tr.appendChild(h(b.data.header && ri === 0 ? 'th' : 'td', null, cellNodes(cell)));
       });
       table.appendChild(tr);
     });
@@ -2115,7 +2603,7 @@
   }
 
   function renderFlashcards(b) {
-    var grid = h('div', { class: 'flashcards' });
+    var grid = h('div', { class: 'flashcards sc-flashcards' });
     (b.data.cards || []).forEach(function (card) {
       // Only the visible face is exposed to assistive tech; flipping
       // announces the newly shown side.
@@ -2272,6 +2760,7 @@
 
   function renderScenario(b) {
     if ((b.data.layout || 'classic') === 'chat') return renderScenarioChat(b);
+    if (b.data.layout === 'scene') return renderScenarioScene(b);
     var data = b.data;
     var wrap = h('div', { class: 'scenario' });
     function go(nodeId, emotion, moveFocus) {
@@ -2288,6 +2777,11 @@
           choices.appendChild(h('button', { class: 'btn btn-outline', text: c.text, style: 'text-align:left',
             onclick: function () { go(c.nextNodeId, c.setEmotion, true); } }));
         });
+        // A line without answers ends the dialogue: offer to start over.
+        if (!(node.choices || []).length) {
+          choices.appendChild(h('button', { class: 'btn btn-outline', text: t('restart'), style: 'align-self:flex-start',
+            onclick: function () { go(data.startNodeId, null, true); } }));
+        }
         col.appendChild(choices);
       } else {
         col.appendChild(h('p', { class: 'empty scenario-text', tabindex: '-1', text: t('end') }));
@@ -2304,6 +2798,51 @@
       if (moveFocus) {
         var said = wrap.querySelector('.scenario-text');
         if (said) said.focus();
+        announce((data.characterName ? data.characterName + ': ' : '') + (node ? node.text : t('end')));
+      }
+    }
+    go(data.startNodeId);
+    return wrap;
+  }
+
+  // Scene scenario: background picture, a waist-up character and the line in
+  // a bubble; the choices sit under the stage. Mirrors ScenarioPreview.
+  function renderScenarioScene(b) {
+    var data = b.data;
+    var nodes = data.nodes || [];
+    var poses = data.sceneImages || {};
+    var wrap = h('div', { class: 'sc-scene' });
+    var emotion = 'neutral';
+    function findNode(id) { return id ? nodes.find(function (n) { return n.id === id; }) : null; }
+    function go(nodeId, setEmotion, moveFocus) {
+      wrap.innerHTML = '';
+      var node = findNode(nodeId);
+      emotion = setEmotion || (node ? node.emotion : emotion);
+      var pose = poses[emotion];
+      var bubble = h('p', { class: 'sc-scene-bubble', tabindex: '-1', text: node ? node.text : t('end') });
+      var stage = h('div', { class: 'sc-scene-stage' }, [
+        data.background ? h('img', { class: 'sc-scene-bg', src: data.background, alt: '' }) : null,
+        pose ? h('img', { class: 'sc-scene-char', src: pose, alt: data.characterName || '' }) : null,
+        data.characterName ? h('span', { class: 'sc-scene-name', text: data.characterName }) : null,
+        bubble,
+      ]);
+      var choices = h('div', { class: 'sc-scene-choices' });
+      var options = h('div', { class: 'sc-scene-options' });
+      choices.appendChild(options);
+      if (node && (node.choices || []).length) {
+        (node.choices || []).forEach(function (c) {
+          options.appendChild(h('button', { class: 'btn btn-outline', text: c.text, style: 'text-align:left',
+            onclick: function () { go(c.nextNodeId, c.setEmotion, true); } }));
+        });
+      } else {
+        options.appendChild(h('button', { class: 'btn btn-outline sc-scene-restart', text: t('restart'),
+          onclick: function () { emotion = 'neutral'; go(data.startNodeId, null, true); } }));
+      }
+      wrap.appendChild(stage);
+      wrap.appendChild(choices);
+      // The clicked choice is gone; move focus to the new line and announce it.
+      if (moveFocus) {
+        bubble.focus();
         announce((data.characterName ? data.characterName + ': ' : '') + (node ? node.text : t('end')));
       }
     }
@@ -2357,7 +2896,7 @@
     function renderReplies(moveFocus) {
       replies.innerHTML = '';
       var node = findNode(currentId);
-      if (node) {
+      if (node && (node.choices || []).length) {
         (node.choices || []).forEach(function (c) {
           replies.appendChild(h('button', { class: 'chat-reply', text: c.text, onclick: function () { choose(c); } }));
         });
@@ -2402,6 +2941,7 @@
     var openedAt = Date.now(); // for latency on each interaction
     // Reveal correctness after submitting unless the quiz hides answers.
     var showAnswers = data.showAnswers !== false;
+    var showFeedback = feedbackShown(b);
     var wrap = h('div', {});
 
     // For each matching question, scramble the right-column choices once so
@@ -2415,14 +2955,18 @@
       }
       return a;
     }
-    // Per attempt (call after clearing `answers`): matching choices, one per
+    // Per attempt (call after clearing `answers`): the order of a choice
+    // question's options (shuffleOptions); matching choices, one per
     // distinct answer so several items can share a category; sequence starting
     // orders; fill-in dropdown lists.
-    var matchChoices = {}, blankSegs = {}, blankOpts = {};
+    var matchChoices = {}, blankSegs = {}, blankOpts = {}, optOrder = {};
     function rollChoices() {
       matchChoices = {};
       (data.questions || []).forEach(function (q) {
-        if (q.type === 'matching') {
+        if (q.type === 'single' || q.type === 'multiple') {
+          // Display order only: answers and LMS reporting go by option id.
+          optOrder[q.id] = data.shuffleOptions !== false ? shuffleArray(q.options || []) : (q.options || []);
+        } else if (q.type === 'matching') {
           var rights = [];
           (q.pairs || []).forEach(function (p) { if (rights.indexOf(p.right) < 0) rights.push(p.right); });
           matchChoices[q.id] = shuffleArray(rights);
@@ -2440,15 +2984,20 @@
     function strictOf(q) { return q.mode !== 'select' && !!q.caseSensitive; }
 
     function build(focusKey) {
+      // Two independent switches: `reveal` marks what was right, `explain`
+      // shows the author's feedback (also while the answers stay hidden).
       var reveal = submitted && showAnswers;
+      var explain = submitted && showFeedback;
       wrap.innerHTML = '';
       (data.questions || []).forEach(function (q, qi) {
-        var ok = reveal && isCorrect(q);
+        var right = (reveal || explain) && isCorrect(q);
+        var ok = reveal && right;
+        var note = explain ? answerFeedback(q, right) : '';
         var card = h('div', { class: 'quiz-q' + (reveal ? (ok ? ' correct' : ' incorrect') : '') });
         card.appendChild(h('p', { class: 'quiz-prompt', text: (qi + 1) + '. ' + q.prompt }));
 
         if (q.type === 'single' || q.type === 'multiple') {
-          (q.options || []).forEach(function (o) {
+          optOrder[q.id].forEach(function (o) {
             var input = h('input', { type: q.type === 'single' ? 'radio' : 'checkbox', name: q.id });
             input.disabled = submitted;
             input.checked = q.type === 'single' ? answers[q.id] === o.id
@@ -2463,7 +3012,7 @@
               }
             });
             card.appendChild(h('label', { class: 'quiz-opt' }, [input, h('span', { text: o.text }),
-              reveal && o.feedback && input.checked ? h('span', { class: 'empty', text: '— ' + o.feedback }) : null]));
+              explain && typeof o.feedback === 'string' && o.feedback && input.checked ? h('span', { class: 'empty', text: ': ' + o.feedback }) : null]));
           });
         } else if (q.type === 'sequence') {
           if (!submitted) card.appendChild(h('p', { class: 'ord-hint', text: t('sequenceHint') }));
@@ -2476,7 +3025,7 @@
           (q.pairs || []).forEach(function (p) {
             var sel = h('select', { 'aria-label': p.left });
             sel.disabled = submitted;
-            sel.appendChild(h('option', { value: '', text: '—' }));
+            sel.appendChild(h('option', { value: '', text: '…' }));
             choices.forEach(function (right) { sel.appendChild(h('option', { value: right, text: right })); });
             sel.value = (answers[q.id] || {})[p.id] || '';
             sel.addEventListener('change', function () {
@@ -2487,15 +3036,19 @@
           });
         }
 
-        if (reveal) {
-          card.appendChild(h('p', { class: 'quiz-feedback ' + (ok ? 'passed' : 'failed') }, [
-            resultIcon(ok),
-            (ok ? t('correct') : t('incorrect')) + (q.feedback ? ' — ' + q.feedback : ''),
+        // Feedback for a right / wrong answer says which it was, so it
+        // carries the verdict even when the answers are hidden.
+        if (reveal || note) {
+          card.appendChild(h('p', { class: 'quiz-feedback ' + (right ? 'passed' : 'failed') }, [
+            resultIcon(right),
+            (right ? t('correct') : t('incorrect')) + (note ? ': ' + note : ''),
           ]));
         }
         wrap.appendChild(card);
       });
 
+      // Inside the result, so it is announced with the score.
+      var gate = scoreGate(b);
       if (submitted) {
         var score = computeScore();
         var passed = score >= data.passingScore;
@@ -2503,13 +3056,17 @@
           h('p', { class: 'quiz-score', text: t('yourScore', { s: score }) }),
           h('p', { class: (passed ? 'passed' : 'failed'), style: 'font-weight:500;margin:4px 0 0',
             text: passed ? t('passed') : t('failed') }),
-          h('button', { class: 'btn btn-outline', style: 'margin-top:12px', text: t('retry'),
-            onclick: function () { submitted = false; answers = {}; rollChoices(); openedAt = Date.now(); build(); focusFirstControl(wrap); } }),
+          gate,
+          // All correct: nothing left to try again.
+          score < 100 ? h('button', { class: 'btn btn-outline', style: 'margin-top:12px', text: t('retry'),
+            onclick: function () { submitted = false; answers = {}; rollChoices(); openedAt = Date.now(); build(); focusFirstControl(wrap); } }) : null,
         ]);
         wrap.appendChild(res);
       } else {
         wrap.appendChild(h('button', { class: 'btn', text: (data.questions || []).length > 1 ? t('submitAll') : t('submit'),
-          onclick: function () { submitted = true; build(); recordScore(); announceResult(wrap); } }));
+          // Score first: the rebuilt result shows whether the quiz is solved.
+          onclick: function () { submitted = true; recordScore(); build(); announceResult(wrap); } }));
+        if (gate) wrap.appendChild(gate);
       }
       // Rebuilding replaces the DOM; keep keyboard focus on a moved item's arrow.
       if (focusKey) {
@@ -2552,6 +3109,7 @@
     function recordScore() {
       var rawScore = computeScore();
       state.quizResults[b.id] = rawScore;
+      if (data.requireCorrect && rawScore >= 100) state.cleared[b.id] = true;
       var latency = (Date.now() - openedAt) / 1000;
 
       // Record each question as a SCORM interaction (LMS analytics).
@@ -2569,7 +3127,7 @@
               correct: isBlankCorrect(seg.answers, (a || [])[seg.index], strictOf(q)),
               weight: 1,
               latencySec: latency,
-              description: q.prompt + ' — ' + t('blankN', { n: seg.index + 1 }),
+              description: q.prompt + ': ' + t('blankN', { n: seg.index + 1 }),
               correctResponses: seg.answers.slice(),
               caseMatters: strictOf(q),
               objectiveId: 'QUIZ_' + b.id,
@@ -2622,7 +3180,7 @@
           var single = (q.options || []).find(function (o) { return o.correct; });
           correct = single ? [single.id] : [];
         }
-        // Build interaction object — extra fields are ignored by SCORM, used by xAPI.
+        // Build interaction object; extra fields are ignored by SCORM, used by xAPI.
         var inter = {
           id: q.id,
           type: q.type === 'matching' ? 'matching' : 'choice',
@@ -2683,6 +3241,7 @@
   // 'QUIZ_<id>' (the manifest declares the same ids), course score, gating.
   function commitExerciseScore(b, rawScore, label) {
     state.quizResults[b.id] = rawScore;
+    if (b.data.requireCorrect && rawScore >= 100) state.cleared[b.id] = true;
     var passed = rawScore >= (b.data.passingScore || 0);
     SCORM.setObjective(state.quizIndexById[b.id] || 0, {
       id: 'QUIZ_' + b.id,
@@ -2693,6 +3252,23 @@
     });
     reportProgress();
     refreshGating();
+  }
+
+  // The author's explanation for a right / wrong answer (a quiz question, an
+  // exercise block); an older single `feedback` covers both. Same rule as
+  // answerFeedback() in src/types/course.ts.
+  function answerFeedback(src, ok) {
+    var own = ok ? src.feedbackCorrect : src.feedbackIncorrect;
+    var text = typeof own === 'string' ? own : src.feedback;
+    return typeof text === 'string' ? text.trim() : '';
+  }
+
+  // Whether a scored block shows explanations after submitting. A quiz
+  // without the field follows showAnswers (its feedback used to be part of
+  // that switch). Same rule as feedbackShown() in src/types/course.ts.
+  function feedbackShown(b) {
+    if (typeof b.data.showFeedback === 'boolean') return b.data.showFeedback;
+    return b.type === 'quiz' ? b.data.showAnswers !== false : true;
   }
 
   // Submit button, or the score panel with "Try again" once submitted.
@@ -2722,14 +3298,27 @@
     if (el) el.focus();
   }
 
-  function exerciseFooter(submitted, score, passingScore, onSubmit, onRetry) {
-    if (!submitted) return h('button', { class: 'btn', text: t('submit'), onclick: onSubmit });
+  // With requireCorrect, the "answer correctly" hint until solved (in the
+  // result once submitted, so it is announced with the score).
+  function exerciseFooter(b, submitted, score, passingScore, onSubmit, onRetry) {
+    var gate = scoreGate(b);
+    if (!submitted) {
+      var btn = h('button', { class: 'btn', text: t('submit'), onclick: onSubmit });
+      if (!gate) return btn;
+      var out = document.createDocumentFragment();
+      out.appendChild(btn);
+      out.appendChild(gate);
+      return out;
+    }
     var passed = score >= passingScore;
     return h('div', { class: 'quiz-result' }, [
       h('p', { class: 'quiz-score', text: t('yourScore', { s: score }) }),
       h('p', { class: (passed ? 'passed' : 'failed'), style: 'font-weight:500;margin:4px 0 0',
         text: passed ? t('passed') : t('failed') }),
-      h('button', { class: 'btn btn-outline', style: 'margin-top:12px', text: t('retry'), onclick: onRetry }),
+      feedbackShown(b) && answerFeedback(b.data, score >= 100) ? h('p', { class: 'quiz-explain', text: answerFeedback(b.data, score >= 100) }) : null,
+      gate,
+      // All correct: nothing left to try again.
+      score < 100 ? h('button', { class: 'btn btn-outline', style: 'margin-top:12px', text: t('retry'), onclick: onRetry }) : null,
     ]);
   }
 
@@ -2828,8 +3417,9 @@
       if (data.prompt) wrap.appendChild(h('p', { class: 'quiz-prompt', text: data.prompt }));
       if (!submitted) wrap.appendChild(h('p', { class: 'ord-hint', text: t(isSequence ? 'sequenceHint' : 'categoriesHint') }));
       if (isSequence) buildSequence(reveal); else buildCategories(reveal);
-      wrap.appendChild(exerciseFooter(submitted, computeScore(), data.passingScore,
-        function () { submitted = true; build(); recordScore(); announceResult(wrap); },
+      // Score first: the rebuilt footer shows whether the block is solved.
+      wrap.appendChild(exerciseFooter(b, submitted, computeScore(), data.passingScore,
+        function () { submitted = true; recordScore(); build(); announceResult(wrap); },
         function () { reset(); build(); focusFirstControl(wrap); }));
       // Rebuilding replaces the DOM; keep keyboard focus on the moved control.
       if (focusKey) {
@@ -2857,7 +3447,7 @@
       }
       var sel = h('select', { 'aria-label': t('chooseCategory') + ': ' + it.text, 'data-focus': id + ':sel' });
       sel.disabled = submitted;
-      sel.appendChild(h('option', { value: '', text: '—' }));
+      sel.appendChild(h('option', { value: '', text: '…' }));
       categories.forEach(function (c) { sel.appendChild(h('option', { value: c.id, text: c.title })); });
       sel.value = assigned[id] || '';
       sel.addEventListener('change', function () { assigned[id] = sel.value || undefined; build(id + ':sel'); });
@@ -2965,7 +3555,7 @@
       var field;
       if (isSelect) {
         field = h('select', { class: cls, 'aria-label': t('blankN', { n: s.index + 1 }) });
-        field.appendChild(h('option', { value: '', text: '—' }));
+        field.appendChild(h('option', { value: '', text: '…' }));
         options.forEach(function (o) { field.appendChild(h('option', { value: o, text: o })); });
         field.value = responses[s.index] || '';
         field.addEventListener('change', function () { responses[s.index] = field.value; });
@@ -3009,8 +3599,9 @@
       var reveal = submitted && showAnswers;
       wrap.innerHTML = '';
       wrap.appendChild(blanksText(segments, responses, options, isSelect, strict, submitted, reveal));
-      wrap.appendChild(exerciseFooter(submitted, computeScore(), data.passingScore,
-        function () { submitted = true; build(); recordScore(); announceResult(wrap); },
+      // Score first: the rebuilt footer shows whether the block is solved.
+      wrap.appendChild(exerciseFooter(b, submitted, computeScore(), data.passingScore,
+        function () { submitted = true; recordScore(); build(); announceResult(wrap); },
         function () { reset(); build(); focusFirstControl(wrap); }));
     }
 

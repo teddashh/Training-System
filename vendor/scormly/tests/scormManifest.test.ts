@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { buildManifest } from '../src/export/scormManifest'
+import { SCORM_LAUNCH_FILE, buildManifest } from '../src/export/scormManifest'
 import { SCHEMA_FILES } from '../src/export/packageCommon'
 import type { Course } from '../src/types/course'
 
@@ -45,7 +45,7 @@ function course(overrides: Partial<Course> = {}): Course {
 
 const FILES = ['index.html', 'player.js', 'assets/фото уроку (1).png']
 
-describe('buildManifest — both versions', () => {
+describe('buildManifest: both versions', () => {
   test.each(['1.2', '2004'] as const)('%s: hrefs are %%-encoded valid URIs', (v) => {
     const xml = buildManifest(course(), FILES, v)
     expect(xml).toContain(
@@ -60,7 +60,18 @@ describe('buildManifest — both versions', () => {
   })
 })
 
-describe('buildManifest — SCORM 2004', () => {
+describe('buildManifest: launch file', () => {
+  // A server that redirects ".../index.html" to its folder (Frappe's nginx)
+  // breaks the player's relative files, so the SCO launches another name.
+  test.each(['1.2', '2004'] as const)('%s: the SCO does not launch index.html', (v) => {
+    const xml = buildManifest(course(), [...FILES, SCORM_LAUNCH_FILE], v)
+    expect(SCORM_LAUNCH_FILE).not.toMatch(/(^|\/)index\.html$/)
+    expect(xml).toMatch(new RegExp(`<resource [^>]*href="${SCORM_LAUNCH_FILE}"`))
+    expect(xml).toContain(`<file href="${SCORM_LAUNCH_FILE}" />`)
+  })
+})
+
+describe('buildManifest: SCORM 2004', () => {
   test('declares the mastery score as minNormalizedMeasure', () => {
     const xml = buildManifest(course(), FILES, '2004', 80)
     expect(xml).toContain('satisfiedByMeasure="true"')
@@ -74,7 +85,7 @@ describe('buildManifest — SCORM 2004', () => {
 
   test('always declares completionSetByContent/objectiveSetByContent', () => {
     // Without these the LMS may auto-complete the SCO on exit, overriding the
-    // player's reported status — even for unscored courses.
+    // player's reported status, even for unscored courses.
     const unscored = course({ lessons: [] })
     for (const xml of [buildManifest(course(), FILES, '2004', 80), buildManifest(unscored, FILES, '2004')]) {
       expect(xml).toContain(
@@ -99,7 +110,7 @@ describe('buildManifest — SCORM 2004', () => {
   })
 })
 
-describe('buildManifest — SCORM 1.2', () => {
+describe('buildManifest: SCORM 1.2', () => {
   test('declares the mastery score via adlcp:masteryscore', () => {
     const xml = buildManifest(course(), FILES, '1.2', 80)
     expect(xml).toContain('<adlcp:masteryscore>80</adlcp:masteryscore>')

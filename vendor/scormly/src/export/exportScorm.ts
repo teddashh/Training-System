@@ -1,9 +1,11 @@
-import JSZip from 'jszip'
+import type JSZip from 'jszip'
+import { loadJSZip } from '../lib/zip'
 import { useCourseStore } from '../store/courseStore'
 import { buildManifest, type ScormVersion } from './scormManifest'
 import {
   addAssets,
   addPlayer,
+  includeMedia,
   addSchemas,
   downloadZip,
   overallPassingScore,
@@ -11,9 +13,9 @@ import {
 } from './packageCommon'
 
 // Build and download a SCORM package (1.2 or 2004) for the current course.
-export async function buildScormZip(version: ScormVersion = '2004'): Promise<JSZip> {
+export async function buildScormZip(version: ScormVersion = '2004', whole = true): Promise<JSZip> {
   const { course, directoryHandle } = useCourseStore.getState()
-  const zip = new JSZip()
+  const zip = new (await loadJSZip())()
 
   const files = await addPlayer(zip, course, 'scorm.js', version)
   files.push(...(await addAssets(zip, directoryHandle, course)))
@@ -26,11 +28,12 @@ export async function buildScormZip(version: ScormVersion = '2004'): Promise<JSZ
     buildManifest(course, files, version, overallPassingScore(course)),
   )
 
+  if (whole) includeMedia(zip)
   return zip
 }
 
 export async function exportScorm(version: ScormVersion = '2004'): Promise<string> {
-  const zip = await buildScormZip(version)
+  const zip = await buildScormZip(version, false)
   const { course } = useCourseStore.getState()
   return downloadZip(
     zip,

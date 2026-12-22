@@ -1,15 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
-import type { Block, BlockBackground, BlockSettings, BlockWidth } from '../../types/course'
+import type { Block, BlockBackground, BlockSpacing, BlockWidth, ParagraphSpacing, TextSpacing } from '../../types/course'
 import { useCourseStore } from '../../store/courseStore'
 import { useT } from '../../i18n/I18nProvider'
-import { BLOCK_BACKGROUNDS } from '../../blocks/styleClasses'
+import { BLOCK_BACKGROUNDS, blockSpacingOf, GAP_MAX, gapPx, PAD_MAX, padPx, TEXT_SPACING_BLOCKS } from '../../blocks/styleClasses'
 import { IMAGE_ACCEPT, Segmented, useAssetUpload } from './controls'
 import { useAssetUrl } from '../../hooks/useAssetUrl'
 
-type Spacing = NonNullable<BlockSettings['spacing']>
-
 const MARGIN = 8 // px kept free around the popover at the edges of its area
+const CUSTOM_PULL = 16 // px: custom padding without a panel moves in by this (--blk-pull, blocks.css)
 const GAP = 6 // px between the toolbar button and the popover
 
 // The visible area the popover stays in: the canvas scroll container (so it
@@ -30,7 +29,21 @@ function boundsOf(anchor: HTMLElement): { top: number; bottom: number; left: num
   }
 }
 
-// Block format: a background from the theme palette and the inner padding.
+// The parts whose gap paragraph spacing sets, and the margin that holds it
+// (blocks.css), in the order a custom gap is seeded from.
+const GAP_PARTS: [string, 'marginTop' | 'marginBottom'][] = [
+  ['.sc-head-sub', 'marginTop'],
+  ['.sc-head-eyebrow', 'marginBottom'],
+  ['.rich-text > :is(p, ul, ol) + :is(p, ul, ol)', 'marginTop'],
+  ['.sc-list > li + li', 'marginTop'],
+  ['.sc-note-title', 'marginBottom'],
+  ['.sc-column-title', 'marginBottom'],
+]
+
+// Block format: a background from the theme palette, the width and the
+// padding (a preset, or custom top / bottom px with a slider and a field);
+// for blocks of body text also line and paragraph spacing, which otherwise
+// follow the course's (Project settings → Appearance).
 // Floats over the block, anchored to the toolbar's palette button: below it,
 // or above when there's no room, always inside the viewport (it follows the
 // button while the canvas scrolls). Rendered in the themed builder root so
@@ -40,19 +53,28 @@ export default function BlockStylePopover({
   block,
   lessonId,
   anchorRef,
+  blockRef,
   onClose,
 }: {
   block: Block
   lessonId: string
   /** The toolbar button that opened the popover. */
   anchorRef: RefObject<HTMLElement | null>
+  /** The block's styled wrapper (its padding seeds the custom values). */
+  blockRef: RefObject<HTMLElement | null>
   onClose: () => void
 }) {
   const updateSettings = useCourseStore((s) => s.updateBlockSettings)
+  const courseSpacing = useCourseStore((s) => s.course.settings?.blockSpacing ?? 'normal')
+  const courseLine = useCourseStore((s) => s.course.settings?.lineSpacing ?? 'normal')
+  const courseParagraph = useCourseStore((s) => s.course.settings?.paragraphSpacing ?? 'normal')
   const { t } = useT('design')
   const ref = useRef<HTMLDivElement>(null)
   const background = block.settings.background ?? 'none'
+  // 'normal' is the course's standard padding ("Standard"); shown is what
+  // the block looks like with it.
   const spacing = block.settings.spacing ?? 'normal'
+  const shown = blockSpacingOf(block.settings, courseSpacing)
   const width = block.settings.width ?? 'normal'
   const photo = block.settings.backgroundImage ?? ''
   const photoUrl = useAssetUrl(photo)
@@ -60,6 +82,70 @@ export default function BlockStylePopover({
   const upload = useAssetUpload('image', (path) =>
     updateSettings(lessonId, block.id, { background: 'image', backgroundImage: path }),
   )
+
+  function pickSpacing(v: BlockSpacing) {
+    if (v === spacing) return
+    if (v !== 'custom') {
+      updateSettings(lessonId, block.id, { spacing: v, paddingTop: undefined, paddingBottom: undefined })
+      return
+    }
+    // Custom starts from the space the block shows now, so nothing jumps:
+    // its padding plus the content's own pull, as the learner sees it.
+    // Without a panel custom pulls in by CUSTOM_PULL, so that is added back.
+    const el = blockRef.current
+    const cs = el ? getComputedStyle(el) : null
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+    const panel = background !== 'none'
+    // A heading with an eyebrow or subtitle sits 0.75rem closer to what
+    // follows, and "spacious" adds no space below it (blocks.css,
+    // .sc-head-open). Worked out from the data rather than measured: the
+    // editor may show a field just added and still empty, which the learner
+    // won't see. With a panel it applies to custom as well; without one
+    // custom's pull replaces it.
+    const headOpen = !panel && block.type === 'heading' && !!(block.data.eyebrow || block.data.subtitle)
+    const padTop = cs ? parseFloat(cs.paddingTop) : 0
+    const padBottom = headOpen && shown === 'spacious' ? 0 : cs ? parseFloat(cs.paddingBottom) : 0
+    // The content's own pull at each edge: compact without a panel, 1rem.
+    const compact = !panel && shown === 'compact'
+    const pullTop = compact ? rem : 0
+    const pullBottom = compact ? rem : headOpen ? 0.75 * rem : 0
+    const add = panel ? 0 : CUSTOM_PULL
+    updateSettings(lessonId, block.id, {
+      spacing: 'custom',
+      paddingTop: padPx(padTop - pullTop + add),
+      paddingBottom: padPx(padBottom - pullBottom + add),
+    })
+  }
+
+  // Text spacing shows what the block looks like: its own, else the course's.
+  // Picking the course's value drops the block's own, so it follows the
+  // course again.
+  const hasText = TEXT_SPACING_BLOCKS.has(block.type)
+  const lineSpacing = block.settings.lineSpacing ?? courseLine
+  const paragraphSpacing = block.settings.paragraphSpacing ?? courseParagraph
+  const ownSpacing = block.settings.lineSpacing !== undefined || block.settings.paragraphSpacing !== undefined
+
+  function pickLine(v: TextSpacing) {
+    updateSettings(lessonId, block.id, { lineSpacing: v === courseLine ? undefined : v })
+  }
+
+  function pickParagraph(v: ParagraphSpacing) {
+    if (v === paragraphSpacing) return
+    if (v !== 'custom') {
+      updateSettings(lessonId, block.id, { paragraphSpacing: v === courseParagraph ? undefined : v, paragraphGap: undefined })
+      return
+    }
+    // Custom starts from the gap the block shows now, so nothing jumps.
+    let gap = 8
+    for (const [selector, side] of GAP_PARTS) {
+      const el = blockRef.current?.querySelector(selector)
+      if (el) {
+        gap = parseFloat(getComputedStyle(el)[side]) || 0
+        break
+      }
+    }
+    updateSettings(lessonId, block.id, { paragraphSpacing: 'custom', paragraphGap: gapPx(gap) })
+  }
 
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null)
 
@@ -217,19 +303,167 @@ export default function BlockStylePopover({
             ['full', t('width_fullBleed')],
           ]}
         />
-        <Segmented<Spacing>
+        <Segmented<BlockSpacing>
           label={t('padding')}
           value={spacing}
-          onChange={(v) => updateSettings(lessonId, block.id, { spacing: v })}
+          onChange={pickSpacing}
           options={[
             ['compact', t('pad_compact')],
             ['normal', t('pad_normal')],
             ['spacious', t('pad_spacious')],
+            ['custom', t('pad_custom')],
           ]}
         />
+        {spacing === 'normal' && courseSpacing !== 'normal' && (
+          <p className="-mt-1.5 text-xs text-gray-500">{t('padStandardIs', { value: t(`pad_${courseSpacing}`) })}</p>
+        )}
+        {spacing === 'custom' && (
+          <div className="space-y-2 rounded-lg bg-gray-50 px-3 py-2.5">
+            <PadField
+              label={t('padTop')}
+              unit={t('padUnit')}
+              value={padPx(block.settings.paddingTop)}
+              onChange={(v) => updateSettings(lessonId, block.id, { paddingTop: v }, `pad-top-${block.id}`)}
+            />
+            <PadField
+              label={t('padBottom')}
+              unit={t('padUnit')}
+              value={padPx(block.settings.paddingBottom)}
+              onChange={(v) => updateSettings(lessonId, block.id, { paddingBottom: v }, `pad-bottom-${block.id}`)}
+            />
+          </div>
+        )}
         <p className="text-xs leading-snug text-gray-500">{t('blockWidthHelp')}</p>
       </div>
+
+      {hasText && (
+        <div className="mt-4 space-y-3 border-t border-gray-100 pt-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">{t('textSpacing')}</p>
+          <Segmented<TextSpacing>
+            label={t('lineSpacing')}
+            value={lineSpacing}
+            onChange={pickLine}
+            options={[
+              ['tight', t('ts_tight')],
+              ['normal', t('ts_normal')],
+              ['relaxed', t('ts_relaxed')],
+            ]}
+          />
+          <Segmented<ParagraphSpacing>
+            label={t('paragraphSpacing')}
+            value={paragraphSpacing}
+            onChange={pickParagraph}
+            options={[
+              ['tight', t('ts_tight')],
+              ['normal', t('ts_normal')],
+              ['relaxed', t('ts_relaxed')],
+              ['custom', t('pad_custom')],
+            ]}
+          />
+          {paragraphSpacing === 'custom' && (
+            <div className="rounded-lg bg-gray-50 px-3 py-2.5">
+              <PadField
+                label={t('gapSize')}
+                unit={t('padUnit')}
+                max={GAP_MAX}
+                step={2}
+                value={gapPx(block.settings.paragraphGap)}
+                onChange={(v) => updateSettings(lessonId, block.id, { paragraphGap: v }, `gap-${block.id}`)}
+              />
+            </div>
+          )}
+          <p className="text-xs leading-snug text-gray-500">
+            {t('textSpacingHelp')}
+            {ownSpacing && (
+              <>
+                {' '}
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateSettings(lessonId, block.id, {
+                      lineSpacing: undefined,
+                      paragraphSpacing: undefined,
+                      paragraphGap: undefined,
+                    })
+                  }
+                  className="font-medium text-brand-dark underline underline-offset-2 hover:text-brand"
+                >
+                  {t('useCourseSpacing')}
+                </button>
+              </>
+            )}
+          </p>
+        </div>
+      )}
     </div>,
     host,
+  )
+}
+
+// One custom padding (or gap) value: a slider to drag (4 px steps) and a
+// field to type any whole px. While the field has focus it shows what is
+// typed; the value used is clamped to 0..max, and the field shows it again
+// on blur.
+function PadField({
+  label,
+  unit,
+  value,
+  onChange,
+  max = PAD_MAX,
+  step = 4,
+}: {
+  label: string
+  unit: string
+  value: number
+  onChange: (v: number) => void
+  max?: number
+  step?: number
+}) {
+  const clamp = (n: number) => Math.min(max, Math.max(0, Math.round(n)))
+  const [draft, setDraft] = useState<string | null>(null)
+  return (
+    <div className="flex items-center gap-3">
+      <span className="w-16 shrink-0 text-xs font-medium text-gray-500">{label}</span>
+      <input
+        type="range"
+        min={0}
+        max={max}
+        step={step}
+        value={value}
+        aria-label={label}
+        aria-valuetext={`${value} ${unit}`}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="h-2 min-w-0 flex-1 cursor-pointer accent-brand"
+      />
+      <span className="flex shrink-0 items-center gap-1">
+        <input
+          type="number"
+          min={0}
+          max={max}
+          step={1}
+          inputMode="numeric"
+          value={draft ?? String(value)}
+          aria-label={`${label} (${unit})`}
+          onFocus={(e) => {
+            setDraft(String(value))
+            e.currentTarget.select()
+          }}
+          onChange={(e) => {
+            const raw = e.target.value
+            const n = Number(raw)
+            if (raw.trim() === '' || !Number.isFinite(n)) {
+              setDraft(raw)
+              return
+            }
+            const v = clamp(n)
+            setDraft(n === v ? raw : String(v))
+            onChange(v)
+          }}
+          onBlur={() => setDraft(null)}
+          className="h-7 w-14 rounded-md border border-gray-300 bg-white px-1.5 text-center text-xs tabular-nums text-gray-900 outline-none focus:border-brand"
+        />
+        <span className="text-xs text-gray-500">{unit}</span>
+      </span>
+    </div>
   )
 }

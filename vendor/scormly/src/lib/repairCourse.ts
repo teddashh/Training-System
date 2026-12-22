@@ -19,6 +19,7 @@ import { uid } from './id'
 import { translate } from '../i18n/I18nProvider'
 import { DICTIONARY } from '../i18n/dictionary'
 import { toast } from '../store/toastStore'
+import { normalizeUnits } from './units'
 
 /** One repair; `key` is an i18n key in the `common` namespace. */
 export interface RepairFix {
@@ -47,6 +48,7 @@ const ITEMS: Record<string, Record<string, Obj>> = {
   process: { steps: { title: '', text: '' } },
   steps: { steps: { title: '', html: '' } },
   comparison: { columns: { title: '', tone: 'neutral', items: [] } },
+  cards: { items: { badge: '', title: '', html: '' } },
   scenario: { nodes: { text: '', emotion: 'neutral', choices: [] } },
 }
 
@@ -150,6 +152,34 @@ class Repairer {
       }
     }
 
+    // Units: a list of { id, title }; lessons point at them with unitId.
+    const unitIds = new Set<string>()
+    if (c.units !== undefined) {
+      if (!Array.isArray(c.units)) {
+        delete c.units
+        this.fix('repairUnits')
+      } else {
+        const units: Obj[] = []
+        for (const raw of c.units as unknown[]) {
+          if (!isObj(raw)) {
+            this.fix('repairUnitDropped')
+            continue
+          }
+          const u: Obj = { ...raw }
+          const n = units.length + 1
+          const [id, newId] = this.claim(u.id, unitIds, 'unit')
+          u.id = id
+          if (newId) this.fix('repairUnitId', { n })
+          if (typeof u.title !== 'string') {
+            u.title = typeof u.title === 'number' ? String(u.title) : translate('content', 'unitN', { n })
+            this.fix('repairUnitTitle', { n, title: u.title as string })
+          }
+          units.push(u)
+        }
+        c.units = units
+      }
+    }
+
     const lessonIds = new Set<string>()
     const lessons: Obj[] = []
     ;(c.lessons as unknown[]).forEach((raw) => {
@@ -170,6 +200,10 @@ class Repairer {
         l.status = 'draft'
         this.fix('repairLessonStatus', { n })
       }
+      if (l.unitId !== undefined && (typeof l.unitId !== 'string' || !unitIds.has(l.unitId))) {
+        delete l.unitId
+        this.fix('repairLessonUnit', { n })
+      }
       if (!Array.isArray(l.blocks)) {
         l.blocks = []
         this.fix('repairLessonBlocks', { n })
@@ -179,7 +213,12 @@ class Repairer {
       lessons.push(l)
     })
     c.lessons = lessons
-    return c as unknown as Course
+    const course = c as unknown as Course
+    // Each unit's lessons together, in unit order (an empty list just goes).
+    const order = course.lessons.map((l) => l.id).join()
+    normalizeUnits(course)
+    if (course.lessons.map((l) => l.id).join() !== order) this.fix('repairUnitOrder')
+    return course
   }
 
   /** Blocks of one lesson (or the cover page); `where` names it in fixes. */
@@ -221,6 +260,9 @@ class Repairer {
       return b
     }
     const data: Obj = { ...b.data }
+    // An older quiz has no showFeedback: its feedback was part of showAnswers,
+    // so it must not pick up the factory default (true) below.
+    const quizFeedbackUnset = type === 'quiz' && data.showFeedback === undefined
     for (const [key, def] of Object.entries(defaults)) {
       if (def === undefined) continue
       if (data[key] === undefined) {
@@ -239,6 +281,7 @@ class Repairer {
         this.fix('repairDataType', { ...vars, key })
       }
     }
+    if (quizFeedbackUnset) data.showFeedback = data.showAnswers !== false
 
     for (const [key, template] of Object.entries(ITEMS[type] ?? {})) {
       data[key] = this.items(data[key] as unknown[], template, true, { ...vars, key })
@@ -250,7 +293,20 @@ class Repairer {
     if (type === 'comparison') {
       for (const col of data.columns as Obj[]) col.items = this.strings(col.items as unknown[], { ...vars, key: 'columns' })
     }
-    if (type === 'table') data.rows = this.rows(data.rows as unknown[], { ...vars, key: 'rows' })
+    if (type === 'table') {
+      data.rows = this.rows(data.rows as unknown[], { ...vars, key: 'rows' })
+      // Optional drawing hints: a malformed one is dropped quietly.
+      if (data.rowMarks !== undefined) {
+        data.rowMarks = Array.isArray(data.rowMarks)
+          ? data.rowMarks.map((m) => (m === 'highlight' || m === 'muted' ? m : ''))
+          : undefined
+      }
+      if (data.highlightColumn !== undefined) {
+        const raw = data.highlightColumn
+        const n = typeof raw === 'number' || (typeof raw === 'string' && /^\d+$/.test(raw.trim())) ? Number(raw) : NaN
+        data.highlightColumn = Number.isInteger(n) && n > 0 ? n : undefined
+      }
+    }
     if (type === 'scenario') {
       for (const node of data.nodes as Obj[]) {
         node.choices = this.items(node.choices as unknown[], CHOICE_TEMPLATE, true, { ...vars, key: 'choices' })

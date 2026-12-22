@@ -13,6 +13,7 @@ import { useT } from '../../i18n/I18nProvider'
 import BlockIcon from '../../blocks/BlockIcon'
 import { BLOCK_TEMPLATES, TEMPLATE_GROUPS, type BlockTemplate, type TemplateGroup } from '../../blocks/templates'
 import { createBlock } from '../../blocks/registry'
+import BlockPreview from '../../preview/BlockPreview'
 import BlockHoverPreview from './BlockHoverPreview'
 import type { Block } from '../../types/course'
 
@@ -48,6 +49,11 @@ interface MenuItem {
   variants?: { id: string; label: string }[]
   /** Search matched only this style: the item inserts it. */
   matched?: string
+  /** A style listed as its own item (variantsAsItems): drawn instead of the
+   *  description. */
+  preview?: Block
+  /** Also found by this (a style item: its block's name). */
+  keywords?: string
 }
 
 interface MenuGroup {
@@ -74,6 +80,7 @@ const CATEGORY_ICON: Record<BlockCategory, BlockType> = {
   text: 'heading',
   media: 'gallery',
   structure: 'process',
+  dividers: 'divider',
   interactive: 'hotspot',
   assessment: 'quiz',
   navigation: 'continue',
@@ -97,6 +104,7 @@ const CATEGORY_KEY: Record<BlockCategory, string> = {
   text: 'catText',
   media: 'catMedia',
   structure: 'catStructure',
+  dividers: 'catDividers',
   interactive: 'catInteractive',
   assessment: 'catAssessment',
   navigation: 'catNavigation',
@@ -169,9 +177,43 @@ export default function AddBlockMenu({
       }
     }),
     ...BLOCK_CATEGORIES.map(({ category }) => {
-      const all = Object.values(BLOCK_REGISTRY).filter(
-        (m) => m.category === category && (!forIntro || INTRO_BLOCK_TYPES.includes(m.type)),
-      )
+      const all = Object.values(BLOCK_REGISTRY)
+        .filter((m) => m.category === category && (!forIntro || INTRO_BLOCK_TYPES.includes(m.type)))
+        .flatMap((m): MenuItem[] => {
+          // Each style its own item, shown as it looks (dividers).
+          if (m.variantsAsItems) {
+            return blockVariants(m.type).map((v) => ({
+              key: `${m.type}:${v.id}`,
+              icon: m.type,
+              title: tb(`variant_${m.type}_${v.id}`),
+              description: tb(`${m.type}Desc`),
+              make: () => [createBlock(m.type, v.id)],
+              add: () => handleAdd(m.type, v.id),
+              // Only while open: every gap between blocks has a closed menu.
+              preview: open ? createBlock(m.type, v.id) : undefined,
+              keywords: tb(m.type),
+            }))
+          }
+          const title = tb(m.type)
+          const description = tb(`${m.type}Desc`)
+          const variants = blockVariants(m.type).map((v) => ({ id: v.id, label: tb(`variant_${m.type}_${v.id}`) }))
+          // Typing a style's name ("chevron") finds its block, set to that
+          // style, unless the block's own name matches.
+          const matched = q && !title.toLowerCase().includes(q)
+            ? variants.find((v) => v.label.toLowerCase().includes(q))?.id
+            : undefined
+          return [{
+            key: m.type,
+            icon: m.type,
+            title,
+            description,
+            make: () => [createBlock(m.type, matched)],
+            add: () => handleAdd(m.type, matched),
+            type: m.type,
+            variants: variants.length ? variants : undefined,
+            matched,
+          }]
+        })
       return {
         id: `blk:${category}`,
         section: 'blk' as const,
@@ -179,29 +221,7 @@ export default function AddBlockMenu({
         label: t(CATEGORY_KEY[category]),
         icon: CATEGORY_ICON[category],
         total: all.length,
-        items: all
-          .map((m): MenuItem => {
-            const title = tb(m.type)
-            const description = tb(`${m.type}Desc`)
-            const variants = blockVariants(m.type).map((v) => ({ id: v.id, label: tb(`variant_${m.type}_${v.id}`) }))
-            // Typing a style's name ("chevron") finds its block, set to that
-            // style — unless the block's own name matches.
-            const matched = q && !title.toLowerCase().includes(q)
-              ? variants.find((v) => v.label.toLowerCase().includes(q))?.id
-              : undefined
-            return {
-              key: m.type,
-              icon: m.type,
-              title,
-              description,
-              make: () => [createBlock(m.type, matched)],
-              add: () => handleAdd(m.type, matched),
-              type: m.type,
-              variants: variants.length ? variants : undefined,
-              matched,
-            }
-          })
-          .filter((it) => hit(it.title, it.description) || it.matched),
+        items: all.filter((it) => hit(it.title, it.description) || (it.keywords && hit(it.keywords, '')) || it.matched),
       }
     }),
   ].filter((g) => g.total > 0)
@@ -329,7 +349,7 @@ export default function AddBlockMenu({
     }
   }
 
-  // Beside the menu — right if the 22rem card fits in the window, else left —
+  // Beside the menu (right if the 22rem card fits in the window, else left),
   // aligned with its top and kept inside the viewport. It floats over the app
   // (sidebar included), so the canvas edge doesn't clip it.
   function previewPosition(): { left: number; top: number } | null {
@@ -544,11 +564,7 @@ export default function AddBlockMenu({
                               </span>
                               <span className="min-w-0 flex-1 text-sm font-medium leading-tight text-gray-800">{item.title}</span>
                               {item.variants &&
-                                (matchedLabel ? (
-                                  <span className="shrink-0 rounded-full bg-brand/15 px-1.5 py-px text-[10.5px] font-medium text-brand-dark">
-                                    {matchedLabel}
-                                  </span>
-                                ) : (
+                                !matchedLabel && (
                                   // Compact "has styles" mark, so titles keep to one line.
                                   <span
                                     title={tb('variantsCount', { n: item.variants.length })}
@@ -561,9 +577,25 @@ export default function AddBlockMenu({
                                     <span aria-hidden>{item.variants.length}</span>
                                     <span className="sr-only">{tb('variantsCount', { n: item.variants.length })}</span>
                                   </span>
-                                ))}
+                                )}
                             </span>
-                            <span className="text-xs leading-tight text-gray-500">{item.description}</span>
+                            {matchedLabel && (
+                              // The style the search matched, on its own line: a long name doesn't fit beside the title.
+                              <span className="max-w-full self-start truncate rounded-full bg-brand/15 px-1.5 py-px text-[10.5px] font-medium text-brand-dark">
+                                {matchedLabel}
+                              </span>
+                            )}
+                            {item.preview ? (
+                              // The style itself, at its real size, in a strip ("!": the
+                              // learner styles are unlayered, so they beat utilities).
+                              <span aria-hidden className="pointer-events-none flex h-10 w-full items-center overflow-hidden rounded-lg bg-white px-2 ring-1 ring-gray-100 [&_.sc-divider]:my-0! [&_.sc-spacer]:h-6! [&_.sc-spacer]:rounded [&_.sc-spacer]:border [&_.sc-spacer]:border-dashed [&_.sc-spacer]:border-gray-300">
+                                <span className="w-full">
+                                  <BlockPreview block={item.preview} />
+                                </span>
+                              </span>
+                            ) : (
+                              <span className="text-xs leading-tight text-gray-500">{item.description}</span>
+                            )}
                           </button>
                           {showChips && item.type && (
                             // The transparent padding bridges the pointer from the card to the chips.
@@ -574,7 +606,7 @@ export default function AddBlockMenu({
                                 className="pop-in flex flex-wrap gap-1 rounded-xl border border-gray-200 bg-white p-1.5 shadow-lg"
                               >
                                 {item.variants!.map((v) => {
-                                  const label = `${item.title} — ${v.label}`
+                                  const label = `${item.title}: ${v.label}`
                                   return (
                                     <button
                                       key={v.id}

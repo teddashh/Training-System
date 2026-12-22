@@ -12,6 +12,7 @@ const STEPS: { target: string | null; key: string }[] = [
   { target: 'add-block', key: 'Add' },
   { target: 'settings', key: 'Settings' },
   { target: 'preview', key: 'Preview' },
+  { target: 'comments', key: 'Comments' },
   { target: 'export', key: 'Export' },
   { target: 'save', key: 'Save' },
   { target: 'help', key: 'Help' },
@@ -49,8 +50,8 @@ function spotlightRect(el: HTMLElement): Rect {
   }
 }
 
-// Place the card below, above, right or left of the target — whichever fits
-// first — then clamp it into the viewport.
+// Place the card below, above, right or left of the target (whichever fits
+// first), then clamp it into the viewport.
 function placeCard(target: Rect | null, w: number, h: number) {
   const vw = window.innerWidth
   const vh = window.innerHeight

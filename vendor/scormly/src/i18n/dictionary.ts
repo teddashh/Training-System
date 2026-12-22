@@ -1,5 +1,6 @@
 import messages from '../../../../shared/locales/messages.json'
 import type { Language } from './types'
+import review from './locales/review'
 import common from './locales/common'
 import blocks from './locales/blocks'
 import themes from './locales/themes'
@@ -26,6 +27,7 @@ import explainers from './locales/explainers'
 // All translation namespaces. Each lives in its own file (src/i18n/locales/),
 // so they can be worked on in parallel without conflicts.
 const BASE_DICTIONARY = {
+  review,
   common,
   blocks,
   themes,

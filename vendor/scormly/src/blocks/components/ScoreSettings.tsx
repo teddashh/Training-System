@@ -1,17 +1,23 @@
 import { useT } from '../../i18n/I18nProvider'
 
-// Passing score + "show correct answers" controls shared by the scored
-// exercise editors (ordering, fill in the blanks). Mirrors the quiz editor.
+type ScoreChange = { passingScore?: number; showAnswers?: boolean; showFeedback?: boolean; requireCorrect?: boolean }
+
+// Passing score, "show correct answers", "show feedback" and "require correct answers":
+// shared by the scored block editors (quiz, ordering, fill in the blanks).
 export default function ScoreSettings({
   blockId,
   passingScore,
   showAnswers,
+  showFeedback,
+  requireCorrect,
   onChange,
 }: {
   blockId: string
   passingScore: number
   showAnswers: boolean
-  onChange: (change: { passingScore?: number; showAnswers?: boolean }, coalesceKey?: string) => void
+  showFeedback: boolean
+  requireCorrect: boolean
+  onChange: (change: ScoreChange, coalesceKey?: string) => void
 }) {
   const { t } = useT('quiz')
   return (
@@ -42,6 +48,32 @@ export default function ScoreSettings({
         <span>
           <span className="block font-medium text-gray-700">{t('showAnswers')}</span>
           <span className="mt-0.5 block text-xs text-gray-500">{t('showAnswersHelp')}</span>
+        </span>
+      </label>
+
+      <label className="flex items-start gap-2.5 text-sm">
+        <input
+          type="checkbox"
+          checked={showFeedback}
+          onChange={(e) => onChange({ showFeedback: e.target.checked })}
+          className="mt-0.5 h-4 w-4 accent-brand"
+        />
+        <span>
+          <span className="block font-medium text-gray-700">{t('showFeedback')}</span>
+          <span className="mt-0.5 block text-xs text-gray-500">{t('showFeedbackHelp')}</span>
+        </span>
+      </label>
+
+      <label className="flex items-start gap-2.5 text-sm">
+        <input
+          type="checkbox"
+          checked={requireCorrect}
+          onChange={(e) => onChange({ requireCorrect: e.target.checked })}
+          className="mt-0.5 h-4 w-4 accent-brand"
+        />
+        <span>
+          <span className="block font-medium text-gray-700">{t('requireCorrect')}</span>
+          <span className="mt-0.5 block text-xs text-gray-500">{t('requireCorrectHelp')}</span>
         </span>
       </label>
     </div>

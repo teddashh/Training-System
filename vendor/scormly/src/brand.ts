@@ -7,6 +7,7 @@ const tokens = Object.fromEntries([...css.matchAll(/--([\w-]+):\s*([^;]+);/g)].m
 export const brand = { ...data, logo, horizontalLogo, uploadedLogo: false }
 export const companyThemeTokens = {
   brand: tokens['brand-pink'], brandLight: tokens['brand-cyan'], brandDark: tokens['brand-burgundy'],
+  accent2: tokens['brand-blue'], accent2Dark: tokens['brand-blue'],
   radiusBtn: tokens['radius-control'], radiusInteractive: tokens['radius-panel'],
 }
 export function resolveThemeAlias(theme: string): string {

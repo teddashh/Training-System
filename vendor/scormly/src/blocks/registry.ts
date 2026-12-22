@@ -8,7 +8,7 @@ import { uid } from '../lib/id'
 import { translate } from '../i18n/I18nProvider'
 
 /** Basic-block groups of the add menu (labels: `common` cat<Name>). */
-export type BlockCategory = 'text' | 'media' | 'structure' | 'interactive' | 'assessment' | 'navigation'
+export type BlockCategory = 'text' | 'media' | 'structure' | 'dividers' | 'interactive' | 'assessment' | 'navigation'
 
 type DataOf<T extends BlockType> = BlockOfType<T>['data']
 
@@ -29,12 +29,23 @@ export interface BlockMeta<T extends BlockType = BlockType> {
   create: () => BlockOfType<T>
   /** Styles offered in the add menu; the first is the default (no overrides). */
   variants?: BlockVariant<T>[]
+  /** The add menu lists each style as its own item with a preview (one
+   *  click), in place of one item with style chips. */
+  variantsAsItems?: boolean
 }
 
 const baseSettings = { spacing: 'normal' as const }
 
 const c = (key: string, vars?: Record<string, string | number>) =>
   translate('content', key, vars)
+
+const sampleCards = (badge = '') =>
+  [1, 2, 3].map((n) => ({
+    id: uid('card'),
+    badge,
+    title: c('cardTitle', { n }),
+    html: `<p>${c('cardText')}</p>`,
+  }))
 
 export const BLOCK_REGISTRY: { [T in BlockType]: BlockMeta<T> } = {
   heading: {
@@ -46,6 +57,10 @@ export const BLOCK_REGISTRY: { [T in BlockType]: BlockMeta<T> } = {
       settings: { ...baseSettings },
       data: { level: 2, text: c('newHeading') },
     }),
+    variants: [
+      { id: 'plain' },
+      { id: 'section', data: () => ({ eyebrow: c('headingEyebrow'), subtitle: c('headingSubtitle') }) },
+    ],
   },
   paragraph: {
     type: 'paragraph',
@@ -130,6 +145,19 @@ export const BLOCK_REGISTRY: { [T in BlockType]: BlockMeta<T> } = {
         ],
       },
     }),
+    variants: [
+      { id: 'table' },
+      {
+        id: 'cards',
+        data: () => ({
+          layout: 'cards' as const,
+          rows: [
+            ['', c('comparisonOption', { n: 1 }), c('comparisonOption', { n: 2 })],
+            ...[1, 2, 3].map((n) => [c('tableHeader') + ' ' + n, c('tableCell'), c('tableCell')]),
+          ],
+        }),
+      },
+    ],
   },
   code: {
     type: 'code',
@@ -290,6 +318,22 @@ export const BLOCK_REGISTRY: { [T in BlockType]: BlockMeta<T> } = {
       },
     }),
   },
+  cards: {
+    type: 'cards',
+    category: 'structure',
+    create: () => ({
+      id: uid('block'),
+      type: 'cards',
+      settings: { ...baseSettings },
+      data: { items: sampleCards() },
+    }),
+    variants: [
+      { id: 'plain' },
+      { id: 'numbered', data: () => ({ numbered: true, items: sampleCards() }) },
+      { id: 'labels', data: () => ({ items: sampleCards(c('cardBadge')) }) },
+      { id: 'rows', data: () => ({ layout: 'rows' as const, numbered: true, items: sampleCards() }) },
+    ],
+  },
   comparison: {
     type: 'comparison',
     category: 'structure',
@@ -391,7 +435,7 @@ export const BLOCK_REGISTRY: { [T in BlockType]: BlockMeta<T> } = {
   scenario: {
     type: 'scenario',
     category: 'interactive',
-    variants: [{ id: 'classic' }, { id: 'chat', data: { layout: 'chat' } }],
+    variants: [{ id: 'classic' }, { id: 'chat', data: { layout: 'chat' } }, { id: 'scene', data: { layout: 'scene' } }],
     create: () => {
       const startId = uid('node')
       return {
@@ -436,6 +480,8 @@ export const BLOCK_REGISTRY: { [T in BlockType]: BlockMeta<T> } = {
       data: {
         passingScore: 80,
         showAnswers: true,
+        showFeedback: true,
+        shuffleOptions: true,
         questions: [
           {
             id: uid('q'),
@@ -475,6 +521,7 @@ export const BLOCK_REGISTRY: { [T in BlockType]: BlockMeta<T> } = {
         categories: [1, 2].map((n) => ({ id: uid('cat'), title: c('orderingCategory', { n }) })),
         passingScore: 80,
         showAnswers: true,
+        showFeedback: true,
       },
     }),
   },
@@ -491,6 +538,7 @@ export const BLOCK_REGISTRY: { [T in BlockType]: BlockMeta<T> } = {
         mode: 'type',
         passingScore: 80,
         showAnswers: true,
+        showFeedback: true,
         caseSensitive: false,
       },
     }),
@@ -498,7 +546,11 @@ export const BLOCK_REGISTRY: { [T in BlockType]: BlockMeta<T> } = {
   continue: {
     type: 'continue',
     category: 'navigation',
-    variants: [{ id: 'unrestricted' }, { id: 'restricted', data: { mode: 'restricted' } }],
+    variants: [
+      { id: 'unrestricted' },
+      { id: 'restricted', data: { mode: 'restricted' } },
+      { id: 'page', data: { newPage: true } },
+    ],
     create: () => ({
       id: uid('block'),
       type: 'continue',
@@ -508,16 +560,21 @@ export const BLOCK_REGISTRY: { [T in BlockType]: BlockMeta<T> } = {
   },
   divider: {
     type: 'divider',
-    category: 'navigation',
+    category: 'dividers',
+    variantsAsItems: true,
     variants: [
       { id: 'solid' },
       { id: 'dashed', data: { style: 'dashed' } },
       { id: 'dotted', data: { style: 'dotted' } },
+      { id: 'double', data: { style: 'double' } },
       { id: 'gradient', data: { style: 'gradient' } },
+      { id: 'bar', data: { style: 'bar' } },
       { id: 'dots', data: { style: 'dots' } },
       { id: 'ornament', data: { style: 'ornament' } },
+      { id: 'arrow', data: { style: 'arrow' } },
       { id: 'wave', data: { style: 'wave' } },
-      { id: 'label', data: { style: 'label', label: c('tplChapterLabel') } },
+      // A function: the label is read in the current language when it's made.
+      { id: 'label', data: () => ({ style: 'label', label: c('tplChapterLabel') }) },
       { id: 'spacer', data: { style: 'spacer' } },
     ],
     create: () => ({
@@ -545,6 +602,7 @@ export const BLOCK_CATEGORIES: { category: BlockCategory }[] = [
   { category: 'text' },
   { category: 'media' },
   { category: 'structure' },
+  { category: 'dividers' },
   { category: 'interactive' },
   { category: 'assessment' },
   { category: 'navigation' },

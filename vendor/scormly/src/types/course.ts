@@ -35,6 +35,7 @@ export type BlockType =
   | 'process'
   | 'steps'
   | 'comparison'
+  | 'cards'
   | 'beforeAfter'
   | 'reflection'
 
@@ -51,16 +52,43 @@ export type BlockBackground =
 
 export type BlockWidth = 'narrow' | 'normal' | 'wide' | 'full'
 
+/** Block padding preset, or 'custom' (BlockSettings.paddingTop / paddingBottom).
+ *  'normal' is the course's standard padding (CourseSettings.blockSpacing). */
+export type BlockSpacing = 'compact' | 'normal' | 'spacious' | 'custom'
+/** The course's standard block padding. */
+export type BlockSpacingPreset = 'compact' | 'normal' | 'spacious'
+
+/** Text spacing preset, for line spacing (the height of a line of body text)
+ *  and paragraph spacing (the space between the parts of a text: paragraphs,
+ *  list items, a heading and its subtitle, a note's label and its text). */
+export type TextSpacing = 'tight' | 'normal' | 'relaxed'
+export const TEXT_SPACINGS: readonly TextSpacing[] = ['tight', 'normal', 'relaxed']
+/** A block's paragraph spacing: a preset, or 'custom' (BlockSettings.paragraphGap). */
+export type ParagraphSpacing = TextSpacing | 'custom'
+
 // Shared visual settings for a block (spacing, background, etc.).
 export interface BlockSettings {
-  /** Inner padding of the block (most visible with a background). */
-  spacing?: 'compact' | 'normal' | 'spacious'
+  /** Inner padding of the block (most visible with a background). Missing or
+   *  'normal' = the course's standard (CourseSettings.blockSpacing). */
+  spacing?: BlockSpacing
+  /** With spacing 'custom': the padding above / below the content, in whole
+   *  px from 0 to PAD_MAX (a missing value is 0). Ignored by the presets. */
+  paddingTop?: number
+  paddingBottom?: number
+  /** The block's own line spacing; missing = the course's (CourseSettings.lineSpacing). */
+  lineSpacing?: TextSpacing
+  /** The block's own paragraph spacing; missing = the course's
+   *  (CourseSettings.paragraphSpacing). */
+  paragraphSpacing?: ParagraphSpacing
+  /** With paragraphSpacing 'custom': the space between the parts, in whole px
+   *  from 0 to GAP_MAX (a missing value is 0). */
+  paragraphGap?: number
   /** Background color of the block; 'none' (default) = transparent. */
   background?: BlockBackground
   /** Photo for background 'image' (assets/ path); dimmed so text stays readable. */
   backgroundImage?: string
   /** Block width: narrow (~60% of the column), normal (the column, default),
-   *  wide (breaks out past the column) or full — edge to edge of the page: a
+   *  wide (breaks out past the column) or full (edge to edge of the page): a
    *  full-width band (with a background the content stays in the column;
    *  without one, media such as text on image or a carousel spans the page). */
   width?: BlockWidth
@@ -80,6 +108,11 @@ export interface HeadingData {
   level: HeadingLevel
   text: string
   align?: TextAlign
+  /** Small accent line above the heading; empty = none. */
+  eyebrow?: string
+  /** Lead-in line under the heading, as inline rich text (bold, italic,
+   *  underline, links); empty = none. */
+  subtitle?: string
 }
 
 /** normal · lead (larger intro text) · dropcap (big first letter) ·
@@ -100,9 +133,26 @@ export interface ListData {
 
 export type NoteVariant = 'note' | 'tip' | 'success' | 'warning'
 
+export const NOTE_TITLE_STYLES = ['label', 'semibold', 'strong', 'heading'] as const
+export type NoteTitleStyle = (typeof NOTE_TITLE_STYLES)[number]
+
 export interface NoteData {
   variant: NoteVariant
+  /** Plain text (kept in sync as the plain version of html). */
   text: string
+  /** The text as inline rich text (bold, italic, underline, links); wins over text. */
+  html?: string
+  /** Small label above the text ("Key terms", "Out of scope"); empty = none.
+   *  Plain text: markup in it is shown as typed. */
+  title?: string
+  /** 'label' (default): small uppercase label; 'semibold' / 'strong': the same
+   *  uppercase label, heavier and in the text color; 'heading': a bold title
+   *  in normal case. */
+  titleStyle?: NoteTitleStyle
+  /** false hides the icon. */
+  icon?: boolean
+  /** The note's own color (#rrggbb) instead of its variant's. */
+  color?: string
 }
 
 // ── Multimedia ────────────────────────────────────────────────────────────────
@@ -167,6 +217,10 @@ export interface CodeData {
   language?: string
 }
 
+export type TableRowMark = '' | 'highlight' | 'muted'
+
+export type TableStyle = 'grid' | 'lines' | 'stripes' | 'panel'
+
 export interface TableData {
   /** Whether the first row is a header. */
   header: boolean
@@ -176,6 +230,24 @@ export interface TableData {
   width?: 'full' | 'auto'
   /** Where an 'auto' table sits (default 'left'). */
   align?: TextAlign
+  /** Design: 'grid' (default, every cell boxed), 'lines' (rules between rows,
+   *  accent line under the header), 'stripes' (tinted alternate rows) or
+   *  'panel' (rounded frame, colored header, bold first column). */
+  style?: TableStyle
+  /** Color of the header in the 'panel' design and of the card titles:
+   *  'theme' (default, the course accent), 'dark', or a hex color such as
+   *  '#0f766e' (the text turns white or dark to stay readable). */
+  headerColor?: string
+  /** A mark per row, by row index ('' or missing = none): 'highlight' tints
+   *  the row, 'muted' greys it out. The header row takes none. */
+  rowMarks?: TableRowMark[]
+  /** Layout 'cards' only: the column (1 = the first card) drawn with an
+   *  accent frame. */
+  highlightColumn?: number
+  /** 'cards' shows every column after the first as a card: the first row
+   *  gives the card titles, the first column the label of each line (its top
+   *  cell is unused). Needs two columns; `header`, `style`, `width`, `align` are ignored. */
+  layout?: 'table' | 'cards'
 }
 
 /** Quote presentation:
@@ -259,17 +331,25 @@ export interface ContinueData {
   /** As the lesson's last block it replaces the "Next lesson" card, which
    *  would do the same; true shows the card as well. */
   nextCard?: boolean
+  /** Mid-lesson: the button ends a page. The learner sees only the blocks up
+   *  to the next page break, and the button (or Next) opens the next page.
+   *  Off (default) = the blocks after it appear below on the same page. */
+  newPage?: boolean
 }
 
 // ── Divider ──────────────────────────────────────────────────────────────────
 
-/** Lines (solid/dashed/dotted/gradient), decorative separators (dots,
- *  ornament, wave), a line with a centered text label, or empty space. */
+/** Lines (solid/dashed/dotted/double/gradient), a short accent bar,
+ *  decorative separators (dots, ornament, arrow, wave), a line with a
+ *  centered text label, or empty space. */
 export type DividerStyle =
   | 'solid'
   | 'dashed'
   | 'dotted'
+  | 'double'
   | 'gradient'
+  | 'bar'
+  | 'arrow'
   | 'dots'
   | 'ornament'
   | 'wave'
@@ -349,6 +429,8 @@ export type ScenarioLayout =
   | 'classic'
   /** Phone-style messenger: an accumulating chat with reply bubbles. */
   | 'chat'
+  /** A stage: background picture, a large waist-up character on it, the line in a bubble. */
+  | 'scene'
 
 export interface ScenarioData {
   /** Character images by emotion (relative paths). */
@@ -360,6 +442,10 @@ export interface ScenarioData {
   layout?: ScenarioLayout
   /** Learner's avatar in chat layout (relative path); shown on their replies. */
   userAvatar?: string
+  /** Scene layout: waist-up character poses by emotion (relative paths). */
+  sceneImages?: Partial<Record<ScenarioEmotion, string>>
+  /** Scene layout: background picture (relative path). */
+  background?: string
 }
 
 // ── Quizzes (spec §5.1) ─────────────────────────────────────────────────────
@@ -380,11 +466,41 @@ export interface MatchingPair {
   right: string
 }
 
-export interface BaseQuestion {
+/** Optional explanations shown once the learner has answered. */
+export interface AnswerFeedback {
+  /** Shown when the answer is right. */
+  feedbackCorrect?: string
+  /** Shown when the answer is wrong. */
+  feedbackIncorrect?: string
+  /** Shown either way, where the one above is missing (older courses). */
+  feedback?: string
+}
+
+/** The explanation for a right (`ok`) or wrong answer; '' when there is none. */
+export function answerFeedback(src: AnswerFeedback, ok: boolean, trim = true): string {
+  // Hand-edited JSON may hold anything here: only text counts (as in the player).
+  const own = ok ? src.feedbackCorrect : src.feedbackIncorrect
+  const text = typeof own === 'string' ? own : typeof src.feedback === 'string' ? src.feedback : ''
+  return trim ? text.trim() : text
+}
+
+/**
+ * Whether a scored block shows the author's explanations after submitting
+ * (`showFeedback`). When the field is missing: a quiz follows `showAnswers`
+ * (its feedback used to be part of that switch), the exercise blocks show it.
+ * Same rule as feedbackShown() in the player.
+ */
+export function feedbackShown(
+  type: 'quiz' | 'ordering' | 'fillBlanks',
+  data: { showFeedback?: boolean; showAnswers?: boolean },
+): boolean {
+  if (typeof data.showFeedback === 'boolean') return data.showFeedback
+  return type === 'quiz' ? data.showAnswers !== false : true
+}
+
+export interface BaseQuestion extends AnswerFeedback {
   id: string
   prompt: string
-  /** Overall feedback for the question. */
-  feedback?: string
 }
 
 export interface SingleChoiceQuestion extends BaseQuestion {
@@ -434,11 +550,30 @@ export interface QuizData {
   /** Passing score as a percentage (0–100). */
   passingScore: number
   /**
-   * Reveal which answers are correct after submitting (highlighting + per-option
-   * and per-question feedback). When false, only the score is shown. Defaults to
-   * true when omitted (legacy quizzes).
+   * Reveal which answers are correct after submitting (highlighting, the
+   * verdict on each question, correct positions / blanks). Defaults to true
+   * when omitted (legacy quizzes).
    */
   showAnswers?: boolean
+  /**
+   * Show the explanations after submitting (per-option and per-question
+   * feedback), independent of showAnswers. See feedbackShown() for the
+   * default. Same on the ordering and fill-in-the-blanks blocks.
+   */
+  showFeedback?: boolean
+  /**
+   * Show the options of single / multiple choice questions in a random order,
+   * new on every attempt (default true). The other question types always
+   * shuffle what the learner picks from.
+   */
+  shuffleOptions?: boolean
+  /**
+   * The learner can't move on (Next, page breaks, restricted Continue, the
+   * next lesson) until every answer is right (100%); they retry until then.
+   * Once solved it stays solved, even if a later retry scores less. Same on
+   * the ordering and fill-in-the-blanks blocks.
+   */
+  requireCorrect?: boolean
 }
 
 // ── Image hotspots ──────────────────────────────────────────────────────────
@@ -495,7 +630,7 @@ export interface OrderingCategory {
   title: string
 }
 
-export interface OrderingData {
+export interface OrderingData extends AnswerFeedback {
   /** 'sequence': items are authored in the correct order and shown shuffled.
    *  'categories': the learner sorts each item into a category. */
   mode: 'sequence' | 'categories'
@@ -506,9 +641,13 @@ export interface OrderingData {
   passingScore: number
   /** Reveal correct positions/categories after submitting (default true). */
   showAnswers?: boolean
+  /** Show the explanation with the result (default true). */
+  showFeedback?: boolean
+  /** Hold the learner until it is solved, as QuizData.requireCorrect. */
+  requireCorrect?: boolean
 }
 
-export interface FillBlanksData {
+export interface FillBlanksData extends AnswerFeedback {
   /** Text with blanks in square brackets: "The capital is [Paris|paris]."
    *  Alternatives are separated by `|`; the first one is canonical. */
   text: string
@@ -518,6 +657,10 @@ export interface FillBlanksData {
   passingScore: number
   /** Reveal correct answers after submitting (default true). */
   showAnswers?: boolean
+  /** Show the explanation with the result (default true). */
+  showFeedback?: boolean
+  /** Hold the learner until it is solved, as QuizData.requireCorrect. */
+  requireCorrect?: boolean
   /** Compare typed answers case-sensitively (default false). */
   caseSensitive?: boolean
 }
@@ -596,6 +739,43 @@ export interface ComparisonData {
   versus?: boolean
 }
 
+// ── Cards (tiles with a label, a title and text) ────────────────────────────
+
+export interface CardItem {
+  id: string
+  /** Small label above the title (a category, a code); empty = none. */
+  badge: string
+  /** The label's color: 'accent' (the theme's main color), 'grey' or a hex
+   *  (#rrggbb); missing = the theme's second accent. */
+  badgeColor?: string
+  title: string
+  /** Rich text. */
+  html: string
+  /** Drawn with an accent tint, to single one card out. */
+  highlight?: boolean
+  /** Green (a good outcome) or red (a bad one) instead of the neutral card. */
+  tone?: 'positive' | 'negative'
+  /** The card's own tint (#rrggbb); wins over highlight and tone. */
+  color?: string
+}
+
+export interface CardsData {
+  items: CardItem[]
+  /** 'grid' (default): cards side by side; 'rows': one per line, as a list of
+   *  terms (label, title, text across). */
+  layout?: 'grid' | 'rows'
+  /** How a card's label is drawn: 'pill' (default, a tinted tag) or 'text'
+   *  (small grey capitals on their own line). */
+  labelStyle?: 'pill' | 'text'
+  /** 'band' draws each title on a tinted strip across the top of its card
+   *  (grid layout), with rules between the lines of a list below it. */
+  titleStyle?: 'plain' | 'band'
+  /** Number the cards 1, 2, 3… */
+  numbered?: boolean
+  /** Cards per line on wide screens (grid); missing = as many as fit. */
+  perRow?: 2 | 3 | 4
+}
+
 // ── Before / after slider ───────────────────────────────────────────────────
 
 export interface BeforeAfterData {
@@ -650,6 +830,7 @@ export type Block =
   | (BaseBlock & { type: 'process'; data: ProcessData })
   | (BaseBlock & { type: 'steps'; data: StepsData })
   | (BaseBlock & { type: 'comparison'; data: ComparisonData })
+  | (BaseBlock & { type: 'cards'; data: CardsData })
   | (BaseBlock & { type: 'beforeAfter'; data: BeforeAfterData })
   | (BaseBlock & { type: 'reflection'; data: ReflectionData })
 
@@ -667,10 +848,17 @@ export function isScoredBlock(block: Block): boolean {
 /** Blocks the learner has to finish before a restricted Continue below them
  *  unlocks: scored blocks, reflections and videos that require watching. */
 export function isTaskBlock(block: Block): boolean {
+  return isScoredBlock(block) || block.type === 'reflection' || isRequiredBlock(block)
+}
+
+/** Blocks that hold the learner whatever the gates: needed to leave the
+ *  lesson and to pass a page break below them. Videos that require watching
+ *  and scored blocks that require the right answers. */
+export function isRequiredBlock(block: Block): boolean {
   return (
-    isScoredBlock(block) ||
-    block.type === 'reflection' ||
-    (block.type === 'video' && !!block.data.requireWatch)
+    (block.type === 'video' && !!block.data.requireWatch) ||
+    ((block.type === 'quiz' || block.type === 'ordering' || block.type === 'fillBlanks') &&
+      !!block.data.requireCorrect)
   )
 }
 
@@ -679,7 +867,7 @@ export function isTaskBlock(block: Block): boolean {
 export const INTRO_BLOCK_TYPES: readonly BlockType[] = [
   'heading', 'paragraph', 'list', 'note', 'quote', 'columns', 'table', 'code',
   'image', 'gallery', 'imageText', 'video', 'audio', 'embed', 'attachment', 'divider',
-  'process', 'steps', 'comparison', 'beforeAfter',
+  'process', 'steps', 'comparison', 'cards', 'beforeAfter',
 ]
 
 /** `activeLessonId` (and block actions' lesson id) that addresses the course
@@ -693,7 +881,22 @@ export interface Lesson {
   title: string
   status: LessonStatus
   blocks: Block[]
+  /** The unit (Course.units) the lesson belongs to; none = before the units. */
+  unitId?: string
 }
+
+/** A named group of lessons (a unit, module or section). Lessons point at it
+ *  with `unitId`; `course.lessons` keeps each unit's lessons together, in the
+ *  order of `course.units`, after the lessons that have no unit. */
+export interface Unit {
+  id: string
+  title: string
+}
+
+/** How lessons in units are numbered for the learner:
+ *  unit: "Unit 2 · Lesson 1" · dotted: "Lesson 2.1" · none: "Lesson 5"
+ *  (counted through the whole course). */
+export type UnitNumbering = 'unit' | 'dotted' | 'none'
 
 /** Built-in theme IDs (see src/theme). */
 export type PresetThemeId =
@@ -721,6 +924,9 @@ export type ThemeShape = 'sharp' | 'soft' | 'rounded' | 'pill'
 export interface CustomTheme {
   /** #rrggbb */
   accent: string
+  /** Second accent (#rrggbb) for details: labels, numbers, table and card
+   *  headers. Missing = the accent. */
+  accent2?: string
   shape: ThemeShape
 }
 
@@ -736,7 +942,8 @@ export type NavigationMode =
   /** Free movement: Next/Previous always available. */
   | 'free'
   /** Linear: Next unlocks only once the current lesson is complete (gates,
-   *  required videos, and — under the 'quiz' rule — its quizzes answered).
+   *  required videos, and (under the 'quiz' rule) its quizzes answered);
+   *  lists of lessons keep the ones not reached yet locked.
    *  Previous stays available. */
   | 'linear'
 
@@ -756,6 +963,10 @@ export interface CourseSettings {
   showProgress?: boolean
   /** Custom text on the completion screen; empty = the built-in message. */
   finishMessage?: string
+  /** What Finish does in the LMS: show the completion screen with its Exit
+   *  button (`screen`, the default) or end the session right away (`exit`).
+   *  An unfinished or failed course always gets the screen. */
+  finishAction?: 'screen' | 'exit'
   /** BCP 47 language of the course content (e.g. 'en', 'uk'); sets `lang`. */
   contentLanguage?: string
   /** Width of the lesson content column (default DEFAULT_CONTENT_WIDTH). */
@@ -766,6 +977,37 @@ export interface CourseSettings {
   lessonTransition?: LessonTransition
   /** Font pairing for the learner-facing course (default 'modern'). */
   typography?: Typography
+  /** Standard padding of blocks (default 'normal'): what a block's 'normal'
+   *  spacing means. Blocks set to compact, spacious or custom keep theirs. */
+  blockSpacing?: BlockSpacingPreset
+  /** Line spacing of body text in every block (default 'normal'); a block
+   *  can set its own. */
+  lineSpacing?: TextSpacing
+  /** Space between paragraphs, list items, a heading and its subtitle… in
+   *  every block (default 'normal'); a block can set its own. */
+  paragraphSpacing?: TextSpacing
+  /** Look of every lesson's header: its number line and title (default 'plain'). */
+  lessonHeader?: LessonHeaderStyle
+  /** Alignment of the lesson header's text (default 'left'). */
+  lessonHeaderAlign?: 'left' | 'center'
+  /** Show the number line ("Lesson 1 of 4") above the lesson title. Missing =
+   *  as `showProgress` (older courses hid both with it). */
+  lessonHeaderNumber?: boolean
+  /** Size of the lesson title (default 'normal'). */
+  lessonHeaderSize?: LessonHeaderSize
+  /** Lesson numbers when the course has units (default 'unit'). */
+  unitNumbering?: UnitNumbering
+  /** The learner-facing word for a unit, e.g. "Module"; empty = "Unit" in
+   *  the player's language. */
+  unitLabel?: string
+  /** What the learner's buttons and messages call the package instead of a
+   *  course, e.g. "lesson" ("Start lesson"); empty = a course. Typed in the
+   *  form that follows "Start …" (lib/courseWording.ts). */
+  courseLabel?: string
+  /** What the player calls a lesson of this course, e.g. "part" ("Part 2 of
+   *  5"), and several of them ("parts": the menu, "4 parts"); empty = lesson. */
+  lessonLabel?: string
+  lessonsLabel?: string
 }
 
 export type ContentWidth = 'narrow' | 'normal' | 'wide' | 'full'
@@ -773,6 +1015,35 @@ export type BlockAnimation = 'none' | 'fade' | 'slide' | 'zoom'
 export type LessonTransition = 'none' | 'fade' | 'slide'
 /** modern: system sans · editorial: serif headings · rounded: rounded sans. */
 export type Typography = 'modern' | 'editorial' | 'rounded'
+
+/** plain: text only · accent: a short accent bar under the title · side: an
+ *  accent bar beside the text · panel: accent-colored panel · band: accent background across the page · tint: a
+ *  light accent background across the page. */
+export type LessonHeaderStyle = 'plain' | 'accent' | 'side' | 'panel' | 'band' | 'tint'
+export const LESSON_HEADER_STYLES: LessonHeaderStyle[] = ['plain', 'accent', 'side', 'panel', 'band', 'tint']
+export type LessonHeaderSize = 'small' | 'normal' | 'large'
+/** The course's lesson header style; anything unknown is 'plain'. */
+export function lessonHeaderStyle(settings: Pick<CourseSettings, 'lessonHeader'> | undefined): LessonHeaderStyle {
+  const v = settings?.lessonHeader
+  return v && LESSON_HEADER_STYLES.includes(v) ? v : 'plain'
+}
+/** Whether lessons show the number line above their title. */
+export function lessonNumberShown(settings: CourseSettings | undefined): boolean {
+  const own = settings?.lessonHeaderNumber
+  return typeof own === 'boolean' ? own : settings?.showProgress !== false
+}
+/** Classes of the element around a lesson's number line and title
+ *  (blocks.css .sc-lhead-*; the player's lessonHeadClass() is the same). */
+export function lessonHeaderClass(settings: CourseSettings | undefined): string {
+  const size = settings?.lessonHeaderSize
+  return [
+    `sc-lhead sc-lhead-${lessonHeaderStyle(settings)}`,
+    settings?.lessonHeaderAlign === 'center' ? 'sc-lhead-center' : '',
+    size === 'small' ? 'sc-lhead-sm' : size === 'large' ? 'sc-lhead-lg' : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
 
 /** Pixel widths of the content column (mirrored in the player's CSS). */
 export const CONTENT_WIDTH_PX: Record<ContentWidth, number> = {
@@ -793,7 +1064,11 @@ export interface CourseIntro {
   eyebrow?: string
   /** Start button label; empty = the player's built-in "Start course". */
   buttonLabel?: string
-  /** List the lessons under the start button (default true). */
+  /** Where the start button sits: under the title (`top`, the default) or
+   *  after the cover's blocks, before the lesson list (`bottom`). */
+  startPosition?: 'top' | 'bottom'
+  /** List the lessons at the end of the cover page, and show their number by
+   *  the start button (default true). */
   showOutline?: boolean
   /** Extra content under the title (INTRO_BLOCK_TYPES only). */
   blocks?: Block[]
@@ -835,5 +1110,7 @@ export interface Course {
   settings?: CourseSettings
   /** Optional cover page before the first lesson (not a lesson itself). */
   intro?: CourseIntro
+  /** Optional lesson groups; absent or empty = a flat list of lessons. */
+  units?: Unit[]
   lessons: Lesson[]
 }

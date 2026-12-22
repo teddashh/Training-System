@@ -3,6 +3,9 @@ import type JSZip from 'jszip'
 import { isScoredBlock, type Course } from '../types/course'
 import { customThemeTokens, DEFAULT_CUSTOM_THEME } from '../theme/customTheme'
 import { getMemoryAsset } from '../lib/assets'
+import { playerWording } from '../lib/courseWording'
+import { SCORM_LAUNCH_FILE } from './scormManifest'
+import { writeZip, ZipTooLargeError, ZIP_MAX_BYTES, type ZipEntry } from '../lib/zipStream'
 
 // Shared helpers for building the export .zip (SCORM and cmi5). Both targets
 // ship the same vanilla player; only the tracking script and the manifest
@@ -55,7 +58,7 @@ export function collectAssetPaths(course: Course): Set<string> {
   // JSON string / HTML attribute / CSS url() (quote, backslash escape, angle
   // bracket, query/fragment, line break). Spaces, Unicode, parentheses and
   // %-escapes are allowed, so the match is lazy and must end in `.ext`
-  // followed by a terminator — "see assets/a.png for details" stops at `.png`,
+  // followed by a terminator: "see assets/a.png for details" stops at `.png`,
   // while "assets/my file (1).png" is matched whole. Candidates are only ever
   // compared against real files in assets/, so an over-match is harmless.
   const re = /assets\/[^"'<>\\`?#\r\n]+?\.[A-Za-z0-9]+(?=["'<>\\`?#)\s,;]|$)/gu
@@ -93,16 +96,42 @@ async function addDir(
       )
     } else if (referenced.has(path)) {
       const file = await (child as FileSystemFileHandle).getFile()
-      zip.file(path, file)
+      addMedia(zip, path, file)
       paths.push(path)
     }
   }
   return paths
 }
 
+// Who is told how far the .zip being built is (0–100): the export toast.
+let progressListener: ((percent: number) => void) | null = null
+export function onZipProgress(listener: ((percent: number) => void) | null): void {
+  progressListener = listener
+}
+
+// The media of a zip being built (blobs by path). They are kept beside JSZip,
+// which starts reading a blob into memory the moment it is added: downloadZip
+// decides whether they are streamed to a file or added after all.
+const mediaOf = new WeakMap<JSZip, Map<string, Blob>>()
+// Text files (player, manifest) count as this much in the progress bar.
+const SMALL_FILE = 20_000
+function addMedia(zip: JSZip, path: string, data: Blob): void {
+  let media = mediaOf.get(zip)
+  if (!media) mediaOf.set(zip, (media = new Map()))
+  media.set(path, data)
+}
+
+// Video, audio, photos and archives are compressed already: deflating them
+// again only costs time (minutes on a course with large videos), so they are
+// stored as they are. Text, SVG and uncompressed formats still get deflated.
+const STORED = /\.(mp4|m4v|mov|webm|mkv|mp3|m4a|aac|ogg|oga|opus|flac|jpe?g|png|gif|webp|avif|heic|zip|gz|7z|rar|woff2?|pdf|docx|xlsx|pptx)$/i
+export function zipFileOptions(path: string): { compression: 'STORE' } | undefined {
+  return STORED.test(path) ? { compression: 'STORE' } : undefined
+}
+
 /**
  * The player runtime couldn't be downloaded from the site (offline, or a
- * deploy in progress) — unrelated to the project's own media files.
+ * deploy in progress), unrelated to the project's own media files.
  */
 export class PlayerFilesError extends Error {}
 
@@ -147,6 +176,12 @@ export async function addPlayer(
     }
     zip.file(name, content)
     files.push(name)
+    // SCORM launches a copy under another name (see SCORM_LAUNCH_FILE);
+    // index.html stays for opening the unpacked package by hand.
+    if (name === 'index.html' && scormVersion) {
+      zip.file(SCORM_LAUNCH_FILE, content)
+      files.push(SCORM_LAUNCH_FILE)
+    }
   }
 
   zip.file(tracking, await fetchPlayerFile(base, tracking))
@@ -156,7 +191,7 @@ export async function addPlayer(
   // LMS sandbox the SCO or serve it from a CDN that rejects runtime fetch()/XHR
   // for sibling files, whereas a <script src> always loads. Escape '<' so block
   // HTML can't break out of the <script> tag.
-  const dataJs = `window.__SCORMLY_COURSE__ = ${JSON.stringify(withThemeTokens(course)).replace(/</g, '\\u003c')};`
+  const dataJs = `window.__SCORMLY_COURSE__ = ${JSON.stringify(playerCourse(course)).replace(/</g, '\\u003c')};`
     + (scormVersion ? `\nwindow.__SCORMLY_SCORM__ = '${scormVersion}';` : '')
   zip.file('course-data.js', dataJs)
   files.push('course-data.js')
@@ -170,6 +205,13 @@ export function withThemeTokens(course: Course): Course & { themeTokens?: Return
   if (resolveThemeAlias(course.theme) === 'company') return { ...course, theme: 'company', themeTokens: companyThemeTokens }
   if (course.theme !== 'custom') return course
   return { ...course, themeTokens: customThemeTokens(course.customTheme ?? DEFAULT_CUSTOM_THEME) }
+}
+
+// What the player reads: the course plus what the editor resolves for it (the
+// custom palette, the phrases of a renamed course).
+export function playerCourse(course: Course): Course {
+  const courseWording = playerWording(course)
+  return { ...withThemeTokens(course), ...(courseWording && { courseWording }) }
 }
 
 // ADL/IMS control documents (XSD/DTD) referenced by imsmanifest.xml's
@@ -195,7 +237,7 @@ export const SCHEMA_FILES: Record<'scorm12' | 'scorm2004', string[]> = {
 /**
  * Add the SCORM schema files for `set` at the package root (byte-for-byte).
  * Best effort: the schemas are optional for nearly every LMS, so failing to
- * load them must not fail the export. All or nothing — a partial set would
+ * load them must not fail the export. All or nothing: a partial set would
  * break validators that follow the imports. Resolves to whether they were added.
  */
 export async function addSchemas(zip: JSZip, set: 'scorm12' | 'scorm2004'): Promise<boolean> {
@@ -216,7 +258,7 @@ export async function addSchemas(zip: JSZip, set: 'scorm12' | 'scorm2004'): Prom
   }
 }
 
-// Add media from the project's assets/ folder — only the files the course
+// Add media from the project's assets/ folder, only the files the course
 // references (orphans from replaced/removed media are skipped).
 export async function addAssets(
   zip: JSZip,
@@ -231,7 +273,7 @@ export async function addAssets(
     for (const path of referenced) {
       const blob = getMemoryAsset(path)
       if (blob) {
-        zip.file(path, blob)
+        addMedia(zip, path, blob)
         added.push(path)
       }
     }
@@ -243,18 +285,130 @@ export async function addAssets(
     })
     return await addDir(zip, assets, 'assets/', referenced)
   } catch {
-    // No assets folder — media is either absent or embedded as data URLs.
+    // No assets folder: media is either absent or embedded as data URLs.
     return []
   }
 }
 
 /** Generate the zip and trigger a browser download; resolves to the filename. */
+/**
+ * Put the media kept beside `zip` (see mediaOf) into it, for a zip that is
+ * built in memory. They get the date of the entries already there.
+ */
+export function includeMedia(zip: JSZip): void {
+  const media = mediaOf.get(zip)
+  if (!media) return
+  const date = Object.values(zip.files)[0]?.date
+  for (const [path, blob] of media) zip.file(path, blob, { ...zipFileOptions(path), ...(date && { date }) })
+}
+
+/** The author closed the "save as" window: the export just stops. */
+export class ExportCancelledError extends Error {}
+
+// With this much media the package is written straight to a file the author
+// picks (Chrome / Edge), not built in memory first.
+const STREAM_FROM = 200 * 1024 * 1024
+
+// Ask where to save a large package. null = build it in memory instead (no
+// such API, or the browser refused to open the window).
+async function pickZipFile(filename: string): Promise<FileSystemFileHandle | null> {
+  if (!window.showSaveFilePicker) return null
+  try {
+    return await window.showSaveFilePicker({
+      id: 'scormly-export',
+      suggestedName: filename,
+      types: [{ accept: { 'application/zip': ['.zip'] } }],
+    })
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') throw new ExportCancelledError()
+    return null
+  }
+}
+
+// JSZip writes a date's UTC fields as the entry's time; the same time here.
+function asWritten(d: Date): Date {
+  return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds())
+}
+
+async function streamZip(zip: JSZip, media: Map<string, Blob>, file: FileSystemFileHandle, total: number): Promise<void> {
+  const entries: ZipEntry[] = []
+  for (const name of Object.keys(zip.files)) {
+    const f = zip.files[name]
+    const data = f.dir ? new Blob([]) : new Blob([await f.async('arraybuffer')])
+    entries.push({ name, data, store: false, date: asWritten(f.date) })
+  }
+  const date = entries[0]?.date
+  for (const [name, data] of media) entries.push({ name, data, store: !!zipFileOptions(name), date })
+  const out = await file.createWritable()
+  let shown = -1
+  try {
+    await writeZip(
+      entries,
+      { write: (data, position) => out.write({ type: 'write', position, data: data as Uint8Array<ArrayBuffer> }) },
+      (done) => {
+        // 100 only once the file is closed (the browser then moves it in place).
+        const whole = Math.min(99, Math.floor((done / total) * 100))
+        if (whole <= shown) return
+        shown = whole
+        progressListener?.(whole)
+      },
+    )
+    await out.close()
+  } catch (err) {
+    await out.abort().catch(() => {})
+    throw err
+  }
+  progressListener?.(100)
+}
+
 export async function downloadZip(zip: JSZip, filename: string): Promise<string> {
-  const blob = await zip.generateAsync({
-    type: 'blob',
-    compression: 'DEFLATE',
-    compressionOptions: { level: 6 },
-  })
+  const media = mediaOf.get(zip) ?? new Map<string, Blob>()
+  let mediaBytes = 0
+  for (const blob of media.values()) mediaBytes += blob.size
+  // Neither way writes zip64; a little room is left for the headers.
+  if (mediaBytes > ZIP_MAX_BYTES - 64 * 1024 * 1024) throw new ZipTooLargeError()
+  if (mediaBytes >= STREAM_FROM) {
+    const file = await pickZipFile(filename)
+    if (file) {
+      await streamZip(zip, media, file, mediaBytes)
+      return file.name
+    }
+  }
+  includeMedia(zip)
+
+  // JSZip counts progress in files, so forty small player files would weigh as
+  // much as a video. The bar goes by bytes instead: the media before the file
+  // being written, plus JSZip's share of that file.
+  // Every entry, folders included: JSZip's percent counts them too.
+  const names = Object.keys(zip.files)
+  const weight = (name: string) => (zip.files[name].dir ? 0 : (media.get(name)?.size ?? 0) + SMALL_FILE)
+  const before = new Map<string, number>()
+  let total = 0
+  for (const name of names) {
+    before.set(name, total)
+    total += weight(name)
+  }
+  let shown = -1
+  const blob = await zip.generateAsync(
+    {
+      type: 'blob',
+      compression: 'DEFLATE',
+      compressionOptions: { level: 6 },
+    },
+    // Fires for every chunk written: report whole percents only, never backwards.
+    ({ percent, currentFile }) => {
+      const at = currentFile ? before.get(currentFile) : undefined
+      let done = percent
+      if (at !== undefined && currentFile && total > 0) {
+        const within = Math.min(1, Math.max(0, (percent / 100) * names.length - names.indexOf(currentFile)))
+        done = ((at + within * weight(currentFile)) / total) * 100
+      }
+      const whole = Math.min(100, Math.floor(done))
+      if (whole <= shown) return
+      shown = whole
+      progressListener?.(whole)
+    },
+  )
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url

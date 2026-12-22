@@ -16,8 +16,10 @@ import { DEFAULT_THEME, THEMES, isThemeId } from '../theme/themes'
 import { uid } from '../lib/id'
 import { translate } from '../i18n/I18nProvider'
 import type { Language } from '../i18n/types'
-import { makeSampleCourse } from '../lib/sampleCourse'
 import { repairCourse, type RepairFix } from '../lib/repairCourse'
+import { useReviewStore } from './reviewStore'
+import { clearProjectKey } from '../hooks/useRoute'
+import * as units from '../lib/units'
 
 const HISTORY_LIMIT = 50
 
@@ -65,6 +67,10 @@ export interface CourseState {
   // Project persistence (File System Access)
   directoryHandle: FileSystemDirectoryHandle | null
   projectName: string | null
+  /** Working without a project: the demo course or "just this tab". The
+   *  welcome screen shows while there is neither this nor a project. */
+  tabOnly: boolean
+  setTabOnly: (tabOnly: boolean) => void
   saveState: SaveState
   /** Repairs made to the last loaded / opened course (see repairCourse);
    *  empty for courses created in the app. */
@@ -103,12 +109,13 @@ export interface CourseState {
   updateIntro: (patch: Partial<CourseIntro>, coalesceKey?: string) => void
   loadCourse: (course: Course) => void
   /** Swap in a whole new version of the course (e.g. from a .zip) as one
-   *  undoable step — Ctrl+Z brings the previous version back. */
+   *  undoable step: Ctrl+Z brings the previous version back. */
   replaceCourse: (course: Course) => void
   /** Reset to a fresh in-memory demo course, localized to the current UI language. */
   newDemoCourse: () => void
   /** Load the built-in sample course (in memory) in the given language. */
-  loadSampleCourse: (lang: Language) => void
+  /** Opens the built-in sample course (its library pictures load first). */
+  loadSampleCourse: (lang: Language) => Promise<void>
 
   // ── Project ──
   openProject: (
@@ -123,11 +130,29 @@ export interface CourseState {
   lastSavedAt: number | null
 
   // ── Lessons ──
-  addLesson: () => void
+  /** Adds a lesson at the end of `unitId` (null: among the lessons without a
+   *  unit); by default at the end of the course, i.e. in the last unit. */
+  addLesson: (unitId?: string | null) => void
   renameLesson: (lessonId: string, title: string) => void
   deleteLesson: (lessonId: string) => void
+  /** Moves a lesson to another index; with units it takes the unit of the
+   *  lesson it was dropped on. */
   moveLesson: (fromIndex: number, toIndex: number) => void
+  /** Drag and drop onto a lesson or a unit header (see lib/units dropLesson). */
+  dropLesson: (lessonId: string, over: { lessonId: string } | { unitId: string }) => void
+  /** Keyboard move one step, across unit edges (see lib/units moveLessonStep). */
+  moveLessonStep: (lessonId: string, dir: -1 | 1) => void
   setLessonStatus: (lessonId: string, status: LessonStatus) => void
+
+  // ── Units ──
+  /** Adds a unit at the end and returns its id. The first unit takes in the
+   *  lessons that exist so far. */
+  addUnit: () => string
+  renameUnit: (unitId: string, title: string) => void
+  /** Removes a unit; its lessons join the unit above (see lib/units). */
+  deleteUnit: (unitId: string) => void
+  moveUnit: (unitId: string, dir: -1 | 1) => void
+  setLessonUnit: (lessonId: string, unitId: string | null) => void
 
   // ── Blocks ──
   addBlock: (lessonId: string, type: BlockType, atIndex?: number) => void
@@ -143,6 +168,7 @@ export interface CourseState {
     lessonId: string,
     blockId: string,
     settings: Partial<Block['settings']>,
+    coalesceKey?: string,
   ) => void
   deleteBlock: (lessonId: string, blockId: string) => void
   duplicateBlock: (lessonId: string, blockId: string) => void
@@ -156,7 +182,7 @@ export interface CourseState {
 // A first custom theme starts from the current preset's color and shape.
 function seedCustomTheme(course: Course): CustomTheme {
   const preset = course.theme === 'custom' ? THEMES[DEFAULT_THEME] : THEMES[course.theme] ?? THEMES[DEFAULT_THEME]
-  return { accent: preset.accent, shape: preset.shape }
+  return { accent: preset.accent, accent2: preset.accent2, shape: preset.shape }
 }
 
 function findLesson(course: Course, lessonId: string): Lesson | undefined {
@@ -230,6 +256,8 @@ export const useCourseStore = create<CourseState>((set, get) => {
 
     directoryHandle: null,
     projectName: null,
+    tabOnly: false,
+    setTabOnly: (tabOnly) => set({ tabOnly }),
     saveState: 'idle',
     loadFixes: [],
 
@@ -278,6 +306,7 @@ export const useCourseStore = create<CourseState>((set, get) => {
 
     loadCourse: (input) => {
       const { course, fixes } = migrateCourse(input)
+      useReviewStore.getState().reset()
       set({
         course,
         loadFixes: fixes,
@@ -304,8 +333,11 @@ export const useCourseStore = create<CourseState>((set, get) => {
       })
     },
 
-    loadSampleCourse: (lang) => {
+    loadSampleCourse: async (lang) => {
+      // The sample (its copy in every language) is loaded only when asked for.
+      const { makeSampleCourse } = await import('../lib/sampleCourse')
       const course = makeSampleCourse(lang)
+      useReviewStore.getState().reset()
       set({
         course,
         loadFixes: [],
@@ -319,6 +351,7 @@ export const useCourseStore = create<CourseState>((set, get) => {
 
     newDemoCourse: () => {
       const course = makeInitialCourse()
+      useReviewStore.getState().reset()
       set({
         course,
         loadFixes: [],
@@ -332,6 +365,8 @@ export const useCourseStore = create<CourseState>((set, get) => {
 
     openProject: (handle, name, input, history) => {
       const { course, fixes } = migrateCourse(input)
+      // Comments belong to a project (comments.json): the loader reads them.
+      useReviewStore.getState().reset()
       set({
         directoryHandle: handle,
         projectName: name,
@@ -348,15 +383,15 @@ export const useCourseStore = create<CourseState>((set, get) => {
 
     closeProject: () => {
       // Drop the project key from the URL.
-      if (window.location.hash.startsWith('#/app/')) window.location.hash = '/app'
-      set({ directoryHandle: null, projectName: null, saveState: 'idle' })
+      clearProjectKey()
+      set({ directoryHandle: null, projectName: null, tabOnly: false, saveState: 'idle' })
     },
 
     setSaveState: (saveState) =>
       set(saveState === 'saved' ? { saveState, lastSavedAt: Date.now() } : { saveState }),
     lastSavedAt: null,
 
-    addLesson: () => {
+    addLesson: (unitId) => {
       const id = uid('lesson')
       mutate((c) => {
         c.lessons.push({
@@ -365,6 +400,8 @@ export const useCourseStore = create<CourseState>((set, get) => {
           status: 'draft',
           blocks: [],
         })
+        const target = unitId === undefined ? (c.units?.[c.units.length - 1]?.id ?? null) : unitId
+        if (units.hasUnits(c)) units.setLessonUnit(c, id, target)
       })
       set({ activeLessonId: id })
     },
@@ -388,9 +425,38 @@ export const useCourseStore = create<CourseState>((set, get) => {
 
     moveLesson: (fromIndex, toIndex) =>
       mutate((c) => {
-        const [moved] = c.lessons.splice(fromIndex, 1)
-        if (moved) c.lessons.splice(toIndex, 0, moved)
+        const moved = c.lessons[fromIndex]
+        const over = c.lessons[toIndex]
+        if (moved && over) units.dropLesson(c, moved.id, { lessonId: over.id })
       }),
+
+    dropLesson: (lessonId, over) => mutate((c) => units.dropLesson(c, lessonId, over)),
+
+    moveLessonStep: (lessonId, dir) => mutate((c) => units.moveLessonStep(c, lessonId, dir)),
+
+    addUnit: () => {
+      const id = uid('unit')
+      mutate((c) => {
+        const first = !units.hasUnits(c)
+        c.units = [...(c.units ?? []), { id, title: translate('content', 'unitN', { n: (c.units?.length ?? 0) + 1 }) }]
+        // Grouping starts with every lesson so far in the first unit.
+        if (first) for (const lesson of c.lessons) lesson.unitId = id
+        units.normalizeUnits(c)
+      })
+      return id
+    },
+
+    renameUnit: (unitId, title) =>
+      mutate((c) => {
+        const unit = c.units?.find((u) => u.id === unitId)
+        if (unit) unit.title = title
+      }, `unit-title-${unitId}`),
+
+    deleteUnit: (unitId) => mutate((c) => units.deleteUnit(c, unitId)),
+
+    moveUnit: (unitId, dir) => mutate((c) => units.moveUnit(c, unitId, dir)),
+
+    setLessonUnit: (lessonId, unitId) => mutate((c) => units.setLessonUnit(c, lessonId, unitId)),
 
     setLessonStatus: (lessonId, status) =>
       mutate((c) => {
@@ -430,12 +496,12 @@ export const useCourseStore = create<CourseState>((set, get) => {
         if (block) Object.assign(block.data, data)
       }, coalesceKey),
 
-    updateBlockSettings: (lessonId, blockId, settings) =>
+    updateBlockSettings: (lessonId, blockId, settings, coalesceKey) =>
       mutate((c) => {
         const lesson = findContainer(c, lessonId)
         const block = lesson?.blocks.find((b) => b.id === blockId)
         if (block) Object.assign(block.settings, settings)
-      }),
+      }, coalesceKey),
 
     deleteBlock: (lessonId, blockId) => {
       mutate((c) => {

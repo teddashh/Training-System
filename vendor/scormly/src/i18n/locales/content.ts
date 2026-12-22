@@ -5,6 +5,12 @@ import type { LocaleTable } from '../types'
 // afterwards it is plain editable content.
 const content: LocaleTable = {
   en: {
+    unitN: "Unit {n}",
+    headingEyebrow: "Section",
+    headingSubtitle: "A short line that says what this part is about.",
+    cardTitle: "Card {n}",
+    cardText: "Describe this point in a sentence or two.",
+    cardBadge: "Label",
     newCourse: 'Untitled course',
     lessonN: 'Lesson {n}',
 
@@ -110,6 +116,12 @@ const content: LocaleTable = {
     tplChapterTitle: 'Chapter title',
   },
   uk: {
+    unitN: "Розділ {n}",
+    headingEyebrow: "Розділ",
+    headingSubtitle: "Короткий рядок про те, чому присвячена ця частина.",
+    cardTitle: "Картка {n}",
+    cardText: "Опишіть цей пункт одним-двома реченнями.",
+    cardBadge: "Позначка",
     newCourse: 'Новий курс',
     lessonN: 'Урок {n}',
 

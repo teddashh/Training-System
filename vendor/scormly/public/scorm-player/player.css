@@ -25,14 +25,17 @@ body {
 }
 .player-head-main { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
 .player-title { font-weight: 600; color: #111827; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.player-progress { font-size: 0.875rem; color: #9ca3af; }
+.player-progress { font-size: 0.875rem; color: #9ca3af; white-space: nowrap; }
 .player-nav { display: flex; gap: 0.5rem; }
 
 .player-body { flex: 1; overflow-x: clip; }
 .lesson { max-width: calc(var(--content-w, 768px) + 3rem); margin: 0 auto; padding: 3.5rem 1.5rem 4rem; }
 .lesson-intro { padding-top: 2rem; }
 .lesson-kicker { margin: 0 0 0.5rem; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--brand-dark); }
-.lesson h1.lesson-title { font-size: clamp(2rem, 1.5rem + 1.6vw, 2.6rem); line-height: 1.12; letter-spacing: -0.025em; font-weight: 750; margin: 0 0 2.5rem; color: #0b0b12; }
+.lesson h1.lesson-title { font-size: clamp(2rem, 1.5rem + 1.6vw, 2.6rem); line-height: 1.12; letter-spacing: -0.025em; font-weight: 750; margin: 0; color: #0b0b12; }
+.sc-lhead { margin-bottom: 2.5rem; }
+/* A header with a page-wide background starts at the top of the page. */
+.lesson > .sc-lhead:is(.sc-lhead-band, .sc-lhead-tint) { margin-top: -3.5rem; }
 .blocks > * + * { margin-top: 1.75rem; }
 h2 { font-size: 1.6rem; line-height: 1.2; }
 h3 { font-size: 1.25rem; line-height: 1.3; }
@@ -76,6 +79,10 @@ h1, h2, h3 { letter-spacing: -0.015em; margin: 0; }
 .finish-check.failed { background: #fee2e2; color: #991b1b; }
 .finish-todo { list-style: none; padding: 0; margin: 1.25rem auto 0; max-width: 28rem; display: grid; gap: 0.5rem; }
 .finish-todo .btn { width: 100%; }
+.finish-exited {
+  margin: 1.5rem auto 0; max-width: 28rem; padding: 0.875rem 1rem; border-radius: var(--radius-surface);
+  border: 1px solid #e5e7eb; background: #f3f4f6; color: #111827; font-weight: 600; outline-offset: 2px;
+}
 
 /* Text blocks */
 .rich-text { line-height: 1.7; }
@@ -97,11 +104,12 @@ ol.list { list-style: decimal; }
 figure { margin: 0; }
 figure img, video { width: 100%; border-radius: 0.5rem; }
 .video-required { display: flex; flex-direction: column; gap: 0.5rem; }
-.video-gate {
+.video-gate, .quiz-gate {
   margin: 0; padding: 0.5rem 0.75rem; border-radius: 0.375rem;
   background: color-mix(in srgb, var(--brand) 8%, transparent);
   color: var(--brand-dark); font-size: 0.875rem; font-weight: 500;
 }
+.quiz-gate { margin-top: 0.75rem; }
 figcaption { margin-top: 0.5rem; text-align: center; font-size: 0.875rem; font-style: italic; color: #6b7280; }
 .gallery { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.75rem; }
 @media (min-width: 640px) { .gallery { grid-template-columns: repeat(3, 1fr); } }
@@ -130,11 +138,14 @@ hr.divider { border: 0; border-top: 2px solid #d1d5db; margin: 0.5rem 0; }
 .outline-title { margin: 0; padding: 0.625rem 1rem; border-bottom: 1px solid #e5e7eb; background: #f9fafb; font-weight: 600; color: #374151; }
 .outline-list { list-style: none; margin: 0; padding: 0; }
 .outline-item { display: flex; align-items: center; gap: 0.75rem; width: 100%; padding: 0.625rem 1rem; border: 0; border-top: 1px solid #f3f4f6; background: transparent; text-align: left; font: inherit; color: #374151; cursor: pointer; }
-.outline-list li:first-child .outline-item { border-top: 0; }
+.outline-list > li:first-child > .outline-item { border-top: 0; }
 .outline-item:hover { background: color-mix(in srgb, var(--brand) 6%, transparent); }
-.outline-num { display: flex; align-items: center; justify-content: center; width: 1.5rem; height: 1.5rem; flex-shrink: 0; border-radius: 9999px; background: color-mix(in srgb, var(--brand) 12%, transparent); color: var(--brand-dark); font-size: 0.75rem; font-weight: 600; }
+.outline-num { display: flex; align-items: center; justify-content: center; min-width: 1.5rem; height: 1.5rem; padding: 0 0.3rem; box-sizing: border-box; flex-shrink: 0; border-radius: 9999px; background: color-mix(in srgb, var(--brand) 12%, transparent); color: var(--brand-dark); font-size: 0.75rem; font-weight: 600; }
 .outline-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .outline-arrow { flex-shrink: 0; color: #d1d5db; }
+.outline .sc-unit-head { padding: 0.75rem 1rem 0.375rem; border-top: 1px solid #e5e7eb; background: #fafafa; }
+.outline-list > .sc-unit:first-child > .sc-unit-head { border-top: 0; }
+.outline .sc-unit-name { font-size: 0.95rem; }
 
 /* Tabs */
 .tabs { border: 1px solid #e5e7eb; border-radius: var(--radius-surface); background: #fff; overflow: hidden; }
@@ -188,7 +199,7 @@ hr.divider { border: 0; border-top: 2px solid #d1d5db; margin: 0.5rem 0; }
 .hotspot-pop-text { margin: 0.25rem 0 0; font-size: 0.875rem; line-height: 1.6; color: #374151; white-space: pre-line; }
 .hotspot-progress { margin: 0.5rem 0 0; text-align: center; font-size: 0.875rem; color: #6b7280; }
 
-/* Timeline — vertical */
+/* Timeline: vertical */
 .timeline { list-style: none; margin: 0 0 0 0.5rem; padding: 0; border-left: 2px solid #e5e7eb; }
 .timeline-item { position: relative; padding: 0 0 1.5rem 1.5rem; }
 .timeline-item:last-child { padding-bottom: 0; }
@@ -199,7 +210,7 @@ hr.divider { border: 0; border-top: 2px solid #d1d5db; margin: 0.5rem 0; }
 .timeline-title { margin: 0.125rem 0 0; font-weight: 600; color: #111827; }
 .timeline-text { margin: 0.25rem 0 0; line-height: 1.6; color: #374151; white-space: pre-line; }
 
-/* Timeline — stepper */
+/* Timeline: stepper */
 .stepper { border: 1px solid #e5e7eb; border-radius: var(--radius-surface); background: #fff; padding: 1.25rem; }
 .stepper-dots { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
 .stepper-dot { width: 2rem; height: 2rem; border-radius: 9999px; border: 2px solid transparent; cursor: pointer;
@@ -219,7 +230,7 @@ hr.divider { border: 0; border-top: 2px solid #d1d5db; margin: 0.5rem 0; }
 .scenario-text { line-height: 1.6; margin: 0 0 1rem; }
 .scenario-choices { display: flex; flex-direction: column; gap: 0.5rem; }
 
-/* Scenario — chat / messenger layout */
+/* Scenario: chat / messenger layout */
 .chat { max-width: 26rem; margin: 0 auto; display: flex; flex-direction: column;
   border: 1px solid #d1d5db; border-radius: 1.5rem; overflow: hidden; background: #f9fafb; }
 .chat-header { display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem;
@@ -260,6 +271,7 @@ span.chat-msg-avatar { background: #d1d5db; }
 .quiz-feedback { margin-top: 0.75rem; font-size: 0.875rem; font-weight: 500; }
 .quiz-result { border: 1px solid #e5e7eb; border-radius: 0.5rem; background: #f9fafb; padding: 1.25rem; }
 .quiz-score { font-size: 1.125rem; font-weight: 600; }
+.quiz-explain { margin: 0.5rem 0 0; font-size: 0.875rem; color: #374151; white-space: pre-line; }
 
 /* Ordering (sequence / categories) */
 .ord-hint { color: #6b7280; font-size: 0.875rem; margin: 0 0 0.75rem; }
@@ -421,7 +433,7 @@ html[data-a11y-contrast][data-theme="terminal"] .btn:not(.btn-outline) { box-sha
 .menu-btn svg { width: 1.25rem; height: 1.25rem; }
 .lesson-menu { position: fixed; inset: 0; z-index: 30; }
 .lesson-menu[hidden] { display: none; }
-.menu-backdrop { position: absolute; inset: 0; background: rgb(17 24 39 / 0.25); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); animation: sc-in-fade 0.2s ease-out both; }
+.menu-backdrop { position: absolute; inset: 0; background: rgb(17 24 39 / 0.35); animation: sc-in-fade 0.2s ease-out both; }
 .menu-panel {
   position: absolute; top: 0; bottom: 0; left: 0; display: flex; flex-direction: column;
   width: 20rem; max-width: 86vw; background: #fff; box-shadow: 24px 0 60px -20px rgb(15 23 42 / 0.35);
@@ -447,12 +459,16 @@ html[data-a11y-contrast][data-theme="terminal"] .btn:not(.btn-outline) { box-sha
 .menu-row.is-current { background: color-mix(in srgb, var(--brand) 10%, #fff); color: var(--brand-dark); font-weight: 650; }
 .menu-dot {
   display: flex; flex-shrink: 0; align-items: center; justify-content: center;
-  width: 1.6rem; height: 1.6rem; border-radius: 9999px; background: #f0f0f3; color: #6b7280;
+  min-width: 1.6rem; height: 1.6rem; padding: 0 0.3rem; box-sizing: border-box; border-radius: 9999px; background: #f0f0f3; color: #6b7280;
   font-size: 0.75rem; font-weight: 700;
 }
 .menu-row.is-current .menu-dot { background: var(--brand); color: #fff; }
 .menu-dot.is-done { background: #10b981; color: #fff; }
 .menu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Unit headings in the menu (look: .sc-unit-* in the shared block design). */
+.menu-list .menu-list { padding: 0; }
+.menu-list .sc-unit-head { padding: 0.9rem 0.75rem 0.3rem; }
+.menu-list .sc-unit-name { font-size: 0.92rem; }
 
 .next-card {
   display: flex; align-items: center; justify-content: space-between; gap: 1rem;
@@ -498,9 +514,9 @@ html[data-a11y-contrast] .blk-has-bg :is(h1, h2, h3, p, li, .rich-text, .rich-te
 html[data-a11y-contrast] .sc-intro-split, html[data-a11y-contrast] .sc-intro-minimal { background: #fff; border: 2px solid #000; }
 html[data-a11y-contrast] .sc-intro-split .sc-intro-text, html[data-a11y-contrast] .sc-intro-minimal .sc-intro-text { color: #000; }
 
-/* >>> shared block design (generated from src/styles/blocks.css — do not edit here) */
+/* >>> shared block design (generated from src/styles/blocks.css; do not edit here) */
 /* ==========================================================================
- * Learner-facing block design — shared by the editor canvas, the in-app
+ * Learner-facing block design, shared by the editor canvas, the in-app
  * preview and the exported SCORM player.
  *
  * SOURCE OF TRUTH. public/scorm-player/player.css carries a copy between the
@@ -518,9 +534,47 @@ html[data-a11y-contrast] .sc-intro-split .sc-intro-text, html[data-a11y-contrast
   border-radius: calc(var(--radius-surface) * 1.5);
   padding: 2rem clamp(1.25rem, 5%, 2.75rem);
 }
-.blk-has-bg.blk-pad-compact { padding-block: 1.25rem; }
+.blk-has-bg.blk-pad-compact { padding-block: 0.875rem; }
 .blk-has-bg.blk-pad-spacious { padding-block: 3.75rem; }
 .blk-pad-spacious:not(.blk-has-bg) { padding-block: 1.75rem; }
+/* Compact without a panel: the block moves closer to its neighbours. The
+   negative margins sit on the content, so they add to whatever gap the page
+   puts between blocks (editor, preview and player space them differently).
+   Custom padding without a panel starts from there too: 0 is as close as
+   compact, 16px matches normal. Its pull is in px like the author's numbers,
+   so that holds at any text size (Aa); compact grows with the text. */
+.blk-pad-compact:not(.blk-has-bg) { --blk-pull: 1rem; }
+.blk-pad-custom:not(.blk-has-bg) { --blk-pull: 16px; }
+:is(.blk-pad-compact, .blk-pad-custom):not(.blk-has-bg) > :first-child { margin-top: calc(-1 * var(--blk-pull)); }
+:is(.blk-pad-compact, .blk-pad-custom):not(.blk-has-bg) > :last-child { margin-bottom: calc(-1 * var(--blk-pull)); }
+/* Custom padding (spacing 'custom'): the author's own top / bottom in px, set
+   inline as --blk-pt / --blk-pb. Explicit values win over the panel defaults
+   and over the seams of joined panels. */
+.blk.blk-pad-custom { padding-top: var(--blk-pt, 0px) !important; padding-bottom: var(--blk-pb, 0px) !important; }
+
+/* ── Text spacing: settings.lineSpacing / paragraphSpacing ──────────────── */
+/* Line spacing scales each body text's own line height (--sc-lh); paragraph
+   spacing scales each gap between the parts of a text (--sc-ps): paragraphs,
+   list items, a heading's eyebrow and subtitle, a note's label. A block's
+   custom gap (--sc-gap, px) replaces those gaps. The course sets the classes
+   on the content root, a block on its wrapper ("normal" there undoes the
+   course's choice). The learner's readable spacing (Aa) still wins. */
+.sc-lh-tight { --sc-lh: 0.85; }
+.sc-lh-normal { --sc-lh: 1; }
+.sc-lh-relaxed { --sc-lh: 1.2; }
+.sc-ps-tight { --sc-ps: 0.3; }
+.sc-ps-normal { --sc-ps: 1; }
+.sc-ps-relaxed { --sc-ps: 1.75; }
+.rich-text { line-height: calc(1.7 * var(--sc-lh, 1)); }
+/* Paragraphs and lists in rich text have no margins of their own (browsers
+   give them 1em, Tailwind none), only the paragraph spacing between them. */
+.rich-text :is(p, ul, ol) { margin-block: 0; }
+.rich-text > :is(p, ul, ol) + :is(p, ul, ol) { margin-top: var(--sc-gap, calc(1em * var(--sc-ps, 1))); }
+/* The list block. */
+.sc-list { margin-block: 0; padding-left: 1.5rem; line-height: calc(1.6 * var(--sc-lh, 1)); }
+ul.sc-list { list-style: disc; }
+ol.sc-list { list-style: decimal; }
+.sc-list > li + li { margin-top: var(--sc-gap, calc(0.4rem * var(--sc-ps, 1))); }
 
 [data-bg="none"] { background-color: #fff; }
 [data-bg="muted"] { background-color: #f4f4f6; }
@@ -550,6 +604,9 @@ html[data-a11y-contrast] .sc-intro-split .sc-intro-text, html[data-a11y-contrast
 .blk[data-bg="accent"] + .blk[data-bg="accent"],
 .blk[data-bg="gradient"] + .blk[data-bg="gradient"],
 .blk[data-bg="dark"] + .blk[data-bg="dark"] {
+  /* The panel comes in as one (preview and player reveal it together): a
+     zoom would scale each part on its own and open seams, so it fades. */
+  --blk-in-zoom: sc-in-fade;
   margin-block-start: 0 !important;
   border-top-left-radius: 0;
   border-top-right-radius: 0;
@@ -560,6 +617,7 @@ html[data-a11y-contrast] .sc-intro-split .sc-intro-text, html[data-a11y-contrast
 .blk[data-bg="accent"]:has(+ .blk[data-bg="accent"]),
 .blk[data-bg="gradient"]:has(+ .blk[data-bg="gradient"]),
 .blk[data-bg="dark"]:has(+ .blk[data-bg="dark"]) {
+  --blk-in-zoom: sc-in-fade;
   margin-block-end: 0 !important;
   border-bottom-left-radius: 0;
   border-bottom-right-radius: 0;
@@ -636,6 +694,39 @@ html[data-a11y-contrast] .sc-intro-split .sc-intro-text, html[data-a11y-contrast
 .sc-table-auto { width: auto; }
 .sc-table-center { margin-inline: auto; }
 .sc-table-right { margin-left: auto; }
+/* Table designs; the default is the grid. Rows carry sc-table-alt (the editor
+   adds helper rows, so nth-child would drift). */
+table.sc-table.sc-table-lines :is(th, td),
+table.sc-table.sc-table-stripes :is(th, td) { border-width: 0 0 1px; }
+table.sc-table.sc-table-lines { border-width: 0; }
+table.sc-table.sc-table-stripes { border-width: 0; }
+table.sc-table.sc-table-lines :is(th, .sc-table-head > td) { background: none; border-bottom: 2px solid var(--brand); }
+table.sc-table.sc-table-stripes :is(th, .sc-table-head > td) { background: none; border-bottom-width: 2px; }
+table.sc-table.sc-table-stripes .sc-table-alt > td { background: color-mix(in srgb, currentColor 5%, transparent); }
+table.sc-table.sc-table-panel {
+  border-collapse: separate; border-spacing: 0; overflow: hidden;
+  border: 1px solid rgb(17 24 39 / 0.12); border-radius: calc(var(--radius-surface) * 1.5 + 2px);
+}
+table.sc-table.sc-table-panel :is(th, td) { border-width: 1px 0 0; padding: 0.75rem 0.95rem; vertical-align: top; line-height: 1.45; }
+table.sc-table.sc-table-panel { font-size: 0.94rem; }
+table.sc-table.sc-table-panel > :first-child > tr:first-child > * { border-top-width: 0; }
+/* The editor's row of column buttons sits above the header, not in the table. */
+table.sc-table.sc-table-panel tr.sc-table-tools + tr > * { border-top-width: 0; }
+table.sc-table.sc-table-panel :is(th, .sc-table-head > td:not(.sc-table-tool)) {
+  background: var(--sc-thead-bg, var(--accent2, var(--brand))); color: var(--sc-thead-fg, #fff);
+  font-size: 0.7rem; line-height: 1.3; font-weight: 600; letter-spacing: 0.09em; text-transform: uppercase;
+}
+table.sc-table.sc-table-panel tr:not(.sc-table-head) > td:first-child { font-weight: 600; }
+/* Line breaks typed in a cell are kept. */
+.sc-table :is(th, td) { white-space: pre-line; }
+/* Row marks (TableData.rowMarks). */
+table.sc-table.sc-table tr.sc-row-hl > td:not(.sc-table-tool) { background: color-mix(in srgb, var(--accent2, var(--brand)) 10%, transparent); }
+table.sc-table.sc-table tr.sc-row-muted > td:not(.sc-table-tool) {
+  background: color-mix(in srgb, currentColor 4%, transparent); color: color-mix(in srgb, currentColor 55%, transparent);
+}
+.blk-on-dark table.sc-table.sc-table tr.sc-row-hl > td:not(.sc-table-tool) { background: rgb(255 255 255 / 0.14); }
+/* The editor's cell inputs take the header look too. */
+table.sc-table.sc-table-panel .sc-table-head :is(input, textarea) { text-transform: inherit; letter-spacing: inherit; }
 
 .sc-img { margin: 0; }
 .sc-img img {
@@ -673,7 +764,7 @@ html[data-a11y-contrast] .sc-intro-split .sc-intro-text, html[data-a11y-contrast
 .sc-gallery figcaption { margin-top: 0.4rem; text-align: center; font-size: 0.8rem; font-style: normal; color: #6b7280; }
 
 /* ── Carousel ───────────────────────────────────────────────────────────── */
-.sc-carousel { outline: none; }
+.sc-carousel { position: relative; outline: none; }
 .sc-carousel:focus-visible .sc-carousel-viewport { outline: 2px solid var(--brand-dark); outline-offset: 3px; }
 .sc-carousel-viewport {
   position: relative; overflow: hidden; touch-action: pan-y; user-select: none;
@@ -684,10 +775,15 @@ html[data-a11y-contrast] .sc-intro-split .sc-intro-text, html[data-a11y-contrast
 .sc-carousel-track { display: flex; transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1); }
 .sc-carousel-slide { flex: 0 0 100%; aspect-ratio: 16 / 10; }
 .sc-carousel-slide img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+/* Prev / next live in the foot with the dots (.sc-carousel-nav). On wider
+ * screens they are lifted over the middle of the image, placed from the
+ * carousel's top: a percentage margin is a share of the width, and half a
+ * 16:10 slide is width × 10 / 16 / 2. A phone keeps them in the foot, where
+ * they don't cover the slide. */
 .sc-carousel-btn {
-  position: absolute; top: 50%; z-index: 1;
-  display: flex; align-items: center; justify-content: center;
-  width: 2.75rem; height: 2.75rem; margin-top: -1.375rem; padding: 0;
+  position: absolute; top: 0; z-index: 1;
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  width: 2.75rem; height: 2.75rem; margin-top: calc(100% * 10 / 32 - 1.375rem); padding: 0;
   border: 0; border-radius: 9999px; cursor: pointer;
   background: rgb(255 255 255 / 0.92); color: #111827;
   box-shadow: 0 6px 18px rgb(0 0 0 / 0.2);
@@ -700,7 +796,26 @@ html[data-a11y-contrast] .sc-intro-split .sc-intro-text, html[data-a11y-contrast
 .sc-next { right: 0.875rem; }
 .sc-carousel-foot { display: flex; align-items: center; gap: 1rem; margin-top: 0.875rem; min-height: 1.5rem; }
 .sc-carousel-caption { flex: 1; margin: 0; font-size: 0.9rem; line-height: 1.5; color: #4b5563; }
+.sc-carousel-nav { display: contents; }
 .sc-carousel-dots { display: flex; gap: 0.375rem; margin-left: auto; }
+/* Full width: a 21:9 slide (the phone layout below has no overlay). */
+@media (min-width: 640px) {
+  .blk-full:not(.blk-has-bg) .sc-carousel-btn { margin-top: calc(100% * 9 / 42 - 1.375rem); }
+}
+@media (max-width: 639px) {
+  .sc-carousel-foot { flex-wrap: wrap; gap: 0 1rem; }
+  /* First and centered, so the buttons stay put whatever the caption's length. */
+  .sc-carousel-nav { display: flex; align-items: center; gap: 0.875rem; order: -1; margin: 0 auto 0.5rem; }
+  .sc-carousel-caption { flex-basis: 100%; }
+  .sc-carousel-dots { margin-left: 0; }
+  .sc-carousel-btn {
+    position: static; width: 2.25rem; height: 2.25rem; margin: 0;
+    border: 1px solid #e5e7eb; background: #fff;
+    box-shadow: 0 1px 2px rgb(15 23 42 / 0.06);
+  }
+  .sc-carousel-btn:hover { background: #f3f4f6; transform: none; }
+  .sc-carousel-btn:focus-visible { outline-color: var(--brand-dark); }
+}
 .sc-carousel-dots button {
   width: 0.5rem; height: 0.5rem; padding: 0; border: 0; border-radius: 9999px; cursor: pointer;
   background: #d1d5db; transition: width 0.3s ease, background-color 0.3s ease;
@@ -795,7 +910,7 @@ html[data-a11y-contrast] .sc-intro-split .sc-intro-text, html[data-a11y-contrast
   display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover;
   border-radius: calc(var(--radius-surface) * 1.5 + 4px);
 }
-.sc-imgtext-body { font-size: 1.05rem; line-height: 1.7; }
+.sc-imgtext-body { font-size: 1.05rem; line-height: calc(1.7 * var(--sc-lh, 1)); }
 .sc-imgtext-overlay {
   position: relative; display: flex; align-items: flex-end; min-height: 24rem; overflow: hidden;
   border-radius: calc(var(--radius-surface) * 1.5 + 4px);
@@ -826,8 +941,8 @@ html[data-a11y-contrast] .sc-intro-split .sc-intro-text, html[data-a11y-contrast
   .sc-columns-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 .sc-column { min-width: 0; }
-.sc-column-title { margin: 0 0 0.5rem; font-size: 1.1rem; line-height: 1.3; font-weight: 700; letter-spacing: -0.01em; color: #111827; }
-.sc-column-text { font-size: 0.98rem; line-height: 1.65; color: #374151; }
+.sc-column-title { margin: 0 0 var(--sc-gap, calc(0.5rem * var(--sc-ps, 1))); font-size: 1.1rem; line-height: 1.3; font-weight: 700; letter-spacing: -0.01em; color: #111827; }
+.sc-column-text { font-size: 0.98rem; line-height: calc(1.65 * var(--sc-lh, 1)); color: #374151; }
 .sc-columns-cards .sc-column {
   padding: 1.5rem; background: #fff;
   border: 1px solid rgb(17 24 39 / 0.07); border-top: 3px solid var(--brand);
@@ -904,6 +1019,9 @@ html[data-a11y-contrast] .sc-intro-split .sc-intro-text, html[data-a11y-contrast
   background: var(--note-bg); color: var(--note-text);
 }
 .sc-note-tip { --note: var(--brand); --note-bg: color-mix(in srgb, var(--brand) 9%, #fff); --note-text: color-mix(in srgb, var(--brand-dark) 80%, #000); }
+/* A note's own color (NoteData.color). */
+.sc-note.sc-note-own { --note: var(--sc-note); --note-bg: color-mix(in srgb, var(--sc-note) 9%, #fff); --note-text: var(--sc-note-text); }
+.sc-note.sc-note-own .sc-note-title { color: var(--sc-note-text); }
 .sc-note-success { --note: #16a34a; --note-bg: #f0fdf4; --note-text: #14532d; }
 .sc-note-warning { --note: #d97706; --note-bg: #fffbeb; --note-text: #78350f; }
 .sc-note-icon {
@@ -911,11 +1029,33 @@ html[data-a11y-contrast] .sc-intro-split .sc-intro-text, html[data-a11y-contrast
   width: 2rem; height: 2rem; border-radius: 9999px; color: #fff; background: var(--note);
 }
 .sc-note-icon svg { width: 1.1rem; height: 1.1rem; }
-.sc-note-text { flex: 1; margin: 0; padding-top: 0.25rem; line-height: 1.6; color: inherit; white-space: pre-line; }
+.sc-note-body { flex: 1; min-width: 0; padding-top: 0.25rem; }
+.sc-note-title {
+  margin: 0 0 var(--sc-gap, calc(0.3rem * var(--sc-ps, 1))); color: color-mix(in srgb, var(--note) 75%, #000);
+  font-size: 0.68rem; line-height: 1.3; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase;
+}
+.sc-note .sc-note-title.sc-note-title-semibold { color: var(--note-text); font-size: 0.72rem; font-weight: 700; }
+/* A step larger too: a course font without an 800 weight draws it as 700. */
+.sc-note .sc-note-title.sc-note-title-strong { color: var(--note-text); font-size: 0.8rem; font-weight: 800; }
+.sc-note .sc-note-title.sc-note-title-heading {
+  color: var(--note-text);
+  font-size: 1.05rem; line-height: 1.4; font-weight: 700; letter-spacing: 0; text-transform: none;
+}
+.sc-note-text { margin: 0; line-height: calc(1.6 * var(--sc-lh, 1)); color: inherit; white-space: pre-line; }
+.sc-note-text :is(p, div) { margin: 0; }
+/* Under a label the note reads as a small reference box. */
+.sc-note-title + .sc-note-text { font-size: 0.95rem; }
+.sc-note-text[contenteditable], .sc-note-text [contenteditable] { color: inherit; font-size: inherit; line-height: inherit; }
+.sc-note-text a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.blk-on-dark .sc-note .sc-note-title { color: color-mix(in srgb, var(--note) 75%, #000); }
+.blk-on-dark .sc-note :is(.sc-note-title-semibold, .sc-note-title-strong, .sc-note-title-heading) { color: var(--note-text); }
 
 /* ── Paragraph styles ───────────────────────────────────────────────────── */
-.sc-para-lead { font-size: clamp(1.2rem, 1.05rem + 0.5vw, 1.4rem); line-height: 1.55; letter-spacing: -0.005em; }
-.sc-para-lead :is(p, .rich-text) { line-height: 1.55; }
+.sc-para-lead { font-size: clamp(1.2rem, 1.05rem + 0.5vw, 1.4rem); line-height: calc(1.55 * var(--sc-lh, 1)); letter-spacing: -0.005em; }
+.sc-para-lead :is(p, .rich-text) { line-height: calc(1.55 * var(--sc-lh, 1)); }
+/* The paragraph holds its floated letter: a short one grows to the letter's
+   height instead of letting it hang into the space below the block. */
+.sc-para-dropcap p:first-child { display: flow-root; }
 .sc-para-dropcap p:first-child::first-letter {
   float: left; margin: 0.3rem 0.6rem 0 0; font-size: 3.6em; line-height: 0.82; font-weight: 800;
   color: var(--brand);
@@ -936,17 +1076,31 @@ html[data-a11y-contrast] .sc-intro-split .sc-intro-text, html[data-a11y-contrast
   height: 3px; border-radius: 3px;
   background: linear-gradient(90deg, transparent, var(--brand) 50%, transparent);
 }
+.sc-divider-double { border-top: 6px double #d1d5db; }
+/* A short bar in the theme color: a section accent rather than a rule. */
+.sc-divider-bar { width: 3.5rem; height: 4px; margin-inline: auto; border-radius: 4px; background: var(--brand); }
 .sc-divider-dots { display: flex; justify-content: center; gap: 0.9rem; padding: 0.5rem 0; }
 .sc-divider-dots span { width: 0.45rem; height: 0.45rem; border-radius: 9999px; background: var(--brand); }
 .sc-divider-dots span:nth-child(2) { opacity: 0.6; }
 .sc-divider-dots span:nth-child(3) { opacity: 0.3; }
 .sc-divider-ornament,
+.sc-divider-arrow,
 .sc-divider-label { display: flex; align-items: center; gap: 1rem; color: var(--brand); }
 .sc-divider-ornament::before, .sc-divider-ornament::after,
+.sc-divider-arrow::before, .sc-divider-arrow::after,
 .sc-divider-label::before, .sc-divider-label::after {
   content: ""; flex: 1; height: 1px; background: currentColor; opacity: 0.35;
 }
 .sc-divider-ornament span { font-size: 1.1rem; line-height: 1; }
+/* "Read on": a chevron in a ring between two lines (drawn in CSS). */
+.sc-divider-arrow > span {
+  display: flex; align-items: center; justify-content: center; flex: none;
+  width: 2rem; height: 2rem; border-radius: 9999px; border: 1.5px solid currentColor;
+}
+.sc-divider-arrow > span::before {
+  content: ""; width: 0.5rem; height: 0.5rem; margin-top: -0.25rem;
+  border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg);
+}
 .sc-divider-label > span {
   padding: 0.3rem 0.9rem; border-radius: 9999px;
   border: 1px solid color-mix(in srgb, var(--brand) 35%, transparent);
@@ -959,11 +1113,11 @@ html[data-a11y-contrast] .sc-intro-split .sc-intro-text, html[data-a11y-contrast
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='14' viewBox='0 0 40 14'%3E%3Cpath d='M0 7 Q10 0 20 7 T40 7' fill='none' stroke='black' stroke-width='2.5'/%3E%3C/svg%3E") repeat-x center / 40px 14px;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='14' viewBox='0 0 40 14'%3E%3Cpath d='M0 7 Q10 0 20 7 T40 7' fill='none' stroke='black' stroke-width='2.5'/%3E%3C/svg%3E") repeat-x center / 40px 14px;
 }
-.blk-on-dark :is(.sc-divider-ornament, .sc-divider-label) { color: #fff; }
+.blk-on-dark :is(.sc-divider-ornament, .sc-divider-arrow, .sc-divider-label) { color: #fff; }
 .blk-on-dark .sc-divider-label > span { color: #fff; background: rgb(255 255 255 / 0.12); border-color: rgb(255 255 255 / 0.4); }
-.blk-on-dark :is(.sc-divider-gradient, .sc-divider-wave, .sc-divider-dots span) { background-color: #fff; }
+.blk-on-dark :is(.sc-divider-gradient, .sc-divider-wave, .sc-divider-dots span, .sc-divider-bar) { background-color: #fff; }
 .blk-on-dark .sc-divider-gradient { background: linear-gradient(90deg, transparent, #fff 50%, transparent); }
-.blk-on-dark .sc-divider-line { border-top-color: rgb(255 255 255 / 0.4); }
+.blk-on-dark :is(.sc-divider-line, .sc-divider-double) { border-top-color: rgb(255 255 255 / 0.4); }
 
 /* ── Divider: spacer ────────────────────────────────────────────────────── */
 .sc-spacer { height: 3rem; }
@@ -984,6 +1138,8 @@ html[data-a11y-contrast] .sc-intro-split .sc-intro-text, html[data-a11y-contrast
   padding: 0.85rem 1.6rem; font-size: 1.05rem;
   box-shadow: 0 14px 34px -14px color-mix(in srgb, var(--brand) 80%, transparent);
 }
+/* A real button only: in the editor it is a label being edited. */
+button.sc-intro-start { cursor: pointer; }
 .sc-intro-meta { font-size: 0.9rem; opacity: 0.75; }
 
 .sc-intro-cover {
@@ -1034,6 +1190,22 @@ html[data-a11y-contrast] .sc-intro-split .sc-intro-text, html[data-a11y-contrast
 
 /* Author blocks under the title section (the cover shares the lesson column). */
 .sc-intro-blocks { margin-top: 2.75rem; }
+/* The start button after the blocks (startPosition: 'bottom'): a bar as wide
+   as the content, closing the page like the "next lesson" card. */
+.sc-intro-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 1.25rem;
+  width: 100%; margin-top: 2.75rem; padding: 1.5rem 1.75rem; text-align: left;
+  border-radius: calc(var(--radius-surface) * 1.5 + 8px);
+}
+.sc-intro-bar-text { flex: 1; min-width: 0; }
+.sc-intro-bar-title { display: block; font-size: 1.35rem; font-weight: 700; line-height: 1.3; letter-spacing: -0.01em; }
+.sc-intro-bar-meta { display: block; margin-top: 0.2rem; font-size: 0.95rem; font-weight: 500; }
+.sc-intro-bar-arrow {
+  display: flex; flex: none; align-items: center; justify-content: center; width: 3rem; height: 3rem;
+  border-radius: 999px; background: #fff; color: var(--brand-dark); font-size: 1.25rem;
+  transition: transform 0.25s ease;
+}
+.sc-intro-bar:hover .sc-intro-bar-arrow { transform: translateX(4px); }
 
 .sc-intro-outline { margin-top: 2.75rem; }
 .sc-intro-outline ol { margin: 0; padding: 0; list-style: none; border-top: 1px solid #e5e7eb; }
@@ -1051,6 +1223,16 @@ html[data-a11y-contrast] .sc-intro-split .sc-intro-text, html[data-a11y-contrast
 .sc-intro-arrow { color: #9ca3af; transition: transform 0.25s ease, color 0.25s ease; }
 .sc-intro-outline button:hover:not(:disabled) .sc-intro-arrow { transform: translateX(4px); color: var(--brand); }
 
+/* ── Unit headings (lesson groups) ────────────────────────────────────────
+   Above each unit's lessons in the cover outline, the course outline block
+   and the lesson menu (React: preview/GroupedLessons, player: groupedList). */
+.sc-unit { list-style: none; }
+.sc-unit-name { display: block; font-weight: 700; color: #111827; }
+/* Padding is per list (unlayered here, it would beat Tailwind's utilities). */
+.sc-intro-outline .sc-unit-head { padding: 2rem 0.25rem 0.375rem; border-bottom: 1px solid #e5e7eb; }
+.sc-intro-outline .sc-unit-name { font-size: 1.2rem; }
+.sc-intro-outline ol ol, .sc-intro-outline ol:has(> .sc-unit) { border-top: 0; }
+
 /* ── Process diagram ────────────────────────────────────────────────────── */
 /* Layouts adapt to the block's own width (container queries), so the editor
    canvas, the preview and the player agree; narrow widths stack vertically. */
@@ -1063,10 +1245,10 @@ html[data-a11y-contrast] .sc-intro-split .sc-intro-text, html[data-a11y-contrast
   background: var(--brand); color: #fff; font-size: 0.9rem; font-weight: 700; font-variant-numeric: tabular-nums;
 }
 .sc-process-title { margin: 0; font-size: 1.05rem; line-height: 1.3; font-weight: 700; letter-spacing: -0.01em; color: #111827; }
-.sc-process-text { margin: 0.35rem 0 0; font-size: 0.95rem; line-height: 1.55; color: #4b5563; }
+.sc-process-text { margin: 0.35rem 0 0; font-size: 0.95rem; line-height: calc(1.55 * var(--sc-lh, 1)); color: #4b5563; }
 .sc-process-text:empty { display: none; }
 .sc-process-text p { margin: 0; }
-.sc-process-text p + p { margin-top: 0.4em; }
+.sc-process-text p + p { margin-top: var(--sc-gap, calc(0.4em * var(--sc-ps, 1))); }
 /* Rich text takes the step's own color (light cards on dark panels too). */
 .blk-on-dark .sc-process-text :is(p, li, a) { color: inherit; }
 
@@ -1258,7 +1440,7 @@ html[data-a11y-contrast] .sc-intro-split .sc-intro-text, html[data-a11y-contrast
   background: var(--brand); color: #fff; font-weight: 700; font-variant-numeric: tabular-nums;
 }
 .sc-steps-title { margin: 0; font-size: 1.15rem; line-height: 1.35; font-weight: 700; letter-spacing: -0.01em; color: #111827; }
-.sc-steps-text { margin-top: 0.4rem; font-size: 1rem; line-height: 1.65; color: #374151; }
+.sc-steps-text { margin-top: 0.4rem; font-size: 1rem; line-height: calc(1.65 * var(--sc-lh, 1)); color: #374151; }
 .sc-steps-media { margin: 1rem 0 0; }
 .sc-steps-media img {
   display: block; width: auto; height: auto; max-width: 100%; max-height: 28rem; border-radius: var(--radius-surface);
@@ -1298,16 +1480,22 @@ html[data-a11y-contrast] .sc-intro-split .sc-intro-text, html[data-a11y-contrast
 }
 .sc-compare-col {
   --tone: var(--brand); --tone-soft: color-mix(in srgb, var(--brand) 12%, #fff); --tone-text: var(--brand-dark);
-  align-self: stretch; min-width: 0; padding: 1.25rem 1.375rem 1.375rem; background: #fff;
-  border: 1px solid rgb(17 24 39 / 0.08); border-top: 4px solid var(--tone);
+  align-self: stretch; min-width: 0; padding: 0 0 0.6rem; overflow: hidden; background: #fff;
+  border: 1px solid rgb(17 24 39 / 0.1);
   border-radius: calc(var(--radius-surface) * 1.5 + 2px);
-  box-shadow: 0 1px 2px rgb(15 23 42 / 0.04), 0 14px 30px -22px rgb(15 23 42 / 0.35);
 }
+/* Everything under the title strip keeps the card's side padding. */
+.sc-compare-col > :not(.sc-compare-title) { margin-inline: 1.25rem; }
 .sc-compare-pro { --tone: #16a34a; --tone-soft: #dcfce7; --tone-text: #15803d; }
 .sc-compare-con { --tone: #dc2626; --tone-soft: #fee2e2; --tone-text: #b91c1c; }
-.sc-compare-title { margin: 0 0 0.875rem; font-size: 1.1rem; line-height: 1.3; font-weight: 700; color: var(--tone-text); }
-.sc-compare-list { display: grid; gap: 0.625rem; margin: 0; padding: 0; list-style: none; }
-.sc-compare-item { display: flex; gap: 0.625rem; line-height: 1.5; color: #374151; }
+.sc-compare-title {
+  margin: 0; padding: 0.8rem 1.25rem; font-size: 1.05rem; line-height: 1.3; font-weight: 700; color: var(--tone-text);
+  background: var(--tone-soft); border-bottom: 1px solid color-mix(in srgb, var(--tone) 22%, #fff);
+}
+.sc-compare-list { display: grid; gap: 0; margin-block: 0.15rem 0; padding: 0; list-style: none; }
+.sc-compare-item { display: flex; gap: 0.625rem; padding: 0.7rem 0; font-size: 0.95rem; border-top: 1px solid rgb(17 24 39 / 0.08); line-height: 1.5; color: #374151; }
+.sc-compare-item:first-child { border-top: 0; }
+.sc-compare-item strong { color: #111827; font-weight: 600; }
 .sc-compare-mark {
   position: relative; flex-shrink: 0; width: 1.375rem; height: 1.375rem; margin-top: 0.05rem;
   border-radius: 9999px; background: var(--tone-soft);
@@ -1432,6 +1620,169 @@ html[data-a11y-contrast] .sc-intro-split .sc-intro-text, html[data-a11y-contrast
 .blk-on-dark .sc-process-soft .sc-cycle-node.is-seen:not(.is-active) { background: rgb(255 255 255 / 0.75); }
 .blk-on-dark .sc-process-soft .sc-cycle-node.is-active { background: var(--brand-dark); color: #fff; box-shadow: 0 0 0 5px rgb(255 255 255 / 0.35); }
 
+/* ── Table as cards ─────────────────────────────────────────────────────── */
+/* One card per column; subgrid keeps the lines of neighbouring cards level.
+   Cards are their own light surface, so they read on any block background. */
+.sc-tcards { display: grid; gap: 0.875rem; grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); }
+.sc-tcard {
+  min-width: 0; overflow: hidden; background: #fff; color: #374151;
+  border: 1px solid rgb(17 24 39 / 0.12); border-radius: calc(var(--radius-surface) * 1.5 + 2px);
+}
+/* Without subgrid (older LMS browsers) a card is a plain stack of its lines. */
+@supports (grid-template-rows: subgrid) {
+  .sc-tcard { display: grid; grid-row: span var(--rows, 1); grid-template-rows: subgrid; row-gap: 0; }
+}
+.sc-tcard-title {
+  display: flex; align-items: center; margin: 0; padding: 0.9rem 1.05rem;
+  background: var(--sc-thead-bg, var(--accent2, var(--brand))); color: var(--sc-thead-fg, #fff); font-size: 1.05rem; line-height: 1.25; font-weight: 600;
+}
+.sc-tcard-cell { padding: 0.75rem 1.05rem 0.85rem; border-top: 1px solid rgb(17 24 39 / 0.08); }
+.sc-tcard-title + .sc-tcard-cell { border-top: 0; }
+.sc-tcard-label {
+  display: block; margin-bottom: 0.35rem; color: #6b7280;
+  font-size: 0.68rem; line-height: 1.2; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase;
+}
+.sc-tcard-value { display: block; font-size: 0.92rem; line-height: calc(1.5 * var(--sc-lh, 1)); white-space: pre-line; }
+/* On a dark panel headings turn white; the title keeps the header's own text color. */
+.sc-tcards .sc-tcard .sc-tcard-title { color: var(--sc-thead-fg, #fff); }
+.sc-tcard-cell.sc-row-hl { background: color-mix(in srgb, var(--accent2, var(--brand)) 8%, #fff); }
+.sc-tcard-cell.sc-row-muted { background: #f9fafb; color: #9ca3af; }
+.sc-tcard-cell.sc-row-muted .sc-tcard-label { color: #9ca3af; }
+.sc-tcard-hl {
+  border-color: var(--sc-thead-bg, var(--accent2, var(--brand)));
+  box-shadow: 0 0 0 2px var(--sc-thead-bg, var(--accent2, var(--brand))), 0 14px 30px -18px rgb(15 23 42 / 0.45);
+}
+
+/* ── Flashcards: as many 14rem cards as fit in a row, stretched to fill it ── */
+.sc-flashcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); gap: 1rem; }
+
+/* ── Heading block ──────────────────────────────────────────────────────── */
+/* Sizes by level, the same in the editor, the preview and the player. */
+.sc-h1 { font-size: 2rem; line-height: 1.2; font-weight: 700; }
+.sc-h2 { font-size: 1.6rem; line-height: 1.2; font-weight: 700; }
+.sc-h3 { font-size: 1.25rem; line-height: 1.3; font-weight: 700; }
+
+/* ── Heading with an eyebrow and a subtitle ─────────────────────────────── */
+.sc-head-eyebrow {
+  margin: 0 0 var(--sc-gap, calc(0.5rem * var(--sc-ps, 1))); color: var(--accent2-dark, var(--brand-dark));
+  font-size: 0.72rem; line-height: 1.2; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase;
+}
+/* Left-aligned, a hairline runs from the eyebrow to the edge. */
+.sc-head-left .sc-head-eyebrow { display: flex; align-items: center; gap: 0.65rem; }
+.sc-head-left .sc-head-eyebrow::after { content: ""; flex: 1; height: 1px; background: color-mix(in srgb, currentColor 22%, transparent); }
+.sc-head-sub { margin: var(--sc-gap, calc(0.6rem * var(--sc-ps, 1))) 0 0; color: #4b5563; font-size: 1.05rem; line-height: calc(1.6 * var(--sc-lh, 1)); }
+/* A heading that opens a section (eyebrow or subtitle) stays close to what it
+   introduces, and "spacious" on it means air above only. */
+.sc-head-open { margin-bottom: -0.75rem; }
+.blk-pad-spacious:not(.blk-has-bg):has(> .sc-head-open) { padding-bottom: 0; }
+.sc-head-sub :is(p, div) { margin: 0; }
+/* The editor's field takes the subtitle look. */
+.sc-head-sub[contenteditable], .sc-head-sub [contenteditable] { color: inherit; font-size: inherit; line-height: inherit; }
+.sc-head-sub :is(strong, b) { color: #1f2937; font-weight: 600; }
+.blk-on-dark .sc-head .sc-head-sub :is(strong, b) { color: inherit; }
+.blk-on-dark .sc-head :is(.sc-head-eyebrow, .sc-head-sub) { color: #fff; }
+.blk-on-dark .sc-head .sc-head-sub { opacity: 0.85; }
+
+/* ── Cards ──────────────────────────────────────────────────────────────── */
+/* At most --per cards on a line, fewer once they would get narrower than 13rem.
+   A card is its own light surface, so its colors are set against the white
+   and outrank the white text of a dark panel. */
+.sc-cards {
+  display: grid; gap: 0.875rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(13rem, calc((100% - (var(--per, 4) - 1) * 0.875rem) / var(--per, 4)))), 1fr));
+}
+.sc-card {
+  display: flex; flex-direction: column; gap: 0.55rem; min-width: 0; padding: 1.15rem 1.2rem;
+  background: #fff; border: 1px solid rgb(17 24 39 / 0.12); border-radius: calc(var(--radius-surface) * 1.5 + 2px);
+}
+.sc-card-hl {
+  border-color: color-mix(in srgb, var(--accent2, var(--brand)) 45%, #fff);
+  background: linear-gradient(color-mix(in srgb, var(--accent2, var(--brand)) 10%, #fff), #fff 4.5rem);
+}
+.sc-card-top { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; min-width: 0; }
+.sc-card-num {
+  display: grid; place-items: center; flex: none; width: 1.8rem; height: 1.8rem; border-radius: 9999px;
+  background: color-mix(in srgb, var(--accent2, var(--brand)) 12%, #fff); color: var(--accent2-dark, var(--brand-dark));
+  font-size: 0.8rem; line-height: 1; font-weight: 700;
+}
+.sc-card-badge {
+  /* --sc-badge: a label's own color (CardItem.badgeColor); its text is the same color deepened. */
+  min-width: 0; padding: 0.3rem 0.6rem; border-radius: 9999px;
+  background: color-mix(in srgb, var(--sc-badge, var(--accent2, var(--brand))) 12%, #fff);
+  color: var(--sc-badge-text, var(--accent2-dark, var(--brand-dark)));
+  font-size: 0.66rem; line-height: 1.2; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase;
+}
+/* Labels as plain text: small grey capitals under the number. */
+.sc-cards-text .sc-card-top { flex-direction: column; align-items: flex-start; }
+.sc-cards-text .sc-card-badge { padding: 0; border-radius: 0; background: none; color: #6b7280; font-size: 0.68rem; letter-spacing: 0.07em; }
+.sc-cards-rows.sc-cards-text .sc-card-badge { color: var(--sc-badge-text, var(--accent2-dark, var(--brand-dark))); }
+.sc-cards-text .sc-card-badge.sc-badge-own { color: var(--sc-badge-text); }
+.sc-cards .sc-card .sc-card-title { margin: 0; color: #111827; font-size: 1.08rem; line-height: 1.3; font-weight: 600; }
+.sc-cards .sc-card .sc-card-text,
+.sc-cards .sc-card .sc-card-text :is(p, li) { color: #374151; }
+.sc-card-text { font-size: 0.92rem; line-height: calc(1.55 * var(--sc-lh, 1)); }
+.sc-card-text > :first-child { margin-top: 0; }
+.sc-card-text > :last-child { margin-bottom: 0; }
+/* Tones: a good or a bad outcome. */
+.sc-card-pos { background: #f0fdf4; border-color: #bbf7d0; }
+.sc-card-neg { background: #fef2f2; border-color: #fecaca; }
+.sc-cards .sc-card-pos :is(.sc-card-badge, .sc-card-num) { background: #dcfce7; color: #15803d; }
+.sc-cards .sc-card-neg :is(.sc-card-badge, .sc-card-num) { background: #fee2e2; color: #b91c1c; }
+.sc-cards.sc-cards-text :is(.sc-card-pos, .sc-card-neg) .sc-card-badge { background: none; }
+/* A card's own color (CardItem.color). */
+.sc-card-own { background: color-mix(in srgb, var(--sc-card) 7%, #fff); border-color: color-mix(in srgb, var(--sc-card) 35%, #fff); }
+.sc-cards .sc-card-own :is(.sc-card-badge:not(.sc-badge-own), .sc-card-num) { background: color-mix(in srgb, var(--sc-card) 15%, #fff); color: var(--sc-card-text); }
+.sc-cards.sc-cards-text .sc-card-own .sc-card-badge { background: none; }
+/* Title on a strip across the top of the card; a list under it is ruled. */
+.sc-cards-band .sc-card { padding: 0 0 0.5rem; gap: 0; overflow: hidden; }
+.sc-cards-band .sc-card > * { padding-inline: 1.1rem; }
+.sc-cards-band .sc-card > .sc-card-top { padding-block: 0.8rem 0; }
+.sc-cards.sc-cards-band .sc-card .sc-card-title {
+  order: -1; padding-block: 0.8rem; font-size: 1rem;
+  background: color-mix(in srgb, var(--accent2, var(--brand)) 11%, #fff);
+  color: var(--accent2-dark, var(--brand-dark));
+  border-bottom: 1px solid color-mix(in srgb, var(--accent2, var(--brand)) 24%, #fff);
+}
+.sc-cards.sc-cards-band .sc-card-pos .sc-card-title { background: #dcfce7; color: #15803d; border-bottom-color: #bbf7d0; }
+.sc-cards.sc-cards-band .sc-card-neg .sc-card-title { background: #fee2e2; color: #b91c1c; border-bottom-color: #fecaca; }
+.sc-cards.sc-cards-band .sc-card-own .sc-card-title { background: color-mix(in srgb, var(--sc-card) 15%, #fff); color: var(--sc-card-text); border-bottom-color: color-mix(in srgb, var(--sc-card) 30%, #fff); }
+.sc-cards-band .sc-card-pos, .sc-cards-band .sc-card-neg, .sc-cards-band .sc-card-own { background: #fff; }
+.sc-cards-band .sc-card-text { padding-top: 0.6rem; }
+.sc-cards-band .sc-card-text :is(ul, ol) { margin: 0; padding: 0; list-style: none; }
+.sc-cards-band .sc-card-text li { padding: 0.55rem 0; border-top: 1px solid rgb(17 24 39 / 0.08); }
+.sc-cards-band .sc-card-text li:first-child { border-top: 0; padding-top: 0.1rem; }
+/* Rows: a list ruled between its lines. Number | label over title | text. */
+.sc-cards-rows { display: block; }
+.sc-cards-rows .sc-card {
+  padding: 0.95rem 0; border: 0; border-top: 1px solid rgb(17 24 39 / 0.1); border-radius: 0; background: none;
+}
+.sc-cards-rows .sc-card:first-child { border-top: 0; padding-top: 0.25rem; }
+.sc-cards-rows .sc-card:last-child { padding-bottom: 0.6rem; }
+/* A colored row grows outward, so its number and text stay in line with the others. */
+.sc-cards-rows :is(.sc-card-hl, .sc-card-pos, .sc-card-neg, .sc-card-own) { margin-inline: -0.9rem; padding-inline: 0.9rem; border-radius: calc(var(--radius-surface) + 2px); }
+.sc-cards-rows :is(.sc-card-hl, .sc-card-pos, .sc-card-neg, .sc-card-own), .sc-cards-rows :is(.sc-card-hl, .sc-card-pos, .sc-card-neg, .sc-card-own) + .sc-card { border-top-color: transparent; }
+.sc-cards-rows .sc-card-hl { background: color-mix(in srgb, var(--accent2, var(--brand)) 8%, #fff); }
+.sc-cards-rows .sc-card-pos { background: #f0fdf4; }
+.sc-cards-rows .sc-card-neg { background: #fef2f2; }
+.sc-cards-rows .sc-card-own { background: color-mix(in srgb, var(--sc-card) 7%, #fff); }
+.sc-cards-rows .sc-card-top { display: contents; }
+.sc-cards-rows .sc-card { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 0; row-gap: 0.2rem; align-items: start; }
+.sc-cards-rows .sc-card-num { grid-column: 1; grid-row: 1 / span 2; margin-right: 0.9rem; }
+.sc-cards-rows .sc-card-badge { grid-column: 2; grid-row: 1; justify-self: start; }
+/* The editor's label field with its color dot. */
+.sc-card-badge-row { display: flex; align-items: center; gap: 0.25rem; min-width: 0; max-width: 100%; }
+.sc-cards-rows .sc-card-badge-row { grid-column: 2; grid-row: 1; }
+.sc-cards-rows .sc-card-title { grid-column: 2; }
+.sc-cards-rows .sc-card-text { grid-column: 2; margin-top: 0.25rem; }
+/* Rows sit on the page, not on a card: on a dark panel they take its text color. */
+.blk-on-dark .sc-cards.sc-cards-rows .sc-card:not(.sc-card-hl, .sc-card-pos, .sc-card-neg, .sc-card-own) :is(.sc-card-title, .sc-card-text, .sc-card-text :is(p, li)) { color: #fff; }
+.blk-on-dark .sc-cards-rows .sc-card { border-top-color: rgb(255 255 255 / 0.25); }
+@media (min-width: 40rem) {
+  .sc-cards-rows .sc-card { grid-template-columns: auto minmax(0, 15rem) minmax(0, 1fr); }
+  .sc-cards-rows :is(.sc-card-badge, .sc-card-title) { padding-right: 1.5rem; }
+  .sc-cards-rows .sc-card-text { grid-column: 3; grid-row: 1 / span 2; margin-top: 0.1rem; }
+}
+
 /* ── Tables in rich text ────────────────────────────────────────────────── */
 /* Lines and tints derive from the text color, so a table reads on white,
    inside light cards and on dark panels alike. Styles: rt-table-grid
@@ -1457,11 +1808,17 @@ html[data-a11y-contrast] .sc-intro-split .sc-intro-text, html[data-a11y-contrast
 /* ── Light text on dark/saturated block panels ──────────────────────────── */
 .blk-on-dark .sc-quote-classic { border-left-color: rgb(255 255 255 / 0.85); }
 /* Callouts stay light boxes with their own text color. */
-.blk-on-dark .sc-note .sc-note-text { color: inherit; }
+/* `*`: the editor's text field carries its own gray class, which turns white on a dark block. */
+.blk-on-dark .sc-note :is(.sc-note-text, .sc-note-text *) { color: inherit; }
 /* Tables turn light-on-dark: white text, see-through lines, tinted header. */
 .blk-on-dark .sc-table,
 .blk-on-dark .sc-table :is(th, td) { color: #fff; border-color: rgb(255 255 255 / 0.3); }
 .blk-on-dark .sc-table :is(th, .sc-table-head) { background: rgb(255 255 255 / 0.12); }
+.blk-on-dark table.sc-table.sc-table-panel { border-color: rgb(255 255 255 / 0.3); }
+/* On a dark or accent panel the accent header would sink in; a chosen color stays. */
+.blk-on-dark table.sc-table.sc-table-panel:not(.sc-thead-set) :is(th, .sc-table-head > td:not(.sc-table-tool)) { background: rgb(255 255 255 / 0.16); }
+.blk-on-dark table.sc-table.sc-table-lines :is(th, .sc-table-head > td) { background: none; border-bottom-color: currentColor; }
+.blk-on-dark table.sc-table.sc-table-stripes :is(th, .sc-table-head > td) { background: none; }
 .blk-on-dark .sc-quote-statement::before,
 .blk-on-dark .sc-quote-statement::after { background: rgb(255 255 255 / 0.9); }
 .blk-on-dark :is(.sc-quote-classic, .sc-quote-statement, .sc-quote-photo) :is(.sc-quote-text, .sc-quote-author, .sc-quote-mark) { color: #fff; }
@@ -1480,7 +1837,7 @@ html[data-a11y-contrast] .sc-intro-split .sc-intro-text, html[data-a11y-contrast
 .anim-fade, .anim-slide, .anim-zoom { opacity: 0; }
 .anim-fade.is-in { animation: sc-in-fade 0.7s ease-out both; }
 .anim-slide.is-in { animation: sc-in-slide 0.8s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.anim-zoom.is-in { animation: sc-in-zoom 0.75s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.anim-zoom.is-in { animation: var(--blk-in-zoom, sc-in-zoom) 0.75s cubic-bezier(0.22, 1, 0.36, 1) both; }
 
 /* Lesson transitions (course setting lessonTransition). */
 @keyframes sc-lesson-fade { from { opacity: 0; } to { opacity: 1; } }
@@ -1509,6 +1866,79 @@ html[data-a11y-contrast] .sc-intro-split .sc-intro-text, html[data-a11y-contrast
 }
 [data-theme="terminal"] .typo-editorial :is(h1, h2, h3, .sc-intro-title, .sc-quote-text, .sc-imgtext-body),
 [data-theme="terminal"] .typo-rounded { font-family: inherit; }
+
+/* Scenario: scene layout: a 16:9 stage (background picture, a waist-up
+   character standing on its bottom edge) with the character's line in a bubble
+   at the top right and the learner's answers as bubbles at the bottom right,
+   on the stage itself. On a narrow screen the answers drop below the stage. */
+.sc-scene { position: relative; display: flex; flex-direction: column; gap: 0.75rem; }
+.sc-scene-stage { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--radius-surface); }
+.sc-scene-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* Never enlarged past the picture's own size (it would blur); only shrunk to fit. */
+.sc-scene-char { position: absolute; left: 5%; bottom: 0; height: auto; width: auto; max-height: 88%; max-width: 45%; object-fit: contain; object-position: bottom left; }
+.sc-scene-name { position: absolute; top: 0.75rem; left: 0.75rem; padding: 0.2rem 0.65rem; border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.9); color: var(--brand-dark); font-size: 0.8rem; font-weight: 600; }
+.sc-scene-bubble { position: absolute; right: 4%; top: 4%; width: 50%; max-height: 44%; overflow-y: auto;
+  margin: 0; padding: 0.75rem 1rem; border-radius: 1rem 1rem 1rem 0.25rem; background: rgba(255, 255, 255, 0.94);
+  color: #1f2937; line-height: 1.55; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12); }
+/* The answers are ONE speech bubble (with a tail) holding a numbered row per
+   option, split by clear lines, like a game's dialogue choices. */
+.sc-scene-choices { position: relative; isolation: isolate; filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.2)); }
+.sc-scene-options { display: flex; flex-direction: column; overflow-y: auto; border-radius: 1rem 1rem 0.3rem 1rem;
+  background: rgba(255, 255, 255, 0.96); counter-reset: sc-opt; }
+.sc-scene .sc-scene-options > button { display: flex; align-items: flex-start; gap: 0.65rem; width: 100%; margin: 0; padding: 0.7rem 1rem;
+  border: 0; border-radius: 0; background: transparent; box-shadow: none; color: #1f2937; font: inherit; font-size: 0.93rem;
+  font-weight: 500; line-height: 1.4; text-align: left; cursor: pointer; counter-increment: sc-opt; transition: background-color 0.12s; }
+.sc-scene .sc-scene-options > button::before { content: counter(sc-opt); flex: none; width: 1.4rem; height: 1.4rem; margin-top: 0.05rem;
+  border-radius: 9999px; background: var(--brand); color: #fff; font-size: 0.75rem; font-weight: 700; line-height: 1.4rem; text-align: center; }
+.sc-scene .sc-scene-options > button.sc-scene-restart::before { display: none; }
+.sc-scene .sc-scene-options > button + button { border-top: 1.5px solid rgba(31, 41, 55, 0.22); }
+.sc-scene .sc-scene-options > button:hover:not(:disabled),
+.sc-scene .sc-scene-options > button:focus-visible { background: color-mix(in srgb, var(--brand) 12%, transparent);
+  color: var(--brand-dark); outline: none; }
+.sc-scene .sc-scene-options > button:focus-visible { box-shadow: inset 0 0 0 2px var(--brand); }
+@media (min-width: 541px) {
+  .sc-scene-choices { position: absolute; right: 4%; bottom: 7%; width: 50%; max-height: 44%; display: flex; flex-direction: column; }
+  /* The bubble's tail, pointing down-right (the learner's side). */
+  .sc-scene-choices::after { content: ''; position: absolute; right: 1.4rem; bottom: -0.45rem; width: 1rem; height: 1rem;
+    background: rgba(255, 255, 255, 0.96); transform: rotate(45deg); border-radius: 0 0 0.2rem 0; z-index: -1; }
+}
+@media (max-width: 540px) {
+  .sc-scene-stage { aspect-ratio: 1 / 1; }
+  .sc-scene-char { max-height: 58%; left: 50%; transform: translateX(-50%); max-width: 90%; object-position: bottom center; }
+  .sc-scene-bubble { top: 2.6rem; right: 0.5rem; left: 0.5rem; width: auto; max-height: 36%; font-size: 0.9rem;
+    border-radius: 1rem 1rem 1rem 1rem; }
+}
+
+/* ── Lesson header (course setting lessonHeader) ────────────────────────── */
+/* .sc-lhead wraps the lesson's number line and title (a textarea in the
+   editor). 'plain' adds nothing. */
+.sc-lhead-center, .sc-lhead-center > textarea { text-align: center; }
+.sc-lhead-center.sc-lhead-accent::after { margin-inline: auto; }
+.sc-lhead.sc-lhead-sm > :is(h1, textarea) { font-size: 1.75rem; line-height: 1.2; }
+.sc-lhead.sc-lhead-lg > :is(h1, textarea) { font-size: clamp(2.5rem, 1.8rem + 2.6vw, 3.5rem); line-height: 1.08; }
+.sc-lhead-accent::after {
+  content: ""; display: block; width: 3.5rem; height: 0.3rem; margin-top: 1.25rem;
+  border-radius: 999px; background: var(--brand);
+}
+/* A bar beside the text; above it when the text is centered. */
+.sc-lhead-side { padding: 0.25rem 0 0.25rem 1.5rem; border-left: 0.3rem solid var(--brand); }
+.sc-lhead-side.sc-lhead-center { padding: 1.5rem 0 0; border-left: 0; background: linear-gradient(var(--brand) 0 0) top / 3.5rem 0.3rem no-repeat; }
+.sc-lhead-panel {
+  padding: 2.25rem clamp(1.25rem, 5%, 2.75rem);
+  border-radius: calc(var(--radius-surface) * 1.5);
+  background: var(--brand);
+}
+/* Across the page, the text kept on the content column (as .blk-full). */
+:is(.sc-lhead-band, .sc-lhead-tint) {
+  width: var(--page-w, 100%);
+  margin-left: calc(50% - var(--page-w, 100%) / 2);
+  padding: 3rem max(1.5rem, calc((var(--page-w, 100%) - var(--col-w, 768px)) / 2));
+}
+.sc-lhead-band { background: var(--brand); }
+.sc-lhead-tint { background: color-mix(in srgb, var(--brand) 9%, #fff); }
+.sc-lhead:is(.sc-lhead-panel, .sc-lhead-band) > :is(p, h1, textarea) { color: #fff; }
+.sc-lhead:is(.sc-lhead-panel, .sc-lhead-band) > textarea::placeholder { color: rgb(255 255 255 / 0.6); }
 /* <<< shared block design */
 html[data-a11y-contrast] .sc-note { background: #fff; border: 2px solid #000; border-left-width: 6px; color: #000; }
 
