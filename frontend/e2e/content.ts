@@ -188,7 +188,8 @@ export async function contentWorkflow(page: Page, browser: Browser) {
 
   // A new project cannot accidentally inherit the previous course destination.
   await page.getByTitle('Content options', { exact: true }).filter({ visible: true }).click();
-  await page.getByRole('menu').getByRole('menuitem', { name: 'Create content', exact: true }).click();
+  await page.getByRole('menuitem', { name: /^Projects…/ }).click();
+  await page.getByRole('button', { name: 'Create content', exact: true }).click();
   await expect(page).not.toHaveURL(/[?&]course=/);
   await page.getByRole('button', { name: 'Publish to course', exact: true }).filter({ visible: true }).click();
   await expect(page.getByRole('combobox', { name: 'Course', exact: true })).toHaveValue('');
