@@ -112,10 +112,19 @@ def time_budget(package, learner, *, activity='', policy=None):
     return max(0, maximum - used) * 10, used
 
 
-def save_session(session, incoming, sequence, policy):
+def save_session(session, incoming, sequence, policy, *, delivery=None):
     """Each commit replaces this launch's duration, never adds a retried payload."""
     cmi = _saved(incoming)
     _evaluate(cmi, policy)
+    # Only explicitly declared delivery controls opt a package into inference.
+    # Preserve content reports, measured grades and unfinished attempts.
+    if delivery and cmi.get('cmi.exit', '') in ('', 'normal'):
+        for flag, field, threshold, result in (
+            ('infer_completion', 'cmi.completion_status', 'cmi.completion_threshold', 'completed'),
+            ('infer_success', 'cmi.success_status', 'cmi.scaled_passing_score', 'passed'),
+        ):
+            if delivery[flag] and threshold not in policy and cmi.get(field, 'unknown') == 'unknown':
+                cmi[field] = result
     for field, modern in [('cmi.core.session_time', False), ('cmi.session_time', True)]:
         if field in cmi:
             session.centiseconds = duration(cmi[field], modern)

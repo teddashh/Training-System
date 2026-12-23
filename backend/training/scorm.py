@@ -27,6 +27,7 @@ from .scorm_rollup import can_finish
 from .scorm_sequence import (
     activity_data,
     child,
+    delivery_controls,
     invalid_sequence,
     linear_launch,
     navigation,
@@ -182,7 +183,7 @@ def _manifest(root, files):
         # Include unselected SCOs in the private launch-file guard as well.
         paths = [_launch_path(root, listing, r, None, files) for r in resources.values()]
         leaves, clusters = ordered_items(organization)
-        if clusters and not modern:
+        if not modern and (clusters or any('delivery' in details for _, details in leaves)):
             invalid_sequence()
         for node, details in leaves:
             resource = resources.get(details['resource'])
@@ -215,6 +216,8 @@ def _manifest(root, files):
         'organization': organization.get('identifier', '')[:200] if organization is not None else '',
         'resource': resource.get('identifier', '')[:200],
     }
+    if modern and not activities:
+        metadata.update(delivery_controls(item))
     if activities:
         metadata['activities'] = activities
         if clusters:
@@ -391,7 +394,10 @@ def launch(request, package_id):
         timing['navigation'] = nav
     elif 'activity' in request.data or 'navigation' in request.data:
         raise PermissionDenied(translate('Invalid player session.'))
-    settings_for_item = activity_data(package, activity)['launch']
+    selected = activity_data(package, activity)
+    if selected.get('untracked'):
+        timing['untracked'] = True
+    settings_for_item = selected['launch']
     remaining, used = time_budget(package, request.user, activity=activity, policy=settings_for_item)
     if used:
         results['_before_cs'] = used
@@ -524,7 +530,15 @@ def commit(request, package_id):
         else:
             cmi.pop('cmi.completion_status', None)
             cmi.pop('cmi.success_status', None)
-    cmi = save_session(session, cmi, sequence, activity_data(package, session.activity)['launch'])
+    activity = activity_data(package, session.activity)
+    if activity.get('untracked'):
+        # Retain launch ordering and server-owned attempt counters only.
+        session.sequence = sequence
+        session.save(update_fields=['sequence'])
+        cmi = {}
+    else:
+        cmi = save_session(session, cmi, sequence, activity['launch'],
+                           delivery=activity.get('delivery') if request.data.get('terminated') is True else None)
     complete = (
         cmi.get("cmi.core.lesson_status") in ("passed", "completed")
         or cmi.get("cmi.completion_status") == "completed"
@@ -546,6 +560,9 @@ def commit(request, package_id):
             session.save(update_fields=['results'])
         measured = nav['progress']
         complete = measured == 100
+    if activity.get('untracked'):
+        return Response({**extra, 'saved_at': None, 'completed': enrollment.progress == 100,
+                         'progress': enrollment.progress, 'progress_known': enrollment.progress_known})
     if complete:
         enrollment.progress_known = True
         enrollment.progress = 100
@@ -595,8 +612,11 @@ def content_launch(request):
     except PermissionDenied:
         return HttpResponseForbidden("Content access denied.")
     cmi = launch_context(package, learner, payload.get('language', 'en'), activity=activity, policy=selected['launch'])
+    if selected.get('untracked'):
+        cmi.update({'cmi.credit': 'no-credit', 'cmi.core.credit': 'no-credit'})
     config = json.dumps(
         {
+            "untracked": selected.get('untracked', False),
             "cmi": cmi,
             "origin": settings.APP_ORIGIN,
             "nonce": payload["nonce"],

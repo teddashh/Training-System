@@ -703,6 +703,95 @@ class SequenceTests(TestCase):
         self.assertEqual(self.abandon().status_code, 400)
         self.assertEqual(ScormSession.objects.get().sequence, 0)
 
+    def test_explicit_delivery_controls_only_fill_missing_outcomes_on_normal_termination(self):
+        automatic = '<sequencing><deliveryControls/></sequencing>'
+        manual = '<sequencing><deliveryControls completionSetByContent="true" objectiveSetByContent="1"/></sequencing>'
+        self.upload(sequence_xml(first=automatic, second=manual), *ROUTE_FILES)
+        self.start()
+        for final, data in [(False, {}), (True, {'cmi.exit': 'suspend'}), (True, {'cmi.exit': 'time-out'}),
+                            (True, {'cmi.completion_status': 'incomplete', 'cmi.success_status': 'failed'})]:
+            self.save_delivery(final, data)
+            state = ScormState.objects.get(activity='intro')
+            self.assertFalse(state.satisfied)
+            self.assertNotEqual(state.progress, 100)
+        nav = self.save_delivery(True, {'cmi.completion_status': 'unknown', 'cmi.success_status': 'unknown'})
+        self.assertEqual(nav['next'], 'quiz')
+        self.assertTrue(ScormState.objects.get(activity='intro').satisfied)
+        self.start(nonce=self.nonce, activity='quiz')
+        self.assertIsNone(self.save_delivery(True, {})['next'])
+        self.assertFalse(ScormState.objects.get(activity='quiz').satisfied)
+
+    def save_delivery(self, terminated, data):
+        response = self.client.post(self.base + 'commit/', {
+            'nonce': self.nonce, 'terminated': terminated, 'cmi': data,
+        }, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        return response.data['navigation']
+
+    def test_delivery_does_not_manufacture_a_missing_measured_result(self):
+        first = """<sequencing><objectives><primaryObjective satisfiedByMeasure="true">
+          <minNormalizedMeasure>0.8</minNormalizedMeasure></primaryObjective></objectives>
+          <deliveryControls completionSetByContent="false"/></sequencing>"""
+        self.upload(sequence_xml(first=first), *ROUTE_FILES)
+        self.start()
+        self.assertEqual(self.save_delivery(True, {})['next'], 'quiz')
+        self.assertFalse(ScormState.objects.get(activity='intro').satisfied)
+        self.save_delivery(True, {'cmi.score.scaled': '.8'})
+        self.assertTrue(ScormState.objects.get(activity='intro').satisfied)
+
+    def test_single_activity_delivery_rules_are_separate_from_the_learner_data_model(self):
+        xml = sequence_xml(first='<sequencing><deliveryControls objectiveSetByContent="true"/></sequencing>')
+        for key, resource, index in [('quiz', 'quiz.html', 2), ('end', 'end.html', 3)]:
+            xml = xml.replace(f'<item identifier="{key}" identifierref="r{index}"></item>', '')
+            xml = xml.replace(f'<resource identifier="r{index}" scormtype="sco" href="{resource}"/>', '')
+        self.upload(xml, 'intro.html')
+        response = self.client.post(self.base + 'launch/', {}, format='json')
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn('navigation', response.data)
+        saved = self.client.post(self.base + 'commit/', {
+            'nonce': response.data['nonce'], 'terminated': True, 'cmi': {},
+        }, format='json')
+        self.assertTrue(saved.data['completed'])
+        self.assertEqual(ScormState.objects.get().cmi, COMPLETE)
+
+    def test_untracked_reader_has_no_credit_or_answer_state_and_does_not_block_flow(self):
+        self.check_untracked(sequence_xml)
+
+    def test_untracked_flow_does_not_skip_a_required_bounded_lesson(self):
+        self.check_untracked(linear_xml)
+
+    def check_untracked(self, manifest):
+        reader = '<sequencing><deliveryControls tracked="false"/></sequencing>'
+        self.upload(manifest(second=reader), *ROUTE_FILES)
+        self.start()
+        self.save(COMPLETE)
+        nav = self.start(nonce=self.nonce, navigation='continue', activity='quiz')
+        self.assertEqual(nav['next'], 'end')
+        self.assertEqual(self.config['cmi']['cmi.credit'], 'no-credit')
+        nav = self.save_delivery(True, {**COMPLETE, 'cmi.success_status': 'passed', 'cmi.score.scaled': '.9',
+                                        'cmi.session_time': 'PT8M', 'cmi.location': 'sensitive'})
+        self.assertEqual(nav['next'], 'end')
+        self.assertFalse(nav['items'][1]['completed'])
+        self.assertIsNone(nav['rollup']['score_scaled'])
+        self.assertEqual(nav['progress'], 50)
+        self.assertFalse(ScormState.objects.filter(activity='quiz').exists())
+        session = ScormSession.objects.get(activity='quiz')
+        self.assertFalse(any(key.startswith('cmi.') for key in session.results))
+        self.assertEqual(session.centiseconds, 0)
+        self.start(nonce=self.nonce, navigation='continue', activity='end')
+        self.assertTrue(self.save(COMPLETE)['completed'])
+
+    def test_untracked_item_cannot_supply_a_required_objective(self):
+        xml = MULTI.replace('<imsss:objectives>', '<imsss:deliveryControls tracked="false"/><imsss:objectives>', 1)
+        with self.assertRaises(ValidationError):
+            inspect_package(bundle(xml, 'unit/intro.html', 'unit/lab.html'))
+
+    def test_delivery_controls_reject_bad_booleans_unknown_fields_and_duplicates(self):
+        for controls in ['<deliveryControls tracked="maybe"/>', '<deliveryControls bogus="true"/>',
+                         '<deliveryControls/><deliveryControls/>', '<deliveryControls><unknown/></deliveryControls>']:
+            with self.subTest(controls=controls), self.assertRaises(ValidationError):
+                inspect_package(bundle(sequence_xml(first=f'<sequencing>{controls}</sequencing>'), *ROUTE_FILES))
+
     def test_bounded_retry_charges_new_attempts_only_and_locks_the_final_exit(self):
         self.upload(linear_xml(second=limited()), *ROUTE_FILES)
         self.start()

@@ -71,6 +71,24 @@ def resolve_sequences(root, organization):
         node.extend(element for element in shared if tag(element) not in local)
 
 
+def delivery_controls(item):
+    sequences = [node for node in item if tag(node) == 'sequencing'] if item is not None else []
+    controls = [node for seq in sequences for node in seq if tag(node) == 'deliverycontrols']
+    if not controls:
+        return {}
+    node = controls[0]
+    if (len(sequences) != 1 or len(controls) != 1 or len(node)
+            or set(node.attrib) - {'tracked', 'completionSetByContent', 'objectiveSetByContent'}):
+        invalid_sequence()
+    delivery = {
+        'infer_completion': not _flag(node, 'completionSetByContent', False),
+        'infer_success': not _flag(node, 'objectiveSetByContent', False),
+    }
+    if not _flag(node, 'tracked', True):
+        return {'untracked': True}
+    return {'delivery': delivery}
+
+
 def _barriers(sequence, identifier, writers):
     """Resolve local satisfied-status reads to a preceding global objective writer."""
     objectives = child(sequence, 'objectives')
@@ -464,6 +482,8 @@ def ordered_items(organization):
             supported = {'controlmode', 'objectives', 'rolluprules', 'limitconditions', 'sequencingrules'}
             if children:
                 supported.add('randomizationcontrols')
+            else:
+                supported.add('deliverycontrols')
             kinds = [tag(element) for element in sequence]
             if (sequence.get('IDRef') or len(set(kinds)) != len(kinds) or set(kinds) - supported
                     or sum(tag(element) == 'sequencing' for element in node) != 1):
@@ -530,9 +550,14 @@ def ordered_items(organization):
             'id': identifier, 'title': title, 'trail': trail, 'resource': node.get('identifierref'),
             'choice': choice, 'flow': flow, 'forward_only': forward,
             'requires_completion': required, **_barriers(sequence, identifier, writers),
+            **delivery_controls(node),
         }))
         if choice_scopes:
             leaves[-1][1]['choice_scopes'] = choice_scopes
+        if leaves[-1][1].get('untracked'):
+            if limit is not None or policy or child(sequence, 'objectives') is not None:
+                invalid_sequence()
+            policy = {'completion': False, 'objective': False, 'weight': '0'}
         if attempts:
             leaves[-1][1]['limit'] = attempts
         if policy is not None:
@@ -546,14 +571,14 @@ def ordered_items(organization):
     if not leaves or not clusters or len(leaves) == 1 and 'limit' not in clusters[0]:
         invalid_sequence()
     # A flow skip cannot remove a required writer or grant completion credit.
-    optional = {item['id'] for _, item in leaves if item.get('skip_if')}
+    optional = {item['id'] for _, item in leaves if item.get('skip_if') or item.get('untracked')}
     unstable = variable | optional
     for _, item in leaves:
         if item['id'] in optional:
             policy = item.get('rollup', {})
             if (policy.get('completion', True) or policy.get('objective', True)
                     or item.get('post') or item['id'] in variable
-                    or any(unstable.intersection(keys) for _, keys in item['skip_if'])):
+                    or any(unstable.intersection(keys) for _, keys in item.get('skip_if', ()))):
                 invalid_sequence()
         alternatives = item.get('requires_any', []) + item.get('hide_until_any', [])
         if (unstable.intersection(item['requires_completion'] + item['requires_pass'] + item.get('hide_until_pass', []))
@@ -562,6 +587,8 @@ def ordered_items(organization):
     lessons = [item for _, item in leaves]
     bounded = 'limit' in clusters[0]
     _check_boundaries(organization, clusters, lessons)
+    if bounded and lessons[-1].get('untracked'):
+        invalid_sequence()
     if bounded and any(lessons[group['start']]['id'] in optional and 'limit' in group for group in clusters):
         invalid_sequence()
     _check_post_rules(lessons, unstable, bounded)
@@ -573,7 +600,8 @@ def ordered_items(organization):
 
 def activity_data(package, key):
     if not key and not package.manifest.get('activities'):
-        return {'path': package.launch_path, 'launch': package.manifest.get('launch', {})}
+        return {'path': package.launch_path, 'launch': package.manifest.get('launch', {}),
+                'delivery': package.manifest.get('delivery'), 'untracked': package.manifest.get('untracked', False)}
     for activity in package.manifest.get('activities', []):
         if key == activity['id']:
             return activity
@@ -678,7 +706,7 @@ def navigation(package, user, current=None, *, run=None, terminating=False):
         for group in item.get('requires_any', ()):
             if passed.isdisjoint(group):
                 required.add(max(group, key=order.__getitem__))
-    cleared = [progress.get(item['id']) == 100 and (item['id'] not in required or item['id'] in passed)
+    cleared = [item.get('untracked') or (progress.get(item['id']) == 100 and (item['id'] not in required or item['id'] in passed))
                for item in lessons]
     actions = {item['id']: post_action(item['post'], snapshots.get(item['id'])) for item in lessons if item.get('post')}
     gate = False
@@ -706,7 +734,7 @@ def navigation(package, user, current=None, *, run=None, terminating=False):
         after = next((i for i in range(index + 1, len(lessons)) if i not in skipped), None)
         if before is not None and not (active['forward_only'] or lessons[before]['forward_only']) and unlocked[before]:
             previous = lessons[before]['id']
-        if (after is not None and unlocked[after] and progress.get(active['id']) == 100
+        if (after is not None and unlocked[after] and (active.get('untracked') or progress.get(active['id']) == 100)
                 and (index < first_pending or not (active['forward_only'] or lessons[after]['forward_only']))):
             next_id = lessons[after]['id']
 
@@ -866,7 +894,7 @@ def _linear_navigation(clusters, lessons, snapshots, session, current, terminati
     status = statuses[current]
     reason = session.results.get('cmi.exit')
     explicit_exit = reason in ('time-out', 'timeout', 'normal', 'logout')
-    if explicit_exit or reason != 'suspend' and (status.completed or status.satisfied is False):
+    if lessons[index].get('untracked') or explicit_exit or reason != 'suspend' and (status.completed or status.satisfied is False):
         result.update(_transition(clusters, lessons, statuses, attempts, index, skipped))
     if (not terminating and '_ended' not in session.results
             or result.get('action') != 'exitAll' or result.get('exhausted')
@@ -911,7 +939,7 @@ def _transition(clusters, lessons, statuses, attempts, index, skipped):
             return {'action': 'exitAll'}
         if action == 'exitParent':
             continue
-        if 'members' not in node and not status.completed:
+        if 'members' not in node and not status.completed and not node.get('untracked'):
             return {}
         stop = node.get('stop', index + 1)
         while stop in skipped:

@@ -20353,5 +20353,10 @@
     "en": "No exam is linked to this course.",
     "zh-TW": "這門課程目前未連結任何考試。",
     "es": "Este curso no tiene exámenes vinculados."
+  },
+  "This lesson does not save answers or scores.": {
+    "en": "This lesson does not save answers or scores.",
+    "zh-TW": "這個單元不會儲存作答內容或分數。",
+    "es": "Esta lección no guarda respuestas ni puntuaciones."
   }
 }

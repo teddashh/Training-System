@@ -246,7 +246,7 @@ test(redraw ? 'shared cluster rules redraw one lesson on retry and keep the fina
 });
 }
 
-async function openChoiceCourse(page: import('@playwright/test').Page) {
+async function openChoiceCourse(page: import('@playwright/test').Page, untracked = false) {
   await login(page);
   const title = 'Targeted navigation ' + Date.now();
   const course = await post<{id: number}>(page, 'courses/', {title, published: true, blocks: []});
@@ -254,7 +254,9 @@ async function openChoiceCourse(page: import('@playwright/test').Page) {
   const zip = new JSZip();
   zip.file('imsmanifest.xml', '<manifest><metadata><schemaversion>2004 4th Edition</schemaversion></metadata>' +
     '<organizations><organization identifier="course"><item identifier="first" identifierref="a"/>' +
-    '<item identifier="second" identifierref="b"/></organization></organizations><resources>' +
+    '<item identifier="second" identifierref="b">' +
+    (untracked ? '<sequencing><deliveryControls tracked="false"/></sequencing>' : '') +
+    '</item></organization></organizations><resources>' +
     '<resource identifier="a" scormtype="sco" href="overview.html"/>' +
     '<resource identifier="b" scormtype="sco" href="lab.html"/></resources></manifest>');
   for (const lesson of ['overview', 'lab']) {
@@ -299,4 +301,15 @@ test('discard closes the player and reopens the last explicitly committed bookma
   await page.goto(url);
   await expect(player.getByRole('heading')).toHaveText('overview');
   await expect(player.locator('p')).toHaveText('bookmark');
+});
+
+test('a non-credit lesson shows its policy and transmits no answers on close', async ({page}) => {
+  const {player} = await openChoiceCourse(page, true);
+  await player.getByRole('button', {name: 'Jump'}).click();
+  await expect(player.getByRole('heading')).toHaveText('lab');
+  await expect(page.getByText('This lesson does not save answers or scores.')).toBeVisible();
+  const save = page.waitForRequest(r => r.url().endsWith('/commit/') && r.method() === 'POST');
+  await page.locator('.player-status').locator('..').getByRole('button', {name: 'Close', exact: true}).click();
+  expect(Object.keys((await save).postDataJSON().cmi)).toEqual([]);
+  await expect(page.locator('iframe[title="SCORM course player"]')).toHaveCount(0);
 });

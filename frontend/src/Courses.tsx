@@ -383,6 +383,7 @@ interface ScormLaunch {
   nonce: string;
   origin: string;
   ticket?: string;
+  untracked?: boolean;
   access_ends_at?: string | null;
   server_time?: string;
   navigation?: ActivityNavigation;
@@ -705,7 +706,8 @@ export function ScormPlayer({
       <div className="modal-footer">
         <div className="player-status" role="status" aria-live="polite">
           <CheckCircle2 size={15} />
-          {t(status)}{savedProgress !== null && status === "Learning progress saved" ? ` · ${savedProgress}%` : ""}
+          {launch?.untracked ? t("This lesson does not save answers or scores.") :
+            <>{t(status)}{savedProgress !== null && status === "Learning progress saved" ? ` · ${savedProgress}%` : ""}</>}
         </div>
         {closeFailed && (
           <button className="btn" onClick={onClose}>
@@ -717,7 +719,7 @@ export function ScormPlayer({
           disabled={closing}
           onClick={requestClose}
         >
-          {closing ? t("Saving…") : t("Save and close")}
+          {launch?.untracked ? t("Close") : closing ? t("Saving…") : t("Save and close")}
         </button>
       </div>
     </Modal>

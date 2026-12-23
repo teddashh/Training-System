@@ -402,7 +402,7 @@
     }
     dirty = false;
     pending = true;
-    parent.postMessage({ type: 'scorm.commit', nonce: CONFIG.nonce, sequence: ++sequence, close_request: closeRequest, navigation_request: navigationRequest, terminated: ended, cmi: { ...cmi } }, CONFIG.origin);
+    parent.postMessage({ type: 'scorm.commit', nonce: CONFIG.nonce, sequence: ++sequence, close_request: closeRequest, navigation_request: navigationRequest, terminated: ended, cmi: CONFIG.untracked ? {} : { ...cmi } }, CONFIG.origin);
   }
   window.API_1484_11 = model(true);
   window.API = Object.fromEntries(Object.entries(model(false)).map(([key, value]) =>
