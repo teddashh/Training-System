@@ -1658,7 +1658,7 @@ export function createRouter(state: DemoState, options: {
       const previous = history.find(r => r.course === course.id && r.user === user.id && r.saved_at);
       const suspend = previous?.status === 'incomplete' ? previous.suspend || '' : '';
       const nonce = crypto.randomUUID();
-      const params = new URLSearchParams({nonce, suspend, package: parts[1]});
+      const params = new URLSearchParams({nonce, package: parts[1]});
       history.unshift({ id: (history[0]?.id || 0) + 1, course: course.id, user: user.id, started_at: relative(now(), 0),
         saved_at: null, status: 'not attempted', feedback: previous?.feedback || '', nonce, sequence: 0, suspend });
       return changed({ url: appPath('/scorm.html') + '#' + params, nonce, origin: options.origin || '' });

@@ -1,5 +1,5 @@
 // Original cases adapted from the shared TW/US curriculum and content-library/workplace.txt.
-// Answer indices are stable across languages and independent of the shuffled presentation order.
+// Answer indices stay stable when the learner switches languages.
 import { library, tr, type Copy } from './library.ts';
 
 export type Step = {
@@ -19,11 +19,19 @@ export type Case = {
   summary: Copy;
   steps: Step[];
   recovery: Step;
+  lab: {kind: 'lot'} | {
+    kind: 'compare';
+    title: Copy;
+    fields: Copy[];
+    records: {label: Copy; values: Copy[]}[];
+    tip: Copy;
+  };
 };
 
 export const cases: Case[] = [
   {
     ...library['handover'],
+    lab: {kind:'lot'},
     recovery: {
       mode: 'recover', key: [1],
       record: tr("15:48 / Dock 3\nA loader has moved the twelve held pieces to the truck. It has not left.", "15:48 / 3 號月台\n裝車員已把 12 件待判品推上車，車還沒開。", "15:48 / Muelle 3\nLas doce piezas retenidas están en el camión. Aún no ha salido."),
@@ -98,6 +106,19 @@ export const cases: Case[] = [
   },
   {
     ...library['payments'],
+    lab: {
+      kind: 'compare',
+      title: tr('Compare payment instructions', '比對匯款資料', 'Comparar instrucciones'),
+      fields: [tr('Source','來源','Origen'), tr('Call back','回撥分機','Extensión'), tr('Account ending','帳號末四碼','Últimos dígitos')],
+      records: [
+        {label:tr('Vendor file','供應商主檔','Ficha'), values:[
+          tr('Approved in March','三月已核准','Aprobado en marzo'), tr('420','420','420'), tr('•• 5086','•• 5086','•• 5086')]},
+        {label:tr('Invoice PDF','發票附件','Factura PDF'), values:[
+          tr('Received at 15:42','15:42 收到','Recibida a las 15:42'), tr('240','240','240'), tr('•• 5806','•• 5806','•• 5806')]},
+      ],
+      tip: tr('Receiving verifies the goods. Who verified the new payment destination?',
+        '驗收紀錄能證明收到貨。誰確認過新的收款帳戶？', 'Recepción verifica la mercancía. ¿Quién verificó la cuenta nueva?'),
+    },
     recovery: {
       mode: 'recover', key: [2],
       record: tr("15:47 / Second message\nThe contact you reached says the transfer is urgent. A second invoice now lists the same new bank.", "15:47 / 又一封催款信\n剛才聯絡的人催你立刻匯款，第二張發票也改列同一新帳戶。", "15:47 / Segundo aviso\nTu contacto insiste. Otra factura ya indica la misma cuenta nueva."),
@@ -164,6 +185,19 @@ export const cases: Case[] = [
   },
   {
     ...library['ai'],
+    lab: {
+      kind: 'compare',
+      title: tr('Check the promise', '逐欄核對承諾', 'Revisar la promesa'),
+      fields: [tr('Event','動作','Evento'), tr('Certainty','確定程度','Certeza'), tr('Sample','樣品狀態','Muestra')],
+      records: [
+        {label:tr('Production log','生管原文','Registro'), values:[
+          tr('Dispatch · Jul 12','7 月 12 日出貨','Salida · 12 jul'), tr('Estimated','預計','Prevista'), tr('Awaiting approval','尚待確認','Pendiente')]},
+        {label:tr('AI draft','AI 草稿','Borrador IA'), values:[
+          tr('Arrival · Jul 12','7 月 12 日到貨','Entrega · 12 jul'), tr('Guaranteed','保證','Garantizada'), tr('Approved','已確認','Aprobada')]},
+      ],
+      tip: tr('Compare the verb and the condition even when the dates match.',
+        '兩邊的日期一樣，還要核對動作和前提。', 'Aunque coincidan las fechas, compara el verbo y la condición.'),
+    },
     recovery: {
       mode: 'recover', key: [0],
       record: tr("10:13 / Input history\nA customer's phone number is visible in the submitted prompt. Only fictional data was allowed.", "10:13 / 輸入紀錄\n你剛送出的提示詞中出現客戶電話，這個工具只允許虛構資料。", "10:13 / Historial\nEl texto enviado contiene el teléfono de un cliente. Solo se admitían datos ficticios."),
@@ -230,6 +264,18 @@ export const cases: Case[] = [
   },
   {
     ...library['digital-tools'],
+    lab: {
+      kind: 'compare',
+      title: tr('Version history', '打開版本歷程', 'Historial de versiones'),
+      fields: [tr('Saved','儲存時間','Hora'), tr('Budget','預算','Presupuesto'), tr('Terms · §4','條款・第 4 條','Cláusula 4')],
+      records: [
+        {label:tr('v7','v7','v7'), values:[tr('13:40','13:40','13:40'), tr('$8,200','$8,200','8200 USD'),tr('30 days','30 天','30 días')]},
+        {label:tr('v8','v8','v8'), values:[tr('14:05','14:05','14:05'), tr('$8,200','$8,200','8200 USD'),tr('Deleted','已刪除','Eliminada')]},
+        {label:tr('v9','v9','v9'), values:[tr('14:25','14:25','14:25'), tr('$8,920','$8,920','8920 USD'),tr('Missing','缺漏','Ausente')]},
+      ],
+      tip: tr('Which changes would you lose by restoring an entire version?',
+        '如果整份還原，哪一筆修改會跟著消失？', '¿Qué cambios perderías al restaurar una versión completa?'),
+    },
     recovery: {
       mode: 'recover', key: [1],
       record: tr("14:38 / Review thread\nOne reviewer is editing v7. Another sees v9. Both have made changes.", "14:38 / 審稿群組\n一人正在改 v7，另一人看的是 v9。兩人都已做了修改。", "14:38 / Revisión\nUna persona edita v7 y otra ve v9. Ambas han hecho cambios."),

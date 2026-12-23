@@ -43,6 +43,18 @@ export function createState(storage?: Storage, now = Date.now()) {
     }
     listeners.forEach(listener => listener());
   };
-  return { subscribe, get volatile() { return volatile; }, get data() { return data; }, save, reset() { data = createData(); save(); }, switchView(view: DemoData['view']) { data.learnerViewUser = null; data.view = view; data.userId = view === 'admin' ? 1 : view === 'teacher' ? 2 : 3; save(); } };
+  // Only the current launch for the signed-in demo user can recover in-memory LMS values.
+  function launchContext(packageId: string, nonce: string) {
+    const course = data.courses.find(c => c.package?.id === packageId);
+    if (!course || !nonce) return;
+    const active = data.scormActivity.find(a => a.course === course.id && a.user === data.userId);
+    if (active?.nonce !== nonce) return;
+    return {
+      'cmi.entry': active.suspend ? 'resume' : 'ab-initio',
+      'cmi.suspend_data': active.suspend,
+      ...(active.feedback ? {'cmi.comments_from_lms.0.comment': active.feedback} : {}),
+    };
+  }
+  return { subscribe, launchContext, get volatile() { return volatile; }, get data() { return data; }, save, reset() { data = createData(); save(); }, switchView(view: DemoData['view']) { data.learnerViewUser = null; data.view = view; data.userId = view === 'admin' ? 1 : view === 'teacher' ? 2 : 3; save(); } };
 }
 export type DemoState = ReturnType<typeof createState>;

@@ -17,6 +17,7 @@ const App = lazy(() => import('../src/App'));
 let storage: Storage | undefined;
 try { storage = sessionStorage; } catch { /* The demo still works in memory. */ }
 const state = createState(storage);
+window.demoLaunchContext = state.launchContext;
 installApi(state, { appPath, t });
 const route = restoredRoute(window.location.search, import.meta.env.BASE_URL, window.location.origin);
 if (route) history.replaceState({}, '', route);

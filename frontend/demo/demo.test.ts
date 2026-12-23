@@ -1748,13 +1748,13 @@ test('SCORM reports keep answers, failures and bookmarks separate by launch and 
   const launch = () => call<{nonce:string;url:string}>(root+'launch/', 'POST');
   const commit = (nonce:string, sequence:number, cmi:Record<string,string>) =>
     route('POST', root+'commit/', undefined, {nonce,sequence,cmi}).status;
-  const bookmark = (url:string) => new URLSearchParams(url.split('#')[1]).get('suspend');
+  const bookmark = (nonce:string) => state.launchContext('demo-digital-tools',nonce)?.['cmi.suspend_data'];
   const first = await launch();
   const partial = {'cmi.suspend_data':'[[1]]','cmi.progress_measure':'0.25'};
   assert.equal(commit(first.nonce, 1, partial), 200);
   const second = await launch();
   assert.notEqual(first.nonce, second.nonce);
-  assert.equal(bookmark(second.url), '[[1]]');
+  assert.equal(bookmark(second.nonce), '[[1]]');
   assert.equal(commit(first.nonce, 2, partial), 409);
   assert.equal(commit(second.nonce, 1, {
     'cmi.completion_status':'completed', 'cmi.success_status':'failed', 'cmi.score.raw':'0',
@@ -1766,9 +1766,9 @@ test('SCORM reports keep answers, failures and bookmarks separate by launch and 
   assert.equal(report.items[0].score, '0');
   assert.equal(report.items[0].success, 'failed');
   assert.equal(report.items[0].interactions[0].response, 'A, C');
-  assert.ok(!bookmark((await launch()).url));
+  assert.ok(!bookmark((await launch()).nonce));
   state.switchView('learner');
-  assert.ok(!bookmark((await launch()).url));
+  assert.ok(!bookmark((await launch()).nonce));
   assert.equal(commit(second.nonce, 2, partial), 409);
 });
 
@@ -1816,4 +1816,22 @@ test('blocked or full storage reports volatile demo state until a write succeeds
   state.save();
   assert.equal(state.volatile,false);
   assert.equal(createState().volatile,true);
+});
+
+test('the demo launch context keeps feedback and work out of URLs and isolates accounts and sessions', async () => {
+  const {state,call} = setup();
+  const launch = () => call<{nonce:string;url:string}>('scorm/demo-digital-tools/launch/','POST');
+  const first = await launch();
+  await call('scorm/demo-digital-tools/commit/','POST',{nonce:first.nonce,sequence:1,
+    cmi:{'cmi.suspend_data':'first selection','cmi.progress_measure':'0.25'}});
+  await call('courses/4/scorm-sessions/','POST',{session:1,feedback:'Review the budget'});
+  const current = await launch();
+  assert.doesNotMatch(current.url,/suspend|selection|budget/);
+  assert.equal(state.launchContext('demo-digital-tools',current.nonce)?.['cmi.comments_from_lms.0.comment'],'Review the budget');
+  assert.equal(state.launchContext('demo-digital-tools',first.nonce),undefined);
+  assert.equal(state.launchContext('demo-handover',current.nonce),undefined);
+  state.switchView('learner');
+  assert.equal(state.launchContext('demo-digital-tools',current.nonce),undefined);
+  const learner = await launch();
+  assert.equal(state.launchContext('demo-digital-tools',learner.nonce)?.['cmi.comments_from_lms.0.comment'],undefined);
 });

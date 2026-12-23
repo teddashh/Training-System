@@ -50,3 +50,25 @@ summary { padding: 12px 0; cursor: pointer; font-weight: bold; }
   .record, .choice { padding: 12px; }
   .primary { width: 100%; }
 }
+.workbench:not(:empty) { margin: 0 clamp(12px, 2vw, 24px) 18px; border: 1px solid #c9dbdd; background: #f1f8f7; border-radius: 8px; padding: 14px; font-size: 14px; }
+.workbench label { display: block; font-weight: bold; }
+.workbench input { display: block; width: 100%; margin: 0; height: 40px; accent-color: #176b67; }
+.workbench output { float: right; font-variant-numeric: tabular-nums; }
+.workbench p { color: #425763; }
+.lot-bar { background: #bc5a13; border-radius: 4px; height: 10px; overflow: hidden; }
+.lot-bar div { height: 100%; background: #176b67; }
+.lot-totals { display: flex; justify-content: space-between; gap: 6px; margin-top: 6px; font-weight: bold; color: #125950; }
+.lot-totals span + span { color: #8a3707; }
+.sources { display: flex; gap: 4px; margin: 9px 0; }
+.sources button { padding: 5px; min-height: 44px; flex: 1; }
+.sources button[aria-pressed=true] { background: #183e59; color: white; border-color: #183e59; font-weight: bold; }
+.workbench dl { margin: 0; display: grid; grid-template-columns: 1fr 1.3fr; gap: 4px 8px; }
+.workbench dd { margin: 0; text-align: end; font-variant-numeric: tabular-nums; font-weight: bold; }
+@media (max-width: 680px) {
+  aside:has(.workbench:not(:empty)) img { display: none; }
+  .workbench:not(:empty) { padding: 10px; margin-bottom: 12px; }
+}
+
+.guidance { margin: 0 0 18px; padding: 0 16px; border: 1px solid #aac7ce; border-radius: 8px; background: white; }
+.guidance p { white-space: pre-wrap; margin: 0 0 12px; }
+.choice:disabled b { width: 38px; }

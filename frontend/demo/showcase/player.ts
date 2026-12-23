@@ -9,7 +9,7 @@ export type Scorm = {
   Terminate(value: string): string;
 };
 type Answer = { picks: number[]; seconds: number };
-type Bookmark = { slug: string; answers: Answer[]; review: boolean };
+type Bookmark = { slug: string; answers: Answer[]; review: boolean; draft?: number[] };
 
 export function correct(step: Step, picks: number[]) {
   return step.key.length === picks.length && step.key.every((n, i) =>
@@ -26,6 +26,11 @@ function score(course: Case, steps: Step[], answers: Answer[]) {
   return answers.filter((a, i) => steps[i].mode !== 'recover' && correct(steps[i], a.picks)).length / course.steps.length;
 }
 
+function validPicks(step: Step, picks: number[]) {
+  return Array.isArray(picks) && picks.length <= step.key.length && new Set(picks).size === picks.length &&
+    picks.every(n => Number.isInteger(n) && n >= 0 && n < step.options.length);
+}
+
 export function resume(course: Case, raw: string): Bookmark {
   const fresh = {slug: course.slug, answers: [], review: false};
   if (!raw) return fresh;
@@ -37,10 +42,11 @@ export function resume(course: Case, raw: string): Bookmark {
     if (saved.answers.length > steps.length) return fresh;
     for (const [i, answer] of saved.answers.entries()) {
       const step = steps[i];
-      if (!Array.isArray(answer.picks) || answer.picks.length !== step.key.length || new Set(answer.picks).size !== answer.picks.length ||
-          !answer.picks.every(n => Number.isInteger(n) && n >= 0 && n < step.options.length) ||
+      if (!validPicks(step, answer.picks) || answer.picks.length !== step.key.length ||
           !Number.isFinite(answer.seconds) || answer.seconds < 0 || answer.seconds > 86400) return fresh;
     }
+    const next = steps[saved.answers.length];
+    if (saved.review || !next || !saved.draft || !validPicks(next, saved.draft)) delete saved.draft;
     return saved;
   } catch { return fresh; }
 }
@@ -111,6 +117,8 @@ export function play(api: Scorm, course: Case, lang: Locale, image: string) {
   };
   if (!api || api.Initialize('') !== 'true') return fail();
   const state = resume(course, api.GetValue('cmi.suspend_data'));
+  const feedback = Number(api.GetValue('cmi.comments_from_lms._count')) > 0 ?
+    api.GetValue('cmi.comments_from_lms.0.comment') : '';
   const {answers} = state;
   const time = (since: number) => Math.min(86400, (performance.now() - since) / 1000);
   const persist = () => save(api, course, lang, state, time(started));
@@ -125,6 +133,58 @@ export function play(api: Scorm, course: Case, lang: Locale, image: string) {
       step.key.map(n => step.options[n][lang]).join(step.mode === 'order' ? ' → ' : ' + ')));
     return note;
   };
+  function workbench(step: Step) {
+    const lab = course.lab;
+    const panel = el('section', 'workbench');
+    if (lab.kind === 'lot') {
+      const release = step.mode === 'apply';
+      if (!release && step.mode !== 'inspect') return panel;
+      const title = el('label', '', release ? label('Try a partial release', '試算部分放行', 'Simula una autorización parcial') :
+        label('Count the accepted units', '試算已驗收數量', 'Cuenta las piezas aceptadas'));
+      const slider = el('input');
+      slider.type = 'range';
+      slider.min = '0';
+      slider.max = release ? '12' : '120';
+      slider.value = release ? '0' : '120';
+      const tally = el('output');
+      const bar = el('div', 'lot-bar');
+      const cleared = el('div');
+      bar.append(cleared);
+      const result = el('div', 'lot-totals');
+      result.setAttribute('aria-live','polite');
+      const updateLot = () => {
+        const accepted = (release ? 108 : 0) + Number(slider.value);
+        tally.value = slider.value;
+        cleared.style.width = (accepted / 120 * 100) + '%';
+        result.replaceChildren(el('span', '', label('Cleared', '合格', 'Aptas') + ' · ' + accepted),
+          el('span', '', label('On hold', '待判', 'Retenidas') + ' · ' + (120 - accepted)));
+      };
+      slider.oninput = updateLot;
+      title.append(tally,slider);
+      panel.append(title,bar,result,el('p','',release ?
+        label('Move only the units covered by the new release.', '只移動這次取得放行的件數。', 'Mueve solo las piezas recién autorizadas.') :
+        label('Try the cart count. How many pieces still need a location?', '拉到推車上的件數，還有幾件要找？', 'Prueba con el total del carro. ¿Cuántas quedan por localizar?')));
+      updateLot();
+    } else if (step.mode === 'inspect' || step.mode === 'decide') {
+      const tools = el('div','sources');
+      tools.role = 'group';
+      tools.setAttribute('aria-label', lab.title[lang]);
+      const fields = el('dl');
+      fields.setAttribute('aria-live','polite');
+      const controls = lab.records.map((row,index) => button(row.label[lang], () => select(index)));
+      const select = (index: number) => {
+        controls.forEach((control,i) => control.setAttribute('aria-pressed', String(i === index)));
+        const values = lab.records[index].values;
+        fields.replaceChildren(...lab.fields.flatMap((field,i) => [
+          el('dt','',field[lang]), el('dd','',values[i][lang]),
+        ]));
+      }
+      tools.append(...controls);
+      panel.append(el('strong','',lab.title[lang]),tools,fields,el('p','',lab.tip[lang]));
+      select(0);
+    }
+    return panel;
+  }
   function draw() {
     const steps = itinerary(course, answers);
     const i = answers.length - Number(state.review);
@@ -134,6 +194,12 @@ export function play(api: Scorm, course: Case, lang: Locale, image: string) {
     const header = el('header');
     header.append(el('strong', '', course.title[lang]), track, el('span', '', label('Pass', '及格', 'Mínimo') + ' 75%'));
     root.replaceChildren(header);
+    if (feedback) {
+      const guidance = el('details', 'guidance');
+      guidance.open = !answers.length;
+      guidance.append(el('summary', '', label('Instructor feedback', '講師回饋', 'Comentarios del instructor')), el('p','',feedback));
+      root.append(guidance);
+    }
     if (!step) {
       const percent = Math.round(score(course, steps, answers) * 100);
       const report = el('section', 'summary');
@@ -162,7 +228,7 @@ export function play(api: Scorm, course: Case, lang: Locale, image: string) {
     const evidence = el('div', 'record');
     const [ref, ...lines] = step.record[lang].split('\n');
     evidence.append(el('strong', '', ref), ...lines.map(line => el('p', '', line)));
-    dossier.append(art, evidence);
+    dossier.append(art, evidence, workbench(step));
     const board = el('section', 'board');
     const mode = {
       inspect: label('Find two clues', '找出兩項線索', 'Busca dos pistas'),
@@ -175,9 +241,10 @@ export function play(api: Scorm, course: Case, lang: Locale, image: string) {
     board.append(el('small', '', (i + 1) + ' / ' + steps.length + '   ·   ' + mode), heading);
     scene.append(dossier, board);
     root.append(scene);
-    const picks = answers[i]?.picks.slice() || [];
+    const picks = answers[i]?.picks.slice() || state.draft?.slice() || [];
     const submit = button(label('Check decision', '確認作答', 'Comprobar'), () => {
       if (picks.length !== step.key.length || state.review) return;
+      delete state.draft;
       answers.push({picks, seconds: time(reading)});
       state.review = true;
       update();
@@ -189,6 +256,9 @@ export function play(api: Scorm, course: Case, lang: Locale, image: string) {
         else if (step.key.length === 1) picks.splice(0, 1, n);
         else if (picks.length < step.key.length) picks.push(n);
         else return;
+        state.draft = picks;
+        // Keep selections resumable without publishing a response until the learner submits.
+        if (api.SetValue('cmi.suspend_data', JSON.stringify(state)) !== 'true' || api.Commit('') !== 'true') return fail();
         refresh();
       }, 'choice');
       choice.append(el('b'), el('span', '', opt[lang]));
@@ -201,7 +271,12 @@ export function play(api: Scorm, course: Case, lang: Locale, image: string) {
         choice.disabled = state.review || (!selected && picks.length === step.key.length && step.key.length > 1);
         choice.firstElementChild!.textContent = selected && step.mode === 'order' ? String(picks.indexOf(n) + 1) :
           selected ? '✓' : letter(n);
-        if (state.review && step.key.includes(n)) choice.classList.add('answer');
+        if (state.review) {
+          const right = step.mode === 'order' ? step.key[picks.indexOf(n)] === n : step.key.includes(n);
+          if (right) choice.classList.add('answer');
+          if (selected) choice.firstElementChild!.textContent =
+            (step.mode === 'order' ? String(picks.indexOf(n) + 1) : letter(n)) + (right ? '✓' : '×');
+        }
       });
       submit.disabled = picks.length !== step.key.length;
     }

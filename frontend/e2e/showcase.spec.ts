@@ -46,7 +46,11 @@ test('the gallery bookmarks recovery, separates learner results and retains a fa
   await page.reload();
   await card.locator('.primary').click();
   await answer(frame, [1]);
-  await answer(frame, [0,1,2], false);
+  for (const n of [0,1,2]) await frame.locator('.choice').nth(n).click();
+  await frame.locator('.primary').click();
+  await expect(frame.locator('.wrong')).toBeVisible();
+  await expect(frame.locator('.choice b').first()).toHaveText('1×');
+  await frame.locator('.primary').click();
   await answer(frame, [1]);
   await expect(frame.locator('.summary h1')).toContainText('50%');
   await close.click();
@@ -68,6 +72,23 @@ test('the gallery bookmarks recovery, separates learner results and retains a fa
   await expect(card.locator('.text-btn')).toHaveCount(0);
   await expect(card.locator('.case-result')).toHaveCount(0);
   await expect(card.locator('.primary')).toBeVisible();
+  await card.locator('.primary').click();
+  await expect(frame.locator('.guidance')).toHaveCount(0);
+  await answer(frame,[1,3]);
+  await close.click();
+  await page.locator('.demo-bar select').selectOption('admin');
+  await card.locator('.text-btn').click();
+  const latest = page.getByRole('dialog').locator('details').first();
+  await latest.locator('summary').click();
+  await latest.locator('textarea').fill('Recheck <A17> before loading');
+  await latest.locator('form button').click();
+  await expect(latest.getByRole('status')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.locator('.demo-bar select').selectOption('learner');
+  await expect(card.locator('.text-btn')).toHaveCount(0);
+  await card.locator('.primary').click();
+  await frame.locator('.guidance summary').click();
+  await expect(frame.locator('.guidance p')).toHaveText('Recheck <A17> before loading');
 });
 
 test('downloaded SCORM 2004 package resumes and reports all four decisions through the isolated LMS', async ({page}) => {
@@ -88,7 +109,12 @@ test('downloaded SCORM 2004 package resumes and reports all four decisions throu
   const frame = page.frameLocator('.scorm-frame').frameLocator('#sco');
   const close = page.locator('.learning-player .modal-footer .primary');
   await page.goto(entry);
-  await answer(frame, [1,3]);
+  await frame.locator('.choice').nth(1).click();
+  await close.click();
+  await expect(close).toHaveCount(0);
+  await page.goto(entry);
+  await expect(frame.locator('.choice').nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await answer(frame, [3]);
   await close.click();
   await expect(close).toHaveCount(0);
   await page.goto(entry);
@@ -103,4 +129,28 @@ test('downloaded SCORM 2004 package resumes and reports all four decisions throu
   expect(items[0]).toMatchObject({status:'completed',success:'passed',score:'100'});
   expect(items[0].interactions).toHaveLength(4);
   expect(items[0].interactions[2]).toMatchObject({type:'sequencing',result:'correct'});
+});
+
+test('on a phone, each case has usable source records and a reversible decision', async ({page}) => {
+  test.setTimeout(90000);
+  await page.setViewportSize({width:320,height:760});
+  const frame = page.frameLocator('.scorm-frame');
+  await page.goto(url + '?lang=zh-TW&course=handover');
+  const slider = frame.locator('.workbench input');
+  await expect(slider).toBeVisible();
+  await slider.fill('108');
+  await expect(frame.locator('.lot-totals')).toContainText('待判 · 12');
+  await expect(frame.locator('.primary')).toBeDisabled();
+  const close = page.locator('.learning-player .modal-footer .primary');
+  await close.click();
+  for (const [slug,expected] of [['payments','5806'],['ai','保證'],['digital-tools','8,920']]) {
+    await page.locator('[data-course="' + slug + '"] .primary').click();
+    await frame.locator('.sources button').last().click();
+    await expect(frame.locator('.workbench dl')).toContainText(expected);
+    await frame.locator('.sources button').first().click();
+    await expect(frame.locator('.workbench dl')).not.toContainText(expected);
+    await expect(frame.locator('.primary')).toBeDisabled();
+    expect(await frame.locator('body').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await close.click();
+  }
 });

@@ -56,3 +56,24 @@ test('all cases commit through the product SCORM 2004 API with real scoring and 
     assert.equal(resume(c, JSON.stringify(state)).answers.length, 0);
   }
 });
+
+test('resume accepts an unfinished sequence but never counts it as an answer', () => {
+  const course = cases[0];
+  const state = {slug:course.slug, answers:course.steps.slice(0,2).map(s => ({picks:s.key,seconds:3})),
+    review:false, draft:[2,0]};
+  const restored = resume(course, JSON.stringify(state));
+  assert.deepEqual(restored, state);
+  const writes:Record<string,string> = {};
+  save({Initialize:()=> 'true', GetValue:()=> '', Terminate:()=> 'true', Commit:()=> 'true',
+    SetValue:(key,value)=>{writes[key]=value;return 'true';}},course,'en',restored,6);
+  assert.equal(writes['cmi.progress_measure'],'0.5');
+  assert.equal(writes['cmi.interactions.2.result'],undefined);
+  assert.equal(writes['cmi.score.raw'],undefined);
+  assert.deepEqual(resume(course,writes['cmi.suspend_data']).draft,[2,0]);
+  for (const draft of [[2,2], [1,4], [0,-1], ['1'], [null], 'not an array']) {
+    const invalid = resume(course,JSON.stringify({...state,draft}));
+    assert.equal(invalid.draft,undefined);
+    assert.equal(invalid.answers.length,2);
+  }
+  assert.equal(resume(course,JSON.stringify({...state,review:true})).draft,undefined);
+});
