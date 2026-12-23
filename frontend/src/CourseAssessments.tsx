@@ -3,6 +3,7 @@ import { AssessmentWindow, InvitationOnlyNotice, ParticipantLink, PublishQuiz } 
 import { appPath } from "./paths";
 import { useEffect, useState } from "react";
 import { ExamEditor } from "./Exams";
+import { readExamBundle } from "./examBundle";
 import { api } from "./api";
 import { t, countLabel } from "./i18n";
 import { Badge, ErrorBox } from "./ui";
@@ -19,6 +20,26 @@ export default function CourseAssessments({ course, onSaved }: { course: Course;
   const [chosen, setChosen] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [paper, setPaper] = useState<Awaited<ReturnType<typeof readExamBundle>>>();
+  const [imported, setImported] = useState('');
+  async function preview(file: File) {
+    setBusy(true); setPaper(undefined); setImported(''); setError('');
+    try { setPaper(await readExamBundle(file)); }
+    catch { setError(t('Choose a valid single-choice instructor file (exam-bundle/1, up to 1 MiB).')); }
+    finally { setBusy(false); }
+  }
+  async function importDraft() {
+    if (!paper || busy) return;
+    setBusy(true); setError('');
+    try {
+      await api('exams/', 'POST', {...paper, published:false, courses:[course.id], release_after_completion:true});
+      setImported(paper.title);
+      setPaper(undefined);
+      onSaved();
+      await refresh();
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(false); }
+  }
   async function refresh() {
     setOptions(await api<Options>(`courses/${course.id}/assessments/`));
   }
@@ -72,7 +93,27 @@ export default function CourseAssessments({ course, onSaved }: { course: Course;
         </select>
         <button className="btn" type="button" disabled={!chosen || busy} onClick={() => void link(Number(chosen), {attach:true})}>{t("Attach quiz")}</button>
       </>}
-    </div><ErrorBox message={error} />
+    </div>
+    {course.delivery_mode === 'self_paced' && access.exams !== 'none' && <details className="exam-import">
+      <summary>{t('Import an exam draft')}</summary>
+      <p className="muted">{t('Use a separate single-choice JSON file. The exam stays unpublished and opens after course completion once published.')}</p>
+      <label>{t('Instructor file (JSON)')}
+        <input type="file" accept=".json,application/json" disabled={busy} onChange={e => {
+          const file = e.target.files?.[0];
+          e.target.value = '';
+          if (file) void preview(file);
+        }}/>
+      </label>
+      {paper && <>
+        <p><strong>{paper.title}</strong> · {countLabel(paper.questions.length, '{count} question', '{count} questions')}</p>
+        <div className="heading-actions">
+          <button type="button" className="btn" disabled={busy} onClick={importDraft}>{t('Import draft')}</button>
+          <button type="button" disabled={busy} onClick={() => setPaper(undefined)}>{t('Cancel')}</button>
+        </div>
+      </>}
+      {imported && <p role="status">{t('Draft imported: {title}',{title:imported})}</p>}
+    </details>}
+    <ErrorBox message={error} />
     {editing !== undefined && <ExamEditor id={editing} initialCourseId={course.id} courses={[course]} onClose={() => setEditing(undefined)} onSaved={() => { void refresh().catch(e => setError(e.message)); onSaved(); }} />}
   </section>;
 }

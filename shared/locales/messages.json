@@ -20373,5 +20373,35 @@
     "en": "This lesson does not save answers or scores.",
     "zh-TW": "這個單元不會儲存作答內容或分數。",
     "es": "Esta lección no guarda respuestas ni puntuaciones."
+  },
+  "Import an exam draft": {
+    "en": "Import an exam draft",
+    "zh-TW": "匯入試卷草稿",
+    "es": "Importar un borrador de examen"
+  },
+  "Instructor file (JSON)": {
+    "en": "Instructor file (JSON)",
+    "zh-TW": "講師試卷檔（JSON）",
+    "es": "Archivo del instructor (JSON)"
+  },
+  "Choose a valid single-choice instructor file (exam-bundle/1, up to 1 MiB).": {
+    "en": "Choose a valid single-choice instructor file (exam-bundle/1, up to 1 MiB).",
+    "zh-TW": "請選擇有效的單選題試卷檔（exam-bundle/1，上限 1 MiB）。",
+    "es": "Elige un archivo válido de respuesta única (exam-bundle/1, máximo 1 MiB)."
+  },
+  "Use a separate single-choice JSON file. The exam stays unpublished and opens after course completion once published.": {
+    "en": "Use a separate single-choice JSON file. The exam stays unpublished and opens after course completion once published.",
+    "zh-TW": "請選擇獨立的單選題 JSON 檔。匯入後會保留為草稿，發布後學員須完成這門課才能從這裡開考。",
+    "es": "Usa un archivo JSON de respuesta única por separado. Se guarda como borrador. Una vez publicado, el examen se abre al completar el curso."
+  },
+  "Import draft": {
+    "en": "Import draft",
+    "zh-TW": "匯入草稿",
+    "es": "Importar borrador"
+  },
+  "Draft imported: {title}": {
+    "en": "Draft imported: {title}",
+    "zh-TW": "已匯入草稿「{title}」",
+    "es": "Borrador importado: {title}"
   }
 }

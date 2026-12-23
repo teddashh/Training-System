@@ -1,3 +1,4 @@
+import { finalBundle } from './showcase/finalBundle.ts';
 import finals from './showcase/finals.json' with {type:'json'};
 import { catalogue } from './showcase/library.ts';
 import {sampleClip, sampleLesson, type DemoLesson, type DemoStudy} from './lessons.ts';
@@ -42,17 +43,14 @@ export function addFinals(courses: Course[], exams: DemoExam[], template: Exam) 
   for (const [id, paper] of Object.entries(finals)) {
     const course = courses.find(c => c.package?.id === id);
     if (!course) continue;
-    const questions = paper.questions.map((q, position): Question => ({
-      id: ++questionId, position, type: 'single', description:q.prompt, options:[...q.choices],
-      solution:[q.answer], explanation:q.explanation, points:20,
-    }));
+    const bundle = finalBundle(paper);
+    const questions = bundle.questions.map(q => ({...q, id:++questionId}));
     exams.push({
-      ...template, id:++examId, title:paper.title, style:'standard', completionCourses:[course.id],
-      description:'Select the best action for each situation. Five questions worth 20 points each. Review your responses before submitting. The 10-minute clock continues if you leave.',
+      ...template, ...bundle.exam, id:++examId, completionCourses:[course.id],
       courses:[course.id], course_links:[{id:course.id,title:course.title,can_remove:true}],
       audience:'course', questions, question_count:questions.length, starts_at:null, ends_at:null,
-      max_attempts:2, effective_attempt_limit:2, attempts_remaining:2, pass_score:80, duration_minutes:10,
-      shuffle_options:true, shuffle_questions:true, available_to_me:false,
+      effective_attempt_limit:bundle.exam.max_attempts, attempts_remaining:bundle.exam.max_attempts,
+      available_to_me:false,
     });
   }
 }

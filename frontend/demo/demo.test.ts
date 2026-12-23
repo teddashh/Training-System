@@ -1720,6 +1720,10 @@ test('demo allows only the built-in chapter template through the download guard'
   const {chapterTemplate} = await import('../src/nativeLessons.ts');
   const blocked = (href:string) => blockedLink({href,hasAttribute:()=>true}, 'https://example.test/demo/', '/demo/api/', '/demo/studio/');
   assert.equal(blocked(chapterTemplate),false);
+  const sample='/demo/courses/handover-zh-TW.exam.json';
+  assert.equal(blocked(sample),false);
+  for(const other of ['https://elsewhere.test'+sample,sample+'?id=1',sample+'.bak',sample.replace('handover','staff')])
+    assert.equal(blocked(other),true);
   assert.equal(blocked(chapterTemplate+'extra'),true);
   assert.equal(blocked('data:application/json,[]'),true);
 });
@@ -2023,4 +2027,54 @@ test('SCORM activity paginates newest first, validates cursors and filters befor
   assert.deepEqual((await call<Page>(path+'?mine=1')).items.map(row=>row.id),[1]);
   assert.equal((await call<Page>(path+'?search=missing')).next,null);
   assert.deepEqual((await call<Page>(path+'?before=3')).items.map(row=>row.id),[2,1]);
+});
+
+test('each gallery lesson has a separate, localized, portable instructor exam',async()=>{
+  const {finalBundle}=await import('./showcase/finalBundle.ts');
+  const {default:bank}=await import('./showcase/finals.json',{with:{type:'json'}});
+  const {default:messages}=await import('./messages.json',{with:{type:'json'}});
+  const data=createData();
+  assert.equal(Object.keys(bank).length,4);
+  for (const [id,paper] of Object.entries(bank)) {
+    const course=data.courses.find(c=>c.package?.id===id)!;
+    const source=data.exams.find(e=>e.courses.includes(course.id)&&e.completionCourses?.includes(course.id))!;
+    for (const locale of ['en','zh-TW','es'] as const) {
+      const translate=(key:string)=>messages[key as keyof typeof messages][locale];
+      const {format,exam,questions}=finalBundle(paper,translate);
+      assert.equal(format,'exam-bundle/1');
+      assert.equal(exam.title,translate(source.title));
+      assert.ok(exam.description && exam.description===translate(source.description));
+      assert.equal(exam.audience,'course');
+      assert.equal(exam.duration_minutes,10);
+      assert.equal(exam.pass_score,80);
+      assert.equal(exam.max_attempts,2);
+      assert.equal(questions.length,5);
+      assert.equal(questions.reduce((n,q)=>n+q.points,0),100);
+      for (const [i,q] of questions.entries()) {
+        const original=source.questions![i];
+        assert.equal(q.description,translate(original.description));
+        assert.deepEqual(q.options,original.options.map(translate));
+        assert.deepEqual(q.solution,original.solution);
+        assert.ok(q.explanation && q.explanation===translate(original.explanation!));
+        assert.ok(q.options[q.solution[0]]);
+        assert.ok(!('id' in q));
+      }
+    }
+  }
+});
+
+test('an exam draft can opt into completion release only at creation on one self-paced course', async()=>{
+  const {state,call,route}=setup();
+  const payload={title:'Companion', style:'standard', audience:'course', published:false, courses:[9],
+    release_after_completion:true,questions:[{type:'single',description:'Select',options:['a','b'],solution:[0],points:20}]};
+  const created=await call<Exam>('exams/','POST',payload);
+  assert.equal(created.published,false);
+  assert.deepEqual(state.data.exams.at(-1)?.completionCourses,[9]);
+  const count=state.data.exams.length;
+  for (const invalid of [{courses:[]},{courses:[7]},{course:9},{courses:[9,10]},{published:true},{audience:'all'},{questions:[]}])
+    assert.equal(route('POST','exams/',undefined,{...payload,...invalid}).status,400);
+  assert.equal(route('PATCH','exams/'+created.id+'/',undefined,{release_after_completion:true}).status,400);
+  state.switchView('learner');
+  assert.equal(route('POST','exams/',undefined,payload).status,403);
+  assert.equal(state.data.exams.length,count);
 });

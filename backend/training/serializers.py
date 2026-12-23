@@ -628,6 +628,7 @@ class ExamSerializer(serializers.ModelSerializer):
     current_version = serializers.ReadOnlyField()
     course = serializers.PrimaryKeyRelatedField(queryset=Course.objects.all(), required=False, allow_null=True, write_only=True)
     courses = LinkedCoursesField(required=False)
+    release_after_completion = serializers.BooleanField(required=False, write_only=True)
     course_links = serializers.SerializerMethodField()
     available_to_me = serializers.SerializerMethodField()
     last_result = serializers.SerializerMethodField()
@@ -728,6 +729,7 @@ class ExamSerializer(serializers.ModelSerializer):
             "course",
             "courses",
             "course_links",
+            "release_after_completion",
             "available_to_me",
             "last_result",
             "has_passed",
@@ -968,10 +970,21 @@ class ExamSerializer(serializers.ModelSerializer):
         legacy = data.get('course')
         if legacy and legacy.pk not in current and not can_link_course(user, legacy):
             raise serializers.ValidationError(translate('You cannot link this course.'))
+        if 'release_after_completion' in data and (self.instance or (data['release_after_completion'] and (
+            legacy or published or audience != 'course' or not questions or len(requested) != 1
+        ))):
+            raise serializers.ValidationError({'release_after_completion': translate('You cannot link this course.')})
         return data
 
     def create(self, data):
         links = data.pop("courses", [])
+        release = 'immediate'
+        if data.pop('release_after_completion', False):
+            # perform_create holds the course lock. Recheck the current mode and owner before writing.
+            course = Course.objects.filter(pk=links[0].pk, delivery_mode='self_paced').first()
+            if not course or not manages_course(self.context['request'].user, course):
+                raise serializers.ValidationError({'release_after_completion': translate('You cannot link this course.')})
+            release = 'after_completion'
         legacy = data.pop("course", None)
         if legacy and legacy not in links:
             links.append(legacy)
@@ -982,21 +995,23 @@ class ExamSerializer(serializers.ModelSerializer):
             from .groups import lock_groups
             lock_groups([g.pk for g in groups])
         exam = Exam.objects.create(**data)
-        self.save_links(exam, links)
+        self.save_links(exam, links, release=release)
         exam.allowed_users.set(people)
         exam.allowed_groups.set(groups)
         for q in questions:
             Question.objects.create(exam=exam, **q)
         return exam
 
-    def save_links(self, exam, courses):
+    def save_links(self, exam, courses, *, release='immediate'):
         from .models import CourseAssessment, sync_primary_exam_course
         ids = [course.pk for course in courses]
         before = set(exam.assessment_links.values_list('course_id', flat=True))
         exam._version_course_ids = before.symmetric_difference(ids)
         exam.assessment_links.exclude(course_id__in=ids).delete()
         for course in courses:
-            CourseAssessment.objects.get_or_create(exam=exam, course=course, defaults={'created_by': self.context['request'].user})
+            CourseAssessment.objects.get_or_create(
+                exam=exam, course=course, defaults={'created_by': self.context['request'].user, 'release': release},
+            )
         sync_primary_exam_course(exam.pk)
         getattr(exam, '_prefetched_objects_cache', {}).pop('assessment_links', None)
         getattr(exam, '_prefetched_objects_cache', {}).pop('courses', None)

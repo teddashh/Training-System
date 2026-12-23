@@ -283,7 +283,7 @@ function CourseEditorForm({
           {t("Add content block") + " "}
         </button>
         </div> : <p className="muted">{t("Next: edit your draft in Studio.")}</p>}
-        {course && <CourseAssessments course={course} onSaved={() => {
+        {course && <CourseAssessments key={course.id} course={course} onSaved={() => {
           onSaved();
           void api<Course>(`courses/${course.id}/`).then(setCourse).catch(e => setError(e.message));
         }} />}

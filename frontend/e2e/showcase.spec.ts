@@ -102,7 +102,7 @@ test('training precedes optional practice, resumes across languages and never gr
   await close.click();
   await expect(close).toHaveCount(0);
   await page.locator('.demo-bar select').selectOption('admin');
-  await card.locator('.text-btn').click();
+  await card.locator('button.text-btn').click();
   const latest = page.getByRole('dialog').locator('details').first();
   await latest.locator('summary').click();
   await latest.locator('textarea').fill('Recheck <A17> before loading');
@@ -253,6 +253,7 @@ async function sitHandoverExam(page: Page) {
 
 test('a self-hosted course can require SCORM completion before a separate native exam', async ({page, browser}) => {
   test.setTimeout(150000);
+  const instructor = await instructorFile(page,'en');
   await login(page);
   const title = 'Release after handover ' + Date.now();
   const course = await post<{id:number}>(page,'courses/',{title,published:true,blocks:[]});
@@ -261,16 +262,14 @@ test('a self-hosted course can require SCORM completion before a separate native
     multipart:{file:{name:'handover-en.zip',mimeType:'application/zip',buffer:readFileSync(root+'dist-demo/courses/handover-en.zip')}},
   });
   expect(uploaded.ok()).toBeTruthy();
-  const exam = await post<{id:number}>(page,'exams/',{
-    title:title + ' exam', audience:'course', style:'standard', courses:[course.id],
-    pass_score:80, max_attempts:2, duration_minutes:10, shuffle_questions:true, shuffle_options:true,
-    questions:bank.map((q,position)=>({type:'single',position,description:q.prompt,options:q.choices,
-      solution:[q.answer],explanation:q.explanation,points:20})),
-  });
   const edit = '/authoring?course='+course.id+'&action=edit';
   await page.goto(edit);
-  const link = page.locator('.assessment-link').filter({hasText:title});
+  const link = await importPaper(page,instructor);
+  const options = await (await page.request.get('/api/courses/'+course.id+'/assessments/')).json();
+  expect(options.linked).toMatchObject([{published:false,release:'after_completion',question_count:5}]);
+  const [exam] = options.linked;
   const gate = link.getByRole('checkbox',{name:'Open this exam after course completion'});
+  await gate.click();
   await expect(gate).not.toBeChecked();
   await gate.click();
   await expect(link).toContainText('This setting applies to this course only.');
@@ -368,4 +367,49 @@ test('an instructor adds a Taiwan pair once, then publishes its exam independent
   edit.searchParams.set('lang','es');
   await page.goto(edit.href);
   await expect(link.getByRole('checkbox')).toBeChecked();
+});
+async function instructorFile(page:Page,lang:string) {
+  await page.goto(url+'?lang='+lang);
+  const card=page.locator('[data-course=handover]');
+  const download=page.waitForEvent('download');
+  await card.locator('a[href$=".exam.json"]').click();
+  const file=await download;
+  const name=file.suggestedFilename();
+  expect(name).toBe('handover-'+lang+'.exam.json');
+  return {name,mimeType:'application/json',buffer:readFileSync(await file.path())};
+}
+
+async function importPaper(page:Page,file:Awaited<ReturnType<typeof instructorFile>>) {
+  const form=page.locator('.exam-import');
+  await form.locator('summary').click();
+  const input=form.locator('input[type=file]');
+  await input.setInputFiles({...file,buffer:Buffer.from('{"format":"unsupported"}')});
+  await expect(page.locator('.course-assessments')).toContainText('Choose a valid single-choice instructor file');
+  await expect(form.getByRole('button',{name:'Import draft'})).toHaveCount(0);
+  await input.setInputFiles(file);
+  const title=JSON.parse(file.buffer.toString()).exam.title;
+  await expect(form).toContainText(title);
+  await expect(form).toContainText('5 questions');
+  await form.getByRole('button',{name:'Import draft'}).click();
+  await expect(form.getByRole('status')).toContainText(title);
+  const link=page.locator('.assessment-link').filter({hasText:title});
+  await expect(link.getByText('Draft',{exact:true})).toBeVisible();
+  await expect(link.getByRole('checkbox')).toBeChecked();
+  return link;
+}
+
+test('sample answer files stay out of learner navigation and import as private draft links',async({page})=>{
+  const file=await instructorFile(page,'zh-TW');
+  await page.locator('.showcase .language-picker select').selectOption('en');
+  await expect(page.locator('[data-course=handover] a[href$=".exam.json"]')).toHaveAttribute('href',/handover-en\.exam\.json$/);
+  await page.setViewportSize({width:390,height:844});
+  await page.goto(url+'?lang=en&route='+encodeURIComponent(base+'authoring?course=10&action=edit'));
+  const link=await importPaper(page,file);
+  expect(await page.locator('.exam-import').evaluate(node=>node.scrollWidth<=node.clientWidth)).toBe(true);
+  await page.reload();
+  await expect(link.getByRole('checkbox')).toBeChecked();
+  await page.goto(url);
+  await page.locator('.demo-bar select').selectOption('learner');
+  await expect(page.locator('.case-grid article')).toHaveCount(4);
+  await expect(page.locator('a[href$=".exam.json"]')).toHaveCount(0);
 });

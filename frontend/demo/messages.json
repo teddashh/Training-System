@@ -1088,5 +1088,10 @@
     "en": "Course ZIP",
     "zh-TW": "教材 ZIP",
     "es": "ZIP del curso"
+  },
+  "Sample exam with answers (JSON)": {
+    "en": "Sample exam with answers (JSON)",
+    "zh-TW": "講師用範例試卷（含解答，JSON）",
+    "es": "Examen de muestra con respuestas (JSON)"
   }
 }

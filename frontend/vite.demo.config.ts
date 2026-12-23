@@ -1,5 +1,8 @@
 import {pdfjsAssets} from './pdfjsAssets';
-import { readFileSync } from 'node:fs';
+import { finalBundle } from './demo/showcase/finalBundle';
+import finals from './demo/showcase/finals.json';
+import messages from './demo/messages.json';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
@@ -31,6 +34,18 @@ export default defineConfig(async () => {
         });
         const script = fileURLToPath(new URL('../scripts/build_showcase.py', import.meta.url));
         execFileSync('python3', [script, join(dir, 'courses')], { input: JSON.stringify({ player: player.code, cases }) });
+        // Instructor samples are public, but never included in the learner's SCO.
+        for (const {slug} of cases) {
+          const paper = finals[('demo-' + slug) as keyof typeof finals];
+          for (const locale of ['en','zh-TW','es'] as const) {
+            const bundle = finalBundle(paper, key => {
+              const text = messages[key as keyof typeof messages]?.[locale];
+              if (!text) throw new Error('Missing exam translation for ' + slug + ' / ' + locale);
+              return text;
+            });
+            writeFileSync(join(dir, 'courses', slug + '-' + locale + '.exam.json'), JSON.stringify(bundle, null, 2) + '\n');
+          }
+        }
       },
     }, {
       name: 'demo-redirect',

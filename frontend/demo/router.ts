@@ -1277,6 +1277,15 @@ export function createRouter(state: DemoState, options: {
         'published', 'audience', 'allowed_departments', 'allowed_users', 'allowed_groups', 'shuffle_questions',
         'shuffle_options', 'questions_per_attempt', 'question_pools', 'starts_at', 'ends_at', 'questions'] as const;
       for (const field of fields) if (field in body) Object.assign(exam, {[field]: structuredClone(body[field])});
+      if ('release_after_completion' in body) {
+        if (existing || typeof body.release_after_completion !== 'boolean') return error(notSaved);
+        if (body.release_after_completion) {
+          const course = d.courses.find(c => c.id === exam.courses[0]);
+          if (body.course || exam.published || exam.audience !== 'course' || !exam.questions?.length ||
+              exam.courses.length !== 1 || course?.delivery_mode !== 'self_paced') return error(notSaved);
+          exam.completionCourses = [course.id];
+        }
+      }
       if (exam.completionCourses) exam.completionCourses = exam.completionCourses.filter(cid => exam.courses.includes(cid));
       const plan = planPaper(exam);
       if (typeof plan === 'string') return error(plan);

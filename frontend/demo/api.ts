@@ -1,3 +1,4 @@
+import { catalogue } from './showcase/library.ts';
 import { chapterTemplate } from '../src/nativeLessons.ts';
 import { createRouter, notAvailable } from './router.ts';
 import type { DemoState } from './state.ts';
@@ -23,7 +24,12 @@ export function demoFetch(original: typeof fetch, route: ReturnType<typeof creat
 export function blockedLink(link: Pick<HTMLAnchorElement, 'href' | 'hasAttribute'>, location: string, apiPrefix: string, studioPrefix: string) {
   if (link.href === chapterTemplate) return false;
   const url = new URL(link.href, location);
-  return link.hasAttribute('download') || url.origin === new URL(location).origin && (url.pathname.startsWith(apiPrefix) || url.pathname.startsWith(studioPrefix));
+  if (link.hasAttribute('download')) {
+    const base = new URL('../courses/', new URL(apiPrefix, location));
+    return !catalogue.some(item => Object.keys(item.title).some(lang =>
+      url.href === base.href + item.slug + '-' + lang + '.exam.json'));
+  }
+  return url.origin === new URL(location).origin && (url.pathname.startsWith(apiPrefix) || url.pathname.startsWith(studioPrefix));
 }
 export function installApi(state: DemoState, { appPath, t }: { appPath: (path: string) => string; t: (key: string) => string }) {
   const route = createRouter(state, { appPath, t, origin: window.location.origin });

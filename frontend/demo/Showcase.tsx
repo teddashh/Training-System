@@ -93,6 +93,9 @@ export default function Showcase({state}: {state: DemoState}) {
                 {last?.status === 'completed' ? t('Review this course') : last ? t('Resume') : t('Start course')}</button>
               {last && <button className="btn" onClick={() => setReport({course,mine:true})}><ListChecks size={16}/>{t('My SCORM activity')}</button>}
               <a className="btn" href={appPath('/courses/' + item.slug + '-' + lang + '.zip')}>SCORM {t('Course ZIP')} ↓</a>
+              {course.can_manage && <a className="text-btn" download href={appPath('/courses/' + item.slug + '-' + lang + '.exam.json')}>
+                {t('Sample exam with answers (JSON)')} ↓
+              </a>}
               {course.can_manage && <button className="text-btn" onClick={() => setReport({course,mine:false})}>{t('Class activity')}</button>}
             </div>
             {course.assessments.filter(e => e.published && e.available_to_me)

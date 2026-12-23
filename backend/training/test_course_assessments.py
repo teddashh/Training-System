@@ -48,6 +48,32 @@ class CourseAssessmentTests(TestCase):
     def link(self, course=None, attach=True):
         return self.client.post(f'/api/courses/{(course or self.course).pk}/assessments/', {'exam': self.exam.pk, 'attach': attach}, format='json')
 
+    def test_create_a_course_draft_with_its_release_policy_in_one_request(self):
+        data = {
+            'title': 'Companion paper', 'audience': 'course', 'style': 'standard', 'published': False,
+            'courses': [self.course.id], 'release_after_completion': True,
+            'questions': [{'type': 'single', 'description': 'Choose', 'options': ['One', 'Two'],
+                           'solution': [1], 'points': 20, 'position': 0}],
+        }
+        url = '/api/exams/'
+        result = self.client.post(url, data, format='json')
+        self.assertEqual(result.status_code, 201, result.data)
+        paper = Exam.objects.get(pk=result.data['id'])
+        self.assertFalse(paper.published)
+        self.assertEqual(paper.assessment_links.get(course=self.course).release, 'after_completion')
+        self.assertNotIn('release_after_completion', result.data)
+        for invalid in ({'courses': []}, {'courses': [self.other.id]}, {'published': True}, {'audience': 'all'},
+                        {'course': self.course.id}, {'questions': []}):
+            self.assertEqual(self.client.post(url, {**data, **invalid}, format='json').status_code, 400)
+        edit = f'{url}{paper.pk}/'
+        self.assertEqual(self.client.patch(edit, {'release_after_completion': True}, format='json').status_code, 400)
+        self.course.delivery_mode = 'scheduled'
+        self.course.save(update_fields=['delivery_mode'])
+        self.assertEqual(self.client.post(url, data, format='json').status_code, 400)
+        self.client.force_authenticate(self.learner)
+        self.assertIn(self.client.post(url, data, format='json').status_code, (400, 403))
+        self.assertEqual(Exam.objects.filter(title=data['title']).count(), 1)
+
     def test_completion_release_is_per_enrollment_and_checked_on_direct_starts(self):
         self.exam.audience = 'course'
         self.exam.save()
