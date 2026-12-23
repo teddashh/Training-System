@@ -789,6 +789,65 @@ class SequenceTests(TestCase):
         self.assertTrue(saved.data['completed'])
         self.assertEqual(ScormState.objects.get().cmi, COMPLETE)
 
+    def test_optional_chapter_skip_preserves_choice_without_granting_credit(self):
+        self.upload(optional_chapter(), *ROUTE_FILES, 'final.html')
+        self.start()
+        self.assertEqual(self.save(COMPLETE)['navigation']['next'], 'quiz')
+        passed = self.save({**COMPLETE, 'cmi.score.scaled': '.9'})['navigation']
+        self.assertEqual(passed['next'], 'final')
+        self.assertEqual(passed['progress'], 50)
+        self.assertFalse(passed['items'][2]['completed'])
+        direct = self.start(nonce=self.nonce, activity='end', navigation='choice')
+        self.assertEqual(direct['current'], 'end')
+        self.assertEqual(self.start()['current'], 'final')
+        self.assertTrue(self.save(COMPLETE)['completed'])
+
+    def test_bounded_flow_skips_optional_chapter_and_resumes_after_it(self):
+        self.upload(optional_chapter(bounded=True), *ROUTE_FILES, 'final.html')
+        self.start()
+        nav = self.save({**COMPLETE, 'cmi.score.scaled': '.8'})['navigation']
+        self.assertEqual(nav['next'], 'final')
+        self.denied('quiz', 'continue')
+        self.assertEqual(self.start()['current'], 'final')
+        self.assertTrue(self.save(COMPLETE)['completed'])
+
+    def test_chapter_skip_cannot_bypass_credit_or_a_later_dependency(self):
+        for old, new in [
+            ('rollupProgressCompletion="false"', 'rollupProgressCompletion="true"'),
+            ('rollupObjectiveSatisfied="false"', 'rollupObjectiveSatisfied="true"'),
+            ('identifierref="r4"/>', 'identifierref="r4"><prerequisites>end</prerequisites></item>'),
+        ]:
+            with self.subTest(old=old), self.assertRaises(ValidationError):
+                inspect_package(bundle(optional_chapter().replace(old, new), *ROUTE_FILES, 'final.html'))
+
+    def test_chapter_score_gate_covers_all_descendants_and_allows_exact_threshold(self):
+        self.upload(chapter_xml(), *ROUTE_FILES)
+        self.assertEqual([item['available'] for item in self.start()['items']], [True, False, False])
+        self.save({**COMPLETE, 'cmi.score.scaled': '.74'})
+        self.denied('quiz', 'continue')
+        self.denied('end', 'jump')
+        self.assertEqual(self.start()['current'], 'intro')
+        nav = self.save({**COMPLETE, 'cmi.score.scaled': '.75'})['navigation']
+        self.assertEqual([item['available'] for item in nav['items']], [True, True, True])
+        self.assertEqual(self.start(nonce=self.nonce, activity='end', navigation='choice')['current'], 'end')
+
+    def test_chapter_hidden_from_choice_still_allows_sequential_navigation(self):
+        self.upload(chapter_xml(action='hiddenFromChoice'), *ROUTE_FILES)
+        self.assertEqual(len(self.start()['items']), 1)
+        self.assertEqual(self.save(COMPLETE)['navigation']['next'], 'quiz')
+        self.denied('quiz', 'choice')
+        self.start(nonce=self.nonce, activity='quiz', navigation='continue')
+        self.denied('end', 'jump')
+        self.assertEqual(self.save(COMPLETE)['navigation']['next'], 'end')
+
+    def test_chapter_gate_remains_active_in_bounded_flow(self):
+        self.upload(chapter_xml(bounded=True), *ROUTE_FILES)
+        self.start()
+        self.assertIsNone(self.save(COMPLETE)['navigation']['next'])
+        self.assertEqual(self.start()['current'], 'intro')
+        self.assertEqual(self.save({**COMPLETE, 'cmi.score.scaled': '.8'})['navigation']['next'], 'quiz')
+        self.assertEqual(self.start()['current'], 'quiz')
+
     def test_stop_forward_traversal_keeps_the_gate_reachable_and_blocks_later_choices(self):
         self.upload(sequence_xml(second=stop_rule()), *ROUTE_FILES)
         first = self.start()
@@ -1312,6 +1371,34 @@ class SequenceTests(TestCase):
         self.assertEqual(restarted['attempt'], {'number': 2, 'limit': 2})
         self.assertTrue(all(not item['completed'] for item in restarted['items']))
 
+    def test_bad_history_is_rejected_before_replacing_an_attempt_or_reusing_a_grade(self):
+        xml = linear_xml(limit=2).replace('forwardOnly="true"', 'forwardOnly="true" useCurrentAttemptObjectiveInfo="false"')
+        self.upload(xml, *ROUTE_FILES)
+        self.start()
+        self.save({**COMPLETE, 'cmi.location': 'retain'})
+        current = ScormSession.objects.get()
+        for history in [[], {'intro': []}, {'intro': {'measure': 'NaN'}}, {'intro': {'measure': '2.0'}},
+                        {'intro': {'satisfied': 1}}, {'intro': {'progress': 100}}, {'intro': {'location': 'old'}}]:
+            with self.subTest(history=history):
+                ScormSession.objects.filter(pk=current.pk).update(results={**current.results, '_history': history})
+                self.assertEqual(self.client.post(self.base + 'launch/', {}, format='json').status_code, 403)
+                self.assertEqual(ScormSession.objects.count(), 1)
+                self.assertEqual(ScormState.objects.get().cmi['cmi.location'], 'retain')
+
+    def test_chapter_rule_expansion_is_bounded_before_storage(self):
+        xml = chapter_xml()
+        condition = '<ruleCondition referencedObjective="gate" condition="objectiveMeasureLessThan" measureThreshold="0.75"/>'
+        xml = xml.replace(condition, condition * 16)
+        rule = xml.split('<sequencingRules>', 1)[1].split('</sequencingRules>', 1)[0]
+        xml = xml.replace(rule, rule * 4)
+        item = '<item identifier="quiz" identifierref="r2"></item>'
+        def repeated(count):
+            return xml.replace(item, ''.join(item.replace('quiz', f'q{i}') for i in range(count)))
+        archive, *_ = inspect_package(bundle(repeated(127), *ROUTE_FILES))
+        archive.close()
+        with self.assertRaises(ValidationError):
+            inspect_package(bundle(repeated(128), *ROUTE_FILES))
+
     def test_malformed_attempt_metadata_is_rejected_before_changing_state(self):
         self.upload(linear_xml(second=limited()), *ROUTE_FILES)
         self.start()
@@ -1520,6 +1607,22 @@ def multiple_writers_xml(*, bounded=False):
     xml = measured_xml(bounded=bounded)
     writer = xml.split('identifierref="r1">', 1)[1].split('</item>', 1)[0]
     return xml.replace('identifierref="r2">', 'identifierref="r2">' + writer)
+
+
+def optional_chapter(*, bounded=False):
+    xml = chapter_xml(action='skip', bounded=bounded).replace('objectiveMeasureLessThan', 'objectiveMeasureGreaterThan')
+    xml = xml.replace('</sequencingRules>', '</sequencingRules><rollupRules rollupProgressCompletion="false" '
+                      'rollupObjectiveSatisfied="false" objectiveMeasureWeight="0"/>')
+    xml = xml.replace('<sequencing><controlMode', '<item identifier="final" identifierref="r4"/><sequencing><controlMode')
+    return xml.replace('</resources>', '<resource identifier="r4" scormtype="sco" href="final.html"/></resources>')
+
+
+def chapter_xml(*, action='disabled', bounded=False):
+    xml = measured_xml(bounded=bounded).replace('action="disabled"', f'action="{action}"')
+    reader = xml.split('identifierref="r3">', 1)[1].split('</item>', 1)[0]
+    xml = xml.replace(reader, '').replace('<item identifier="quiz"', '<item identifier="unit"><item identifier="quiz"')
+    xml = xml.replace('identifierref="r3"></item>', 'identifierref="r3"></item>' + reader + '</item>')
+    return xml if bounded else xml.replace('forwardOnly="true"', 'forwardOnly="false"')
 
 
 def measured_xml(*, bounded=False):

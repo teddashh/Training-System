@@ -1,6 +1,7 @@
 """Compile a bounded, deterministic activity order and enforce it at each launch."""
 
 import re
+from decimal import Decimal, InvalidOperation
 from itertools import pairwise
 from secrets import SystemRandom
 
@@ -128,7 +129,7 @@ def delivery_controls(item):
     return {'delivery': delivery}
 
 
-def _barriers(sequence, identifier, writers):
+def _barriers(sequence, identifier, writers, *, cluster=False):
     """Resolve satisfaction and score channels independently to preceding writers."""
     objectives = child(sequence, 'objectives')
     reads = {}
@@ -155,7 +156,7 @@ def _barriers(sequence, identifier, writers):
     gates = {'requires_pass': []}
     rules = child(sequence, 'sequencingrules')
     for rule in rules if rules is not None else ():
-        if tag(rule) == 'postconditionrule':
+        if tag(rule) == 'postconditionrule' or cluster and tag(rule) == 'exitconditionrule':
             continue
         action = child(rule, 'ruleaction')
         conditions = child(rule, 'ruleconditions')
@@ -168,6 +169,8 @@ def _barriers(sequence, identifier, writers):
             invalid_sequence()
         stop = action.get('action') == 'stopForwardTraversal'
         skip = action.get('action') == 'skip'
+        if cluster and stop:
+            invalid_sequence()
         tests = []
         for condition in conditions:
             name = condition.get('condition')
@@ -441,7 +444,16 @@ def _rollup(sequence, cluster):
     if objectives is not None:
         primary = child(objectives, 'primaryobjective')
         minimum = child(primary, 'minnormalizedmeasure')
-        if (len(objectives) != 1 or primary is None or len(primary) != int(minimum is not None)
+        for obj in objectives:
+            if obj is not primary and (
+                tag(obj) != 'objective' or not obj.get('objectiveID') or not len(obj)
+                or any(tag(link) != 'mapinfo' or _flag(link, 'writeSatisfiedStatus', False)
+                       or _flag(link, 'writeNormalizedMeasure', False) for link in obj)
+            ):
+                invalid_sequence()
+        if primary is None:
+            return config
+        if (len(primary) != int(minimum is not None)
                 or not _flag(primary, 'satisfiedByMeasure', False)
                 or set(primary.attrib) - {'objectiveID', 'satisfiedByMeasure'}
                 or any(rule['action'] in ('satisfied', 'notSatisfied') for rule in config.get('rules', []))):
@@ -565,6 +577,35 @@ def _selected_clusters(clusters, ids, entries):
             for group in clusters if group['id'] in spans]
 
 
+def _valid_history(history, clusters):
+    if not isinstance(history, dict):
+        return False
+    parents = {member: group for group in clusters for member in group['members']}
+    for key, entry in history.items():
+        group = parents.get(key)
+        if (not group or not isinstance(entry, dict) or not entry
+                or set(entry) - {'completed', 'progress', 'satisfied', 'measure'}):
+            return False
+        if ('completed' in entry or 'progress' in entry) and (
+                not group.get('prior_progress') or type(entry.get('progress')) is not int
+                or not 0 <= entry['progress'] <= 100 or 'completed' not in entry
+                or entry['completed'] is not None and type(entry['completed']) is not bool):
+            return False
+        if 'satisfied' in entry or 'measure' in entry:
+            if not group.get('prior_objective') or 'satisfied' in entry and type(entry['satisfied']) is not bool:
+                return False
+            if 'measure' in entry:
+                if not isinstance(entry['measure'], str):
+                    return False
+                try:
+                    value = Decimal(entry['measure'])
+                except InvalidOperation:
+                    return False
+                if not value.is_finite() or not -1 <= value <= 1:
+                    return False
+    return True
+
+
 def player_run(package, user, session_id=None, *, launch=False, content=False):
     if not package.manifest.get('managed_sequence'):
         # Older signed links predate session IDs. New launches can be sealed
@@ -579,10 +620,13 @@ def player_run(package, user, session_id=None, *, launch=False, content=False):
         run, created = qs.get_or_create(package=package, user=user, defaults={'activity_ids': list})
         if created:
             run.activity_ids = _draw(package.manifest['clusters'], run.pinned_choices)
-        return run
-    run = qs.select_related('session').filter(session_id=session_id).first() if session_id else None
-    if (run is None or run.session.user_id != user.pk or run.session.package_id != package.pk
-            or content and '_ended' in run.session.results):
+    else:
+        run = qs.select_related('session').filter(session_id=session_id).first() if session_id else None
+        if (run is None or run.session.user_id != user.pk or run.session.package_id != package.pk
+                or content and '_ended' in run.session.results):
+            raise PermissionDenied(translate('Invalid player session.'))
+    if run.session_id and '_history' in run.session.results and not _valid_history(
+            run.session.results['_history'], package.manifest['clusters']):
         raise PermissionDenied(translate('Invalid player session.'))
     return run
 
@@ -591,9 +635,12 @@ def ordered_items(organization):
     """A leaf may depend only on earlier leaves. This also prevents cycles."""
     leaves, clusters = [], []
     variable = set()
+    optional_members = set()
+    remaining_inherited = 8192
     seen, prior, writers = set(), set(), {}
 
     def visit(node, trail, choice=True, flow=True, forward=False, choice_scopes=()):
+        nonlocal remaining_inherited
         identifier = node.get('identifier', '')
         if (not re.fullmatch(r'[\w.:-]{1,200}', identifier) or identifier in seen
                 or len(trail) > 24 or len(seen) >= 512):
@@ -640,13 +687,17 @@ def ordered_items(organization):
                 group['prior_objective'] = True
             if not _flag(controls, 'useCurrentAttemptProgressInfo', True):
                 group['prior_progress'] = True
+            # Resolve the chapter before visiting its children. A lesson
+            # cannot publish the prerequisite for entering its own chapter.
+            inherited = _barriers(sequence, identifier, writers, cluster=True)
             rules = child(sequence, 'sequencingrules')
             if rules is not None:
                 if (not len(rules) or rules.attrib or any(
-                        tag(rule) not in ('postconditionrule', 'exitconditionrule') for rule in rules)):
+                        tag(rule) not in ('preconditionrule', 'postconditionrule', 'exitconditionrule') for rule in rules)):
                     invalid_sequence()
-                group['post'] = _post_rules(sequence)
-                group['exit'] = _post_rules(sequence, 'exitconditionrule')
+                if any(tag(rule) != 'preconditionrule' for rule in rules):
+                    group['post'] = _post_rules(sequence)
+                    group['exit'] = _post_rules(sequence, 'exitconditionrule')
             if attempts:
                 group['limit'] = attempts
             if policy is not None:
@@ -658,6 +709,29 @@ def ordered_items(organization):
             start = len(leaves)
             for nested in children:
                 visit(nested, path, choice, flow, forward, choice_scopes)
+            if inherited.get('skip_if') or any(rule['action'] == 'skip' for rule in inherited.get('mapped', ())):
+                # A whole skipped chapter contributes no grade, completion
+                # or weight, even if it is later opened voluntarily.
+                if (not policy or policy.get('completion', True) or policy.get('objective', True)
+                        or float(policy.get('weight', '1')) or attempts or group.get('post') or group.get('exit')):
+                    invalid_sequence()
+                optional_members.update(lesson['id'] for _, lesson in leaves[start:])
+            for name, restrictions in inherited.items():
+                if restrictions:
+                    # Charge the fully expanded predicate count before copying.
+                    if name == 'mapped':
+                        cost = sum(len(rule['tests']) for rule in restrictions)
+                    elif name == 'skip_if':
+                        cost = sum(len(keys) for _, keys in restrictions)
+                    elif name in ('requires_any', 'hide_until_any'):
+                        cost = sum(map(len, restrictions))
+                    else:
+                        cost = len(restrictions)
+                    remaining_inherited -= cost * (len(leaves) - start)
+                    if remaining_inherited < 0:
+                        invalid_sequence()
+                    for _, lesson in leaves[start:]:
+                        lesson.setdefault(name, []).extend(restrictions)
             if 'limit' in clusters[0]:
                 group.update(start=start, stop=len(leaves))
             if selection:
@@ -704,7 +778,8 @@ def ordered_items(organization):
     for _, item in leaves:
         if item['id'] in optional:
             policy = item.get('rollup', {})
-            if (policy.get('completion', True) or policy.get('objective', True)
+            contributes = policy.get('completion', True) or policy.get('objective', True)
+            if (item['id'] not in optional_members and contributes
                     or item.get('post') or item['id'] in variable
                     or any(unstable.intersection(keys) for _, keys in item.get('skip_if', ()))):
                 invalid_sequence()
