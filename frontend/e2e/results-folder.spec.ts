@@ -30,16 +30,24 @@ async function savedAccount(page: Page) {
   const response = await page.request.put(url('/api/results-folder/'), { headers: await csrfHeaders(page), data: { account, password } });
   expect(response.status()).toBe(200);
 }
-async function answered(page: Page, value: () => FolderSettings, status = 200) {
+async function answered(page: Page, value: (read: number) => FolderSettings, status = 200) {
   const reads: number[] = [];
   await page.route('**/api/results-folder/', route => {
     if (route.request().method() !== 'GET') return route.fallback();
     reads.push(Date.now());
-    return route.fulfill({ status, json: status === 200 ? value() : { detail: 'Not found.' } });
+    return route.fulfill({ status, json: status === 200 ? value(reads.length) : { detail: 'Not found.' } });
   });
   return reads;
 }
 async function openSettings(page: Page) {
+  // Let the lazy Settings screen mount on a running clock. Pause before its
+  // first folder response can arm a timer, including StrictMode's initial reads.
+  let paused: Promise<void> | undefined;
+  await page.route('**/api/results-folder/', async route => {
+    paused ??= page.clock.pauseAt(new Date('2026-12-10T12:00:01Z'));
+    await paused;
+    await route.fallback();
+  });
   await page.goto(url('/settings'));
   await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
 }
@@ -65,9 +73,7 @@ async function noOverflow(page: Page) {
 }
 
 test.beforeEach(async ({ page }) => {
-  // Freeze the browser before its first load; polling never waits for real seconds.
-  await page.clock.install({ time: new Date('2026-12-10T12:00:00Z') });
-  await page.clock.pauseAt(new Date('2026-12-10T12:00:01Z'));
+  await page.clock.install({ time: new Date('2026-12-10T11:59:00Z') });
   await page.route('**/api/results-folder/test/', route => route.fulfill({ json: { ok: true } }));
   await login(page);
   await setOptions(page, { as400_results: true });
@@ -300,20 +306,33 @@ test('a manager without system administration sees no Results folder', async ({ 
   }
 });
 
+// A request reaching the mock does not mean the browser has processed its response.
+// Wait for each response to render before advancing the clock past another timer.
+async function openPollingSettings(page: Page, rules: FolderRule[] = []) {
+  let polling = false;
+  const marker = (read: number) => `poll-response-${read}`;
+  const reads = await answered(page, read => settings({ rules, account: polling ? marker(read) : account }));
+  await openSettings(page);
+  await expect(panel(page)).toContainText(rules.length ? 'No export yet.' : 'Password saved');
+  const first = await loaded(page, reads);
+  polling = true;
+  async function expectPoll(number: number) {
+    await expect(panel(page).getByText(marker(first + number), { exact: true })).toBeVisible();
+    expect(reads).toHaveLength(first + number);
+  }
+  return { reads, first, expectPoll };
+}
+
 test('pending rows poll every ten seconds, stop after two minutes, and stop when leaving Settings', async ({ page }) => {
   const exam = await examFor(page);
-  const reads = await answered(page, () => settings({ rules: [rule(exam)] }));
-  await openSettings(page);
-  await expect(panel(page)).toContainText('No export yet.');
-  const first = await loaded(page, reads);
+  const { reads, first, expectPoll } = await openPollingSettings(page, [rule(exam)]);
   await page.clock.runFor(9_999);
   expect(reads).toHaveLength(first);
   await page.clock.runFor(1);
-  await expect.poll(() => reads.length).toBe(first + 1);
-  // Allow each answered fetch to settle before advancing to the next interval.
+  await expectPoll(1);
   for (let i = 0; i < 11; i++) {
     await page.clock.runFor(10_000);
-    await expect.poll(() => reads.length).toBe(first + i + 2);
+    await expectPoll(i + 2);
   }
   await page.clock.runFor(30_000);
   expect(reads).toHaveLength(first + 12);
@@ -352,10 +371,7 @@ test('initial polling stops once a row has a time or an error; Add exam disappea
 
 test('an account change polls for two minutes even with no rows', async ({ page }) => {
   await savedAccount(page);
-  const reads = await answered(page, () => settings());
-  await openSettings(page);
-  await expect(panel(page)).toContainText('Password saved');
-  const first = await loaded(page, reads);
+  const { reads, first, expectPoll } = await openPollingSettings(page);
   await page.clock.runFor(30_000);
   expect(reads).toHaveLength(first);
   await panel(page).getByRole('button', { name: 'Change', exact: true }).click();
@@ -363,7 +379,7 @@ test('an account change polls for two minutes even with no rows', async ({ page 
   await expect(dialog(page)).toHaveCount(0);
   for (let i = 0; i < 12; i++) {
     await page.clock.runFor(10_000);
-    await expect.poll(() => reads.length).toBe(first + i + 1);
+    await expectPoll(i + 1);
   }
   await page.clock.runFor(30_000);
   expect(reads).toHaveLength(first + 12);
@@ -388,10 +404,7 @@ test('390 px wraps a long folder and both dialogs fit', async ({ page }) => {
 
 test('hidden Results folder polling resumes within its original deadline', async ({page}) => {
   const exam = await examFor(page);
-  const reads = await answered(page, () => settings({rules: [rule(exam)]}));
-  await openSettings(page);
-  await expect(panel(page)).toContainText('No export yet.');
-  const first = await loaded(page, reads);
+  const { reads, first, expectPoll } = await openPollingSettings(page, [rule(exam)]);
   const visibility = (hidden: boolean) => page.evaluate(value => {
     Object.defineProperty(document, 'hidden', {configurable: true, value});
     document.dispatchEvent(new Event('visibilitychange'));
@@ -401,11 +414,9 @@ test('hidden Results folder polling resumes within its original deadline', async
     await page.clock.runFor(30_000);
     expect(reads).toHaveLength(first);
     await visibility(false);
-    await expect.poll(() => reads.length).toBe(first + 1);
-    await page.waitForLoadState('networkidle');
+    await expectPoll(1);
     await page.clock.runFor(10_000);
-    await expect.poll(() => reads.length).toBe(first + 2);
-    await page.waitForLoadState('networkidle');
+    await expectPoll(2);
     await visibility(true);
     await page.clock.runFor(90_000);
     expect(reads).toHaveLength(first + 2);
