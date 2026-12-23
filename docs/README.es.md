@@ -32,6 +32,12 @@ Los dos catálogos suman **72 lecciones y 120 preguntas**. Cambiar el país mant
 
 Studio admite 33 tipos de bloque, incluidas las tarjetas. En una prueba local con SQLite y 400 versiones, la mediana de la consulta del historial bajó de 46,0 a **16,2 ms** con resultados idénticos. [Método de medición](../UPSTREAMS.md#version-history-measurement)
 
+## De la inscripción a la evaluación
+
+Configura los requisitos previos, el plazo de inscripción y el instructor. Combina secciones propias con lecciones SCORM. En **Exámenes**, selecciona grupos de preguntas, prueba el examen y supervisa las respuestas guardadas. Revisa las notas o concede otro intento. Puedes configurar Safe Exam Browser. Las [preguntas de programación](DEPLOYMENT.md#optional-program-grading) necesitan un evaluador aislado.
+
+En pruebas locales, repetir la importación de 12 cursos pasó de **12 consultas a una**. Para 501 inicios simultáneos de examen, la mediana bajó de 29,530 a 16,719 segundos. [Condiciones y tiempos de informes](../UPSTREAMS.md#training-workloads)
+
 ## Inicio rápido
 
 Instala Docker Engine y Compose v2. Desde la raíz del repositorio:
@@ -89,11 +95,14 @@ Usa Python 3.13 y Node.js 24:
 ```bash
 python3.13 -m venv .venv
 .venv/bin/pip install -r backend/requirements.txt
+.venv/bin/python scripts/pillow_backport.py
 npm ci --prefix frontend
 npm ci --prefix vendor/scormly
 DEBUG=true .venv/bin/python backend/manage.py check
 python3 scripts/check_upstream_audit.py
 ```
+
+En Linux, instala un compilador de C y las cabeceras de Python 3.13 para verificar el parche de Pillow. Docker ya incluye este paso.
 
 La [guía de desarrollo local](DEPLOYMENT.md#develop-locally) explica las migraciones y el arranque de servicios. Las comprobaciones incluyen pruebas de Django, las dos compilaciones de frontend, pruebas unitarias del frontend y pruebas de Studio. Las pruebas de concurrencia necesitan PostgreSQL; los flujos de navegador necesitan un entorno de prueba aislado y en funcionamiento.
 
@@ -101,7 +110,7 @@ La [guía de desarrollo local](DEPLOYMENT.md#develop-locally) explica las migrac
 
 Es un espacio para una sola organización. La equivalencia con las funciones de los proyectos de origen está incompleta; la auditoría registra lo pendiente. Verifica el acceso, el correo, la restauración y la carga prevista en tu despliegue.
 
-SCORM admite un subconjunto de ejecución 1.2/2004 de un solo SCO, sin secuenciación de varios SCO ni certificación completa. El LMS no importa cmi5 ni ofrece un LRS de xAPI. Los exámenes no admiten supervisión remota, respuestas mediante archivos ni un entorno aislado de programación. La importación de documentos extrae texto, sin OCR ni diseño de diapositivas.
+Los paquetes SCORM 1.2 y 2004 admiten varias lecciones. Las secuencias 2004 incluyen requisitos previos, controles por capítulo, límites de intentos, selección, retroceso y reintentos. Revisa los [límites de importación](INTEGRATIONS.md#scorm-navigation). La versión no incluye certificación SCORM completa, importación cmi5, un LRS xAPI, vigilancia por cámara, respuestas por archivo ni OCR.
 
 ## Licencia
 

@@ -135,7 +135,7 @@ Choose **Create new link** from the registration section's menu and confirm to r
 
 Open **Exams → Exams → New exam**. Set the title, questions, duration, passing score, audience and **Exam style**. The default is **Internal training exam**; choose **Standard exam** to count at start and allow resumption. More options include timing, attempt rules and navigation/review policy. Save the draft, preview it, then publish it explicitly.
 
-The seven types are single choice, multiple choice, short answer, essay, integer, numeric and ordering. Essays require manual review. Multiple choice is all-or-nothing unless a manager imports a manual score. There are no file-upload answers or proctoring controls.
+The standard types are single choice, multiple choice, short answer, essay, integer, numeric and ordering. [Programming](DEPLOYMENT.md#optional-program-grading) requires an isolated grading service. Essays require manual review. Multiple choice is all-or-nothing unless a manager imports a manual score. Managers can configure Safe Exam Browser profiles. Question attachments are reference material. Learners cannot upload answer files.
 
 Use **Question bank** for reusable questions. Select a random subset or shuffle questions/options in an exam. Each sitting freezes a question paper. Starting an unsubmitted internal sitting again draws a new paper with current exam rules. Standard sittings and reopened submissions resume their frozen paper.
 

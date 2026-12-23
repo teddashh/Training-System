@@ -32,6 +32,12 @@
 
 Studio 支援含卡片在內的 33 種內容區塊。在本機 SQLite 測試中，讀取 400 筆版本紀錄的耗時中位數由 46.0 毫秒降至 **16.2 毫秒**，輸出一致。[量測方式](../UPSTREAMS.md#version-history-measurement)
 
+## 從報名到看成績
+
+先設定先修課程、報名期間與授課人員。課程可以搭配原生章節和 SCORM 教材。在「考試」從題庫分組抽題，預覽試卷，開考後查看已儲存的答案。閱卷後可複核成績或個別加開一次作答機會。可選用 Safe Exam Browser 設定檔。[程式題](DEPLOYMENT.md#optional-program-grading)另需隔離的評分服務。
+
+本機重複匯入 12 門課的查詢次數由 **12 次減至 1 次**。501 人同時開始考試時，耗時中位數由 29.530 秒降至 16.719 秒。[測試條件與報表效能](../UPSTREAMS.md#training-workloads)
+
 ## 快速開始
 
 安裝 Docker Engine 與 Compose v2。在儲存庫根目錄執行：
@@ -89,11 +95,14 @@ docker compose exec api python manage.py shell -c "from training.models import U
 ```bash
 python3.13 -m venv .venv
 .venv/bin/pip install -r backend/requirements.txt
+.venv/bin/python scripts/pillow_backport.py
 npm ci --prefix frontend
 npm ci --prefix vendor/scormly
 DEBUG=true .venv/bin/python backend/manage.py check
 python3 scripts/check_upstream_audit.py
 ```
+
+Linux 開發環境需要 C 編譯器與 Python 3.13 標頭檔，才能套用並驗證 Pillow 修補程式。Docker 建置已包含這個步驟。
 
 [本機開發指南](DEPLOYMENT.md#develop-locally)說明資料庫遷移與服務啟動。檢查包括 Django 測試、兩個前端建置、前端單元測試與 Studio 測試。並行檢查需要 PostgreSQL；瀏覽器流程需要獨立且已啟動的測試環境。
 
@@ -101,7 +110,7 @@ python3 scripts/check_upstream_audit.py
 
 這是單一組織的工作區。尚未涵蓋所有上游功能，待完成項目記錄在稽核文件中。請在自己的部署環境驗證登入、寄信、還原與預期負載。
 
-SCORM 支援單一 SCO 的 1.2/2004 執行功能子集，不支援多 SCO 定序，也未取得完整認證。LMS 不匯入 cmi5，也不提供 xAPI LRS。考試不支援監考、檔案上傳作答或隔離的程式執行環境。文件匯入只擷取文字，不包含 OCR 或投影片版面。
+SCORM 1.2 與 2004 套件可包含多個學習單元。2004 定序支援先修條件、章節檢核、次數上限、自由選課、回上一節與重試。發佈前請核對[匯入限制](INTEGRATIONS.md#scorm-navigation)。本版未取得完整 SCORM 認證，未提供 cmi5 匯入、xAPI LRS、攝影機監考、上傳檔案作答或 OCR。
 
 ## 授權
 

@@ -32,6 +32,12 @@ The two packs include **72 lessons and 120 questions**. Switching country leaves
 
 Studio now supports 33 block types, including Cards. In a local SQLite test with 400 versions, fetching version history took a median **16.2 ms**, down from **46.0 ms** with identical output. [Measurement details](UPSTREAMS.md#version-history-measurement)
 
+## Run a training cycle
+
+Set course prerequisites, open a registration window and assign an instructor. Combine native sections with SCORM lessons. In **Exams**, draw from question pools, preview the paper, monitor saved answers and review grades or grant another attempt. Safe Exam Browser profiles are optional. [Programming questions](docs/DEPLOYMENT.md#optional-program-grading) need a separate grader.
+
+In local tests, repeating a 12-course import used **one query instead of 12**. For 501 simultaneous exam starts, the median fell from 29.530 s to 16.719 s. [Test conditions and report timings](UPSTREAMS.md#training-workloads)
+
 ## Quick start
 
 Install Docker Engine and Compose v2. From the repository root:
@@ -91,11 +97,14 @@ Use Python 3.13 and Node.js 24:
 ```bash
 python3.13 -m venv .venv
 .venv/bin/pip install -r backend/requirements.txt
+.venv/bin/python scripts/pillow_backport.py
 npm ci --prefix frontend
 npm ci --prefix vendor/scormly
 DEBUG=true .venv/bin/python backend/manage.py check
 python3 scripts/check_upstream_audit.py
 ```
+
+Linux builds need a C compiler and Python 3.13 headers for the verified Pillow patch. Docker builds include this step.
 
 The [local development guide](docs/DEPLOYMENT.md#develop-locally) covers migrations and service startup. Checks include Django tests, both frontend builds, frontend unit tests and Studio tests. PostgreSQL is needed for concurrency checks; browser workflows need an isolated running test workspace.
 
@@ -103,7 +112,7 @@ The [local development guide](docs/DEPLOYMENT.md#develop-locally) covers migrati
 
 This is a single-organization workspace. Upstream feature parity is incomplete; the audit records the remaining work. Test sign-in, mail, restore and expected load in your deployment.
 
-SCORM supports a single-SCO 1.2/2004 runtime subset, without multi-SCO sequencing or full certification. The LMS does not import cmi5 or provide an xAPI LRS. Exams do not support proctoring, file-upload answers or an isolated programming sandbox. Document import extracts text, without OCR or slide layouts.
+SCORM 1.2 and 2004 packages can contain multiple lessons. Supported 2004 sequences include prerequisites, chapter checkpoints, limited attempts, choice, backward navigation and retries. Review the [import limits](docs/INTEGRATIONS.md#scorm-navigation) before distribution. Full SCORM certification, cmi5 import, an xAPI LRS, webcam proctoring, file answers and OCR are outside this release.
 
 ## License
 

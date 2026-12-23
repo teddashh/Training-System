@@ -241,13 +241,30 @@ Review [migration and rollback notes](OPERATIONS.md#migrations-and-rollback) bef
 
 Settings changes the organization name and logo without rebuilding. It also chooses the allowed interface languages when `INTERFACE_LANGUAGES` is empty. English, Traditional Chinese and Spanish are available. The first allowed language is the fallback. A one-language deployment hides the picker. Authored lessons and questions are not translated.
 
+## Optional program grading
+
+Leave the grading overlay out to keep program execution disabled. The server never needs a Docker socket or a compiler for submissions. Use only a separately managed, isolated Judge0-compatible runner with resource limits, no outbound access from submissions and a trusted HTTPS certificate. Test the runner with synthetic data first.
+
+In the deployment environment set `JUDGE_URL` to its HTTPS base URL and `JUDGE_LANGUAGE_IDS` to a JSON object such as `{"python":71}` after confirming the ID with that runner. Allowed keys are `python`, `c`, `cpp`, `java`, `bash`, `r` and `scilab`. Map only enabled languages, each to a distinct positive ID. Set `JUDGE_TOKEN_FILE` to an absolute path outside the checkout. The mounted secret must be readable by container UID 10001.
+
+For an installation using the base Compose file, start the database first. Keep any existing deployment overlays in their original order and append the grading file last.
+
+```bash
+docker compose -f compose.yaml -f compose.grading.yaml up -d --build api grader
+```
+
+Check the grader service, create a draft programming question and verify a known answer and a failing case. Keep private test data out of question prompts. Before disabling the service, finish pending grading, stop and remove only the grader container, then recreate the API using the original Compose files.
+
 ## Develop locally
+
+Use Linux with a C compiler and Python 3.13 development headers, or use the supplied Docker build. Apply the [Pillow fix](../UPSTREAMS.md#pillow-build) inside the virtual environment after each fresh dependency installation.
 
 Use Python 3.13 and Node.js 24. From the repository root:
 
 ```bash
 python3.13 -m venv .venv
 .venv/bin/pip install -r backend/requirements.txt
+.venv/bin/python scripts/pillow_backport.py
 npm ci --prefix frontend
 npm ci --prefix vendor/scormly
 DEBUG=true .venv/bin/python backend/manage.py migrate

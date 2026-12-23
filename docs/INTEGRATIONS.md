@@ -4,7 +4,7 @@ The [upstream feature audit](UPSTREAM-AUDIT.md) records the pinned source, activ
 
 ## FOSSEE / online_test (Yaksh)
 
-Source commit: `336fc050cce6eab6d45475297d19f3b659491d48`.
+Source commit: `aa2b7e02a9d067a67bec75d430db3ceec0082afe`.
 
 The repository retains Yaksh's source tree in `legacy/yaksh/`. The current model builds on question, quiz, question-paper, answer-paper and grading concepts, with optional course association and stable identities, attempt budgets and invitations. The archived Django 3.1 application and code-server are not started by the supported deployment; compatibility with all legacy APIs is not claimed.
 
@@ -65,13 +65,18 @@ Source commit: `87a57d9702aa5d9f3befb22b55444d026ba3be51`.
 
 The original `OutermostLMSV5.js` and MIT license remain in `vendor/scorm-reference/`. The modern runtime adapts its SCORM 1.2 `API` and SCORM 2004 `API_1484_11` initialize/get/set/commit/finish surface. Progress messages cross to the authenticated parent origin, which writes to Django. The old .NET Core 2.1/SQL Server application is not deployed.
 
-The new integration adds ZIP path and expansion limits, signed launch tickets, package-scoped content cookies and an isolated content origin. Synchronous SCORM Commit accepts an in-memory buffer; the workspace reports a durable save only after server acknowledgement. Failure remains visible and sets a runtime general exception. Automatic commits run every 15 seconds. This is a single-SCO subset without full sequencing or complete SCORM data-model validation.
+The new integration adds ZIP path and expansion limits, signed launch tickets, package-scoped content cookies and an isolated content origin. Synchronous SCORM Commit accepts an in-memory buffer; the workspace reports a durable save only after server acknowledgement. Failure remains visible and sets a runtime general exception. Automatic commits run every 15 seconds.
+### SCORM navigation
+
+Upload a reviewed ZIP from the course editor and test it as an enrolled learner before publication. The runtime stores each SCO separately. For SCORM 2004, choices and jumps check the active attempt, completed prerequisites and permitted chapter exits on the server. A learner can revisit an unfinished lesson within a limited attempt when the package permits it. A mandatory retry takes precedence. A chapter checkpoint uses the selected activities’ aggregate results. A suspended attempt resumes without charging an extra start.
+
+A bounded tree uses a root attempt limit of 1–999. Confirm that every checkpoint is reachable and each mapped prerequisite has an earlier writer. Unsupported controls and impossible checkpoints can prevent import. See [S21 and its test fixtures](UPSTREAM-AUDIT.md#s21) for the accepted profile. Studio can export cmi5 to an external system. This workspace does not host a cmi5 LRS.
 
 ## dmmat / Scormly
 
-Source commit: `53c35d2753e89db5f58f07de4d6164be14359fce`.
+Source commit: `3853237dae8ff3e244d0b60cc11e698d677d8932`.
 
-All 288 tracked upstream files are retained in `vendor/scormly/`, built under `/studio/`, with integration changes recorded in the audit. `buildScormZip` and `PublishLms` send the selected SCORM 1.2 or 2004 package and editable project ZIP to a manageable course using the signed-in session and CSRF protection. Backups are restricted to the owning instructor/administrator, and older package files are retained. Source retention does not certify every block, storage backend or export workflow inside this LMS.
+The audit covers 416 retained files in `vendor/scormly/`, built under `/studio/`, with integration changes recorded in the audit. `buildScormZip` and `PublishLms` send the selected SCORM 1.2 or 2004 package and editable project ZIP to a manageable course using the signed-in session and CSRF protection. Backups are restricted to the owning instructor/administrator, and older package files are retained. Source retention does not certify every block, storage backend or export workflow inside this LMS.
 
 From **Training → Trainings**, choose **Edit content** to reopen a matching browser draft or the course's editable backup in **Training Content Studio**. The publish dialog keeps that course selected and preserves its package format. **Publish to course** uploads the package and editable backup; course visibility is a separate setting. Authors can also create a draft course from the publish dialog. Changing local projects clears the previous course association. **Download backup** / **Open backup** remain available for moving work between devices. This is not simultaneous collaborative editing or continuous server synchronization.
 
