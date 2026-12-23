@@ -82,6 +82,17 @@ def curriculum(request):
         if len(chosen) != len(ids):
             raise serializers.ValidationError({'ids': 'Invalid selection.'})
         created = install(country, chosen, request.user)
-    keys = Course.objects.filter(starter_key__startswith=f'{country}/').values_list('starter_key', flat=True)
-    return Response({'items': items, 'installed': [key.split('/', 1)[1] for key in keys], 'created': created},
+    # Read current links, including renamed drafts and courses whose exam was removed.
+    rows = Course.objects.filter(starter_key__startswith=f'{country}/').order_by(
+        'id', 'assessment_links__id',
+    ).values_list('starter_key', 'id', 'title', 'published', 'assessment_links__exam_id',
+                  'assessment_links__exam__title', 'assessment_links__exam__published')
+    records = {}
+    for key, pk, title, published, exam, name, live in rows:
+        record = records.setdefault(key.split('/', 1)[1], {
+            'id': pk, 'title': title, 'published': published, 'exams': [],
+        })
+        if exam is not None:
+            record['exams'].append({'id': exam, 'title': name, 'published': live})
+    return Response({'items': items, 'installed': list(records), 'records': records, 'created': created},
                     headers={'Cache-Control': 'no-store'})

@@ -1521,7 +1521,17 @@ export function createRouter(state: DemoState, options: {
       if (country !== 'TW' && country !== 'US') return error('Invalid country.');
       const items = country === 'TW' ? taiwan : usa;
       const installed = d.starters[country];
-      if (method === 'GET') return json({ items, installed: Object.keys(installed), created: 0 });
+      const catalogue = (created: number) => {
+        const records = Object.fromEntries(Object.entries(installed).flatMap(([key, id]) => {
+          const course = d.courses.find(row => row.id === id);
+          if (!course) return [];
+          const exams = d.exams.filter(row => row.courses.includes(id))
+            .map(({id, title, published}) => ({id, title, published}));
+          return [[key, {id, title: course.title, published: course.published, exams}]];
+        }));
+        return {items, installed: Object.keys(records), records, created};
+      };
+      if (method === 'GET') return json(catalogue(0));
       const ids = body.ids;
       if (!Array.isArray(ids) || !ids.length || method !== 'POST') return error('Invalid selection.');
       const selected = items.filter(item => ids.includes(item.id));
@@ -1555,7 +1565,7 @@ export function createRouter(state: DemoState, options: {
         installed[item.id] = course;
         created++;
       }
-      return changed({ items, installed: Object.keys(installed), created });
+      return changed(catalogue(created));
     }
     if (key === 'settings/:section/') {
       for (const name of optionKeys) if (typeof body[name] === 'boolean') d.options[name] = body[name];

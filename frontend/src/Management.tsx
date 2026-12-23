@@ -1184,7 +1184,7 @@ export function Settings({ user, exams, go }: { user: User; exams: Exam[]; go: (
       </div>
       <button className="btn" onClick={() => go("/manage")}>{t("Management center")}</button>
     </div>
-    {user.access.system_admin && <OrganizationSettings />}
+    {user.access.system_admin && <OrganizationSettings go={go} />}
     {user.access.system_admin && options.as400_results && <ResultsFolder exams={exams} />}
     <section className="panel management-history" aria-labelledby="activity-heading" aria-busy={loading}>
       <div className="management-section-heading"><div><h2 id="activity-heading">{t("Activity history")}</h2><p>{t("Latest 200 entries")}</p></div>

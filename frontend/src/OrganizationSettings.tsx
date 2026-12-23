@@ -24,7 +24,7 @@ type Section = Exclude<keyof Settings, 'options' | 'registration'>;
 const sectionLabels = { organization: 'Organization', sign_in: 'Sign-in', email: 'Email' };
 const providers: Record<string, string> = { none: 'None', entra: 'Microsoft Entra ID', google: 'Google Workspace', off: 'Off', smtp: 'SMTP server', graph: 'Microsoft 365 mailbox' };
 
-export default function OrganizationSettings() {
+export default function OrganizationSettings({go}: {go: (path: string) => void}) {
   useLocale();
   const [data, setData] = useState<Settings | null>(null), [section, setSection] = useState<Section | null>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
@@ -119,7 +119,7 @@ export default function OrganizationSettings() {
       </label>
       <button className="btn" disabled={busy}>{t("Save registration settings")}</button>
     </form>}
-    {data && <Curriculum />}
+    {data && <Curriculum go={go} />}
     {section && data && <Modal className="management-dialog" title={t(sectionLabels[section])} onClose={() => {if (!busy) setSection(null);}}>
       <form className="modal-form settings-form" onSubmit={save}>
         {section === 'organization' ? <>

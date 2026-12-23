@@ -63,6 +63,34 @@ class CurriculumTests(TestCase):
         self.assertFalse(Enrollment.objects.exists())
         self.assertFalse(OutboundEmail.objects.exists())
 
+    def test_catalogue_links_follow_edits_and_detachments_without_reinstalling(self):
+        key = 'shift-handover'
+        response = self.install('TW', [key])
+        course = Course.objects.get()
+        exam = Exam.objects.get()
+        self.assertEqual(response.data['records'][key], {
+            'id': course.id, 'title': course.title, 'published': False,
+            'exams': [{'id': exam.id, 'title': exam.title, 'published': False}],
+        })
+        course.title = 'Handover (revised)'
+        course.save()
+        exam.title = 'Revised quiz'
+        exam.save()
+        extra = Exam.objects.create(owner=self.owner, title='Second quiz', published=True)
+        course.assessment_links.create(exam=extra)
+        with CaptureQueriesContext(connection) as captured:
+            data = self.client.get(URL, {'country': 'TW'}).data
+        self.assertEqual(sum('SELECT' in q['sql'] and 'training_systemsettings' not in q['sql'] for q in captured), 1)
+        self.assertEqual(data['records'][key]['title'], course.title)
+        self.assertEqual([row['title'] for row in data['records'][key]['exams']], [exam.title, extra.title])
+        self.assertTrue(data['records'][key]['exams'][1]['published'])
+        self.assertEqual(self.client.get(URL, {'country': 'US'}).data['records'], {})
+        course.assessment_links.all().delete()
+        data = self.install('TW', [key]).data
+        self.assertEqual(data['created'], 0)
+        self.assertEqual(data['records'][key]['exams'], [])
+        self.assertEqual(data['installed'], [key])
+
     def test_atomic_even_when_audit_fails(self):
         with patch('training.curriculum.audit', side_effect=RuntimeError('failed')), self.assertRaises(RuntimeError):
             self.install('TW', ['shift-handover'])

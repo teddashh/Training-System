@@ -20348,5 +20348,10 @@
     "en": "Confirm retry",
     "zh-TW": "確認重試",
     "es": "Confirmar reintento"
+  },
+  "No exam is linked to this course.": {
+    "en": "No exam is linked to this course.",
+    "zh-TW": "這門課程目前未連結任何考試。",
+    "es": "Este curso no tiene exámenes vinculados."
   }
 }

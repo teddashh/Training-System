@@ -1109,6 +1109,17 @@ test('country packs add linked drafts once and protect the question key', async 
   assert.equal((await call('settings/curriculum/', 'POST', selection)).created, 0);
   const course = state.data.courses.at(-1)!;
   const exam = state.data.exams.at(-1)!;
+  type Installed = {records: Record<string, {title:string; exams:{title:string}[]}>};
+  const before = await call<Installed>('settings/curriculum/?country=TW');
+  assert.deepEqual(before.records[selection.ids[0]], {
+    id: course.id, title: course.title, published: false,
+    exams: [{id: exam.id, title: exam.title, published: false}],
+  });
+  course.title = 'Revised course';
+  exam.title = 'Revised quiz';
+  const after = await call<Installed>('settings/curriculum/?country=TW');
+  assert.equal(after.records[selection.ids[0]].title, course.title);
+  assert.equal(after.records[selection.ids[0]].exams[0].title, exam.title);
   assert.deepEqual(exam.courses, [course.id]);
   assert.equal(course.published, false);
   assert.equal(exam.published, false);
