@@ -57,7 +57,8 @@ jobs:
       - run: pip install -r backend/requirements.txt
       - run: python backend/manage.py makemigrations --check --dry-run
       - run: python backend/manage.py check
-      - run: python scripts/test_backup.py
+      - run: python -m unittest discover -s scripts
+      - run: python -m unittest discover -s worker
       - run: python backend/manage.py test training --verbosity 2
   browser:
     runs-on: ubuntu-latest
@@ -97,6 +98,11 @@ jobs:
           npm run build:demo --prefix frontend
       - run: npm run build --prefix frontend
       - run: npm run build --prefix vendor/scormly -- --base=/studio/
+      - name: Enable SCORM manifest validation against the bundled schemas
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxml2-utils
+          xmllint --version
       - run: npm test --prefix vendor/scormly
       - run: npx --prefix frontend playwright install --with-deps chromium
       - run: python backend/manage.py migrate --noinput
