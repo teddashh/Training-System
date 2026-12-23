@@ -17,7 +17,7 @@ import type {Material, MaterialTiming, LinkMaterials} from '../src/types.ts';
 import type { Attempt, Course, GeneralInvitation, Question, ResultsPage } from '../src/types.ts';
 import type { EnrollmentRow } from '../src/simpleTraining.ts';
 import type { DemoAttempt, DemoEnrollment } from './data.ts';
-import { access, createData, relative } from './data.ts';
+import { access, createData, newDemoExam, relative } from './data.ts';
 import { optionKeys } from '../src/options.ts';
 import type { DemoState } from './state.ts';
 import { community } from './community.ts';
@@ -209,10 +209,18 @@ export function createRouter(state: DemoState, options: {
   function examAccess(exam: typeof state.data.exams[number], person=state.data.userId) {
     const denied = {available:false, opens:null};
     const immediate = {available:true, opens:exam.starts_at};
-    if (!exam.published) return denied;
+    const user = state.data.users.find(u => u.id === person);
+    if (!exam.published || !user || user.is_active === false) return denied;
     if (state.data.assignments.some(a => a.kind === 'exam' && a.user_id === person &&
         a.target_id === exam.id && a.available)) return immediate;
-    if (exam.audience !== 'course') return exam.available_to_me ? immediate : denied;
+    if (exam.audience === 'all'
+        || (exam.audience === 'employees' && user.employment === 'employee')
+        || (exam.audience === 'contractors' && user.employment === 'contractor')
+        || (exam.audience === 'people' && exam.allowed_users?.includes(user.id))
+        || (exam.audience === 'departments' && user.department && exam.allowed_departments?.includes(user.department))
+        || (exam.audience === 'groups' && state.data.groups.some(g =>
+          exam.allowed_groups?.includes(g.id) && g.members.includes(user.id)))) return immediate;
+    if (exam.audience === 'invitation') return denied;
     let first: string | null = null;
     for (const row of state.data.enrollments) {
       if (row.user_id !== person || row.status !== 'approved' || !exam.courses.includes(row.course)) continue;
@@ -1269,9 +1277,7 @@ export function createRouter(state: DemoState, options: {
       if ('style' in body && !['internal', 'standard'].includes(String(body.style))) return json({style: ['Invalid exam style.']}, 400);
       const existing = key === 'exams/:id/' ? d.exams.find(e => e.id === id) : undefined;
       if (key === 'exams/:id/' && !existing) return error('Not found.', 404);
-      const exam = existing ? structuredClone(existing) : {...structuredClone(d.exams[0]), id: Math.max(...d.exams.map(e => e.id)) + 1,
-        title: '', style: 'internal' as const, description: '', courses: [], questions: [], question_pools: [], questions_per_attempt: null, published: false,
-        starts_at: null, ends_at: null};
+      const exam = existing ? structuredClone(existing) : newDemoExam(Math.max(0, ...d.exams.map(e => e.id)) + 1, now());
       const fields = ['title', 'style', 'description', 'courses', 'duration_minutes', 'max_attempts',
         'retry_interval_minutes', 'attempt_reset_minutes', 'allow_skip', 'allow_response_review', 'pass_score',
         'published', 'audience', 'allowed_departments', 'allowed_users', 'allowed_groups', 'shuffle_questions',

@@ -428,6 +428,65 @@ class SequenceTests(TestCase):
             with self.subTest(xml=xml), self.assertRaises(ValidationError):
                 inspect_package(bundle(xml, *ROUTE_FILES))
 
+    def test_constant_hidden_choice_keeps_course_flow_and_direct_access_distinct(self):
+        rule = stop_rule().replace('condition="satisfied" operator="not"', 'condition="always"').replace(
+            'stopForwardTraversal', 'hiddenFromChoice')
+        self.upload(sequence_xml(second=rule), *ROUTE_FILES)
+        nav = self.start()
+        self.assertNotIn('quiz', [item['id'] for item in nav['items']])
+        self.denied('quiz')
+        self.assertEqual(self.save(COMPLETE)['navigation']['next'], 'quiz')
+        self.assertEqual(self.start(nonce=self.nonce, activity='quiz', navigation='continue')['current'], 'quiz')
+
+    def test_skip_constant_uses_three_valued_logic_and_preserves_direct_choice(self):
+        xml = optional_xml().replace('<ruleConditions>', '<ruleConditions conditionCombination="any">'
+                                     '<ruleCondition condition="always"/>')
+        self.upload(xml, *ROUTE_FILES)
+        self.start()
+        nav = self.save(COMPLETE)['navigation']
+        self.assertEqual(nav['next'], 'end')
+        self.assertTrue(nav['items'][1]['available'])
+        self.assertEqual(self.start(nonce=self.nonce, activity='quiz', navigation='choice')['current'], 'quiz')
+
+    def test_negated_constant_cannot_exempt_an_optional_sco(self):
+        xml = optional_xml().replace('referencedObjective="goal" condition="satisfied"', 'operator="not" condition="always"')
+        self.upload(xml, *ROUTE_FILES)
+        self.start()
+        self.assertEqual(self.save({**COMPLETE, 'cmi.success_status': 'passed'})['navigation']['next'], 'quiz')
+
+    def test_constant_skip_cannot_remove_required_work_or_read_an_objective(self):
+        for xml in [optional_xml().replace('condition="satisfied"', 'condition="always"'),
+                    optional_xml().replace('referencedObjective="goal" condition="satisfied"', 'condition="always"')
+                    .replace('rollupProgressCompletion="false"', 'rollupProgressCompletion="true"')]:
+            with self.subTest(xml=xml), self.assertRaises(ValidationError):
+                inspect_package(bundle(xml, *ROUTE_FILES))
+
+    def test_own_completed_choice_is_hidden_on_resume_without_changing_flow(self):
+        rule = stop_rule().replace('condition="satisfied" operator="not"', 'condition="completed"').replace(
+            'stopForwardTraversal', 'hiddenFromChoice')
+        self.upload(sequence_xml(first=rule), *ROUTE_FILES)
+        self.start()
+        self.save(COMPLETE)
+        nav = self.start()
+        self.assertEqual(nav['current'], 'quiz')
+        self.assertEqual(nav['previous'], 'intro')
+        self.assertNotIn('intro', [item['id'] for item in nav['items']])
+        self.denied('intro')
+        self.assertEqual(self.start(nonce=self.nonce, activity='intro', navigation='previous')['current'], 'intro')
+
+    def test_own_attempted_choice_is_hidden_only_after_its_own_attempt(self):
+        rule = stop_rule().replace('condition="satisfied" operator="not"', 'condition="attempted"').replace(
+            'stopForwardTraversal', 'hiddenFromChoice')
+        self.upload(sequence_xml(second=rule), *ROUTE_FILES)
+        self.start()
+        nav = self.save(COMPLETE)['navigation']
+        self.assertEqual(nav['items'][1]['id'], 'quiz')
+        self.start(nonce=self.nonce, activity='quiz', navigation='choice')
+        self.save(COMPLETE)
+        nav = self.start(nonce=self.nonce, activity='end', navigation='continue')
+        self.assertNotIn('quiz', [item['id'] for item in nav['items']])
+        self.denied('quiz', 'jump')
+
     def test_hidden_choice_preserves_flow_and_reappears_on_mapped_success(self):
         xml = MULTI.replace('action="disabled"', 'action="hiddenFromChoice"').replace('choice="false"', 'choice="true"')
         self.upload(xml, 'unit/intro.html', 'unit/lab.html')

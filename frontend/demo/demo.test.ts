@@ -507,6 +507,10 @@ test('Pages redirect and restoration retain queries and fragments and reject out
   const next = redirect(base + 'register', '?source=demo', '#demo-forklift-link');
   assert.equal(hidden, true);
   assert.equal(restoredRoute(new URL(next, origin).search, base, origin), base + 'register?source=demo#demo-forklift-link');
+  const target=base+'authoring?course=12&action=edit';
+  assert.equal(restoredRoute('?lang=es&route='+encodeURIComponent(target+'#quiz'),base,origin),
+    target+'&lang=es#quiz');
+  assert.equal(restoredRoute('?route='+encodeURIComponent(target+'&lang=zh-TW'),base,origin),target+'&lang=zh-TW');
   for (const route of ['//example.com/', '/outside/', base + '../outside/', '/Training-System/demonstration/']) assert.equal(restoredRoute('?route=' + encodeURIComponent(route), base, origin), null);
 });
 
@@ -2077,4 +2081,59 @@ test('an exam draft can opt into completion release only at creation on one self
   state.switchView('learner');
   assert.equal(route('POST','exams/',undefined,payload).status,403);
   assert.equal(state.data.exams.length,count);
+});
+
+test('new drafts and companion imports do not inherit the first exam’s audience or retry budget',async()=>{
+  const {state,call}=setup();
+  const source=state.data.exams[0];
+  const settings={title:'Custom source',audience:'people',allowed_users:[3],retry_interval_minutes:720,attempt_reset_minutes:1440};
+  await call('exams/'+source.id+'/','PATCH',settings);
+  const draft=await call<Exam>('exams/','POST',{title:'From scratch'});
+  assert.equal(draft.audience,'all');
+  assert.deepEqual(draft.allowed_users,[]);
+  const companion=await call<Exam>('exams/','POST',{title:'Import',style:'standard',audience:'course',
+    courses:[9],release_after_completion:true,questions:[source.questions![0]]});
+  for (const exam of [draft,companion]) {
+    assert.equal(exam.published,false);
+    assert.equal(exam.retry_interval_minutes,0);
+    assert.equal(exam.attempt_reset_minutes,0);
+    assert.deepEqual(exam.allowed_users,[]);
+  }
+  assert.equal(source.retry_interval_minutes,720);
+});
+
+test('direct and course grants use the current person, never cached author eligibility',async()=>{
+  const {state,call,route}=setup();
+  const exam=await call<Exam>('exams/','POST',{...poolDraft(),title:'Audience review',courses:[]});
+  const path='exams/'+exam.id+'/';
+  const learner=state.data.users[2];
+  const paper=state.data.exams.at(-1)!;
+  state.switchView('learner');
+  for (const [audience,allowed] of [
+    ['employees',true],['contractors',false],['people',false],['groups',false],['departments',false],['invitation',false],
+  ] as const) {
+    paper.audience=audience;
+    paper.available_to_me=!allowed;
+    assert.equal((await call<Exam>(path)).available_to_me,allowed,audience);
+    if(!allowed) assert.equal(route('POST',path+'start/').status,403,audience);
+  }
+  paper.allowed_users=[learner.id];
+  paper.allowed_departments=[learner.department];
+  paper.allowed_groups=[state.data.groups.find(g=>g.members.includes(learner.id))!.id];
+  for(const audience of ['people','departments','groups'] as const) {
+    paper.audience=audience;
+    paper.available_to_me=false;
+    assert.equal((await call<Exam>(path)).available_to_me,true,audience);
+  }
+  paper.audience='people';
+  paper.allowed_users=[];
+  paper.courses=[9];
+  paper.completionCourses=[9];
+  await call('courses/9/enroll/','POST');
+  const enrollment=state.data.enrollments.find(e=>e.course===9&&e.user_id===learner.id)!;
+  assert.equal((await call<Exam>(path)).available_to_me,false);
+  enrollment.completed_at=new Date().toISOString();
+  assert.equal((await call<Exam>(path)).available_to_me,true);
+  paper.audience='invitation';
+  assert.equal(route('POST',path+'start/').status,403);
 });

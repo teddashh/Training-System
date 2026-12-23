@@ -366,6 +366,7 @@ test('an instructor adds a Taiwan pair once, then publishes its exam independent
   const edit=new URL(page.url());
   edit.searchParams.set('lang','es');
   await page.goto(edit.href);
+  await expect(page.locator('.language-picker select').first()).toHaveValue('es');
   await expect(link.getByRole('checkbox')).toBeChecked();
 });
 async function instructorFile(page:Page,lang:string) {

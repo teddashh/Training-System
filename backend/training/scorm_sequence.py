@@ -173,10 +173,18 @@ def _barriers(sequence, identifier, writers, *, cluster=False):
         for condition in conditions:
             name = condition.get('condition')
             operator = condition.get('operator', 'noOp')
+            if name == 'always' and action.get('action') in ('hiddenFromChoice', 'skip'):
+                if (tag(condition) != 'rulecondition' or len(condition) or operator not in ('noOp', 'not')
+                        or set(condition.attrib) - {'condition', 'operator'}):
+                    invalid_sequence()
+                tests.append([None, name, operator == 'not', None])
+                continue
             channel = 'SatisfiedStatus' if name in ('satisfied', 'objectiveStatusKnown') else 'NormalizedMeasure'
             reference = condition.get('referencedObjective')
             primary = child(objectives, 'primaryobjective')
-            if stop and (reference is None or primary is not None and reference == primary.get('objectiveID')):
+            self_progress = (not cluster and action.get('action') == 'hiddenFromChoice' and reference is None
+                             and name in ('completed', 'activityProgressKnown', 'attempted'))
+            if self_progress or (stop and (reference is None or primary is not None and reference == primary.get('objectiveID'))):
                 source = identifier
             else:
                 source = reads.get((reference, channel))
@@ -189,7 +197,7 @@ def _barriers(sequence, identifier, writers, *, cluster=False):
                 threshold = _fraction(condition.get('measureThreshold', ''), signed=True)
             elif 'measureThreshold' in condition.attrib or (
                 name not in ('satisfied', 'objectiveStatusKnown', 'objectiveMeasureKnown')
-                and not (stop and source == identifier and name in ('completed', 'activityProgressKnown', 'attempted'))
+                and not self_progress and not (stop and source == identifier and name in ('completed', 'activityProgressKnown', 'attempted'))
             ):
                 invalid_sequence()
             tests.append([source, name, operator == 'not', threshold])
@@ -236,7 +244,7 @@ def _routing(lessons, progress, passed, snapshots):
 
     def evidence(source, name):
         nonlocal recency
-        if isinstance(source, str):
+        if source is None or isinstance(source, str):
             return snapshots.get(source, unknown)
         # A reader may observe only publications of its requested channel.
         # The state query orders shared writers by update time and stable PK.

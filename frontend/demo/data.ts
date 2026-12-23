@@ -36,6 +36,20 @@ export type DemoBankQuestion = Question & {
 };
 export type DemoExam = Exam & { completionCourses?: number[] };
 
+export function newDemoExam(id:number, now:number):DemoExam {
+  return {
+    id, title:'', description:'', style:'internal', published:false, courses:[], course_links:[],
+    starts_at:null, ends_at:null, available_to_me:false, assignment_due_at:null, last_result:null, has_passed:false,
+    duration_minutes:30, max_attempts:5, retry_interval_minutes:0, attempt_reset_minutes:0,
+    next_round_at:null, round_number:1, round_attempts_used:0, round_awaiting_grading:false,
+    allow_skip:true, allow_response_review:true, next_attempt_at:null, server_time:relative(now,0), pass_score:70,
+    questions:[], question_count:0, attempts_used:0, effective_attempt_limit:5, attempts_remaining:5, active_attempt_id:null,
+    audience:'all', allowed_departments:[], allowed_users:[], allowed_groups:[], can_manage:true, can_view_results:true,
+    shuffle_questions:false, shuffle_options:false, questions_per_attempt:null, question_pools:[],
+  };
+}
+
+
 // Keep authored courses and exam IDs intact when upgrading an existing demo tab.
 export function addFinals(courses: Course[], exams: DemoExam[], template: Exam) {
   let examId = Math.max(0,...exams.map(e => e.id));
@@ -110,7 +124,11 @@ export function createData(now = Date.now()) {
     },
   ];
   const exams: DemoExam[] = ['Security & collaboration assessment', 'Forklift safety quiz', 'Workplace skills assessment'].map((title, i) => ({
-    id: i + 1, style: 'internal', title, description: 'Check your understanding and review your results.', courses: [i === 1 ? 7 : i + 1], course_links: [{ id: i === 1 ? 7 : i + 1, title: titles[i === 1 ? 6 : i], can_remove: true }], available_to_me: true, assignment_due_at: null, last_result: null, has_passed: false, duration_minutes: 30, max_attempts: 5, retry_interval_minutes: 0, attempt_reset_minutes: 0, next_round_at: null, round_number: 1, round_attempts_used: 0, round_awaiting_grading: false, allow_skip: true, allow_response_review: true, next_attempt_at: null, server_time: relative(now, 0), pass_score: 70, published: true, starts_at: relative(now, -30), ends_at: relative(now, 90), questions: structuredClone(i === 0 ? questions.slice(0, 3) : i === 1 ? questions.slice(3, 6) : questions), question_count: i === 2 ? 7 : 3, attempts_used: 0, effective_attempt_limit: 5, attempts_remaining: 5, active_attempt_id: null, audience: i === 1 ? 'course' : 'all', allowed_departments: [], allowed_users: [], allowed_groups: [], can_manage: true, can_view_results: true, shuffle_questions: false, shuffle_options: false, questions_per_attempt: null
+    ...newDemoExam(i + 1,now), title, description:'Check your understanding and review your results.',
+    courses:[i === 1 ? 7 : i + 1], course_links:[{id:i === 1 ? 7 : i + 1, title:titles[i === 1 ? 6 : i], can_remove:true}],
+    available_to_me:true, published:true, starts_at:relative(now,-30), ends_at:relative(now,90),
+    questions:structuredClone(i === 0 ? questions.slice(0,3) : i === 1 ? questions.slice(3,6) : questions),
+    question_count:i === 2 ? 7 : 3, audience:i === 1 ? 'course' : 'all',
   }));
   const enrollments: DemoEnrollment[] = users.map<DemoEnrollment>((u, i) => ({
     id: i + 1, course: 7, user_id: u.id, person: u.display_name, username: u.username, department: u.department, active: true, status: i === 2 || i === 4 ? 'pending' : 'approved', revision: 1, session: courses[6].sessions[i > 8 ? 2 : i > 5 ? 1 : 0], request_note: '', requested_at: relative(now, -10), review_note: '', reviewed_at: relative(now, -9), progress: i > 8 ? 100 : 0, progress_known: true, completed_at: i > 8 ? relative(now, -7) : null, attendance: i > 8 ? 'present' : '', effective_attendance: i > 8 ? 'present' : '', attended_at: null, attendance_marked_at: i > 8 ? relative(now, -7) : null
