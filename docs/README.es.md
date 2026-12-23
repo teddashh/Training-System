@@ -6,7 +6,7 @@ Sistema de formación, creación de cursos y evaluación alojado por una organiz
 
 [English](../README.md) · [繁體中文](README.zh-TW.md)
 
-## Prueba un caso SCORM 2004
+## Haz un curso SCORM 2004 y después presenta el examen
 
 La orden indica 120 piezas. En el carro hay 108. En **Las doce piezas que faltan**, ajusta el contador, compara los lotes y decide qué puede enviar el siguiente turno. Los otros casos te invitan a comprobar una transferencia, verificar una promesa de entrega redactada por IA y recuperar una sección perdida de un documento.
 
@@ -14,11 +14,13 @@ La orden indica 120 piezas. En el carro hay 108. En **Las doce piezas que faltan
 
 ![Una responsable de turno compara el contenido del carro con la orden de trabajo antes del envío.](screenshots/handover-es.png)
 
-Cada caso evalúa cuatro decisiones. Con tres aciertos apruebas. Si fallas la segunda, se abre una actividad de recuperación sin puntuación. Puedes guardar y cerrar el caso incluso si todavía no has terminado de elegir las respuestas.
+Sigue los ejemplos de las tres lecciones y repasa la lista de control. En **Práctica guiada** puedes probar tus decisiones y recibir comentarios. Es opcional y no se califica. Puedes guardar tu progreso y retomarlo más tarde.
 
-Elige la vista de participante, responde y guarda. Como administrador, abre **Actividad del grupo**, despliega el intento y escribe un comentario. Al volver al caso como participante, verás el mensaje. Pulsa **SCORM ZIP** para descargar el paquete en el idioma actual. En tu propia instalación, crea un curso, sube el paquete y revisa el contenido antes de publicarlo. Al repetir el caso se conserva el informe anterior.
+Pulsa **Completar curso**, guarda y cierra el material. En la misma ficha, pulsa **Ver instrucciones**. En el examen te espera otra orden, la B62. Hay piezas pendientes de inspección y otras que requieren correcciones. ¿Cuántas puedes enviar? Cada examen tiene cinco preguntas y dura diez minutos. Necesitas un 80 % para aprobar y dispones de dos intentos como máximo. El orden de las preguntas y las opciones es aleatorio.
 
-La galería carga el reproductor y el espacio de trabajo bajo demanda. En 21 pares de mediciones alternas en Chromium local tras el calentamiento, la mediana del tamaño del JavaScript decodificado para mostrar las mismas cuatro fichas pasó de 1.012.889 a 563.338 bytes (44,4 % menos).
+Como administrador, abre **Actividad del grupo** para dejar comentarios. La plataforma registra la nota del examen por separado. **SCORM ZIP del curso** descarga las lecciones y la práctica en el idioma elegido. El paquete registra la finalización sin nota. Si lo subes a otra plataforma, asigna el examen allí por separado.
+
+El reproductor y el espacio de trabajo se cargan bajo demanda. La mediana del tamaño de JavaScript decodificado al mostrar las cuatro fichas fue de 577.744 bytes en siete sesiones nuevas de Chromium local tras el calentamiento.
 
 ## Qué puedes hacer
 

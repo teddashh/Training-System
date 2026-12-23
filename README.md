@@ -6,7 +6,7 @@ Self-hosted training, course authoring and assessment for an organization.
 
 [繁體中文](docs/README.zh-TW.md) · [Español](docs/README.es.md)
 
-## Try a SCORM 2004 case
+## Take a SCORM 2004 course, then sit the exam
 
 The work order says 120. The cart holds 108. In **The missing twelve**, move the counter, check the batch numbers and decide what the next shift can release. The other three cases let you compare payment instructions, fact-check an AI draft and recover a missing revision.
 
@@ -14,11 +14,13 @@ The work order says 120. The cart holds 108. In **The missing twelve**, move the
 
 ![A shift lead checks the cart against the work order before releasing a shipment.](docs/screenshots/handover-en.png)
 
-Each case scores four decisions. Three correct answers earn a pass. A wrong second decision opens an extra exercise that shows the consequences without changing the score. Close and reopen a case to resume, even with an answer half selected.
+Work through three lessons and their examples, then review the job checklist. Try **Guided practice** for feedback or skip it. Practice has no grade. You can save and resume partway through.
 
-Switch to **Learner**, play a case and save it. As **Administrator**, open **Class activity**, expand the attempt and leave feedback. Switch back to see it in the lesson. Use **SCORM ZIP** on a card to download that language. In a self-hosted workspace, create a course, choose **Upload SCORM** and publish after review. A retake keeps the earlier report.
+Choose **Complete course** and **Save and close**. On the same card, select **Review exam rules**. The exam uses a different order, B62. This time, some units are on hold and others need rework. How many can ship? Each paper has five questions, a ten-minute limit and a pass mark of 80%. You have up to two attempts. The platform shuffles questions and choices.
 
-The gallery loads the player and workspace on demand. In 21 alternating pairs of local Chromium runs after warm-up, median decoded JavaScript on first opening the same four cards fell from 1,012,889 to 563,338 bytes (44.4%).
+As **Administrator**, use **Class activity** to leave feedback on a learner’s session. Check the exam result separately. **SCORM Course ZIP** downloads the lessons and optional practice in your chosen language. The package reports completion without a grade. If you upload it to another LMS, assign the exam there separately.
+
+In local Chromium, the median initial JavaScript size for the four cards was 577,744 decoded bytes across seven fresh sessions after warm-up. The player and workspace load on demand.
 
 ## What you can do
 

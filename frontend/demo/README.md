@@ -6,16 +6,17 @@ Open the gallery as Administrator or choose Learner or Teaching staff in the dem
 Sign out to see the sign-in page. Any username and password work; known demo users select that person.
 On the public registration page, use the bar to sign in as Administrator or Learner.
 
-## Play and inspect a case
+## Take a course and review its exam
 
 Open [The missing twelve](https://teddashh.github.io/Training-System/demo/?lang=en&course=handover) or change `course` to `payments`, `ai` or `digital-tools`. The optional `lang` accepts `en`, `zh-TW` and `es`. You can change language without losing your answer.
 
-1. As a learner, compare the records and make a decision. A wrong second answer adds a recovery exercise with zero weight. Three of the four graded answers must be correct.
-2. Choose **Save and close**. Reopen the card to continue. **My SCORM activity** shows saved sessions. A language switch or resume opens a new session.
-3. As administrator, open **Class activity** and save feedback on the learner’s session. Reopen the case as that learner to read it.
-4. Select **SCORM ZIP** to download one language. In an isolated installation, upload the ZIP to a new course, review it and publish. Resume a draft, then complete and reopen it to see separate attempt reports.
+1. Choose **Learner**. In the first lesson, adjust the cart count to 108 and check the inspection log. Follow all three worked examples. Use **Save and close** to pause and resume.
+2. Read the job checklist. **Guided practice** provides feedback and a recovery exercise if you miss the second decision. All practice interactions have zero weight. You can skip practice and still complete the course.
+3. Choose **Complete course**, then **Save and close**. Open **Review exam rules** on that card. Each learner unlocks their own paper. Allow ten minutes for five questions worth 20 points each. The pass mark is 80 points. Each learner has up to two attempts. Questions and options are shuffled.
+4. Submit and review the result. Return to the gallery for **My SCORM activity**. As Administrator, open **Class activity** to comment on the learner’s session. Switch back to read the feedback.
+5. Choose **SCORM Course ZIP** to download the current language. The package reports completion, progress and practice interactions without a score. The separate exam belongs to the demo platform. In your own LMS, upload the course, review the content and assign a separate assessment.
 
-The demo runs the same SCORM 2004 runtime and reporting components as the application. The static gallery stores synthetic results in session storage. A storage warning means reloading may discard work. Avoid entering personal information.
+The demo runs the same SCORM 2004 runtime and reporting components as the application. It stores synthetic results in session storage and grades the sample papers in the browser. Use a server with access controls for real assessments. A storage warning means reloading may discard work. Avoid entering personal information.
 
 ## Edit a course and exam
 
