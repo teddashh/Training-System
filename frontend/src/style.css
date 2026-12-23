@@ -603,6 +603,14 @@ svg {
   font-size: 12px;
   overflow-wrap: anywhere;
 }
+.profile-address { overflow-wrap: anywhere; }
+.learner-view {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .profile-menu span {
   color: var(--text-muted);
   font-size: var(--font-caption);
@@ -614,8 +622,9 @@ svg {
   padding: 12px 0 0;
   margin-top: 5px;
   border-top: 1px solid var(--stroke-subtle);
-  color: var(--danger);
+  color: var(--text);
 }
+.profile-menu button:last-child { color: var(--danger); }
 .mobile-toggle {
   display: none;
 }

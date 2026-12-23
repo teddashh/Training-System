@@ -18588,5 +18588,485 @@
     "en": "Page {page} of {pages} · {count} questions",
     "zh-TW": "第 {page} 頁，共 {pages} 頁 · {count} 題",
     "es": "Página {page} de {pages} · {count} preguntas"
+  },
+  "Review lesson": {
+    "en": "Review lesson",
+    "zh-TW": "複習上一課",
+    "es": "Repasar lección"
+  },
+  "This address is unavailable. Choose another email.": {
+    "en": "This address is unavailable. Choose another email.",
+    "zh-TW": "無法使用此電子郵件地址，請改用其他地址。",
+    "es": "Esta dirección no está disponible. Elige otra."
+  },
+  "{organization} email change": {
+    "en": "{organization} email change",
+    "zh-TW": "{organization} 變更電子郵件地址",
+    "es": "Cambio de correo de {organization}"
+  },
+  "Your code for changing the account email is {code}. It expires in 10 minutes. Do not share it.": {
+    "en": "Your code for changing the account email is {code}. It expires in 10 minutes. Do not share it.",
+    "zh-TW": "變更帳號電子郵件的驗證碼為 {code}，有效時間為 10 分鐘。請勿將驗證碼告知他人。",
+    "es": "Tu código para cambiar el correo de la cuenta es {code}. Caduca en 10 minutos. No lo compartas."
+  },
+  "My profile": {
+    "en": "My profile",
+    "zh-TW": "我的個人資料",
+    "es": "Mi perfil"
+  },
+  "Display time zone": {
+    "en": "Display time zone",
+    "zh-TW": "顯示時區",
+    "es": "Zona horaria de visualización"
+  },
+  "Save profile": {
+    "en": "Save profile",
+    "zh-TW": "儲存個人資料",
+    "es": "Guardar perfil"
+  },
+  "Change email": {
+    "en": "Change email",
+    "zh-TW": "變更電子郵件",
+    "es": "Cambiar correo"
+  },
+  "New email address": {
+    "en": "New email address",
+    "zh-TW": "新電子郵件地址",
+    "es": "Nuevo correo electrónico"
+  },
+  "Current email": {
+    "en": "Current email",
+    "zh-TW": "目前的電子郵件",
+    "es": "Correo actual"
+  },
+  "Learner view": {
+    "en": "Learner view",
+    "zh-TW": "學員檢視模式",
+    "es": "Vista de participante"
+  },
+  "Return to staff view": {
+    "en": "Return to staff view",
+    "zh-TW": "返回管理模式",
+    "es": "Volver a la vista de gestión"
+  },
+  "Switch to learner view": {
+    "en": "Switch to learner view",
+    "zh-TW": "切換至學員檢視模式",
+    "es": "Cambiar a la vista de participante"
+  },
+  "Your organization manages your name and email.": {
+    "en": "Your organization manages your name and email.",
+    "zh-TW": "姓名及電子郵件由您的組織管理。",
+    "es": "Tu organización administra tu nombre y correo."
+  },
+  "Schedules and notifications use this time zone. Leave it blank to follow your device. Scheduling forms still use your computer time zone.": {
+    "en": "Schedules and notifications use this time zone. Leave it blank to follow your device. Scheduling forms still use your computer time zone.",
+    "zh-TW": "課表和通知會使用此時區。留空則依裝置時區顯示。建立或編輯日程時仍以電腦時區輸入。",
+    "es": "Este horario se usa en el calendario y los avisos. Deja el campo vacío para usar la zona de tu dispositivo. Los formularios de programación usan la zona de tu equipo."
+  },
+  "We will send a different code to each address. Enter both codes here within 10 minutes.": {
+    "en": "We will send a different code to each address. Enter both codes here within 10 minutes.",
+    "zh-TW": "兩個信箱會分別收到驗證碼。請在 10 分鐘內於此輸入兩組驗證碼。",
+    "es": "Enviaremos un código a cada dirección. Introduce ambos aquí en 10 minutos."
+  },
+  "Enter your password and verify your new address with a code.": {
+    "en": "Enter your password and verify your new address with a code.",
+    "zh-TW": "請輸入密碼，再用驗證碼確認新電子郵件地址。",
+    "es": "Introduce tu contraseña y verifica tu nueva dirección con un código."
+  },
+  "Send verification codes": {
+    "en": "Send verification codes",
+    "zh-TW": "寄送驗證碼",
+    "es": "Enviar códigos de verificación"
+  },
+  "Code sent to current email": {
+    "en": "Code sent to current email",
+    "zh-TW": "原信箱驗證碼",
+    "es": "Código del correo actual"
+  },
+  "Code sent to new email": {
+    "en": "Code sent to new email",
+    "zh-TW": "新信箱驗證碼",
+    "es": "Código del correo nuevo"
+  },
+  "Request new codes": {
+    "en": "Request new codes",
+    "zh-TW": "重新申請驗證碼",
+    "es": "Solicitar nuevos códigos"
+  },
+  "Verify and change email": {
+    "en": "Verify and change email",
+    "zh-TW": "驗證並變更電子郵件",
+    "es": "Verificar y cambiar el correo"
+  },
+  "Email change code": {
+    "en": "Email change code",
+    "zh-TW": "變更信箱驗證碼",
+    "es": "Código de cambio de correo"
+  },
+  "Activate your learner account": {
+    "en": "Activate your learner account",
+    "zh-TW": "啟用學員帳號",
+    "es": "Activa tu cuenta de participante"
+  },
+  "Use this code within 10 minutes to create your learner account.": {
+    "en": "Use this code within 10 minutes to create your learner account.",
+    "zh-TW": "請於 10 分鐘內輸入此驗證碼，完成學員帳號註冊。",
+    "es": "Usa este código en los próximos 10 minutos para crear tu cuenta."
+  },
+  "Create a learner account": {
+    "en": "Create a learner account",
+    "zh-TW": "建立學員帳號",
+    "es": "Crear una cuenta de participante"
+  },
+  "Learner registration": {
+    "en": "Learner registration",
+    "zh-TW": "學員自行註冊",
+    "es": "Registro de participantes"
+  },
+  "Registration settings saved.": {
+    "en": "Registration settings saved.",
+    "zh-TW": "已儲存註冊設定。",
+    "es": "Se guardó la configuración de registro."
+  },
+  "Allowed email domains": {
+    "en": "Allowed email domains",
+    "zh-TW": "允許註冊的信箱網域",
+    "es": "Dominios de correo permitidos"
+  },
+  "Save registration settings": {
+    "en": "Save registration settings",
+    "zh-TW": "儲存註冊設定",
+    "es": "Guardar configuración de registro"
+  },
+  "Only verified addresses at these exact domains can register. New learners have contractor access. Clear the list to disable registration.": {
+    "en": "Only verified addresses at these exact domains can register. New learners have contractor access. Clear the list to disable registration.",
+    "zh-TW": "僅限指定網域的信箱通過驗證後註冊，不含子網域。新學員適用承攬商權限。清空清單即可停用註冊。",
+    "es": "Solo pueden registrarse direcciones verificadas de estos dominios exactos. Los participantes nuevos tienen acceso de contratista. Vacía la lista para desactivar el registro."
+  },
+  "If your address is eligible, enter the activation code within 10 minutes.": {
+    "en": "If your address is eligible, enter the activation code within 10 minutes.",
+    "zh-TW": "若信箱符合註冊資格，請在 10 分鐘內輸入啟用碼。",
+    "es": "Si tu dirección cumple los requisitos, ingresa el código de activación en 10 minutos."
+  },
+  "Activate account": {
+    "en": "Activate account",
+    "zh-TW": "啟用帳號",
+    "es": "Activar cuenta"
+  },
+  "Send activation code": {
+    "en": "Send activation code",
+    "zh-TW": "傳送啟用碼",
+    "es": "Enviar código de activación"
+  },
+  "Request another code": {
+    "en": "Request another code",
+    "zh-TW": "重新申請驗證碼",
+    "es": "Solicitar otro código"
+  },
+  "Back to sign in": {
+    "en": "Back to sign in",
+    "zh-TW": "返回登入",
+    "es": "Volver al inicio de sesión"
+  },
+  "Teaching staff": {
+    "en": "Teaching staff",
+    "zh-TW": "授課人員",
+    "es": "Personal docente"
+  },
+  "The teaching team changed. Reload to see the latest assignments.": {
+    "en": "The teaching team changed. Reload to see the latest assignments.",
+    "zh-TW": "授課團隊的資料已變更，請重新載入以查看最新分工。",
+    "es": "El equipo docente ha cambiado. Vuelve a cargar la página para ver las últimas asignaciones."
+  },
+  "Choose an eligible instructor and subjects from this course.": {
+    "en": "Choose an eligible instructor and subjects from this course.",
+    "zh-TW": "請選擇符合資格的授課人員，並確認所選科目屬於此課程。",
+    "es": "Elige un docente habilitado y asignaturas de este curso."
+  },
+  "Remove teaching assignments from this subject before deleting it.": {
+    "en": "Remove teaching assignments from this subject before deleting it.",
+    "zh-TW": "請先解除本科目的授課分工，再刪除科目。",
+    "es": "Quita las asignaciones docentes de esta asignatura antes de eliminarla."
+  },
+  "This subject already exists in the course.": {
+    "en": "This subject already exists in the course.",
+    "zh-TW": "此課程已有同名科目。",
+    "es": "Ya existe una asignatura con este nombre en el curso."
+  },
+  "Teaching team": {
+    "en": "Teaching team",
+    "zh-TW": "授課團隊",
+    "es": "Equipo docente"
+  },
+  "Teaching assistant": {
+    "en": "Teaching assistant",
+    "zh-TW": "助教",
+    "es": "Ayudante docente"
+  },
+  "Instructors can edit assigned plans. Assistants can read them. Both can mark individual attendance for this course.": {
+    "en": "Instructors can edit assigned plans. Assistants can read them. Both can mark individual attendance for this course.",
+    "zh-TW": "講師可編輯負責科目的教學計畫，助教可檢視計畫。兩者皆可為本課程逐一點名。",
+    "es": "Los instructores pueden editar los planes asignados. Los ayudantes pueden leerlos. Ambos pueden registrar la asistencia individual de este curso."
+  },
+  "Reload": {
+    "en": "Reload",
+    "zh-TW": "重新載入",
+    "es": "Volver a cargar"
+  },
+  "Subjects": {
+    "en": "Subjects",
+    "zh-TW": "授課科目",
+    "es": "Asignaturas"
+  },
+  "Subject name": {
+    "en": "Subject name",
+    "zh-TW": "科目名稱",
+    "es": "Nombre de la asignatura"
+  },
+  "Delete subject “{title}”?": {
+    "en": "Delete subject “{title}”?",
+    "zh-TW": "要刪除「{title}」這個科目嗎？",
+    "es": "¿Eliminar la asignatura «{title}»?"
+  },
+  "Teaching plan": {
+    "en": "Teaching plan",
+    "zh-TW": "教學計畫",
+    "es": "Plan docente"
+  },
+  "Save subject": {
+    "en": "Save subject",
+    "zh-TW": "儲存科目",
+    "es": "Guardar asignatura"
+  },
+  "Add subject": {
+    "en": "Add subject",
+    "zh-TW": "新增科目",
+    "es": "Añadir asignatura"
+  },
+  "Remove {name} from the teaching team?": {
+    "en": "Remove {name} from the teaching team?",
+    "zh-TW": "要將 {name} 移出授課團隊嗎？",
+    "es": "¿Quitar a {name} del equipo docente?"
+  },
+  "Find teaching staff": {
+    "en": "Find teaching staff",
+    "zh-TW": "搜尋授課人員",
+    "es": "Buscar personal docente"
+  },
+  "No eligible teaching staff found.": {
+    "en": "No eligible teaching staff found.",
+    "zh-TW": "找不到符合資格的授課人員。",
+    "es": "No se encontró personal docente habilitado."
+  },
+  "Teaching role": {
+    "en": "Teaching role",
+    "zh-TW": "授課角色",
+    "es": "Función docente"
+  },
+  "Save assignment": {
+    "en": "Save assignment",
+    "zh-TW": "儲存授課分工",
+    "es": "Guardar asignación"
+  },
+  "My teaching assignments": {
+    "en": "My teaching assignments",
+    "zh-TW": "我的授課任務",
+    "es": "Mis asignaciones docentes"
+  },
+  "No teaching assignments.": {
+    "en": "No teaching assignments.",
+    "zh-TW": "目前沒有授課任務。",
+    "es": "No tienes asignaciones docentes."
+  },
+  "Save plan": {
+    "en": "Save plan",
+    "zh-TW": "儲存計畫",
+    "es": "Guardar plan"
+  },
+  "Plan saved": {
+    "en": "Plan saved",
+    "zh-TW": "教學計畫已儲存",
+    "es": "Plan guardado"
+  },
+  "No teaching plan yet.": {
+    "en": "No teaching plan yet.",
+    "zh-TW": "尚未建立教學計畫。",
+    "es": "Todavía no hay un plan docente."
+  },
+  "All approved participants": {
+    "en": "All approved participants",
+    "zh-TW": "所有已核准的學員",
+    "es": "Todos los participantes aprobados"
+  },
+  "Also send by email": {
+    "en": "Also send by email",
+    "zh-TW": "同時以電子郵件寄送",
+    "es": "Enviar también por correo electrónico"
+  },
+  "Announcements": {
+    "en": "Announcements",
+    "zh-TW": "公告",
+    "es": "Anuncios"
+  },
+  "Anonymous": {
+    "en": "Anonymous",
+    "zh-TW": "匿名",
+    "es": "Anónimo"
+  },
+  "Anonymous posts hide your name in this discussion. The system keeps an audit record.": {
+    "en": "Anonymous posts hide your name in this discussion. The system keeps an audit record.",
+    "zh-TW": "匿名發文不會在討論區顯示您的姓名。系統仍會保留稽核紀錄。",
+    "es": "Las publicaciones anónimas ocultan su nombre en el foro. El sistema conserva un registro de auditoría."
+  },
+  "Back to topics": {
+    "en": "Back to topics",
+    "zh-TW": "返回主題列表",
+    "es": "Volver a los temas"
+  },
+  "Confirm withdrawal": {
+    "en": "Confirm withdrawal",
+    "zh-TW": "確認撤回",
+    "es": "Confirmar retirada"
+  },
+  "Course community": {
+    "en": "Course community",
+    "zh-TW": "課程交流",
+    "es": "Comunidad del curso"
+  },
+  "Course discussion": {
+    "en": "Course discussion",
+    "zh-TW": "課程討論區",
+    "es": "Foro del curso"
+  },
+  "Discussion": {
+    "en": "Discussion",
+    "zh-TW": "討論",
+    "es": "Debate"
+  },
+  "Discussion area": {
+    "en": "Discussion area",
+    "zh-TW": "討論範圍",
+    "es": "Área de debate"
+  },
+  "Hidden": {
+    "en": "Hidden",
+    "zh-TW": "已隱藏",
+    "es": "Oculto"
+  },
+  "Inbox": {
+    "en": "Inbox",
+    "zh-TW": "收件匣",
+    "es": "Bandeja de entrada"
+  },
+  "Invalid request.": {
+    "en": "Invalid request.",
+    "zh-TW": "請求無效。",
+    "es": "Solicitud no válida."
+  },
+  "Load more": {
+    "en": "Load more",
+    "zh-TW": "載入更多",
+    "es": "Cargar más"
+  },
+  "Mark as read": {
+    "en": "Mark as read",
+    "zh-TW": "標為已讀",
+    "es": "Marcar como leído"
+  },
+  "Mark as unread": {
+    "en": "Mark as unread",
+    "zh-TW": "標為未讀",
+    "es": "Marcar como no leído"
+  },
+  "Message": {
+    "en": "Message",
+    "zh-TW": "訊息內容",
+    "es": "Mensaje"
+  },
+  "No announcements.": {
+    "en": "No announcements.",
+    "zh-TW": "目前沒有公告。",
+    "es": "No hay anuncios."
+  },
+  "No topics yet.": {
+    "en": "No topics yet.",
+    "zh-TW": "尚無討論主題。",
+    "es": "Aún no hay temas."
+  },
+  "Post anonymously": {
+    "en": "Post anonymously",
+    "zh-TW": "匿名發文",
+    "es": "Publicar de forma anónima"
+  },
+  "Post reply": {
+    "en": "Post reply",
+    "zh-TW": "送出回覆",
+    "es": "Publicar respuesta"
+  },
+  "Post topic": {
+    "en": "Post topic",
+    "zh-TW": "發表主題",
+    "es": "Publicar tema"
+  },
+  "Publish announcement": {
+    "en": "Publish announcement",
+    "zh-TW": "發布公告",
+    "es": "Publicar anuncio"
+  },
+  "Published to {count} participants. Queued {queued} emails.": {
+    "en": "Published to {count} participants. Queued {queued} emails.",
+    "zh-TW": "已向 {count} 位學員發布公告，{queued} 封電子郵件已排入寄送佇列。",
+    "es": "Anuncio publicado para {count} participantes. Se pusieron en cola {queued} correos."
+  },
+  "Restore": {
+    "en": "Restore",
+    "zh-TW": "恢復顯示",
+    "es": "Restaurar"
+  },
+  "There are no approved participants in this audience.": {
+    "en": "There are no approved participants in this audience.",
+    "zh-TW": "此範圍內沒有已核准的學員。",
+    "es": "No hay participantes aprobados en este grupo."
+  },
+  "This announcement request changed. Review it and try again.": {
+    "en": "This announcement request changed. Review it and try again.",
+    "zh-TW": "公告內容有變動，請確認後再試一次。",
+    "es": "La solicitud de publicación ha cambiado. Revísela e inténtelo de nuevo."
+  },
+  "Unread": {
+    "en": "Unread",
+    "zh-TW": "未讀",
+    "es": "Sin leer"
+  },
+  "Unread only": {
+    "en": "Unread only",
+    "zh-TW": "只看未讀",
+    "es": "Solo sin leer"
+  },
+  "Withdraw": {
+    "en": "Withdraw",
+    "zh-TW": "撤回",
+    "es": "Retirar"
+  },
+  "Withdrawn": {
+    "en": "Withdrawn",
+    "zh-TW": "已撤回",
+    "es": "Retirado"
+  },
+  "{count} replies": {
+    "en": "{count} replies",
+    "zh-TW": "{count} 則回覆",
+    "es": "{count} respuestas"
+  },
+  "{count} reply": {
+    "en": "{count} reply",
+    "zh-TW": "{count} 則回覆",
+    "es": "{count} respuesta"
+  },
+  "{count} unread": {
+    "en": "{count} unread",
+    "zh-TW": "{count} 則未讀",
+    "es": "{count} sin leer"
   }
 }

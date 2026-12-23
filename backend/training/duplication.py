@@ -88,6 +88,7 @@ def duplicate_course(source, exams, actor, paths):
     groups = list(TrainingGroup.objects.filter(exams__pk__in=exams).values_list('pk', flat=True))
     if groups:
         lock_groups(groups)
+    # A copy starts with no delegated access, private plans or teaching revision history.
     course = Course.objects.create(owner=actor, title=title(source), published=False, **values(source, COURSE_FIELDS))
     root = Path(settings.MEDIA_ROOT)
     for material in source.materials.order_by('position', 'id'):

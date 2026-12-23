@@ -7,7 +7,7 @@ const source = readFileSync(new URL('../../backend/training/scorm_runtime.js', i
 
 function launch(cmi: Record<string, string> = {}, limit?: number, navigation?: unknown) {
   const events: Record<string, (event?: unknown) => void> = {};
-  const messages: { type: string; navigation_request?: string; exited?: boolean; notify?: boolean; cmi: typeof cmi, close_request?: string }[] = [];
+  const messages: { type: string; navigation_request?: string; terminated?: boolean; exited?: boolean; notify?: boolean; cmi: typeof cmi, close_request?: string }[] = [];
   const parent = { postMessage: (message: typeof messages[number]) => messages.push(message) };
   const window = {} as Record<string, Record<string, (...values: string[]) => string>>;
   let timer: (() => void) | undefined;
@@ -287,4 +287,14 @@ test('2004 navigation reports authenticated choices and defers transitions until
   api.Terminate('');
   assert.equal(messages.at(-1)?.navigation_request, '{target=b}choice');
   assert.equal(messages.at(-1)?.cmi['adl.nav.request'], undefined);
+});
+
+test('post-conditions can distinguish an actual termination from intermediate commits', () => {
+  const {modern: api, messages} = launch();
+  api.Initialize('');
+  api.Commit('');
+  assert.equal(messages.at(-1)?.terminated, false);
+  api.Terminate('');
+  assert.equal(messages.at(-1)?.terminated, true);
+  assert.equal(messages.at(-1)?.navigation_request, undefined);
 });

@@ -177,13 +177,17 @@ def in_exam_audience(exam, user, membership=None):
     """Audience rules govern account starts; an invitation is an explicit grant."""
     if not user or not user.is_authenticated or not user.is_active:
         return False
+    if exam.audience == 'all':
+        if membership is None:
+            # Preserve automatic attendance completion without building four unused access sets.
+            from .attendance import complete_ended_sessions
+            complete_ended_sessions(Enrollment.objects.filter(user=user))
+        return True
     membership = membership if membership is not None else exam_audience_sets(user)
     if exam.pk in membership['assignments'] or exam.pk in membership['participation']:
         return True
     if exam.audience == 'course':
         return False
-    if exam.audience == 'all':
-        return True
     if exam.audience == 'employees':
         return user.employment == 'employee'
     if exam.audience == 'contractors':

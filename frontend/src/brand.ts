@@ -6,8 +6,8 @@ import { applyOptions, type OptionValues } from './options';
 export const brand = { ...data, logo, horizontalLogo, customized: false, uploadedLogo: false };
 
 export type Organization = { name: string; title: string; logo_url: string | null };
-export type SessionSettings = { organization?: Organization; sign_in?: { entra: boolean; google: boolean; password?: boolean }; email_enabled?: boolean; environment_label?: string; options?: Partial<OptionValues> };
-export const signIn = { entra: false, google: false, email: true, password: true };
+export type SessionSettings = { organization?: Organization; sign_in?: { entra: boolean; google: boolean; password?: boolean }; registration_enabled?: boolean; email_enabled?: boolean; environment_label?: string; options?: Partial<OptionValues> };
+export const signIn = { entra: false, google: false, email: true, password: true, registration: false };
 export function applySessionSettings(session: SessionSettings) {
   applyOptions(session.options);
   if (session.organization) {
@@ -16,5 +16,5 @@ export function applySessionSettings(session: SessionSettings) {
       logo: org.logo_url || logo, horizontalLogo: org.logo_url || horizontalLogo,
       logo_alt: org.logo_url ? org.name : data.logo_alt });
   }
-  Object.assign(signIn, session.sign_in, { email: session.email_enabled !== false });
+  Object.assign(signIn, session.sign_in, { email: session.email_enabled !== false, registration: session.registration_enabled === true });
 }

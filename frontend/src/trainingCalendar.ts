@@ -32,20 +32,23 @@ export function moveDate(date: Date, view: CalendarView, step: number) {
   return new Date(year, month, day + step * (view === 'week' ? 7 : 1));
 }
 
-export function calendarPeriod(events: CalendarEvent[], date: Date, view: CalendarView, weekStart = 0) {
+export function calendarPeriod(events: CalendarEvent[], date: Date, view: CalendarView, weekStart = 0, dayOf?: (instant:number)=>Date) {
   const offset = view === 'month' ? date.getDate() - 1 : view === 'week' ? (date.getDay() - weekStart + 7) % 7 : 0;
   const first = moveDate(date, 'day', -offset);
   const until = moveDate(first, view, 1);
-  const days = [];
+  const days: {date:Date; start:number; end:number; count:number}[] = [];
   for (let day = first; day < until;) {
     const next = moveDate(day, 'day', 1);
     days.push({ date: day, start: +day, end: +next, count: 0 });
     day = next;
   }
   // Half-open ranges keep a session ending at midnight off the following day.
-  const matches = events.filter(event => event.start < +until && event.end > +first);
-  for (const event of matches) {
-    for (const day of days) if (event.start < day.end && event.end > day.start) day.count++;
-  }
+  const matches = events.filter(event => {
+    const start = dayOf ? +dayOf(event.start) : event.start;
+    const end = dayOf ? +moveDate(dayOf(event.end - 1), 'day', 1) : event.end;
+    if (start >= +until || end <= +first) return false;
+    for (const day of days) if (start < day.end && end > day.start) day.count++;
+    return true;
+  });
   return { days, events: matches };
 }

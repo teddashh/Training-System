@@ -227,6 +227,23 @@ class Courses(viewsets.ModelViewSet):
         lock_policy_edit(request)
         return super().create(request, *args, **kwargs)
 
+    @action(detail=False, methods=['get'])
+    def teaching(self, request):
+        from .teaching import assignments
+        return Response(assignments(request.user))
+
+    @action(detail=True, methods=['get'], url_path='teaching-options')
+    def teaching_options(self, request, pk=None):
+        from .teaching import candidates
+        return Response(candidates(request.user, pk, request.query_params))
+
+    @action(detail=True, methods=['get', 'post'], url_path='teaching-team')
+    def teaching_team(self, request, pk=None):
+        from .teaching import change_team, managed_course, team
+        if request.method == 'POST':
+            return Response(change_team(request.user, pk, request.data))
+        return Response(team(managed_course(request.user, pk)))
+
     @action(detail=False, methods=['get'], url_path='prerequisite-options')
     def prerequisite_options(self, request):
         if not has_courses(request.user):
@@ -385,6 +402,21 @@ class Courses(viewsets.ModelViewSet):
         return Response(data)
 
     @action(detail=True, methods=['get', 'post'])
+    def announcements(self, request, pk=None):
+        from .course_communication import announcements
+        return announcements(request, pk)
+
+    @action(detail=False, methods=['get', 'post'])
+    def inbox(self, request):
+        from .course_communication import inbox
+        return inbox(request)
+
+    @action(detail=True, methods=['get', 'post'])
+    def discussion(self, request, pk=None):
+        from .course_communication import discussion
+        return discussion(request, pk)
+
+    @action(detail=True, methods=['get', 'post'])
     def grades(self, request, pk=None):
         from .course_grades import grade_report
         return grade_report(request, pk)
@@ -394,7 +426,8 @@ class Courses(viewsets.ModelViewSet):
         from .attendance import attendance_data, mark_attendance, session_for_manager
         if request.method == 'POST':
             return Response(mark_attendance(request.user, pk, session_id, request.data))
-        return Response(attendance_data(session_for_manager(request.user, pk, session_id)))
+        session = session_for_manager(request.user, pk, session_id, allow_teaching=True)
+        return Response(attendance_data(session, request.user))
 
     @action(detail=True, methods=['get'], url_path=r'sessions/(?P<session_id>\d+)/export')
     def session_export(self, request, pk=None, session_id=None):
@@ -486,8 +519,13 @@ class Exams(viewsets.ModelViewSet):
             return qs
         membership = self.audience_sets()
         from .services import visible_exam
-        permitted = [exam.pk for exam in Exam.objects.filter(published=True)
-                     if visible_exam(exam, self.request.user, membership)]
+        candidates = Exam.objects.filter(published=True).only('id', 'audience', 'allowed_departments')
+        if 'pk' in self.kwargs:
+            try:
+                candidates = candidates.filter(pk=self.kwargs['pk'])
+            except (ValueError, TypeError, OverflowError):
+                return qs.none()
+        permitted = [exam.pk for exam in candidates if visible_exam(exam, self.request.user, membership)]
         return qs.filter(Q(pk__in=permitted) | scope_q(self.request.user, 'exams'))
 
     @action(detail=False, methods=['get'], url_path='link-options')

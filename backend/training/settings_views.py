@@ -44,6 +44,11 @@ def payload():
             'sign_in': {**public_config(config.sign_in_config()),
                 'entra_redirect_uri': settings.ENTRA_REDIRECT_URI, 'google_redirect_uri': settings.GOOGLE_REDIRECT_URI},
             'email': public_config(config.mail_config()),
+            'registration': {
+                'available': config.registration_available(),
+                'domains': config.saved_options(row).get('registration_domains', []),
+                'enabled': bool(config.registration_domains()),
+            },
             'options': config.options()}
 
 
@@ -81,7 +86,7 @@ def settings_detail(request):
 @permission_classes([EmailAdministrator])
 @transaction.atomic
 def settings_update(request, section):
-    if section not in ('organization', 'sign_in', 'email', 'options'):
+    if section not in ('organization', 'sign_in', 'email', 'options', 'registration'):
         raise Http404
     if ((section == 'sign_in' and config.sign_in_server()) or
             (section == 'email' and config.mail_server()) or
@@ -99,6 +104,23 @@ def settings_update(request, section):
                     any(code not in ('en', 'zh-TW', 'es') for code in languages)):
                 raise ValidationError(translate('Choose at least one interface language.'))
             row.languages = list(dict.fromkeys(languages))
+    elif section == 'registration':
+        config.invalidate()
+        if not config.registration_available():
+            return Response({'detail': translate('Set by the server')}, status=409)
+        domains = data.get('domains') if isinstance(data, dict) else None
+        if not isinstance(domains, list) or len(domains) > 50:
+            invalid()
+        cleaned = []
+        for value in domains:
+            if (not isinstance(value, str) or len(value) > 253 or not re.fullmatch(
+                r'(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}', value.strip()
+            )):
+                invalid()
+            cleaned.append(value.strip().lower())
+        if cleaned and not config.mail_enabled():
+            raise ValidationError(translate("Email is off."))
+        row.options = {**config.saved_options(row), 'registration_domains': list(dict.fromkeys(cleaned))}
     elif section == 'options':
         if not isinstance(data, dict) or any(key not in config.OPTIONS or type(value) is not bool for key, value in data.items()):
             invalid()

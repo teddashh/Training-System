@@ -8,7 +8,12 @@ export function createState(storage?: Storage, now = Date.now()) {
     if (saved?.version === data.version && Array.isArray(saved.users) && Array.isArray(saved.attempts) && Array.isArray(saved.generalInvitations) && Array.isArray(saved.earlyQuizzes)
       && new Date(saved.createdAt).toDateString() === new Date(now).toDateString()) {
       if (!Array.isArray(saved.questionBank)) saved.questionBank = data.questionBank;
+      saved.teams ??= {};
+      const scheduler = saved.users.find(u => u.id === 2 && u.role === 'training_scheduler');
+      if (scheduler) scheduler.access = data.users[1].access;
       saved.practice ??= {};
+      saved.topics ??= [];
+      saved.announcements ??= [];
       saved.budgets ??= {};
       data = saved;
     } else if (saved) {
@@ -18,6 +23,6 @@ export function createState(storage?: Storage, now = Date.now()) {
   const listeners = new Set<() => void>();
   const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
   const save = () => { try { storage?.setItem(storageKey, JSON.stringify(data)); } catch { /* Keep in-memory state. */ } listeners.forEach(listener => listener()); };
-  return { subscribe, get data() { return data; }, save, reset() { data = createData(); save(); }, switchView(view: 'admin' | 'learner') { data.view = view; data.userId = view === 'admin' ? 1 : 3; save(); } };
+  return { subscribe, get data() { return data; }, save, reset() { data = createData(); save(); }, switchView(view: DemoData['view']) { data.learnerViewUser = null; data.view = view; data.userId = view === 'admin' ? 1 : view === 'teacher' ? 2 : 3; save(); } };
 }
 export type DemoState = ReturnType<typeof createState>;

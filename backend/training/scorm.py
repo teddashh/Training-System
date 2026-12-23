@@ -23,12 +23,15 @@ from .access import scorm_source, scorm_upload
 from .enrollments import check_learning_access
 from .i18n import translate
 from .models import Course, Enrollment, ScormPackage, ScormSession, User
+from .scorm_rollup import can_finish
 from .scorm_sequence import (
     activity_data,
     child,
     invalid_sequence,
     navigation,
     ordered_items,
+    player_run,
+    record_post_condition,
     select_activity,
     tag,
     text,
@@ -167,13 +170,19 @@ def _manifest(root, files):
             invalid_sequence()
         # Include unselected SCOs in the private launch-file guard as well.
         paths = [_launch_path(root, listing, r, None, files) for r in resources.values()]
-        for node, details in ordered_items(organization):
+        leaves, clusters = ordered_items(organization)
+        if clusters and not modern:
+            invalid_sequence()
+        for node, details in leaves:
             resource = resources.get(details['resource'])
             if resource is None:
                 invalid_sequence()
+            settings_for_item = _launch_settings(node, modern)
+            if details.get('post') and not can_finish(details['post'], settings_for_item):
+                invalid_sequence()
             activities.append({
                 **details, 'path': _launch_path(root, listing, resource, node, files),
-                'launch': _launch_settings(node, modern),
+                'launch': settings_for_item,
             })
         first = activities[0]
         resource = resources[first['resource']]
@@ -196,6 +205,8 @@ def _manifest(root, files):
     }
     if activities:
         metadata['activities'] = activities
+        if clusters:
+            metadata.update(clusters=clusters, managed_sequence=True)
         metadata['sco_paths'] = sorted({unquote(urlsplit(path).path) for path in paths})
     return '2004' if modern else '1.2', href, title[:200], {**metadata, 'launch': launch}
 
@@ -355,9 +366,10 @@ def launch(request, package_id):
     nonce = secrets.token_urlsafe(24)
     launches = request.session.get("scorm_launches", {})
     activity = ''
+    run = player_run(package, request.user, launch=True)
     if package.manifest.get('activities'):
         previous = launches.get(str(package.id))
-        nav = select_activity(package, request, previous if isinstance(previous, dict) else None)
+        nav = select_activity(package, request, previous if isinstance(previous, dict) else None, run)
         activity = nav['current']
         timing['navigation'] = nav
     elif 'activity' in request.data or 'navigation' in request.data:
@@ -367,6 +379,9 @@ def launch(request, package_id):
     session = ScormSession.objects.create(
         package=package, user=request.user, activity=activity, results={'_before_cs': used} if used else {},
     )
+    if run:
+        run.session = session
+        run.save(update_fields=['session'])
     launches.pop(str(package.id), None)
     launches[str(package.id)] = {'nonce': nonce, 'session': session.pk, 'activity': activity}
     request.session["scorm_launches"] = dict(list(launches.items())[-20:])
@@ -377,6 +392,7 @@ def launch(request, package_id):
             "nonce": nonce,
             "time_limit_ms": remaining,
             "activity": activity,
+            "session": session.pk,
             "language": "zh-TW" if get_language() == "zh-hant" else get_language(),
         },
         salt="scorm-launch",
@@ -437,6 +453,7 @@ def commit(request, package_id):
         launches = request.session['scorm_launches']
         launches[str(package_id)] = {'nonce': expected_nonce, 'session': session.pk}
         request.session['scorm_launches'] = launches
+    run = player_run(package, request.user, session.pk)
     sequence = request.data.get('sequence', session.sequence + 1)
     if type(sequence) is not int or not 0 < sequence <= 2**53 - 1:
         raise ValidationError(translate('Invalid SCORM data format.'))
@@ -448,7 +465,7 @@ def commit(request, package_id):
     extra = {}
     if sequence == session.sequence:
         if session.activity:
-            extra['navigation'] = navigation(package, request.user, session.activity)
+            extra['navigation'] = navigation(package, request.user, session.activity, run=run)
         return Response({
             **extra,
             'saved_at': session.saved_at, 'completed': enrollment.progress == 100,
@@ -471,7 +488,8 @@ def commit(request, package_id):
     from .scorm_progress import progress_percent
     measured = progress_percent(cmi)
     if session.activity:
-        nav = navigation(package, request.user, session.activity)
+        record_post_condition(package, run, session, cmi)
+        nav = navigation(package, request.user, session.activity, run=run)
         extra['navigation'] = nav
         measured = nav['progress']
         complete = measured == 100
@@ -517,10 +535,12 @@ def content_launch(request):
     learner = get_object_or_404(User, pk=payload["user"], is_active=True)
     try:
         check_learning_access(learner, package.course)
+        run = player_run(package, learner, payload.get('session'))
+        activity = payload.get('activity', '')
+        selected = activity_data(package, activity)
+        nav = navigation(package, learner, activity, run=run) if activity else None
     except PermissionDenied:
         return HttpResponseForbidden("Content access denied.")
-    activity = payload.get('activity', '')
-    selected = activity_data(package, activity)
     cmi = launch_context(package, learner, payload.get('language', 'en'), activity=activity, policy=selected['launch'])
     config = json.dumps(
         {
@@ -528,7 +548,7 @@ def content_launch(request):
             "origin": settings.APP_ORIGIN,
             "nonce": payload["nonce"],
             "time_limit_ms": payload.get("time_limit_ms"),
-            "navigation": navigation(package, learner, activity) if activity else None,
+            "navigation": nav,
             "src": settings.SCORM_BASE_PATH + "/packages/" + str(package.id) + "/" + selected['path'],
         }
     ).replace("<", "\\u003c")
@@ -540,7 +560,9 @@ def content_launch(request):
         '<iframe id="sco" title="Course content" sandbox="allow-scripts allow-same-origin allow-forms allow-downloads"></iframe>'
         '<script>document.getElementById("sco").src=CONFIG.src;</script></body></html>'
     )
-    cookie = signing.dumps({"package": str(package.id), "user": learner.pk, "activity": activity}, salt="scorm-content")
+    cookie = signing.dumps({
+        "package": str(package.id), "user": learner.pk, "activity": activity, "session": payload.get("session"),
+    }, salt="scorm-content")
     response.set_cookie(
         "scorm_access_" + str(package.id),
         cookie,
@@ -567,6 +589,7 @@ def content_file(request, package_id, path):
         if not learner or not package:
             raise signing.BadSignature()
         check_learning_access(learner, package.course)
+        player_run(package, learner, payload.get('session'))
         relative = safe_path(path)
         if relative in package.manifest.get('sco_paths', []):
             active_path = activity_data(package, payload.get('activity', ''))['path']

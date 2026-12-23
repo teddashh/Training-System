@@ -23,7 +23,7 @@ from .runtime_settings import from_email, mail_enabled, organization
 
 logger = logging.getLogger("training.notifications")
 UNKNOWN = "delivery result unknown"
-VERIFICATION_KINDS = {"sign_in_code", "guest_verification"}
+VERIFICATION_KINDS = {"sign_in_code", "guest_verification", "profile_email_code"}
 SAFE_GRAPH_ERRORS = {
     "Graph mail authentication failed.",
     "Message sender differs from the configured Graph mailbox.",
@@ -405,9 +405,56 @@ def daily_budget():
         return accepted_last_day(), state.accepted_total
 
 
+def course_mail_enabled(user, course):
+    from .access import can_assign
+    return can_assign(user, course) and settings.EMAIL_NOTIFICATIONS_ENABLED and mail_enabled()
+
+
+def queue_announcement(notice, attendees):
+    """Render once for a frozen audience. Delivery still uses the ordinary queue worker."""
+    url = settings.APP_ORIGIN + settings.APP_BASE_PATH + '/my-training?inbox=1'
+    facts = [('Session', notice.session.title)] if notice.session_id else []
+    subject = one_line(f'{notice.course.title} — {notice.subject}')[:500]
+    body_text, body_html = render_email(
+        title=notice.course.title, next_step=notice.subject, facts=facts, note=notice.body,
+        url=url, button_label='Open inbox',
+    )
+    expires = timezone.now() + timedelta(days=7)
+    outgoing = [
+        OutboundEmail(
+            kind='course_announcement', subject=subject, body_text=body_text, body_html=body_html,
+            recipient_user_id=row.user_id, to_email=row.user.email.strip(), created_by=notice.author,
+            expires_at=expires, dedupe_key=f'announcement:{notice.pk}:{row.pk}',
+            context={'announcement_id': notice.pk, 'course_id': notice.course_id,
+                     'session_id': notice.session_id, 'enrollment_id': row.pk},
+        )
+        for row in attendees if row.user.email.strip()
+    ]
+    OutboundEmail.objects.bulk_create(outgoing, batch_size=200)
+    return len(outgoing)
+
+
+def _current_announcement(mail):
+    from .access import can_assign
+    from .course_communication import receipts
+    if not mail.recipient_user_id or not mail.created_by_id:
+        return False
+    receipt = receipts(mail.recipient_user_id).select_related(
+        'announcement__course', 'announcement__author', 'enrollment__user',
+    ).filter(
+        announcement_id=mail.context.get('announcement_id'), enrollment_id=mail.context.get('enrollment_id'),
+        announcement__course_id=mail.context.get('course_id'), announcement__email=True,
+        announcement__session_id=mail.context.get('session_id'), announcement__author_id=mail.created_by_id,
+    ).first()
+    return bool(receipt and receipt.enrollment.user.email.strip() == mail.to_email
+                and can_assign(receipt.announcement.author, receipt.announcement.course))
+
+
 def valid_queued_notice(mail):
     from .course_sessions import released
     from .models import Enrollment, LearningAssignment
+    if mail.kind == 'course_announcement':
+        return _current_announcement(mail)
     if mail.kind == 'assignment' and mail.context.get('assignment_id'):
         return LearningAssignment.objects.filter(pk=mail.context['assignment_id'], cancelled_at__isnull=True).exists()
     statuses = {'registered': ('approved',), 'enrollment_approved': ('approved',),
@@ -563,6 +610,17 @@ def send_message(row, transport):
 
 def deliver(row, transport):
     """Claims commit before I/O. Transport failures end the batch; policy refusals do not."""
+    # A publication can be withdrawn or a learner reassigned after claim.
+    # Release the claim without recording a delivery or a mailbox failure.
+    if row.kind == 'course_announcement' and not valid_queued_notice(row):
+        with transaction.atomic():
+            state = queue_state_locked()
+            if state.active_email_id == row.pk:
+                state.active_email = None
+                state.save(update_fields=['active_email'])
+            row.status, row.last_error = 'cancelled', 'Notice no longer applies.'
+            row.save(update_fields=['status', 'last_error'])
+        return False
     failure = None
     try:
         send_message(row, transport)

@@ -292,3 +292,242 @@ class SequenceTests(TestCase):
         self.start(nonce=self.nonce, activity='lab', navigation='continue')
         self.assertTrue(self.save({'cmi.completion_status': 'completed'})['completed'])
         self.assertEqual(self.start()['current'], 'intro')
+
+    def test_selection_is_persisted_per_registration_and_excludes_omitted_items(self):
+        controls = '<randomizationControls selectionTiming="once" selectCount="2" randomizationTiming="once" reorderChildren="true"/>'
+        self.upload(sequence_xml(controls), *ROUTE_FILES)
+        nav = self.start()
+        selected = [item['id'] for item in nav['items']]
+        self.assertEqual(len(set(selected)), 2)
+        missing, = set(ROUTE_NAMES) - set(selected)
+        self.denied(missing)
+        with override_settings(ROOT_URLCONF='config.content_urls'):
+            self.assertEqual(self.content.get(f'/packages/{self.package.pk}/{missing}.html').status_code, 403)
+        self.assertEqual(self.save(COMPLETE)['progress'], 50)
+        old_session = self.client
+        self.client = APIClient()
+        self.client.force_login(self.learner)
+        old_nonce = self.nonce
+        nav = self.start()
+        self.assertEqual(nav['current'], selected[1])
+        self.assertEqual([item['id'] for item in nav['items']], selected)
+        self.assertEqual(old_session.post(self.base + 'commit/', {'nonce': old_nonce, 'cmi': COMPLETE},
+                                          format='json').status_code, 403)
+        self.assertTrue(self.save(COMPLETE)['completed'])
+        self.client.force_login(self.owner)
+        self.assertFalse(any(item['completed'] for item in self.start()['items']))
+        self.assertEqual(self.package.scormrun_set.count(), 2)
+
+    def test_selection_rejects_ambiguous_controls_and_dependencies(self):
+        for controls in ('selectCount="0" selectionTiming="once"', 'selectCount="4" selectionTiming="once"',
+                         'selectCount="1"', 'reorderChildren="true"', 'randomizationTiming="sometimes"',
+                         'selectionTiming="once"', 'selectionTiming="once" selectCount="two"'):
+            with self.subTest(controls=controls), self.assertRaises(ValidationError):
+                inspect_package(bundle(sequence_xml(f'<randomizationControls {controls}/>'), *ROUTE_FILES))
+        xml = sequence_xml('<randomizationControls selectionTiming="once" selectCount="1"/>',
+                           third='<prerequisites>intro</prerequisites>')
+        with self.assertRaises(ValidationError):
+            inspect_package(bundle(xml, *ROUTE_FILES))
+
+    def test_nested_rollup_keeps_status_distinct_from_completion_and_weights_scores(self):
+        rules = """<rollupRules>
+          <rollupRule childActivitySet="atLeastPercent" minimumPercent="0.5">
+            <rollupConditions><rollupCondition condition="completed"/></rollupConditions>
+            <rollupAction action="completed"/>
+          </rollupRule>
+        </rollupRules>"""
+        threshold = """<objectives><primaryObjective satisfiedByMeasure="true">
+          <minNormalizedMeasure>0.8</minNormalizedMeasure>
+        </primaryObjective></objectives>"""
+        optional = '<sequencing><rollupRules rollupProgressCompletion="false" objectiveMeasureWeight="0"/></sequencing>'
+        first = '<sequencing><rollupRules objectiveMeasureWeight="0.25"/></sequencing>'
+        second = '<sequencing><rollupRules objectiveMeasureWeight="0.75"/></sequencing>'
+        xml = sequence_xml(threshold, first=first, second=second, third=optional)
+        xml = xml.replace('<item identifier="intro"', '<item identifier="pair"><item identifier="intro"')
+        xml = xml.replace('<item identifier="end"', f'<sequencing>{rules}</sequencing></item><item identifier="end"')
+        self.upload(xml, *ROUTE_FILES)
+        nav = self.start()
+        self.assertEqual(nav['rollup']['completion_status'], 'unknown')
+        self.assertIsNone(nav['rollup']['score_scaled'])
+        first_save = self.save({'cmi.score.scaled': '0.2', 'cmi.completion_status': 'incomplete'})
+        self.assertFalse(first_save['completed'])
+        self.assertEqual(first_save['navigation']['rollup']['success_status'], 'failed')
+        self.start(nonce=self.nonce, activity='quiz')
+        last = self.save({**COMPLETE, 'cmi.score.scaled': '1'})
+        self.assertTrue(last['completed'])
+        self.assertEqual(last['navigation']['rollup'], {
+            'score_scaled': 0.8, 'success_status': 'passed', 'completion_status': 'completed',
+        })
+        self.assertEqual(self.start()['rollup']['score_scaled'], 0.8)
+
+    def test_count_rollup_uses_three_valued_conditions_and_selected_members_only(self):
+        rules = """<randomizationControls selectCount="2" selectionTiming="once"/>
+        <rollupRules>
+          <rollupRule childActivitySet="any">
+            <rollupConditions><rollupCondition condition="satisfied" operator="not"/></rollupConditions>
+            <rollupAction action="notSatisfied"/>
+          </rollupRule>
+          <rollupRule childActivitySet="atLeastCount" minimumCount="2">
+            <rollupConditions conditionCombination="all">
+              <rollupCondition condition="completed"/><rollupCondition condition="satisfied"/>
+            </rollupConditions><rollupAction action="completed"/>
+          </rollupRule>
+        </rollupRules>"""
+        self.upload(sequence_xml(rules), *ROUTE_FILES)
+        nav = self.start()
+        self.assertEqual(nav['rollup']['success_status'], 'unknown')
+        first = self.save({**COMPLETE, 'cmi.success_status': 'failed'})
+        self.assertEqual(first['navigation']['rollup']['success_status'], 'failed')
+        self.start(nonce=self.nonce, activity=nav['items'][1]['id'])
+        second = self.save({**COMPLETE, 'cmi.success_status': 'passed'})
+        self.assertFalse(second['completed'])
+        self.assertEqual(second['progress'], 99)
+        self.start(nonce=self.nonce, activity=nav['current'])
+        self.assertTrue(self.save({**COMPLETE, 'cmi.success_status': 'passed'})['completed'])
+
+    def test_rollup_rejects_unknown_conditions_impossible_thresholds_and_no_participants(self):
+        rule = """<rollupRules><rollupRule childActivitySet="atLeastCount" minimumCount="2">
+          <rollupConditions><rollupCondition condition="completed"/></rollupConditions>
+          <rollupAction action="completed"/></rollupRule></rollupRules>"""
+        for before, after in [('minimumCount="2"', 'minimumCount="0"'), ('minimumCount="2"', 'minimumCount="4"'),
+                              ('condition="completed"', 'condition="unsupported"'), ('action="completed"', 'action="exit"'),
+                              ('<rollupRules>', '<rollupRules objectiveMeasureWeight="NaN">'),
+                              ('<rollupAction', '<rollupAction action="completed"/><rollupAction')]:
+            with self.subTest(after=after), self.assertRaises(ValidationError):
+                inspect_package(bundle(sequence_xml(rule.replace(before, after)), *ROUTE_FILES))
+        ignored = '<sequencing><rollupRules rollupProgressCompletion="false"/></sequencing>'
+        with self.assertRaises(ValidationError):
+            inspect_package(bundle(sequence_xml(first=ignored, second=ignored, third=ignored), *ROUTE_FILES))
+
+    def test_failed_postcondition_requires_fresh_review_and_retry_across_relaunch(self):
+        self.upload(sequence_xml(second=post_rule('previous')), *ROUTE_FILES)
+        self.start()
+        self.denied('end')
+        self.save({**COMPLETE, 'cmi.location': 'before'})
+        self.start(nonce=self.nonce, activity='quiz', navigation='continue')
+        unknown = self.save(COMPLETE)
+        self.assertIsNone(unknown['navigation']['next'])
+        self.denied('end')
+        failed = self.save({**COMPLETE, 'cmi.success_status': 'failed', 'cmi.location': 'failed answer',
+                            'cmi.session_time': 'PT7S'})
+        self.assertFalse(failed['completed'])
+        self.assertEqual(failed['navigation']['action'], 'previous')
+        self.assertEqual(failed['navigation']['next'], 'intro')
+        self.denied('end', 'continue')
+        self.denied('quiz')
+        review = self.start()
+        self.assertEqual(review['current'], 'intro')
+        self.assertNotIn('cmi.location', self.config['cmi'])
+        self.assertIsNone(review['next'])
+        self.denied('quiz')
+        self.save({'cmi.location': 'reviewing', 'cmi.exit': 'suspend'})
+        self.assertEqual(self.start()['current'], 'intro')
+        self.assertEqual(self.config['cmi']['cmi.location'], 'reviewing')
+        ready = self.save(COMPLETE)
+        self.assertEqual(ready['navigation']['action'], 'retry')
+        self.assertEqual(ready['navigation']['next'], 'quiz')
+        retry = self.start(nonce=self.nonce, activity='quiz', navigation='continue')
+        self.assertIsNone(retry['next'])
+        self.assertEqual(self.config['cmi']['cmi.entry'], 'ab-initio')
+        self.assertEqual(self.config['cmi']['cmi.total_time'], 'PT7S')
+        self.assertNotIn('cmi.location', self.config['cmi'])
+        self.denied('end')
+        self.assertEqual(self.save({**COMPLETE, 'cmi.success_status': 'passed'})['navigation']['next'], 'end')
+        self.start(nonce=self.nonce, activity='end', navigation='continue')
+        self.assertTrue(self.save(COMPLETE)['completed'])
+
+    def test_failed_last_activity_retries_until_valid_scaled_score_reaches_threshold(self):
+        condition = 'condition="objectiveMeasureLessThan" measureThreshold="0.75"'
+        self.upload(sequence_xml(third=post_rule('retry', condition)), *ROUTE_FILES)
+        self.start()
+        self.save(COMPLETE)
+        self.start(nonce=self.nonce, activity='quiz')
+        self.save(COMPLETE)
+        self.start(nonce=self.nonce, activity='end')
+        for score in ('NaN', '1e1', '5'):
+            unknown = self.save({**COMPLETE, 'cmi.score.scaled': score})
+            self.assertFalse(unknown['completed'])
+            self.assertEqual(unknown['navigation']['rollup']['completion_status'], 'incomplete')
+        result = self.save({**COMPLETE, 'cmi.score.scaled': '0.74'})
+        self.assertFalse(result['completed'])
+        self.assertEqual(result['navigation']['action'], 'retry')
+        self.assertEqual(result['navigation']['next'], 'end')
+        self.denied('intro')
+        self.start(nonce=self.nonce, activity='end', navigation='continue')
+        self.assertNotIn('cmi.score.scaled', self.config['cmi'])
+        self.assertTrue(self.save({**COMPLETE, 'cmi.score.scaled': '0.75'})['completed'])
+
+    def test_impossible_or_ambiguous_remediation_is_rejected_before_publication(self):
+        for xml in [
+            sequence_xml(first=post_rule('previous')),
+            sequence_xml(second=post_rule('retryAll')),
+            sequence_xml(second=post_rule('retry', 'condition="always"')),
+            sequence_xml(second=post_rule('retry', 'condition="objectiveMeasureLessThan" measureThreshold="2"')),
+            sequence_xml(second=post_rule('retry', 'condition="satisfied" referencedObjective="unknown"')),
+            sequence_xml(second=post_rule('previous')).replace('flow="true"', 'flow="true" forwardOnly="true"'),
+            sequence_xml('<randomizationControls selectCount="2" selectionTiming="once"/>', second=post_rule('previous')),
+        ]:
+            with self.subTest(xml=xml), self.assertRaises(ValidationError):
+                inspect_package(bundle(xml, *ROUTE_FILES))
+
+    def test_superseded_player_loses_ticket_and_cookie_access_without_changing_the_draw(self):
+        controls = '<randomizationControls randomizationTiming="onEachNewAttempt" reorderChildren="true"/>'
+        self.upload(sequence_xml(controls), *ROUTE_FILES)
+        response = self.client.post(self.base + 'launch/', {}, format='json')
+        initial = response.data['navigation']
+        ticket = parse_qs(urlsplit(response.data['url']).query)['ticket'][0]
+        previous_content = APIClient()
+        path = f"/packages/{self.package.pk}/{initial['current']}.html"
+        with override_settings(ROOT_URLCONF='config.content_urls'):
+            self.assertEqual(previous_content.get('/launch', {'ticket': ticket}).status_code, 200)
+            self.assertEqual(previous_content.get(path).status_code, 200)
+        self.assertEqual(self.start()['items'], initial['items'])
+        with override_settings(ROOT_URLCONF='config.content_urls'):
+            self.assertEqual(previous_content.get('/launch', {'ticket': ticket}).status_code, 403)
+            self.assertEqual(previous_content.get(path).status_code, 403)
+            self.assertEqual(self.content.get(path).status_code, 200)
+        for broken in (['obsolete'], ['quiz', 'end'], ['intro', 'quiz', 'quiz'], [None], [], 'end'):
+            self.package.scormrun_set.update(activity_ids=broken)
+            self.assertEqual(self.client.post(self.base + 'launch/', {}, format='json').status_code, 403)
+
+    def test_control_conflicts_that_could_strand_an_attempt_are_rejected(self):
+        ignore = '<sequencing><rollupRules rollupProgressCompletion="false"/></sequencing>'
+        for xml in [
+            sequence_xml(second=post_rule('retry', 'condition="completed"')),
+            sequence_xml(second=post_rule('previous', 'condition="objectiveMeasureLessThan" operator="not" measureThreshold="-1"')),
+            sequence_xml(second=post_rule('retry', 'condition="objectiveMeasureGreaterThan" operator="not" measureThreshold="1"')),
+            sequence_xml('<rollupRules rollupProgressCompletion="false"/>', first=ignore, second=ignore, third=ignore),
+            sequence_xml('<rollupRules/><rollupRules/>'),
+            sequence_xml('<randomizationControls selectCount="1" selectionTiming="once"/>', first=ignore),
+        ]:
+            with self.subTest(xml=xml), self.assertRaises(ValidationError):
+                inspect_package(bundle(xml, *ROUTE_FILES))
+
+
+def post_rule(action, condition='condition="satisfied" operator="not"'):
+    return f"""<sequencing><sequencingRules>
+      <postConditionRule>
+        <ruleConditions><ruleCondition {condition}/></ruleConditions>
+        <ruleAction action="{action}"/>
+      </postConditionRule>
+    </sequencingRules></sequencing>"""
+
+ROUTE_NAMES = ('intro', 'quiz', 'end')
+ROUTE_FILES = tuple(f'{name}.html' for name in ROUTE_NAMES)
+COMPLETE = {'cmi.completion_status': 'completed'}
+
+
+def sequence_xml(controls='', *, first='', second='', third=''):
+    return f"""<manifest>
+    <metadata><schemaversion>2004 4th Edition</schemaversion></metadata>
+    <organizations><organization identifier="root">
+      <item identifier="intro" identifierref="r1">{first}</item>
+      <item identifier="quiz" identifierref="r2">{second}</item>
+      <item identifier="end" identifierref="r3">{third}</item>
+      <sequencing><controlMode flow="true"/>{controls}</sequencing>
+    </organization></organizations>
+    <resources>
+     <resource identifier="r1" scormtype="sco" href="intro.html"/>
+     <resource identifier="r2" scormtype="sco" href="quiz.html"/>
+     <resource identifier="r3" scormtype="sco" href="end.html"/>
+    </resources></manifest>"""

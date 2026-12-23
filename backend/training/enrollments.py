@@ -121,10 +121,11 @@ def enroll(user, course_id, data, *, request=None):
         raise PermissionDenied(
             translate("Enrollment was removed. Contact the course organizer.")
         )
-    if values.get('time_zone') and user.time_zone != values['time_zone']:
-        # The participant's device zone, never the organizer's zone. Keep it for later notices.
-        User.objects.filter(pk=user.pk).update(time_zone=values['time_zone'])
-        user.time_zone = values['time_zone']
+    # Keep the device zone for notices unless a profile setting was saved concurrently.
+    device_zone = values.get('time_zone')
+    if (device_zone and not user.time_zone_pinned and user.time_zone != device_zone
+            and User.objects.filter(pk=user.pk, time_zone_pinned=False).update(time_zone=device_zone)):
+        user.time_zone = device_zone
     switching = bool(row and row.status in ("approved", "pending") and values.get("session") and row.session_id != values["session"])
     old_session = row.session if switching else None
     if row and row.status in ("approved", "pending"):

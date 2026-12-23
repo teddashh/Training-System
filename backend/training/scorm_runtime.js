@@ -358,7 +358,7 @@
         clearInterval(timer);
         if (limitTimer !== undefined) clearTimeout(limitTimer);
         if (request === 'suspendAll') cmi['cmi.exit'] = 'suspend';
-        flush(undefined, false, request === '_none_' ? undefined : request);
+        flush(undefined, false, request === '_none_' ? undefined : request, true);
         error = '0'; return 'true';
       },
       GetLastError: () => error,
@@ -385,7 +385,7 @@
       }
     } catch { /* Other packages keep their standard SCORM reporting. */ }
   }
-  function flush(closeRequest, automatic = false, navigationRequest) {
+  function flush(closeRequest, automatic = false, navigationRequest, ended = false) {
     const before = cmi['cmi.progress_measure'];
     samplePackageProgress();
     evaluateStatus();
@@ -396,7 +396,7 @@
     }
     dirty = false;
     pending = true;
-    parent.postMessage({ type: 'scorm.commit', nonce: CONFIG.nonce, sequence: ++sequence, close_request: closeRequest, navigation_request: navigationRequest, cmi: { ...cmi } }, CONFIG.origin);
+    parent.postMessage({ type: 'scorm.commit', nonce: CONFIG.nonce, sequence: ++sequence, close_request: closeRequest, navigation_request: navigationRequest, terminated: ended, cmi: { ...cmi } }, CONFIG.origin);
   }
   window.API_1484_11 = model(true);
   window.API = Object.fromEntries(Object.entries(model(false)).map(([key, value]) =>

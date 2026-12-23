@@ -39,6 +39,8 @@ import MyExams from "./MyExams";
 import Attempt, { GuestExam } from "./Attempt";
 import { Modal, ErrorBox, Spinner } from "./ui";
 import PasswordDialog from './PasswordDialog';
+import MyProfile from './MyProfile';
+import { setDisplayTimeZone } from './datetime';
 
 const Courses = lazy(() => import("./Courses"));
 const Exams = lazy(() => import("./Exams"));
@@ -68,7 +70,7 @@ function Application({ session, environmentLabel, setEnvironmentLabel }: {
   setEnvironmentLabel: (label: string) => void;
 }) {
   useLocale();
-  const [user, setUser] = useState<User | null>(session.user),
+  const [user, updateUser] = useState<User | null>(session.user),
     [entra, setEntra] = useState(session.entra_enabled),
     [demo, setDemo] = useState(!!session.demo_mode),
     [path, setPath] = useState(routePath()),
@@ -80,12 +82,19 @@ function Application({ session, environmentLabel, setEnvironmentLabel }: {
     [query, setQuery] = useState(""),
     [help, setHelp] = useState(false),
     [profile, setProfile] = useState(false),
+    [account, setAccount] = useState(false),
+    [switching, setSwitching] = useState(false),
     [password, setPassword] = useState(false),
     [loading, setLoading] = useState(false);
   const [idleNotice, setIdleNotice] = useState(false);
   const [coursesReady, setCoursesReady] = useState(false);
   const [registrationResult, setRegistrationResult] = useState<{course: string; message: string} | null>(null);
   const [registrationBusy, setRegistrationBusy] = useState(false);
+  const setUser = useCallback((next: User | null) => {
+    setDisplayTimeZone(next?.time_zone);
+    if (!next) setAccount(false);
+    updateUser(next);
+  }, []);
   const currentUrl = useRef(window.location.href);
   const profileButton = useRef<HTMLButtonElement>(null);
   const go = useCallback((next: string, replace = false) => {
@@ -183,6 +192,22 @@ function Application({ session, environmentLabel, setEnvironmentLabel }: {
       alive = false;
     };
   }, [user, refreshKey, path]);
+  async function switchView() {
+    if (!user?.can_switch_view || switching) return;
+    setSwitching(true);
+    setProfile(false);
+    try {
+      const data = await api<{user: User}>('auth/learner-view/', 'POST', {active: !user.learner_view});
+      setUser(data.user);
+      setCourses([]);
+      setExams([]);
+      setCoursesReady(false);
+      setLoading(true);
+      go('/my-training', true);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally { setSwitching(false); }
+  }
   async function signOut(automatic = false) {
     try {
       await api("auth/logout/", "POST", {});
@@ -321,7 +346,7 @@ function Application({ session, environmentLabel, setEnvironmentLabel }: {
             <div>
               <strong>{user.display_name}</strong>
               <span>
-                {roleLabel(user.role)}
+                {user.learner_view ? t('Learner view') : roleLabel(user.role)}
               </span>
             </div>
             <ChevronRight size={14} />
@@ -330,6 +355,14 @@ function Application({ session, environmentLabel, setEnvironmentLabel }: {
             <div className="profile-menu">
               <strong>{user.email || user.username}</strong>
               <span>{user.department || t("No department assigned")}</span>
+              <button onClick={() => {
+                profileButton.current?.focus();
+                setProfile(false);
+                setAccount(true);
+              }}>{t('My profile')}</button>
+              {user.can_switch_view && !user.learner_view && <button disabled={switching} onClick={switchView}>
+                {t('Switch to learner view')}
+              </button>}
               {signIn.password && (
                 <button
                   onClick={() => {
@@ -400,6 +433,14 @@ function Application({ session, environmentLabel, setEnvironmentLabel }: {
           {!mobile && <EnvironmentLabel className="environment-label-topbar" />}
         </header>
         <main id="main-content" className={["/manage", "/people", "/settings", "/email"].includes(path) ? "management-surface" : undefined}>
+          {user.learner_view && <div className="notice learner-view">
+            <span>{t('Learner view')}</span>
+            <button className="btn" disabled={switching} onClick={switchView}>{t('Return to staff view')}</button>
+          </div>}
+          {account && <MyProfile user={user} onClose={()=>setAccount(false)} onSaved={next=>{
+            setUser(next);
+            setAccount(false);
+          }}/>}
           {current && <AreaTabs area={current} go={go}/>}
           {password && <PasswordDialog onClose={() => setPassword(false)} />}
           <LazyPageBoundary key={path}>

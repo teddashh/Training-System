@@ -215,3 +215,14 @@ def verification_brand():
 
 def verification_heading():
     return organization()['title'] + '\n\n' if stored().organization_name else ''
+
+
+def registration_available():
+    return not (BRAND.get("managed_identity") or sign_in_server() or sign_in_config()["provider"] != "none")
+
+
+def registration_domains():
+    domains = saved_options(stored()).get("registration_domains")
+    if not isinstance(domains, list) or not domains or not registration_available() or not mail_enabled():
+        return []
+    return domains

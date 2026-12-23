@@ -26,7 +26,7 @@ const kindLabels: Record<string, string> = {
   session_changed: "Session changed", session_rescheduled: "Session changed",
   session_cancelled: "Session cancelled", session_tomorrow: "Session reminder",
   quiz_ready: "Quiz ready", quiz_reminder: "Quiz reminder", sign_in_code: "Sign-in code",
-  guest_verification: "Guest verification", test: "Test email",
+  profile_email_code: "Email change code", guest_verification: "Guest verification", test: "Test email",
 };
 function errorLabel(message: string) {
   const match = message.match(/^Graph mail request failed \(HTTP (\d+)\)\.$/);

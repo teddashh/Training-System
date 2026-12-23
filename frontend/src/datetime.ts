@@ -9,6 +9,26 @@ export function validTimeZone(value?: string): string | undefined {
   catch { return undefined; }
 }
 
+// A profile preference affects readouts and calendar membership. Editing still
+// uses device-local datetime-local controls, with the device zone named explicitly.
+let displayZone: string | undefined;
+let dateParts: Intl.DateTimeFormat | undefined;
+export function setDisplayTimeZone(value?: string) {
+  const zone = validTimeZone(value);
+  if (displayZone === zone) return;
+  displayZone = zone;
+  dateParts = zone ? new Intl.DateTimeFormat('en-US', {timeZone:zone,year:'numeric',month:'numeric',day:'numeric'}) : undefined;
+}
+
+export function calendarDay(instant: number) {
+  if (dateParts) {
+    const parts = Object.fromEntries(dateParts.formatToParts(instant).map(item => [item.type, item.value]));
+    return new Date(Number(parts.year), Number(parts.month)-1, Number(parts.day));
+  }
+  const day = new Date(instant);
+  return new Date(day.getFullYear(),day.getMonth(),day.getDate());
+}
+
 export function zonedDateTime(value: string, locale: string, timeZone?: string, weekday = false) {
   return new Intl.DateTimeFormat(locale, {timeZone, year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
     ...(weekday ? {weekday: 'short' as const} : {})}).format(new Date(value));
@@ -22,7 +42,7 @@ function abbreviation(value: string, timeZone?: string) {
 
 /** Venue first; add the device only when either endpoint has a different local date/time. */
 export function timeRows(start: string, locale: string, end?: string, venueZone?: string, weekday = false) {
-  const venue = validTimeZone(venueZone), device = browserTimeZone();
+  const venue = validTimeZone(venueZone), device = displayZone || browserTimeZone();
   const zones = [venue || device];
   if (venue && [start, ...(end ? [end] : [])].some(value =>
     zonedDateTime(value, 'en-US', venue) !== zonedDateTime(value, 'en-US', device))) zones.push(device);
@@ -45,18 +65,18 @@ export function formatDateTime(value: string, locale: string, {weekday = false, 
   return timeRows(value, locale, undefined, venueZone, weekday).map(row => row.value).join(' · ');
 }
 export function formatDate(value: string, locale: string, weekday = false) {
-  return new Intl.DateTimeFormat(locale, {year: 'numeric', month: 'short', day: 'numeric', ...(weekday ? {weekday: 'short' as const} : {})}).format(new Date(value));
+  return new Intl.DateTimeFormat(locale, {timeZone:displayZone, year: 'numeric', month: 'short', day: 'numeric', ...(weekday ? {weekday: 'short' as const} : {})}).format(new Date(value));
 }
 export function formatTimeRange(start: string, end: string, locale: string) {
   const a = new Date(start), b = new Date(end);
-  const time = new Intl.DateTimeFormat(locale, {hour: 'numeric', minute: '2-digit'});
-  const sameDay = a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+  const time = new Intl.DateTimeFormat(locale, {timeZone:displayZone, hour: 'numeric', minute: '2-digit'});
+  const sameDay = +calendarDay(+a) === +calendarDay(+b);
   return `${time.format(a)} – ${sameDay ? '' : formatDate(end, locale) + ' '}${time.format(b)}`;
 }
 /** The reader's own time zone in words ("Central Time"), never an identifier such as America/Chicago. */
-export function zoneName(locale: string) {
+export function zoneName(locale: string, readout = false) {
   try {
-    return new Intl.DateTimeFormat(locale, {timeZoneName: 'longGeneric'}).formatToParts(new Date())
+    return new Intl.DateTimeFormat(locale, {timeZone:readout ? displayZone : undefined, timeZoneName: 'longGeneric'}).formatToParts(new Date())
       .find(part => part.type === 'timeZoneName')?.value || Intl.DateTimeFormat().resolvedOptions().timeZone;
   } catch { return Intl.DateTimeFormat().resolvedOptions().timeZone; }
 }

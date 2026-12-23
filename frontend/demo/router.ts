@@ -14,18 +14,20 @@ import type {Material, MaterialTiming, LinkMaterials} from '../src/types.ts';
 import type { Attempt, Course, GeneralInvitation, Question, ResultsPage } from '../src/types.ts';
 import type { EnrollmentRow } from '../src/simpleTraining.ts';
 import type { DemoAttempt, DemoEnrollment } from './data.ts';
-import { createData, relative } from './data.ts';
+import { access, createData, relative } from './data.ts';
 import { optionKeys } from '../src/options.ts';
 import type { DemoState } from './state.ts';
+import { community } from './community.ts';
 export const notSaved = 'This demo does not save this change.';
 export const notAvailable = 'Not available in this demo.';
 // This is the router's actual dispatch table, also checked against frontend call sites.
 const reads = [
+  'courses/inbox/', 'courses/:id/discussion/', 'courses/:id/announcements/',
   'exams/:id/marks/regrades/', 'exams/:id/marks/regrades/:record/',
   'courses/:id/scorm-sessions/',
-  'courses/:id/grades/',
+  'courses/teaching/', 'courses/:id/teaching-options/', 'courses/:id/teaching-team/', 'courses/:id/grades/',
   'settings/curriculum/',
-  'auth/session/', 'courses/', 'courses/prerequisite-options/', 'courses/mine/', 'courses/:id/', 'courses/:id/training/',
+  'auth/session/', 'auth/profile/', 'courses/', 'courses/prerequisite-options/', 'courses/mine/', 'courses/:id/', 'courses/:id/training/',
   'courses/:id/enrollments/', 'courses/:id/sessions/', 'courses/:id/sessions/:session/attendance/',
   'courses/:id/assessments/', 'courses/:id/materials/', 'courses/:id/deletion-preview/',
   'exams/:id/practice/', 'exams/', 'exams/:id/', 'exams/link-options/', 'exams/audience-options/', 'exams/:id/insights/',
@@ -40,15 +42,17 @@ const reads = [
   'attempts/:id/reopenings/:record/', 'exams/:id/marks/imports/:record/',
 ];
 const writes = [
+  'courses/inbox/', 'courses/:id/discussion/', 'courses/:id/announcements/',
   'exams/:id/marks/regrades/', 'exams/:id/marks/regrades/:record/',
   'courses/:id/grades/',
-  'courses/', 'users/import/',
+  'courses/:id/teaching-team/', 'courses/', 'users/import/',
   'courses/:id/scorm-sessions/',
   'settings/curriculum/',
   'courses/:id/materials/uploads/', 'courses/:id/materials/uploads/part/',
   'courses/:id/links/', 'courses/:id/links/:link/revoke/', 'courses/:id/materials/', 'courses/:id/materials/:material/', 'guest/training/exchange/', 'guest/training/quiz/', 'guest/email/request/', 'guest/email/verify/',
   'question-bank/', 'question-bank/:id/', 'question-bank/:id/check/',
   'exams/:id/budget/', 'exams/:id/practice/', 'courses/:id/duplicate/', 'exams/', 'exams/:id/', 'exams/:id/duplicate/', 'general-invitations/', 'general-invitations/:id/revoke/',
+  'auth/profile/', 'auth/learner-view/', 'auth/profile/email/request/', 'auth/profile/email/verify/',
   'auth/login/', 'auth/logout/', 'guest/exam/', 'guest/end/', 'courses/:id/', 'courses/:id/assessments/', 'courses/:id/enroll/', 'courses/:id/cancel-registration/',
   'courses/:id/enrollments/:enrollment/review/', 'courses/:id/roster/', 'courses/:id/complete/',
   'courses/:id/sessions/:session/attendance/', 'scorm/:id/commit/', 'exams/:id/start/', 'attempts/:id/',
@@ -57,6 +61,7 @@ const writes = [
 ];
 const postReads = ['registration/lookup/', 'trainings/check-people/', 'courses/:id/content/', 'courses/:id/registration-link/', 'attempts/:id/heartbeat/', 'scorm/:id/launch/', 'guest/exchange/', 'assignments/group-preview/'];
 const unavailable = [
+  'auth/register/',
   'question-bank/exchange/',
   'results-folder/', 'results-folder/test/', 'results-folder/rules/',
   'results-folder/rules/:id/', 'results-folder/rules/:id/write/',
@@ -127,7 +132,14 @@ export function createRouter(state: DemoState, options: {
   const json = (value: unknown, status = 200) => new Response(status === 204 ? null : JSON.stringify(localize(value)), { status, headers: { 'Content-Type': 'application/json' } });
   const error = (message: string, status = 400) => json({ detail: message }, status);
   const changed = (value: unknown, status = 200) => { state.save(); return json(value, status); };
-  const current = () => state.data.users.find(u => u.id === state.data.userId);
+  const current = () => {
+    const account = state.data.users.find(u => u.id === state.data.userId);
+    if (!account) return;
+    const can_switch_view = account.access.people;
+    const learner_view = can_switch_view && account.id === state.data.learnerViewUser;
+    return {...account, can_switch_view, learner_view, can_edit_name:true, can_change_email:false,
+      time_zone:account.time_zone || '', ...(learner_view ? {access:access(false), is_staff:false} : {})};
+  };
   const manager = () => current()?.access.courses === 'all';
   const ownRows = (id: number) => state.data.enrollments.filter(e => e.course === id);
   const grants = new Map<number, {code: string; expires: number}>();
@@ -470,15 +482,45 @@ export function createRouter(state: DemoState, options: {
     if (key === 'auth/session/' && method === 'GET')
       return json({ user: user || null, entra_enabled: false, demo_mode: true, languages: ['en', 'zh-TW', 'es'], sign_in: { entra: false, google: false, password: true }, email_enabled: false, options: d.options });
     if (key === 'auth/login/' && method === 'POST') {
-      const selected = findPerson(String(body.identifier || '')) || d.users[d.view === 'admin' ? 0 : 2];
+      const selected = findPerson(String(body.identifier || '')) || d.users[d.view === 'admin' ? 0 : d.view === 'teacher' ? 1 : 2];
       d.userId = selected.id;
-      d.view = selected.id === 1 ? 'admin' : 'learner';
-      return changed({ user: selected });
+      d.view = selected.id === 1 ? 'admin' : selected.id === 2 ? 'teacher' : 'learner';
+      d.learnerViewUser = null;
+      return changed({ user: current() });
     }
     if (key === 'auth/logout/' && method === 'POST') {
       grants.clear();
+      d.learnerViewUser = null;
       d.userId = null;
       return changed({ ok: true });
+    }
+    if (key === 'auth/profile/email/request/' || key === 'auth/profile/email/verify/')
+      return error('Email is off.', 403);
+    if (key === 'auth/learner-view/' && method === 'POST') {
+      if (!user?.can_switch_view) return error('Permission denied.', 403);
+      if (Object.keys(body).length !== 1 || typeof body.active !== 'boolean') return error('Check the required fields.');
+      d.learnerViewUser = body.active ? user.id : null;
+      return changed({user:current()});
+    }
+    if (key === 'auth/profile/') {
+      if (!user) return error('Sign in to continue.', 403);
+      if (method === 'GET') return json({user});
+      const fields = Object.keys(body);
+      if (method !== 'PATCH' || !fields.length || fields.some(field => !['display_name','time_zone'].includes(field) || typeof body[field] !== 'string'))
+        return error('Check the required fields.');
+      const name = 'display_name' in body ? String(body.display_name).trim() : user.display_name;
+      const zone = 'time_zone' in body ? String(body.time_zone).trim() : user.time_zone || '';
+      if (!name || name.length > 100) return error('Check the required fields.');
+      if (zone) {
+        try { new Intl.DateTimeFormat('en', {timeZone:zone}); }
+        catch { return error('Choose a valid time zone.'); }
+      }
+      const account = d.users.find(row => row.id === user.id)!;
+      account.display_name = name;
+      account.time_zone = zone;
+      for (const rows of [d.enrollments, d.assignments, d.attempts])
+        for (const row of rows) if (row.user_id === user.id) row.person = name;
+      return changed({user:current()});
     }
     if (key === 'registration/lookup/' && method === 'POST') {
       const source = d.courses.find(c => released(c) && typeof body.key === 'string' && registrationKeys()[c.id] === body.key);
@@ -553,6 +595,11 @@ export function createRouter(state: DemoState, options: {
       return error(notAvailable);
     if (!user)
       return error('Sign in to continue.', 403);
+    if (key === 'courses/inbox/' || key === 'courses/:id/discussion/' || key === 'courses/:id/announcements/')
+      return community(d, user, id, parts[2] || 'inbox', query, method === 'GET' ? null : body, {
+        manage:manager(), now:now(), released, json, changed, error,
+        lessonsOpen: c => manager() || materialState(c,c.content_timing) === 'open',
+      });
     if (!manager() && (
       ['previews', 'question-bank', 'settings', 'users', 'groups', 'administration', 'directory', 'email', 'audit', 'readiness', 'invitations'].includes(parts[0])
       || key === 'results/:id/review/'
@@ -692,8 +739,106 @@ export function createRouter(state: DemoState, options: {
       if ('content_timing' in body) course.content_timing = body.content_timing as MaterialTiming;
       return changed(courseView(course));
     }
+    if (key === 'courses/teaching/') {
+      if (user.access.courses === 'none') return error('Permission denied.', 403);
+      return json(d.courses.flatMap(course => {
+        const team = d.teams[course.id];
+        const member = team?.members.find(m => m.user === user.id && m.active);
+        if (!member || !user.is_active || user.access.courses !== 'own') return [];
+        return [{id: course.id, title: course.title, role: member.role, revision: team.revision,
+          subjects: team.subjects.filter(s => member.subjects.includes(s.id)),
+          sessions: course.delivery_mode === 'scheduled' ? course.sessions.filter(s => !s.cancelled) : []}];
+      }));
+    }
+    if (key === 'courses/:id/teaching-team/' || key === 'courses/:id/teaching-options/') {
+      if (!d.courses.some(c => c.id === id)) return error('Not found.', 404);
+      const team = d.teams[id] || {revision: 0, subjects: [], members: []};
+      const {action, subject, role} = body;
+      if (!manager() && !(method === 'POST' && action === 'plan' && user.is_active && user.access.courses === 'own'
+          && team.members.some(m => m.user === user.id && m.active && m.role === 'instructor' && m.subjects.includes(Number(subject)))))
+        return error('Permission denied.', 403);
+      const eligible = d.users.filter(u => u.is_active && u.access.courses === 'own');
+      if (key === 'courses/:id/teaching-options/') {
+        const term = (query.get('search') || '').trim().toLowerCase();
+        return json(paginate(eligible.filter(u => [u.display_name, u.username, t(u.department)].some(v => v.toLowerCase().includes(term)))
+          .map(({id, display_name, username, department}) => ({id, display_name, username, department})), query));
+      }
+      if (method === 'GET') return json(team);
+      if (body.revision !== team.revision) return error('The teaching team changed. Reload to see the latest assignments.', 409);
+      if (action === 'assign') {
+        const person = eligible.find(u => u.id === body.user);
+        const subjects: unknown = body.subjects ?? [];
+        if (!person || !(role === 'instructor' || role === 'assistant') || !Array.isArray(subjects) || subjects.length > 100
+            || !subjects.every(id => team.subjects.some(s => s.id === id)))
+          return error('Choose an eligible instructor and subjects from this course.');
+        const index = team.members.findIndex(m => m.user === person.id);
+        team.members[index < 0 ? team.members.length : index] = {user: person.id, name: person.display_name || person.username,
+          active: true, role, subjects: [...new Set<number>(subjects)]};
+      } else if (action === 'remove') {
+        const index = team.members.findIndex(m => m.user === body.user);
+        if (index < 0) return error('Not found.', 404);
+        team.members.splice(index, 1);
+      } else if (action === 'subject' || action === 'delete_subject' || action === 'plan') {
+        const row = team.subjects.find(s => s.id === subject);
+        if (!row && (action !== 'subject' || subject !== undefined)) return error('Not found.', 404);
+        if (action === 'delete_subject') {
+          if (team.members.some(m => m.subjects.includes(Number(subject))))
+            return error('Remove teaching assignments from this subject before deleting it.');
+          team.subjects = team.subjects.filter(s => s.id !== subject);
+        } else {
+          const title = action === 'plan' ? row?.title : typeof body.title === 'string' ? body.title.trim().replace(/\s+/g, ' ') : '';
+          const plan = typeof body.plan === 'string' ? body.plan.trim() : action === 'subject' ? row?.plan || '' : undefined;
+          if (!title || title.length > 100 || plan === undefined || plan.length > 5000) return error('Check the required fields.');
+          if (team.subjects.some(s => s !== row && s.title.toLowerCase() === title.toLowerCase()))
+            return error('This subject already exists in the course.');
+          if (row) Object.assign(row, {title, plan});
+          else team.subjects.push({id: 1 + Math.max(0, ...Object.values(d.teams).flatMap(t => t.subjects.map(s => s.id))), title, plan});
+        }
+      } else return error('Check the required fields.');
+      team.revision++;
+      d.teams[id] = team;
+      return changed(manager() ? team : {revision: team.revision});
+    }
     if (parts[0] === 'courses' && id > 0) {
       const course = d.courses.find(c => c.id === id);
+      if (key === 'courses/:id/sessions/:session/attendance/' && ['GET', 'POST'].includes(method)) {
+        const delegated = !manager();
+        if (delegated && (!user.is_active || user.access.courses !== 'own' || course?.delivery_mode !== 'scheduled'
+            || !d.teams[id]?.members.some(m => m.user === user.id && m.active) || body.all_present))
+          return error('Permission denied.', 403);
+        if (!course) return error('Not found.', 404);
+        const rows = ownRows(id);
+        const session = course.sessions.find(s => s.id === Number(parts[3]));
+        if (!session)
+          return error('Not found.', 404);
+        if (delegated && session.cancelled) return error('Permission denied.', 403);
+        const can_mark = !session.cancelled && Date.parse(session.starts_at) <= now();
+        const attendees = rows.filter(r => (!delegated || r.user_id !== user.id) && r.session?.id === session.id && r.status === 'approved');
+        if (method === 'POST') {
+          if (!can_mark || !['', 'present', 'absent'].includes(String(body.attendance)))
+            return error(notSaved);
+          if (body.all_present && (body.enrollment || body.attendance !== 'present')) return error(notSaved);
+          const targets = body.all_present ? attendees : attendees.filter(r => r.id === Number(body.enrollment));
+          if (!body.all_present && !targets.length) return error('Not found.', 404);
+          for (const row of targets) {
+            row.attendance = body.attendance as NonNullable<DemoEnrollment['attendance']>;
+            row.effective_attendance = row.attendance || (row.attended_at ? 'present' : '');
+            row.attendance_marked_at = relative(now(), 0);
+            if (course.venue === 'onsite') {
+              const completed = enrollmentView(row);
+              row.progress = completed.progress; row.completed_at = completed.completed_at;
+            }
+            row.revision++;
+          }
+          state.save();
+        }
+        const {registered, attended, absent} = counts(attendees);
+        return json({
+          results: delegated ? attendees.map(({id, person, attendance, effective_attendance}) =>
+            ({id, person, attendance, effective_attendance})) : attendees.map(enrollmentView),
+          counts: {present: attended, absent, no_record: registered - attended - absent}, can_mark
+        });
+      }
       if (!manager() && !['courses/:id/grades/', 'courses/:id/', 'courses/:id/content/', 'courses/:id/enroll/', 'courses/:id/complete/',
           'courses/:id/cancel-registration/', 'courses/:id/materials/', 'courses/:id/sessions/', 'courses/:id/scorm-sessions/'].includes(key))
         return error('Permission denied.', 403);
@@ -991,36 +1136,6 @@ export function createRouter(state: DemoState, options: {
         });
         return changed({
           session: session.id, rows: report, counts: Object.fromEntries([...new Set(report.map(r => r.outcome))].map(outcome => [outcome, report.filter(r => r.outcome === outcome).length])), notified: 0
-        });
-      }
-      if (key === 'courses/:id/sessions/:session/attendance/' && ['GET', 'POST'].includes(method)) {
-        const session = course.sessions.find(s => s.id === Number(parts[3]));
-        if (!session)
-          return error('Not found.', 404);
-        const can_mark = !session.cancelled && Date.parse(session.starts_at) <= now();
-        const attendees = rows.filter(r => r.session?.id === session.id && r.status === 'approved');
-        if (method === 'POST') {
-          if (!can_mark || !['', 'present', 'absent'].includes(String(body.attendance)))
-            return error(notSaved);
-          if (body.all_present && (body.enrollment || body.attendance !== 'present')) return error(notSaved);
-          const targets = body.all_present ? attendees : attendees.filter(r => r.id === Number(body.enrollment));
-          if (!body.all_present && !targets.length) return error('Not found.', 404);
-          for (const row of targets) {
-            row.attendance = body.attendance as NonNullable<DemoEnrollment['attendance']>;
-            row.effective_attendance = row.attendance || (row.attended_at ? 'present' : '');
-            row.attendance_marked_at = relative(now(), 0);
-            if (course.venue === 'onsite') {
-              const completed = enrollmentView(row);
-              row.progress = completed.progress; row.completed_at = completed.completed_at;
-            }
-            row.revision++;
-          }
-          state.save();
-        }
-        const {registered, attended, absent} = counts(attendees);
-        return json({
-          results: attendees.map(enrollmentView),
-          counts: {present: attended, absent, no_record: registered - attended - absent}, can_mark
         });
       }
       if (key === 'courses/:id/assessments/' && method === 'PATCH') {

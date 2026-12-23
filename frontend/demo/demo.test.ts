@@ -11,7 +11,7 @@ import { demoFetch, blockedLink } from './api.ts';
 import { examLearnerState } from '../src/examLearnerState.ts';
 import { orderMyExams } from '../src/myExamsOrder.ts';
 import { optionDefaults, optionKeys, type OptionValues } from '../src/options.ts';
-import type { Attempt, Course, CourseSession, Dashboard, Exam, GeneralInvitation, Question, ResultsPage } from '../src/types.ts';
+import type { Attempt, Course, CourseSession, Dashboard, Exam, GeneralInvitation, Question, ResultsPage, User } from '../src/types.ts';
 import type { EnrollmentPage, TrainingOverview } from '../src/simpleTraining.ts';
 
 function setup(now = Date.now()) {
@@ -1546,4 +1546,68 @@ test('directory pages search all metadata, preserve full catalog lookups and cap
   assert.equal((await call<Page<unknown>>('users/?status=active')).total, state.data.users.length - 1);
   state.switchView('learner');
   assert.equal(route('GET', 'question-bank/', new URLSearchParams('page=1')).status, 403);
+});
+
+test('learner view retains the signed-in account, removes staff controls and restores without changing role', async () => {
+  const {state,route,call} = setup();
+  const original = (await call<{user:User}>('auth/session/')).user;
+  assert.equal(original.can_switch_view,true);
+  const profile = await call<{user:User}>('auth/profile/','PATCH',{display_name:'Synthetic coach', time_zone:'Asia/Taipei'});
+  assert.equal(profile.user.time_zone,'Asia/Taipei');
+  assert.equal(profile.user.display_name,'Synthetic coach');
+  assert.equal(profile.user.can_change_email,false);
+  assert.equal(route('POST','auth/profile/email/request/',undefined,{email:'unavailable@example.test'}).status,403);
+  assert.equal(route('PATCH','auth/profile/',undefined,{department:'Unassigned'}).status,400);
+  assert.equal(route('PATCH','auth/profile/',undefined,{time_zone:'Bad/Zone'}).status,400);
+  const user = (await call<{user:User}>('auth/learner-view/','POST',{active:true})).user;
+  assert.equal(user.id,original.id);
+  assert.equal(user.learner_view,true);
+  assert.equal(user.access.system_admin,false);
+  assert.equal(state.data.users[0].access.system_admin,true);
+  assert.equal(route('GET','settings/').status,403);
+  assert.equal((await call<Exam>('exams/1/')).questions,undefined);
+  const restored = (await call<{user:User}>('auth/learner-view/','POST',{active:false})).user;
+  assert.deepEqual(restored.access,original.access);
+  assert.equal(restored.display_name,'Synthetic coach');
+  state.switchView('learner');
+  assert.equal(route('POST','auth/learner-view/',undefined,{active:false}).status,403);
+});
+
+test('teaching team changes survive a reload and delegated tasks stay course-scoped', async () => {
+  const { call, route, state, storage } = setup();
+  const team = 'courses/7/teaching-team/';
+  const people = await call<{results: {id: number}[]}>('courses/7/teaching-options/?search=Chen');
+  assert.deepEqual(people.results.map(p => p.id), [2]);
+  const change = (body: object) => call<import('../src/teaching.ts').TeachingTeam>(team, 'POST', body);
+  const first = await change({action: 'subject', revision: 0, title: 'Daily checks'});
+  const subject = first.subjects[0].id;
+  const assignment = {action: 'assign', role: 'instructor', user: 2, subjects: [subject]};
+  assert.equal(route('POST', team, undefined, {...assignment, user: 3, revision: 1}).status, 400);
+  assert.equal(route('POST', team, undefined, {...assignment, subjects: [1000], revision: 1}).status, 400);
+  const assigned = await change({...assignment, revision: first.revision});
+  assert.deepEqual(createState(storage, state.data.createdAt).data.teams[7], assigned);
+  state.switchView('teacher');
+  const duties = await call<import('../src/teaching.ts').TeachingDuty[]>('courses/teaching/');
+  assert.deepEqual(duties.map(d => d.id), [7]);
+  assert.equal(route('GET', team).status, 403);
+  assert.equal(route('GET', 'courses/7/training/').status, 403);
+  const plan = {action: 'plan', subject, plan: 'Prepare materials', revision: assigned.revision};
+  await call(team, 'POST', plan);
+  assert.equal(route('POST', team, undefined, plan).status, 409);
+  const attendance = 'courses/7/sessions/73/attendance/';
+  const rows = await call<{results: {id: number}[]}>(attendance);
+  assert.ok(rows.results.length);
+  assert.deepEqual(Object.keys(rows.results[0]).sort(), ['attendance','effective_attendance','id','person']);
+  await call(attendance, 'POST', {enrollment: rows.results[0].id, attendance: 'present'});
+  assert.equal(route('POST', attendance, undefined, {all_present: true, attendance: 'present'}).status, 403);
+  state.switchView('admin');
+  const updated = await change({...assignment, role: 'assistant', revision: assigned.revision + 1});
+  assert.equal(updated.subjects[0].plan, plan.plan);
+  state.switchView('teacher');
+  assert.equal(route('POST', team, undefined, {...plan, revision: updated.revision}).status, 403);
+  state.switchView('admin');
+  await change({action: 'remove', user: 2, revision: updated.revision});
+  state.switchView('teacher');
+  assert.deepEqual(await call('courses/teaching/'), []);
+  assert.equal(route('GET', attendance).status, 403);
 });

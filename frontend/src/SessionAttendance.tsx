@@ -14,7 +14,7 @@ export async function downloadSessionFile(courseId:number,sessionId:number,kind:
   await downloadFile(`courses/${courseId}/sessions/${sessionId}/export/?${params}`,
     kind==='sign-in-pdf'?`session-${sessionId}-sign-in.pdf`:`session-${sessionId}-${kind}.xlsx`);
 }
-type Row=Enrollment&{person:string;department:string;employee_id:string|null};
+type Row=Pick<Enrollment,'id'|'attendance'|'effective_attendance'>&{person:string;department?:string;employee_id?:string|null};
 type Attendance={results:Row[];counts:{present:number;absent:number;no_record:number};can_mark:boolean};
 type Mark = keyof Attendance['counts'];
 const marks = ['present', 'absent', 'no_record'] as const;
@@ -40,7 +40,7 @@ export function AttendanceComparison({sessions, onOpen}: {sessions: SessionOverv
 }
 
 /** One line per person; a mark is saved at once and pressing it again clears it. */
-export default function SessionAttendance({course,session,onSaved,refreshKey,heading=true}:{course:Course;session:CourseSession;onSaved:()=>void;refreshKey:number;
+export default function SessionAttendance({course,session,onSaved,refreshKey,heading=true,delegated=false}:{course:Pick<Course,'id'>;delegated?:boolean;session:CourseSession;onSaved:()=>void;refreshKey:number;
   /** False inside a dialog that already names the session (the sign-in sheet is on its card there). */
   heading?:boolean}) {
   useLocale();
@@ -72,8 +72,8 @@ export default function SessionAttendance({course,session,onSaved,refreshKey,hea
       </div>
       <div className="attendance-bar">
         <p role="status">{t('{shown} of {total} participants', {shown: rows.length, total: data.results.length})}</p>
-        <button type="button" className="btn" disabled={busy || !data.can_mark || !data.results.length || !!filter || !!query}
-          onClick={() => void mark('present')}>{t('Mark all present')}</button>
+        {!delegated && <button type="button" className="btn" disabled={busy || !data.can_mark || !data.results.length || !!filter || !!query}
+          onClick={() => void mark('present')}>{t('Mark all present')}</button>}
       </div>
       {!data.can_mark && <p className="field-hint">{t(session.cancelled ? 'Session cancelled' : 'Attendance opens when the session starts.')}</p>}
       {data.results.length>10&&<label className="attendance-search">{t('Search participants')}<input value={search} onChange={e=>{setSearch(e.target.value);setPage(1);}}/></label>}
@@ -86,10 +86,10 @@ export default function SessionAttendance({course,session,onSaved,refreshKey,hea
       </li>)}</ul>
       {!rows.length&&<p className="muted">{t('No matching enrollments')}</p>}
       {rows.length>20&&<div className="enrollment-pagination"><button type="button" className="btn" disabled={current===1} onClick={()=>setPage(current-1)}>{t('Previous')}</button><span>{current} / {Math.ceil(rows.length/20)}</span><button type="button" className="btn" disabled={current*20>=rows.length} onClick={()=>setPage(current+1)}>{t('Next')}</button></div>}
-      <div className="heading-actions attendance-files">
+      {!delegated && <div className="heading-actions attendance-files">
         {heading&&<button type="button" className="text-btn" disabled={busy} onClick={()=>void download('sign-in')}>{t('Sign-in sheet (.xlsx)')}</button>}
         <button type="button" className="text-btn" disabled={busy||Date.now()<Date.parse(session.starts_at)} onClick={()=>void download('attendance')}>{t('Attendance results (.xlsx)')}</button>
-      </div>
+      </div>}
     </>:error?<button type="button" className="btn" onClick={()=>setRetry(n=>n+1)}>{t('Try again')}</button>:<p role="status">{t('Loading…')}</p>}
   </section>;
 }

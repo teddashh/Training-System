@@ -145,7 +145,7 @@ def launch_context(package, learner, language, *, activity='', policy=None):
     cmi.pop('cmi.core.exit', None)
     cmi.pop('cmi.core.session_time', None)
     cmi.pop('cmi.session_time', None)
-    entry = 'ab-initio' if not state else ('resume' if previous_exit == 'suspend' else '')
+    entry = 'ab-initio' if not state or (activity and not state.cmi) else ('resume' if previous_exit == 'suspend' else '')
     learner_name = learner.display_name or learner.get_full_name() or learner.username
     cmi.update({
         'cmi.core.student_id': str(learner.pk),

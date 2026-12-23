@@ -1,3 +1,4 @@
+import CourseCommunity from "./CourseCommunity";
 import CourseGrades from "./CourseGrades";
 import TrainingCalendar from './TrainingSchedule';
 import { MapPin } from "lucide-react";
@@ -20,6 +21,9 @@ import { myTrainingTier, orderMyTraining } from "./myTrainingOrder";
 export default function MyTraining({refreshKey, onSaved, go}: {refreshKey: number; onSaved: () => void; go: (path: string) => void}) {
   useLocale();
   const [courses, setCourses] = useState<Course[]>([]), [loading, setLoading] = useState(true), [error, setError] = useState("");
+  const [community, setCommunity] = useState<Course | 'inbox' | null>(
+    () => new URLSearchParams(window.location.search).get('inbox') === '1' ? 'inbox' : null,
+  );
   const [joining, setJoining] = useState(false);
   const [report, setReport] = useState<Course | null>(null);
   const [grades, setGrades] = useState<Course | null>(null);
@@ -40,8 +44,17 @@ export default function MyTraining({refreshKey, onSaved, go}: {refreshKey: numbe
   return <>
     <div className="page-heading calendar-heading"><h1>{t("My Training")}</h1>
       {!loading && <TrainingCalendar courses={courses} scope="mine" onSaved={onSaved} go={go}/>}
+      <button type="button" className="btn" onClick={() => setCommunity('inbox')}>{t("Inbox")}</button>
       <button type="button" className="btn" onClick={() => setJoining(true)}>{t('Join by code')}</button>
     </div>
+    {community && <CourseCommunity course={community === 'inbox' ? undefined : community} onClose={() => {
+      if (community === 'inbox') {
+        const url = new URL(window.location.href);
+        url.searchParams.delete('inbox');
+        window.history.replaceState(window.history.state, "", url);
+      }
+      setCommunity(null);
+    }}/>}
     {joining && <Modal title={t('Join by code')} onClose={() => setJoining(false)}>
       <form className="modal-form" onSubmit={event => {
         event.preventDefault();
@@ -74,6 +87,8 @@ export default function MyTraining({refreshKey, onSaved, go}: {refreshKey: numbe
                 <div className="course-actions">
                   {running && c.can_learn && <button type="button" className="btn primary" onClick={() => go(`/courses?course=${c.id}&action=learn&from=my-training`)}>{t("Start learning")}</button>}
                   {c.delivery_mode === "scheduled" ? <button type="button" className={`btn${(ownSession?.cancelled || absent) ? " primary" : ""}`} onClick={() => setSession(c)}>{t(ownSession?.cancelled || absent ? "Choose another session" : "View sessions")}</button> : <button className="btn" disabled={!c.published} onClick={() => go(`/courses?course=${c.id}&from=my-training`)}>{t(progressLabels.action)}</button>}
+                  {c.published && !ownSession?.cancelled && c.enrollment?.status === 'approved' &&
+                    <button type="button" className="btn" onClick={() => setCommunity(c)}>{t("Course community")}</button>}
                   {c.enrollment?.status === 'approved' && <button className="btn" type="button" onClick={() => setGrades(c)}>{t('My course progress')}</button>}
                   <AddToCalendar course={c}/>
                 </div>

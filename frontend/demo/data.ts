@@ -1,6 +1,8 @@
+import type { TeachingTeam } from '../src/teaching.ts';
 import type { Access, Attempt, GradingPolicy, Course, CourseSession, Exam, GeneralInvitation, Material, TrainingLink, Question, User } from '../src/types.ts';
 import type { EnrollmentRow } from '../src/simpleTraining.ts';
 import { optionDefaults } from '../src/options.ts';
+import type { Announcement, Topic } from './community.ts';
 export const day = 86400000;
 export const relative = (now: number, days: number) => new Date(now + days * day).toISOString();
 // Calendar arithmetic keeps local wall-clock times stable across daylight-saving changes.
@@ -35,7 +37,7 @@ export function createData(now = Date.now()) {
   ];
   const departments = ['Product & Engineering', 'Sales & Marketing', 'Operations'];
   const users: User[] = names.map((display_name, i) => ({
-    id: i + 1, display_name, username: i === 0 ? 'demo.admin' : `demo.learner${i}`, email: i === 0 ? 'admin@example.com' : `learner${i}@example.com`, role: i === 0 ? 'admin' : i === 1 ? 'training_scheduler' : 'learner', access: i === 1 ? { ...access(false), courses: 'all', assign: true, people: true } : access(i === 0), employment: i > 2 && i % 4 === 0 ? 'contractor' : 'employee', department: departments[i % 3], employee_id: `E${String(i + 1).padStart(4, '0')}`, is_active: true, is_staff: i === 0, directory_linked: false, has_signed_in: true, job_title: ''
+    id: i + 1, display_name, username: i === 0 ? 'demo.admin' : `demo.learner${i}`, email: i === 0 ? 'admin@example.com' : `learner${i}@example.com`, role: i === 0 ? 'admin' : i === 1 ? 'training_scheduler' : 'learner', access: i === 1 ? { ...access(false), courses: 'own', people: true } : access(i === 0), employment: i > 2 && i % 4 === 0 ? 'contractor' : 'employee', department: departments[i % 3], employee_id: `E${String(i + 1).padStart(4, '0')}`, is_active: true, is_staff: i === 0, directory_linked: false, has_signed_in: true, job_title: ''
   }));
   const session = (id: number, days: number, title: string, location: string, hour: number, minute = 0, durationHours = 2): CourseSession => ({
     id, title, revision: 1, location, meeting_url: '', starts_at: localTime(now, days, hour, minute), ends_at: localTime(now, days, hour + durationHours, minute), registration_opens_at: localTime(now, -14, 9), registration_closes_at: localTime(now, days - 1, 17), capacity: 16, reserved: 0, remaining: 16, cancelled: false, state: days > 0 ? 'open' : 'ended'
@@ -106,12 +108,15 @@ export function createData(now = Date.now()) {
       ...q, id: q.id!, category: 'Core training', archived: false, topic: '', language: 'en', tags: [], updated_at: relative(now, 0),
     }));
   return {
+    learnerViewUser: null as number|null,
     registrationKeys: {7: 'demo-forklift-link'} as Record<number, string>,
     materials: [2,6].map((index): Material & {course:number}=>({id: index+1,course:courses[index].id,title:'Materials',position:0,filename:'material.pdf',size:600,kind:'file',access:'download',timing:'always',state:'open',available:true,url:'',download_url:'',view_url:''})),
     trainingLinks: [] as (TrainingLink & {course:number})[], guestTrainingLink: '' as string, guestVerified: false, guestEmail: '', guestQuiz: 0, guestGeneral: '', trainingVisitors: [] as string[],
     scormActivity: [] as { id: number; course: number; user: number; started_at: string;
       saved_at: string | null; status: string; feedback: string }[],
     starters: { TW: {}, US: {} } as Record<'TW' | 'US', Record<string, number>>,
+    announcements: [] as Announcement[],
+    topics: [] as Topic[],
     practice: {1: {questions: structuredClone(questionBank.slice(3, 5)), progress: {}}} as Record<number, {
       questions: DemoBankQuestion[];
       progress: Record<number, {revision:string; results:Record<string, {tries:number; seconds:number; answer:unknown}>}>;
@@ -122,6 +127,6 @@ export function createData(now = Date.now()) {
     regrades: [] as import("./regrading.ts").DemoRegrade[],
     gradePolicies: {} as Record<number, {revision:number;policy:GradingPolicy|null}>,
     sectionDates: {} as Record<number, Record<string,string>>,
-    version: 7, createdAt: now, options: optionDefaults(), userId: 1 as number | null, view: 'admin' as 'admin' | 'learner', users, courses, exams, enrollments, attempts, assignments, groups, departments, generalInvitations, earlyQuizzes: [] as string[]
+    version: 7, createdAt: now, options: optionDefaults(), userId: 1 as number | null, view: 'admin' as 'admin' | 'learner' | 'teacher', teams: {} as Record<number, TeachingTeam>, users, courses, exams, enrollments, attempts, assignments, groups, departments, generalInvitations, earlyQuizzes: [] as string[]
   };
 }

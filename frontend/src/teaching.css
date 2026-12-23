@@ -1,0 +1,24 @@
+.teaching { overflow-wrap: anywhere; }
+.teaching-section {
+  min-width: 0;
+  margin: 0;
+  padding: 14px 0 0;
+  border: 0;
+  border-top: 1px solid var(--stroke-subtle);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.teaching-section legend { padding-right: 8px; font-weight: 600; }
+.teaching-section textarea { resize: vertical; }
+.teaching-section p { white-space: pre-wrap; }
+.teaching-section .checkbox-label input { width: auto; flex: none; }
+.teaching-member, .teaching-actions, .teaching-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.teaching-member > div, .teaching-error > :first-child { flex: 1 1 180px; min-width: 0; }
+.teaching-member { padding: 8px 0; border-bottom: 1px solid var(--stroke-subtle); }
+.teaching-error { position: sticky; top: 72px; background: var(--surface); z-index: 2; }

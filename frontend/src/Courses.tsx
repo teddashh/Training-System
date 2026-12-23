@@ -1,3 +1,4 @@
+import { MyTeachingAssignments } from './TeachingTeam';
 import { browserTimeZone, localDateTimeToIso } from './datetime';
 import ScormReport from './ScormReport';
 import TrainingCalendar from './TrainingSchedule';
@@ -356,6 +357,12 @@ function CourseEditorForm({
   );
 }
 interface ActivityNavigation {
+  action?: 'previous' | 'retry' | 'continue';
+  rollup?: {
+    score_scaled: number | null;
+    success_status: 'unknown' | 'passed' | 'failed';
+    completion_status: 'unknown' | 'incomplete' | 'completed';
+  };
   current: string;
   previous: string | null;
   next: string | null;
@@ -580,7 +587,10 @@ export function ScormPlayer({
           // A SCO can request a transition while setting its final status. Use
           // the navigation returned by that commit, never a stale permissions list.
           const nav = result.navigation;
-          const requested = message.navigation_request;
+          // Only a real Terminate without an explicit SCO request may trigger
+          // the server's post-condition. Background saves never change lessons.
+          const requested = message.navigation_request ??
+            (message.terminated && nav?.action && message.cmi?.['cmi.exit'] !== 'suspend' ? 'continue' : undefined);
           if (nav && typeof requested === 'string' && !closeRequest.current) {
             const choice = /^\{target=([^}]+)\}choice$/.exec(requested);
             const target = requested === 'continue' ? nav.next : requested === 'previous' ? nav.previous :
@@ -636,7 +646,17 @@ export function ScormPlayer({
           </option>)}
         </select>
         <button type="button" className="btn small" disabled={closing || !navigation.next}
-          onClick={() => changeActivity(navigation.next, 'continue')}>{t("Next")}</button>
+          onClick={() => changeActivity(navigation.next, 'continue')}>
+          {navigation.action === 'retry' ? t("Retry") : navigation.action === 'previous' ? t("Review lesson") : t("Next")}
+        </button>
+        {navigation.rollup && <small role="status">
+          {[navigation.rollup.completion_status === 'completed' ? t("Completed") :
+            navigation.rollup.completion_status === 'incomplete' ? t("Incomplete") : '',
+            navigation.rollup.success_status === 'passed' ? t("Passed") :
+            navigation.rollup.success_status === 'failed' ? t("Failed") : '',
+            navigation.rollup.score_scaled === null ? '' : t("Score") + " " + Number(navigation.rollup.score_scaled.toFixed(4)),
+          ].filter(Boolean).join(' · ')}
+        </small>}
       </nav>}
       {timeLimit && <p role="alert">{t("Time is up")}</p>}
       {launch && (
@@ -839,6 +859,7 @@ export default function Courses({
       {!bare && (studio ? <div className="page-heading calendar-heading">
         <h1>{t("Training")}</h1>
         <div className="heading-actions">
+          {user.access.courses === 'own' && <MyTeachingAssignments />}
           <TrainingCalendar courses={available} scope="manage" onSaved={onSaved} go={go}/>
           <ActionMenu title={t("Training")} label={t("More")}>
             <button type="button" onClick={() => setEditing(null)}><Plus size={16} />{t("Create course")}</button>

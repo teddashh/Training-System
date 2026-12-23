@@ -17,9 +17,10 @@ type Provider = {
 type Settings = {
   organization: { name: string; organization_name: string; title: string; logo_url: string | null; languages: string[]; languages_server: boolean };
   sign_in: Provider; email: Provider;
+  registration?: {domains: string[]; available: boolean; enabled: boolean};
   options: OptionValues;
 };
-type Section = Exclude<keyof Settings, 'options'>;
+type Section = Exclude<keyof Settings, 'options' | 'registration'>;
 const sectionLabels = { organization: 'Organization', sign_in: 'Sign-in', email: 'Email' };
 const providers: Record<string, string> = { none: 'None', entra: 'Microsoft Entra ID', google: 'Google Workspace', off: 'Off', smtp: 'SMTP server', graph: 'Microsoft 365 mailbox' };
 
@@ -100,6 +101,24 @@ export default function OrganizationSettings() {
     })}
     {notice && <p role="status" className="notice">{notice}</p>}
     {data && <SiteOptions values={data.options} onChange={options => setData({ ...data, options })} />}
+    {data?.registration?.available && <form className="panel settings-section settings-body" aria-label={t("Learner registration")} onSubmit={async event => {
+      event.preventDefault();
+      const raw = String(new FormData(event.currentTarget).get("domains") || "");
+      setBusy(true); setError(""); setNotice("");
+      try {
+        const result = await api<Settings>("settings/registration/", "PUT", {domains:raw.split(/[\s,]+/).filter(Boolean)});
+        setData(result);
+        setNotice(t("Registration settings saved."));
+      } catch (e) { setError((e as Error).message); }
+      finally { setBusy(false); }
+    }}>
+      <h3>{t("Learner registration")}</h3>
+      <p className="muted">{t("Only verified addresses at these exact domains can register. New learners have contractor access. Clear the list to disable registration.")}</p>
+      <label>{t("Allowed email domains")}
+        <input key={data.registration.domains.join(",")} name="domains" defaultValue={data.registration.domains.join(", ")} placeholder="example.com, example.org" />
+      </label>
+      <button className="btn" disabled={busy}>{t("Save registration settings")}</button>
+    </form>}
     {data && <Curriculum />}
     {section && data && <Modal className="management-dialog" title={t(sectionLabels[section])} onClose={() => {if (!busy) setSection(null);}}>
       <form className="modal-form settings-form" onSubmit={save}>

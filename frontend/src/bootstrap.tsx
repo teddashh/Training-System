@@ -1,6 +1,7 @@
 import { StrictMode, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { api } from './api';
+import { setDisplayTimeZone } from './datetime';
 import { applySessionSettings, type SessionSettings } from './brand';
 import { clearLanguageError, isLanguageLoading, setInterfaceLanguages, startupFailure, t, useLanguageError, useLocale } from './i18n';
 import { ErrorBox, Modal, Spinner } from './ui';
@@ -18,6 +19,7 @@ export type Session = SessionSettings & {
 export async function loadSession() {
   const session = await api<Session>('auth/session/');
   applySessionSettings(session);
+  setDisplayTimeZone(session.user?.time_zone);
   await setInterfaceLanguages(session.languages);
   return session;
 }

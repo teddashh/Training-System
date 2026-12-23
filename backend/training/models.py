@@ -23,6 +23,7 @@ class User(AbstractUser):
     employee_id = models.CharField(max_length=64, null=True, blank=True, unique=True)
     display_name = models.CharField(max_length=100, blank=True)
     time_zone = models.CharField(max_length=64, blank=True, default='', db_default='')
+    time_zone_pinned = models.BooleanField(default=False, db_default=False)
     department = models.CharField(max_length=100, blank=True)
     job_title = models.CharField(max_length=200, blank=True)
     directory_seen_at = models.DateTimeField(null=True, blank=True)
@@ -100,6 +101,7 @@ MATERIAL_ACCESS = [('download', 'View and download'), ('view', 'View only')]
 
 
 class Course(models.Model):
+    teaching_revision = models.PositiveIntegerField(default=0, db_default=0, editable=False)
     grade_policy = models.JSONField(blank=True, default=dict, db_default={})
     grade_revision = models.PositiveIntegerField(default=0, db_default=0)
     starter_key = models.CharField(max_length=70, unique=True, null=True, editable=False)
@@ -165,6 +167,32 @@ class ScormPackage(models.Model):
     title = models.CharField(max_length=200)
     has_source = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class CourseSubject(models.Model):
+    course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name='subjects')
+    title = models.CharField(max_length=100)
+    title_key = models.CharField(max_length=300, editable=False)
+    plan = models.TextField(max_length=5000, blank=True)
+
+    class Meta:
+        ordering: ClassVar = ['id']
+        constraints: ClassVar = [
+            models.UniqueConstraint(fields=['course', 'title_key'], name='course_subject_title'),
+        ]
+
+
+class TeachingAssignment(models.Model):
+    course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name='teaching_team')
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='teaching_assignments')
+    role = models.CharField(max_length=10, choices=[('instructor', 'Instructor'), ('assistant', 'Teaching assistant')])
+    subjects = models.ManyToManyField(CourseSubject, related_name='assignments', blank=True)
+
+    class Meta:
+        constraints: ClassVar = [
+            models.UniqueConstraint(fields=['course', 'user'], name='course_teacher'),
+            models.CheckConstraint(condition=models.Q(role__in=['instructor', 'assistant']), name='valid_teaching_role'),
+        ]
 
 
 class CourseSession(models.Model):
@@ -263,6 +291,53 @@ class CourseMaterial(models.Model):
         ordering: ClassVar[list[str]] = ['position', 'id']
 
 
+class DiscussionPost(models.Model):
+    course = models.ForeignKey(Course, on_delete=models.CASCADE)
+    module = models.CharField(max_length=24, blank=True, default='')
+    parent = models.ForeignKey('self', null=True, blank=True, on_delete=models.CASCADE, related_name='replies')
+    author = models.ForeignKey(User, on_delete=models.PROTECT)
+    anonymous = models.BooleanField(default=False)
+    subject = models.CharField(max_length=160, blank=True)
+    body = models.TextField(max_length=5000)
+    hidden = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes: ClassVar = [
+            models.Index(fields=['course', 'module', 'parent', '-id'], name='discussion_index'),
+        ]
+
+
+class CourseAnnouncement(models.Model):
+    course = models.ForeignKey(Course, on_delete=models.CASCADE)
+    session = models.ForeignKey(CourseSession, null=True, blank=True, on_delete=models.CASCADE)
+    author = models.ForeignKey(User, on_delete=models.PROTECT)
+    request_id = models.UUIDField()
+    subject = models.CharField(max_length=160)
+    body = models.TextField(max_length=5000)
+    hidden = models.BooleanField(default=False)
+    email = models.BooleanField(default=False)
+    queued = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints: ClassVar = [
+            models.UniqueConstraint(fields=['course', 'author', 'request_id'], name='one_course_publication'),
+        ]
+
+
+class AnnouncementReceipt(models.Model):
+    """Freeze the approved audience at publication. Reading still requires current access."""
+    announcement = models.ForeignKey(CourseAnnouncement, on_delete=models.CASCADE, related_name='receipts')
+    enrollment = models.ForeignKey(Enrollment, on_delete=models.CASCADE, related_name='announcement_receipts')
+    read_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints: ClassVar = [
+            models.UniqueConstraint(fields=['announcement', 'enrollment'], name='one_announcement_receipt'),
+        ]
+
+
 class ScormSession(models.Model):
     """One launch, updated only by a commit from that launch."""
     activity = models.CharField(max_length=200, default='', db_default='', blank=True)
@@ -278,6 +353,21 @@ class ScormSession(models.Model):
         indexes: ClassVar = [
             models.Index(fields=['package', 'user', '-started_at'], name='scorm_learner_launch'),
             models.Index(fields=['package', '-id'], name='scorm_recent_launch'),
+        ]
+
+
+class ScormRun(models.Model):
+    """One persisted activity draw and active player per package registration."""
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    package = models.ForeignKey(ScormPackage, on_delete=models.CASCADE)
+    activity_ids = models.JSONField()
+    session = models.ForeignKey(ScormSession, null=True, on_delete=models.SET_NULL)
+    retry = models.CharField(blank=True, default='', max_length=200)
+    review = models.CharField(blank=True, default='', max_length=200)
+
+    class Meta:
+        constraints: ClassVar = [
+            models.UniqueConstraint(fields=['user', 'package'], name='unique_scorm_run'),
         ]
 
 
@@ -873,6 +963,17 @@ class AuditEvent(models.Model):
     target = models.CharField(max_length=200)
     detail = models.JSONField(default=dict)
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class ProfileEmailChange(models.Model):
+    """One short-lived, session-bound address change per account."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.OneToOneField(User, on_delete=models.CASCADE)
+    current_email = models.EmailField(blank=True)
+    new_email = models.EmailField()
+    digest = models.CharField(max_length=64)
+    expires_at = models.DateTimeField()
+    failures = models.PositiveSmallIntegerField(default=0)
 
 
 class EmailCode(models.Model):

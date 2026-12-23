@@ -4,6 +4,11 @@ export type Access = {
   scorm_upload: boolean; scorm_source: boolean;
 };
 export type User = {
+  time_zone?: string;
+  can_edit_name?: boolean;
+  can_change_email?: boolean;
+  learner_view?: boolean;
+  can_switch_view?: boolean;
   id: number;
   username: string;
   display_name: string;

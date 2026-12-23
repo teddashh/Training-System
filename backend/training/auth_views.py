@@ -12,12 +12,12 @@ from django.http import HttpResponseRedirect
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.exceptions import Throttled, ValidationError
+from rest_framework.exceptions import PermissionDenied, Throttled, ValidationError
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from . import directory
-from .access import access_for
+from .access import access_for, can_switch_view
 from .i18n import translate
 from .mail import mail_subject
 from .models import AuthRate, EmailCode, User
@@ -28,6 +28,7 @@ from .runtime_settings import (
     mail_enabled,
     options,
     organization,
+    registration_domains,
     sign_in_config,
     verification_brand,
     verification_heading,
@@ -36,18 +37,42 @@ from .services import audit, find_user, identity_for_user
 
 
 def user_data(user):
+    from .profile import editable, email_change_allowed
     return {
+        "time_zone": user.time_zone if user.time_zone_pinned else "",
+        "can_edit_name": editable(user),
+        "can_change_email": email_change_allowed(user),
         "id": user.id,
         "username": user.username,
         "email": user.email,
         "display_name": user.display_name or user.username,
         "role": user.role,
         "access": access_for(user),
-        "is_staff": user.is_staff,
+        "learner_view": getattr(user, "learner_view", False),
+        "can_switch_view": can_switch_view(user),
+        "is_staff": user.is_staff and not getattr(user, "learner_view", False),
         "department": user.department,
         "employment": user.employment,
         "employee_id": user.employee_id,
     }
+
+
+@api_view(["POST"])
+def learner_view(request):
+    user = request.user
+    if not can_switch_view(user):
+        raise PermissionDenied()
+    if not isinstance(request.data, dict) or set(request.data) != {"active"} or type(request.data["active"]) is not bool:
+        raise ValidationError(translate("Check the required fields."))
+    active = request.data["active"]
+    if active != getattr(user, "learner_view", False):
+        if active:
+            request.session["learner_view_user"] = user.pk
+        else:
+            request.session.pop("learner_view_user", None)
+        user.learner_view = active
+        audit(user, "user.learner_view", user.pk, {"active": active})
+    return Response({"user": user_data(user)})
 
 
 def rate_limit(request, identifier=None):
@@ -101,6 +126,7 @@ def session(request):
                 "password": settings.PASSWORD_SIGN_IN,
             },
             "email_enabled": mail_enabled(),
+            "registration_enabled": bool(registration_domains()),
             "demo_mode": settings.DEBUG
             and __import__("os").getenv("DEMO_MODE") == "true",
             "entra_enabled": sign_in_config()['configured'] and sign_in_config()['provider'] == 'entra',

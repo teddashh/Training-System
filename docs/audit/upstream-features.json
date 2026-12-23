@@ -56,16 +56,23 @@
       "id": "Y02",
       "repository": "yaksh",
       "feature": "Self-registration and email activation",
-      "status": "missing",
+      "status": "implemented",
       "source": [
         {
           "path": "yaksh/views.py",
           "line": 156
         }
       ],
-      "implementation": [],
-      "verification": [],
-      "assessment": "Current accounts are provisioned by administrators or Entra. Guest invitations do not create login accounts. Registration/activation/resend flows are absent.",
+      "implementation": [
+        "backend/training/signup.py",
+        "frontend/src/Login.tsx",
+        "frontend/src/OrganizationSettings.tsx"
+      ],
+      "verification": [
+        "backend/training/test_signup.py::test_activation_resend_and_no_auto_provision_before_verification",
+        "frontend/e2e/signup.spec.ts"
+      ],
+      "assessment": "An administrator can allow exact email domains for self-registration. A time-limited mailbox challenge must succeed before a new contractor learner can sign in. Managed identity and SSO-only sites do not allow registration.",
       "priority": 1,
       "routes": [
         "yaksh:user_register",
@@ -77,7 +84,7 @@
       "id": "Y03",
       "repository": "yaksh",
       "feature": "Participant profile, timezone and email changes",
-      "status": "partial",
+      "status": "implemented",
       "source": [
         {
           "path": "yaksh/models.py",
@@ -86,12 +93,16 @@
       ],
       "implementation": [
         "frontend/src/PeopleTools.tsx",
-        "backend/training/operations.py"
+        "backend/training/operations.py",
+        "backend/training/profile.py",
+        "frontend/src/MyProfile.tsx"
       ],
       "verification": [
-        "backend/training/test_operations.py::test_password_change_requires_current_password_and_preserves_current_session"
+        "backend/training/test_operations.py::test_password_change_requires_current_password_and_preserves_current_session",
+        "backend/training/test_self_profile.py::test_verified_change_rotates_identity_alias_not_history_and_purges_login_codes",
+        "frontend/e2e/profile.spec.ts"
       ],
-      "assessment": "Admin profile edits and password changes exist; self-service profile/timezone and verified email changes do not.",
+      "assessment": "Personal names and time zones can be updated in the account menu. Email changes require proof from both mailboxes or, for an initial address, the current password and the new mailbox. Server-managed identities remain protected.",
       "priority": 2,
       "routes": [
         "yaksh:edit_profile",
@@ -103,7 +114,7 @@
       "id": "Y04",
       "repository": "yaksh",
       "feature": "Moderator role switching",
-      "status": "partial",
+      "status": "implemented",
       "source": [
         {
           "path": "yaksh/views.py",
@@ -111,10 +122,16 @@
         }
       ],
       "implementation": [
-        "backend/training/operations.py"
+        "backend/training/operations.py",
+        "backend/training/access.py",
+        "backend/training/auth_views.py",
+        "frontend/demo/router.ts"
       ],
-      "verification": [],
-      "assessment": "Administrator role editing exists. No moderator/learner mode switch without changing role.",
+      "verification": [
+        "backend/training/test_profile.py::test_switch_limits_actual_apis_without_changing_role_or_other_sessions",
+        "frontend/e2e/profile.spec.ts"
+      ],
+      "assessment": "An authorized account can temporarily use the learner role. Its session loses staff API access until the user switches back. This leaves the persisted role and other sessions intact.",
       "priority": 2,
       "routes": [
         "yaksh:toggle_moderator_role"
@@ -265,16 +282,28 @@
       "id": "Y10",
       "repository": "yaksh",
       "feature": "Course teachers and teaching assistants",
-      "status": "missing",
+      "status": "implemented",
       "source": [
         {
           "path": "yaksh/documentation/moderator_docs/creating_course.rst",
           "line": 153
         }
       ],
-      "implementation": [],
-      "verification": [],
-      "assessment": "Only one course owner plus administrators can manage a course; no per-course collaborators.",
+      "implementation": [
+        "backend/training/access.py",
+        "backend/training/teaching.py",
+        "backend/training/attendance.py",
+        "backend/training/models.py",
+        "frontend/src/TeachingTeam.tsx",
+        "frontend/src/SessionAttendance.tsx",
+        "frontend/demo/router.ts"
+      ],
+      "verification": [
+        "backend/training/test_teaching.py",
+        "frontend/e2e/teaching-team.spec.ts",
+        "frontend/demo/demo.test.ts"
+      ],
+      "assessment": "Course-owner search by non-sensitive directory fields, assign instructor or teaching assistant, change and remove, immediate revocation for delegated roll call and plans. Indexed assignment access does not grant course authoring, approval, grade, bulk, export, self-attendance or cancellation privileges.",
       "priority": 1,
       "routes": [
         "yaksh:search_teacher",
@@ -492,16 +521,30 @@
       "id": "Y19",
       "repository": "yaksh",
       "feature": "Course and lesson forums, replies, moderation",
-      "status": "missing",
+      "status": "implemented",
       "source": [
         {
           "path": "yaksh/models.py",
           "line": 2881
         }
       ],
-      "implementation": [],
-      "verification": [],
-      "assessment": "No course forum, lesson discussions, anonymous posting or hide-post/comment workflow.",
+      "implementation": [
+        "backend/training/models.py",
+        "backend/training/course_communication.py",
+        "backend/training/views.py",
+        "frontend/src/CourseCommunity.tsx",
+        "frontend/src/MyTraining.tsx",
+        "frontend/src/CourseManagement.tsx",
+        "frontend/demo/community.ts"
+      ],
+      "verification": [
+        "backend/training/test_course_communication.py::test_anonymous_topics_and_replies_moderation_and_no_identity_leaks",
+        "backend/training/test_course_communication.py::test_section_tracks_current_content_and_respects_timed_access",
+        "backend/training/test_course_communication.py::test_restricted_admission_guests_malformed_data_and_cross_course_scope",
+        "frontend/e2e/course-community.spec.ts::approved learner discussion",
+        "frontend/demo/community.test.ts"
+      ],
+      "assessment": "Approved participants discuss a course or an available native section. Authors can hide their name in posts and replies, with identity retained only for audit. Course managers can hide or restore an individual message or an entire thread. Guest sessions, stale module IDs and cross-course targets are rejected.",
       "priority": 1,
       "routes": [
         "yaksh:course_forum",
@@ -515,16 +558,32 @@
       "id": "Y20",
       "repository": "yaksh",
       "feature": "Course email and read/unread notifications",
-      "status": "missing",
+      "status": "implemented",
       "source": [
         {
           "path": "yaksh/views.py",
           "line": 1424
         }
       ],
-      "implementation": [],
-      "verification": [],
-      "assessment": "Sign-in codes are implemented; instructor course mail, notification inbox and read markers are absent.",
+      "implementation": [
+        "backend/training/models.py",
+        "backend/training/course_communication.py",
+        "backend/training/views.py",
+        "frontend/src/CourseCommunity.tsx",
+        "frontend/src/MyTraining.tsx",
+        "frontend/src/CourseManagement.tsx",
+        "backend/training/notifications.py",
+        "frontend/demo/community.ts"
+      ],
+      "verification": [
+        "backend/training/test_course_communication.py::test_inbox_is_personal_read_state_and_live_scope_not_a_bearer_link",
+        "backend/training/test_course_communication.py::test_mail_uses_queue_once_per_eligible_recipient_with_plain_and_escaped_content",
+        "backend/training/test_course_communication.py::test_revoked_scope_and_changed_address_and_withdrawal_cancel_before_delivery",
+        "backend/training/test_course_communication.py::test_mail_authorization_and_disabling_are_checked_before_publication",
+        "frontend/e2e/course-community.spec.ts::approved learner discussion",
+        "frontend/demo/community.test.ts"
+      ],
+      "assessment": "Learners can filter unread announcements and mark them read or unread in My Training. Authorized instructors can queue email copies through the existing worker. Eligibility, sender scope and the current email address are rechecked at claim and before transport.",
       "priority": 1,
       "routes": [
         "yaksh:send_mail",
@@ -1978,7 +2037,10 @@
         "backend/training/scorm_sequence.py",
         "backend/training/scorm_tracking.py",
         "backend/training/scorm_runtime.js",
-        "frontend/src/Courses.tsx"
+        "frontend/src/Courses.tsx",
+        "backend/training/scorm_rollup.py",
+        "backend/training/models.py",
+        "backend/training/migrations/0051_scorm_run.py"
       ],
       "verification": [
         "backend/training/test_scorm_sequence.py::test_hierarchy_objective_barrier_navigation_and_feedback",
@@ -1987,9 +2049,18 @@
         "frontend/src/scormRuntime.test.ts::2004 navigation reports authenticated choices",
         "frontend/e2e/scorm-sequence.spec.ts::multi-SCO launch",
         "backend/training/tests.py::test_scorm_manifest_and_zip_security",
-        "backend/training/test_scorm_sequence.py::test_forward_only_flow_never_strands_a_learner_beyond_a_failed_required_objective"
+        "backend/training/test_scorm_sequence.py::test_forward_only_flow_never_strands_a_learner_beyond_a_failed_required_objective",
+        "backend/training/test_scorm_sequence.py::test_selection_is_persisted_per_registration_and_excludes_omitted_items",
+        "backend/training/test_scorm_sequence.py::test_nested_rollup_keeps_status_distinct_from_completion_and_weights_scores",
+        "backend/training/test_scorm_sequence.py::test_count_rollup_uses_three_valued_conditions_and_selected_members_only",
+        "backend/training/test_scorm_sequence.py::test_failed_postcondition_requires_fresh_review_and_retry_across_relaunch",
+        "backend/training/test_scorm_sequence.py::test_failed_last_activity_retries_until_valid_scaled_score_reaches_threshold",
+        "backend/training/test_scorm_sequence.py::test_superseded_player_loses_ticket_and_cookie_access_without_changing_the_draw",
+        "backend/training/test_scorm_sequence.py::test_control_conflicts_that_could_strand_an_attempt_are_rejected",
+        "frontend/src/scormRuntime.test.ts::post-conditions can distinguish",
+        "frontend/e2e/scorm-sequence.spec.ts::rollup reports the assessment outcome"
       ],
-      "assessment": "Ordered packages support per-activity snapshots, previous/continue, scoped choice, forward-only progress, legacy AND prerequisites, mapped primary-objective satisfaction gates and equal-weight completion. Unsupported rule sets and ambiguous structures fail import. Full SCORM 2004 rollup, random selection, remediation and arbitrary sequencing trees remain outside this subset.",
+      "assessment": "Ordered activity packages support scoped choice, prerequisites, mapped primary objectives, per-registration selection and random ordering, and nested completion and objective rollup. Weighted normalized scores, child exclusions and count/percent rules use only selected activities. Supported post-conditions can require a fresh attempt or review the preceding lesson before retry. The server enforces the route and invalidates older player sessions. This subset does not implement arbitrary IMS sequencing, retryAll, exit rules, cluster retries or conformance certification.",
       "priority": 2,
       "routes": []
     },
@@ -3558,7 +3629,7 @@
       "id": "D10",
       "repository": "dashboard",
       "feature": "Subjects and teacher assignments",
-      "status": "partial",
+      "status": "implemented",
       "source": [
         {
           "path": "src/app/dashboard/list/subjects/page.tsx",
@@ -3570,10 +3641,19 @@
         }
       ],
       "implementation": [
-        "backend/training/models.py"
+        "backend/training/models.py",
+        "backend/training/teaching.py",
+        "frontend/src/TeachingTeam.tsx",
+        "frontend/src/CourseManagement.tsx",
+        "frontend/src/TrainingPage.tsx",
+        "frontend/src/Courses.tsx"
       ],
-      "verification": [],
-      "assessment": "Course categories exist, but subject administration and many-to-many instructor allocation do not.",
+      "verification": [
+        "backend/training/test_teaching.py",
+        "frontend/e2e/teaching-team.spec.ts",
+        "frontend/demo/demo.test.ts"
+      ],
+      "assessment": "Course-scoped subject administration, normalization, assignment to multiple teachers, instructor plan editing by assigned subjects only, assistants read assigned plans only, per-course stale revision conflict, restore and draft preservation. No cross-course subject library.",
       "priority": 2,
       "routes": []
     },
@@ -3654,16 +3734,30 @@
       "id": "D14",
       "repository": "dashboard",
       "feature": "Audience-scoped announcements",
-      "status": "missing",
+      "status": "implemented",
       "source": [
         {
           "path": "src/app/components/Announcemets.tsx",
           "line": 1
         }
       ],
-      "implementation": [],
-      "verification": [],
-      "assessment": "No published announcement model or scoped announcement feed.",
+      "implementation": [
+        "backend/training/models.py",
+        "backend/training/course_communication.py",
+        "backend/training/views.py",
+        "frontend/src/CourseCommunity.tsx",
+        "frontend/src/MyTraining.tsx",
+        "frontend/src/CourseManagement.tsx",
+        "frontend/demo/community.ts"
+      ],
+      "verification": [
+        "backend/training/test_course_communication.py::test_snapshot_only_approved_students_and_idempotent_publication",
+        "backend/training/test_course_communication.py::test_session_isolation_and_reassignment_and_course_cancellation",
+        "backend/training/test_course_communication.py::test_release_and_guest_and_input_guards",
+        "frontend/e2e/course-community.spec.ts::approved learner discussion",
+        "frontend/demo/community.test.ts"
+      ],
+      "assessment": "Course managers publish to the currently approved audience of a released course or a selected session. Session changes, withdrawal, cancellation and admission changes remove visibility. A request identifier prevents duplicate publication on retries.",
       "priority": 1,
       "routes": []
     },

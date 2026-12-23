@@ -64,3 +64,83 @@ test('multi-SCO launch, completion, sequential navigation and resume', async ({ 
   await page.getByRole('button', {name: 'Save and close', exact: true}).click();
   await expect(page.locator('iframe[title="SCORM course player"]')).toHaveCount(0);
 });
+
+test('rollup reports the assessment outcome and routes a failed SCO through review and retry', async ({page}) => {
+  test.setTimeout(90000);
+  await login(page);
+  const title = 'Remediation ' + Date.now();
+  const course = await post<{id: number}>(page, 'courses/', {title, published: true, blocks: []});
+  const {default: JSZip} = await import('../../vendor/scormly/node_modules/jszip/lib/index.js');
+  const zip = new JSZip();
+  zip.file('imsmanifest.xml', `<manifest>
+    <metadata><schemaversion>2004 4th Edition</schemaversion></metadata>
+    <organizations><organization identifier="course">
+      <item identifier="intro" identifierref="a"><title>Briefing</title></item>
+      <item identifier="quiz" identifierref="b"><title>Safety quiz</title>
+        <sequencing><sequencingRules>
+          <postConditionRule><ruleConditions><ruleCondition operator="not" condition="satisfied"/></ruleConditions>
+          <ruleAction action="previous"/></postConditionRule>
+          <postConditionRule><ruleConditions><ruleCondition condition="satisfied"/></ruleConditions>
+          <ruleAction action="continue"/></postConditionRule>
+        </sequencingRules></sequencing>
+      </item>
+      <item identifier="end" identifierref="c"><title>Debrief</title></item>
+      <sequencing><controlMode choice="false" flow="true"/></sequencing>
+    </organization></organizations>
+    <resources>
+      <resource identifier="a" scormtype="sco" href="briefing.html"/>
+      <resource identifier="b" scormtype="sco" href="quiz.html"/>
+      <resource identifier="c" scormtype="sco" href="debrief.html"/>
+    </resources></manifest>`);
+  for (const lesson of ['briefing', 'quiz', 'debrief']) {
+    zip.file(lesson + '.html', `<!doctype html><body><h1>${lesson}</h1><p id="entry"></p>
+    <button id="fail">Fail</button><button id="pass">Pass</button><button id="end">Finish</button>
+    <script>
+      const api = parent.API_1484_11; api.Initialize("");
+      document.querySelector('#entry').textContent = api.GetValue('cmi.entry');
+      function mark(pass) {
+        api.SetValue('cmi.completion_status', 'completed');
+        api.SetValue('cmi.success_status', pass ? 'passed' : 'failed');
+        if ('${lesson}' === 'quiz') api.SetValue('cmi.score.scaled', pass ? '0.9' : '0.25');
+        api.Commit('');
+      }
+      document.querySelector('#pass').onclick = () => mark(true);
+      document.querySelector('#fail').onclick = () => mark(false);
+      document.querySelector('#end').onclick = () => api.Terminate('');
+    </script></body>`);
+  }
+  const buffer = await zip.generateAsync({type: 'nodebuffer'});
+  await page.goto('/authoring');
+  const row = page.locator('.training-row').filter({hasText: title});
+  await row.locator('summary').click();
+  await row.getByRole('button', {name: 'Upload SCORM', exact: true}).click();
+  const upload = page.waitForResponse(r => r.url().endsWith('/api/courses/' + course.id + '/upload/'));
+  await page.locator('input[type=file]').setInputFiles({name: 'routes.zip', mimeType: 'application/zip', buffer});
+  expect((await upload).ok()).toBe(true);
+  await page.goto('/courses?course=' + course.id + '&action=learn');
+  const player = page.frameLocator('iframe[title="SCORM course player"]').frameLocator('#sco');
+  const nav = page.getByRole('navigation', {name: 'Lessons'});
+  await player.locator('#pass').click();
+  await nav.getByRole('button', {name: 'Next'}).click();
+  await expect(player.getByRole('heading')).toHaveText('quiz');
+  await player.locator('#fail').click();
+  await expect(nav.getByRole('button', {name: 'Review lesson'})).toBeEnabled();
+  await expect(nav).toContainText('Failed');
+  await expect(nav).toContainText('0.25');
+  await player.locator('#end').click();
+  await expect(player.getByRole('heading')).toHaveText('briefing');
+  await expect(player.locator('#entry')).toHaveText('ab-initio');
+  await page.setViewportSize({width: 390, height: 844});
+  await player.locator('#pass').click();
+  await nav.getByRole('button', {name: 'Retry'}).click();
+  await expect(player.getByRole('heading')).toHaveText('quiz');
+  await expect(player.locator('#entry')).toHaveText('ab-initio');
+  await player.locator('#pass').click();
+  await expect(nav).toContainText('0.9');
+  await player.locator('#end').click();
+  await expect(player.getByRole('heading')).toHaveText('debrief');
+  await player.locator('#pass').click();
+  await expect(nav).toContainText('Passed');
+  await expect(page.getByText('Course completed and progress saved', {exact: true})).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+});

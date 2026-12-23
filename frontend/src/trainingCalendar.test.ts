@@ -74,3 +74,16 @@ test('calendar steps clamp month ends and respect local midnight across daylight
     else process.env.TZ = original;
   }
 });
+
+test('the selected time zone groups midnight and overnight sessions on their displayed dates', async () => {
+  const {setDisplayTimeZone,calendarDay} = await import('./datetime.ts');
+  const events = calendarEvents([course([
+    session(91,'2027-05-03T15:15:00Z','2027-05-03T16:00:00Z'),
+    session(92,'2027-05-03T15:15:00Z','2027-05-03T16:15:00Z'),
+  ])],'catalogue');
+  try {
+    setDisplayTimeZone('Asia/Taipei');
+    assert.equal(calendarPeriod(events,new Date(2027,4,3),'day',0,calendarDay).events.length,2);
+    assert.deepEqual(calendarPeriod(events,new Date(2027,4,4),'day',0,calendarDay).events.map(e=>e.session.id),[92]);
+  } finally { setDisplayTimeZone(); }
+});

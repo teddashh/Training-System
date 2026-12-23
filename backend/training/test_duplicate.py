@@ -434,7 +434,7 @@ class DuplicateTests(TestCase):
         # A field added to one of these models later must be given a decision here and in duplication.py.
         from . import duplication as d
         decided = {
-            m.Course: (d.COURSE_FIELDS, 'id title owner published registration_key starter_key grade_policy grade_revision created_at'),
+            m.Course: (d.COURSE_FIELDS, 'id title owner published registration_key starter_key grade_policy grade_revision teaching_revision created_at'),
             m.CourseMaterial: (d.MATERIAL_FIELDS, 'id course file_key created_by created_at'),
             m.ScormPackage: (d.PACKAGE_FIELDS, 'id course created_at'),
             m.Exam: (d.EXAM_FIELDS, 'id title owner published course created_at'),

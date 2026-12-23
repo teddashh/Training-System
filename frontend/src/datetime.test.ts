@@ -69,3 +69,18 @@ test('venue first, conditional device row, aliases, seasons and date boundaries'
     assert.equal(transition[0].value, 'Mar 8, 2026, 1:30 AM (MST) – 3:30 AM (MDT)');
   } finally {if (old === undefined) delete process.env.TZ; else process.env.TZ = old;}
 });
+
+test('a pinned display zone changes readouts while editor inputs retain device-local instants', async () => {
+  const {setDisplayTimeZone,timeRows,calendarDay} = await import('./datetime.ts');
+  const day = '2027-05-28T19:05:00Z';
+  const local = toLocalDateTime(day);
+  try {
+    setDisplayTimeZone('Asia/Taipei');
+    assert.equal(timeRows(day,'en-US')[0].zone,'Asia/Taipei');
+    assert.deepEqual(timeRows(day,'en-US',undefined,'America/Denver').map(item=>item.zone),['America/Denver','Asia/Taipei']);
+    assert.equal(calendarDay(+new Date(day)).getDate(),29);
+    assert.equal(toLocalDateTime(day),local);
+    setDisplayTimeZone('Invalid/Time');
+    assert.notEqual(timeRows(day,'en-US')[0].zone,'Invalid/Time');
+  } finally { setDisplayTimeZone(); }
+});

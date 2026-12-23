@@ -1,3 +1,4 @@
+import { TeachingTeamButton } from './TeachingTeam';
 import TimeDisplay from "./TimeDisplay";
 import ExamSchedule from './ExamSchedule';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -93,6 +94,7 @@ export default function TrainingPage({ id, go, onSaved }: { id: number; go: (pat
       <div className="training-title"><img className="training-thumb" src={coverUrl(course.cover)} alt="" /><div className="training-row-info"><h1>{overview.title}</h1><p><RecordIdentity record={course} /></p></div>{state && <Badge tone="amber">{t(state)}</Badge>}</div>
       <div className="heading-actions"><button type="button" className="btn" onClick={() => setEditing(true)}><Settings size={16} />{t('Course settings')}</button>
         <ActionMenu title={course.title} label={t('More')}>
+          {course.can_manage && <TeachingTeamButton course={course} />}
           {course.can_manage && <button type="button" onClick={() => setHistoryOpen(true)}>{t('Version history')}</button>}
           {course.can_duplicate && <DuplicateTraining<Course> kind="course" target={course} onDuplicated={copy => { onSaved(); go(`/authoring/${copy.id}?settings=1`); }} />}
           <CancelTraining course={course} onSaved={() => void refresh()} />

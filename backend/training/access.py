@@ -25,8 +25,27 @@ def role_access(role):
     return dict(zip(KEYS, ROLE_POLICY.get(role, DENIED)))
 
 
+def can_switch_view(user):
+    return bool(user.is_authenticated and user.is_active and user.role in ROLE_POLICY and user.role != 'learner')
+
+
+class LearnerViewMiddleware:
+    """Restrict one signed-in session, including the staff site, without editing the account."""
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        owner = request.session.get('learner_view_user')
+        if owner is not None:
+            if request.user.pk == owner and can_switch_view(request.user):
+                request.user.learner_view = True
+            else:
+                request.session.pop('learner_view_user', None)
+        return self.get_response(request)
+
+
 def access_for(user):
-    active = bool(user.is_authenticated and user.is_active)
+    active = bool(user.is_authenticated and user.is_active and not getattr(user, 'learner_view', False))
     data = role_access(user.role) if active else dict(zip(KEYS, DENIED))
     data['people'] = active and user.role in ROLE_POLICY and user.role != 'learner'
     # Preserve the existing SCORM trust boundary, including legacy instructor access.
@@ -69,6 +88,18 @@ def manages(user, resource, item):
 
 def manages_course(user, course):
     return manages(user, 'courses', course)
+
+
+def eligible_teachers(course):
+    from .models import User
+    roles = [role for role in ROLE_POLICY if role_access(role)['courses'] == 'own']
+    return User.objects.filter(is_active=True, role__in=roles).exclude(pk=course.owner_id)
+
+
+def may_edit_teaching_plan(user, course, subject_id):
+    return scope(user, 'courses') == 'own' and course.teaching_team.filter(
+        user=user, role='instructor', subjects__id=subject_id, subjects__course=course,
+    ).exists()
 
 
 def views_materials(user, course):

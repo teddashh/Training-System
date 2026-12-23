@@ -1,3 +1,5 @@
+import { TeachingTeamButton } from './TeachingTeam';
+import CourseCommunity from "./CourseCommunity";
 import ScormReport from './ScormReport';
 import CourseGrades from "./CourseGrades";
 import { useState } from "react";
@@ -33,6 +35,7 @@ export default function CourseManagement({ course, onOpen, onSettings, onEnrollm
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   const [report, setReport] = useState(false);
   const [grades, setGrades] = useState(false);
+  const [community, setCommunity] = useState(false);
   const [history, setHistory] = useState(false);
   const hasContent = !!course.package || course.blocks.some(block => block.text.trim());
   const editable = course.venue !== "onsite" && access.scorm_source && (!course.package || course.package.has_source);
@@ -57,6 +60,9 @@ export default function CourseManagement({ course, onOpen, onSettings, onEnrollm
       <ErrorBox message={error} />
     </div>
     <ActionMenu title={course.title}>
+      {course.can_manage && <TeachingTeamButton course={course} />}
+      {course.can_manage && course.published && !scheduled &&
+        <button type="button" onClick={() => setCommunity(true)}>{t("Course community")}</button>}
       {course.can_manage && course.package && access.results !== 'none' && <button type="button" onClick={() => setReport(true)}>{t('SCORM activity')}</button>}
       {course.can_manage && access.results !== 'none' && <button type="button" onClick={() => setGrades(true)}>{t('Progress and grades')}</button>}
       {course.can_manage && <button type="button" onClick={() => setHistory(true)}>{t('Version history')}</button>}
@@ -73,5 +79,5 @@ export default function CourseManagement({ course, onOpen, onSettings, onEnrollm
       <CancelTraining course={course} onSaved={onSaved} />
       <DeleteTraining kind="course" target={course} onDeleted={onSaved} />
     </ActionMenu>
-  </article>{report && <ScormReport course={course} onClose={() => setReport(false)} />}{grades && <CourseGrades course={course} onClose={() => setGrades(false)}/>}{history && <RecordHistory kind="courses" record={course} onClose={() => setHistory(false)} />}</>;
+  </article>{community && <CourseCommunity course={course} onClose={() => setCommunity(false)} />}{report && <ScormReport course={course} onClose={() => setReport(false)} />}{grades && <CourseGrades course={course} onClose={() => setGrades(false)}/>}{history && <RecordHistory kind="courses" record={course} onClose={() => setHistory(false)} />}</>;
 }

@@ -80,21 +80,39 @@ def record_content_access(user, course):
         audit(user, 'course.attendance_recorded', course.pk, {'user': user.pk, 'count': count})
 
 
-def session_for_manager(user, course_id, session_id, lock=False):
+def session_for_manager(user, course_id, session_id, lock=False, *, allow_teaching=False):
+    from .teaching import can_take_attendance
     course = get_object_or_404(Course.objects.select_for_update() if lock else Course.objects.all(), pk=course_id)
-    if not manages_course(user, course):
+    limited = not manages_course(user, course)
+    if limited and not (allow_teaching and can_take_attendance(user, course)):
         raise PermissionDenied()
-    return get_object_or_404(CourseSession.objects.select_related('course'), pk=session_id, course=course)
+    session = get_object_or_404(CourseSession.objects.select_related('course'), pk=session_id, course=course)
+    if limited and session.cancelled:
+        raise PermissionDenied()
+    return session
 
 
-def attendance_data(session):
+def attendance_rows(session, limited_to):
+    rows = session.enrollments.filter(status='approved')
+    # A teaching assignment must never let someone certify their own attendance.
+    return rows.exclude(user=limited_to) if limited_to is not None else rows
+
+
+def attendance_data(session, user=None):
     from .enrollments import enrollment_data
-    complete_ended_sessions(session.course.enrollments.all())
-    rows = session.enrollments.filter(status='approved').select_related('user', 'session', 'course').order_by('user__display_name', 'user__username', 'pk')
+    limited = user is not None and not manages_course(user, session.course)
+    if not limited:
+        complete_ended_sessions(session.course.enrollments.all())
+    rows = attendance_rows(session, user if limited else None).select_related(
+        'user', 'session', 'course').order_by('user__display_name', 'user__username', 'pk')
     counts = {'present': 0, 'absent': 0, 'no_record': 0}
     result = []
     for row in rows:
         counts[effective(row) or 'no_record'] += 1
+        if limited:
+            result.append({'id': row.id, 'person': row.user.display_name or row.user.username,
+                           'attendance': row.attendance, 'effective_attendance': effective(row)})
+            continue
         result.append({**enrollment_data(row), 'person': row.user.display_name or row.user.username,
                        'department': row.user.department, 'employee_id': row.user.employee_id})
     return {'counts': counts, 'results': result, 'can_mark': timezone.now() >= session.starts_at and not session.cancelled}
@@ -116,14 +134,17 @@ class AttendanceInput(serializers.Serializer):
 
 @transaction.atomic
 def mark_attendance(user, course_id, session_id, data):
-    session = session_for_manager(user, course_id, session_id, lock=True)
+    session = session_for_manager(user, course_id, session_id, lock=True, allow_teaching=True)
     now = timezone.now()
     if now < session.starts_at or session.cancelled:
         raise ValidationError(translate('Attendance can be marked from the session start for an active session.'))
     form = AttendanceInput(data=data)
     form.is_valid(raise_exception=True)
     values = form.validated_data
-    rows = session.enrollments.filter(status='approved')
+    limited = not manages_course(user, session.course)
+    if values['all_present'] and limited:
+        raise PermissionDenied()
+    rows = attendance_rows(session, user if limited else None)
     if not values['all_present']:
         rows = [get_object_or_404(rows, pk=values['enrollment'])]
     count = 0
@@ -147,4 +168,4 @@ def mark_attendance(user, course_id, session_id, data):
         'course': session.course_id, 'count': count,
         **({'enrollment': values['enrollment']} if values.get('enrollment') else {}),
     })
-    return attendance_data(session)
+    return attendance_data(session, user)
