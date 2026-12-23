@@ -1,0 +1,98 @@
+{
+  "format": "exam-bundle/1",
+  "exam": {
+    "title": "跨班交接實務考試",
+    "style": "standard",
+    "audience": "course",
+    "description": "請依情境選出最適當的處置。共五題，每題 20 分。交卷前可回頭檢查。限時 10 分鐘，離開畫面仍會繼續計時。",
+    "max_attempts": 2,
+    "pass_score": 80,
+    "duration_minutes": 10,
+    "allow_skip": true,
+    "allow_response_review": true,
+    "shuffle_options": true,
+    "shuffle_questions": true
+  },
+  "questions": [
+    {
+      "position": 0,
+      "type": "single",
+      "description": "工單 B62 已組裝 240 件，其中 12 件待驗，另有 6 件須重工，其餘均已放行。出貨核准單應填幾件？",
+      "options": [
+        "228 件",
+        "234 件",
+        "222 件",
+        "240 件"
+      ],
+      "solution": [
+        2
+      ],
+      "explanation": "總數要同時扣除待驗與重工件數。",
+      "points": 20
+    },
+    {
+      "position": 1,
+      "type": "single",
+      "description": "看板與放行單數量相符，但最後一箱的標籤是另一張工單。貨車正在等候，第一步該怎麼做？",
+      "options": [
+        "隔離該箱，查核所屬工單及對應的放行單。",
+        "依看板工單重貼標籤。",
+        "整批總數相符，將該箱一起裝車。",
+        "分開裝車，發車後請生管補正紀錄。"
+      ],
+      "solution": [
+        0
+      ],
+      "explanation": "總數相符仍無法證明該箱的批次。",
+      "points": 20
+    },
+    {
+      "position": 2,
+      "type": "single",
+      "description": "如果品管未按時回覆，哪一筆交班紀錄能讓晚班直接採取行動？",
+      "options": [
+        "B62 待判，出貨前詢問品管。",
+        "B62 在 5 號料箱，休息後預計檢驗。",
+        "B62 待判 12 件，詳情問品管，今晚交貨。",
+        "B62 待判 12 件在 5 號料箱。18:30 未見放行單由晚班領班聯絡品管，維持隔離。"
+      ],
+      "solution": [
+        3
+      ],
+      "explanation": "交接須交代件數、位置、負責人、追蹤時間及逾時動作。",
+      "points": 20
+    },
+    {
+      "position": 3,
+      "type": "single",
+      "description": "某批合格 72 件、待判 18 件。品管簽核放行其中 6 件。更新後兩欄應如何登記？",
+      "options": [
+        "合格 78、待判 18",
+        "合格 78、待判 12",
+        "合格 72、待判 12",
+        "合格 90、待判 0"
+      ],
+      "solution": [
+        1
+      ],
+      "explanation": "同一批貨變更狀態，兩欄總數仍要維持 90 件。",
+      "points": 20
+    },
+    {
+      "position": 4,
+      "type": "single",
+      "description": "交班時接班領班仍複述部分放行前的出貨上限。交班人應如何結束交接？",
+      "options": [
+        "把放行單留在資料夾供稍後查閱。",
+        "請出貨組裝車時自行調整。",
+        "一起核對放行單，更新交班紀錄並請接班人再次複述上限。",
+        "先保留原數字，到下一班結束再修正。"
+      ],
+      "solution": [
+        2
+      ],
+      "explanation": "移交責任前要把認知差異釐清。",
+      "points": 20
+    }
+  ]
+}

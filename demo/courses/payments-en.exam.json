@@ -1,0 +1,98 @@
+{
+  "format": "exam-bundle/1",
+  "exam": {
+    "title": "Supplier payment controls assessment",
+    "style": "standard",
+    "audience": "course",
+    "description": "Select the best action for each situation. Five questions worth 20 points each. Review your responses before submitting. The 10-minute clock continues if you leave.",
+    "max_attempts": 2,
+    "pass_score": 80,
+    "duration_minutes": 10,
+    "allow_skip": true,
+    "allow_response_review": true,
+    "shuffle_options": true,
+    "shuffle_questions": true
+  },
+  "questions": [
+    {
+      "position": 0,
+      "type": "single",
+      "description": "A supplier requests a new beneficiary in a familiar email thread. The PO and goods receipt match. Which fact still needs independent verification?",
+      "options": [
+        "Whether purchasing requested the goods",
+        "Whether the supplier authorized the new beneficiary",
+        "Whether the warehouse received the goods",
+        "Whether the invoice mentions the purchase order"
+      ],
+      "solution": [
+        1
+      ],
+      "explanation": "Receiving establishes delivery. The change of beneficiary requires separate confirmation.",
+      "points": 20
+    },
+    {
+      "position": 1,
+      "type": "single",
+      "description": "A signed bank letter and a new callback number arrive together. Which contact should you use to verify the request?",
+      "options": [
+        "The branch number printed on the attachment",
+        "The sender’s new direct line",
+        "The contact on a second email from the same thread",
+        "The approved supplier contact recorded before the request"
+      ],
+      "solution": [
+        3
+      ],
+      "explanation": "The verification channel must be independent of the change request.",
+      "points": 20
+    },
+    {
+      "position": 2,
+      "type": "single",
+      "description": "The callback confirms the change. Policy requires a second approver, who is away. The payment cutoff is in five minutes. What is the next step?",
+      "options": [
+        "Hold payment and seek an authorized alternate approver.",
+        "Release a small amount to confirm receipt.",
+        "Pay the original account without checking its status.",
+        "Release the payment and obtain a signature tomorrow."
+      ],
+      "solution": [
+        0
+      ],
+      "explanation": "A callback establishes authenticity. Approval is a separate control.",
+      "points": 20
+    },
+    {
+      "position": 3,
+      "type": "single",
+      "description": "The vendor denies changing accounts. Two other invoices in the payment batch use the same new destination. What do you do?",
+      "options": [
+        "Remove only the first invoice.",
+        "Ask the sender to replace all three PDFs.",
+        "Hold all affected items, preserve the request and escalate internally.",
+        "Return the batch to purchasing without documenting the discrepancy."
+      ],
+      "solution": [
+        2
+      ],
+      "explanation": "Trace the affected destination across pending payments and retain evidence.",
+      "points": 20
+    },
+    {
+      "position": 4,
+      "type": "single",
+      "description": "Which entry lets an independent reviewer reconstruct a callback?",
+      "options": [
+        "“Confirmed by phone” beside the bank entry",
+        "Approved directory reference, contact role, time, scope and outcome",
+        "A copy of the request and its attachment",
+        "A screenshot showing a call duration"
+      ],
+      "solution": [
+        1
+      ],
+      "explanation": "Reviewers need the independent source and what was actually verified.",
+      "points": 20
+    }
+  ]
+}

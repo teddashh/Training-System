@@ -1,0 +1,98 @@
+{
+  "format": "exam-bundle/1",
+  "exam": {
+    "title": "Evaluación de control documental",
+    "style": "standard",
+    "audience": "course",
+    "description": "Elige la mejor actuación para cada caso. Cinco preguntas de 20 puntos. Revisa las respuestas antes de entregar. Los 10 minutos siguen contando aunque salgas.",
+    "max_attempts": 2,
+    "pass_score": 80,
+    "duration_minutes": 10,
+    "allow_skip": true,
+    "allow_response_review": true,
+    "shuffle_options": true,
+    "shuffle_questions": true
+  },
+  "questions": [
+    {
+      "position": 0,
+      "type": "single",
+      "description": "La persona coordinadora se marcha. Contrato y borrador están en una carpeta personal. ¿Cómo garantizas la continuidad?",
+      "options": [
+        "Enviar copias a cada revisor.",
+        "Fijar el enlace personal en el chat.",
+        "Transferir los archivos al espacio del equipo y comprobar titularidad y permisos.",
+        "Añadir las iniciales del sucesor al nombre."
+      ],
+      "solution": [
+        2
+      ],
+      "explanation": "El equipo necesita acceso e historial tras el cambio de cuenta.",
+      "points": 20
+    },
+    {
+      "position": 1,
+      "type": "single",
+      "description": "La versión 12 perdió una cláusula de garantía. La 13 contiene un precio aprobado. ¿Cómo corriges el documento?",
+      "options": [
+        "Incorporar la cláusula verificada en la 13, comprobar el precio y guardar una revisión.",
+        "Restaurar la 11 completa y distribuirla de inmediato.",
+        "Publicar la 13 y enviar las condiciones después.",
+        "Mantener el contrato anterior como segundo original."
+      ],
+      "solution": [
+        0
+      ],
+      "explanation": "Recupera solo lo que falta para conservar los cambios aprobados.",
+      "points": 20
+    },
+    {
+      "position": 2,
+      "type": "single",
+      "description": "Llega una edición sin conexión de una sección ya revisada por el equipo. ¿Cómo evitas sobrescribirla?",
+      "options": [
+        "Sustituir el archivo en línea por el último adjunto.",
+        "Conservar el párrafo más largo.",
+        "Votar por el nombre de archivo preferido.",
+        "Comparar ediciones, acordar el texto con el responsable y registrar la integración."
+      ],
+      "solution": [
+        3
+      ],
+      "explanation": "Resuelve los cambios superpuestos antes de integrarlos.",
+      "points": 20
+    },
+    {
+      "position": 3,
+      "type": "single",
+      "description": "El cliente solo puede leer el PDF aprobado, pero su grupo puede editar la carpeta superior. ¿Qué medida cumple?",
+      "options": [
+        "Enviar un enlace de lectura dentro de la misma carpeta.",
+        "Usar un espacio de entrega restringido y comprobar el acceso efectivo.",
+        "Añadir «solo lectura» al nombre del PDF.",
+        "Enviar la carpeta y pedir que no editen."
+      ],
+      "solution": [
+        1
+      ],
+      "explanation": "El enlace no elimina permisos heredados.",
+      "points": 20
+    },
+    {
+      "position": 4,
+      "type": "single",
+      "description": "¿Qué registro permite auditar lo que recibió el cliente?",
+      "options": [
+        "Revisión aprobada, archivo, destinatario, permisos y revisor",
+        "Solo el enlace al documento editable actual",
+        "El número de revisores",
+        "La fecha de creación de la carpeta"
+      ],
+      "solution": [
+        0
+      ],
+      "explanation": "Identifica el archivo distribuido y quién podía verlo en ese momento.",
+      "points": 20
+    }
+  ]
+}

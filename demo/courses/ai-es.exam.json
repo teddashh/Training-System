@@ -1,0 +1,98 @@
+{
+  "format": "exam-bundle/1",
+  "exam": {
+    "title": "Evaluación de revisión de comunicaciones",
+    "style": "standard",
+    "audience": "course",
+    "description": "Elige la mejor actuación para cada caso. Cinco preguntas de 20 puntos. Revisa las respuestas antes de entregar. Los 10 minutos siguen contando aunque salgas.",
+    "max_attempts": 2,
+    "pass_score": 80,
+    "duration_minutes": 10,
+    "allow_skip": true,
+    "allow_response_review": true,
+    "shuffle_options": true,
+    "shuffle_questions": true
+  },
+  "questions": [
+    {
+      "position": 0,
+      "type": "single",
+      "description": "Operaciones prevé el envío el 8 de mayo si se superan las pruebas. El borrador confirma la entrega ese día. ¿Qué versión apruebas?",
+      "options": [
+        "Garantizamos el envío el 8 de mayo.",
+        "Prevemos la entrega el 8 de mayo si se superan las pruebas.",
+        "Las pruebas terminaron y el envío está previsto para el 8 de mayo.",
+        "Prevemos el envío el 8 de mayo si se superan las pruebas."
+      ],
+      "solution": [
+        3
+      ],
+      "explanation": "Conserva el evento, la incertidumbre y la condición originales.",
+      "points": 20
+    },
+    {
+      "position": 1,
+      "type": "single",
+      "description": "La herramienta solo admite datos ficticios. Quieres mejorar el tono de una respuesta a una reclamación. ¿Qué entrada cumple?",
+      "options": [
+        "El correo sin la firma",
+        "Una reclamación inventada con marcadores de nombre y referencia",
+        "La transcripción con iniciales del cliente",
+        "El número de incidencia y los detalles reales"
+      ],
+      "solution": [
+        1
+      ],
+      "explanation": "Suprimir un identificador puede dejar otros datos reconocibles.",
+      "points": 20
+    },
+    {
+      "position": 2,
+      "type": "single",
+      "description": "Tras preparar el borrador el laboratorio aprueba la muestra. Aún no hay previsión del transportista. ¿Qué puedes actualizar?",
+      "options": [
+        "Confirmar la aprobación y dejar pendiente la entrega.",
+        "Confirmar la llegada según el tránsito habitual.",
+        "Marcar el pedido como enviado.",
+        "Prometer la entrega en la fecha solicitada."
+      ],
+      "solution": [
+        0
+      ],
+      "explanation": "Aprobación, salida y entrega requieren fuentes distintas.",
+      "points": 20
+    },
+    {
+      "position": 3,
+      "type": "single",
+      "description": "Detectas un correo de cliente en una solicitud ya enviada en contra de las reglas de uso. ¿Cómo actúas primero?",
+      "options": [
+        "Sustituir la dirección en la siguiente solicitud.",
+        "Reenviar el diálogo a todo el equipo comercial.",
+        "Detener el uso y notificar por el canal indicado con la referencia.",
+        "Borrar el chat visible y cerrar la incidencia."
+      ],
+      "solution": [
+        2
+      ],
+      "explanation": "Borrar la vista local no aclara qué ocurrió con los datos enviados.",
+      "points": 20
+    },
+    {
+      "position": 4,
+      "type": "single",
+      "description": "El cliente exige una fecha firme. Planificación y ventas discrepan. ¿Cuál es el mejor paso?",
+      "options": [
+        "Usar la entrada más reciente sin comprobar el autor.",
+        "Comunicar lo confirmado, consultar a planificación y fijar la próxima actualización.",
+        "Pedir a la herramienta la fecha más probable.",
+        "Confirmar la fecha más temprana para satisfacer la solicitud."
+      ],
+      "solution": [
+        1
+      ],
+      "explanation": "Puedes comprometerte a responder mientras el responsable verifica la fecha.",
+      "points": 20
+    }
+  ]
+}

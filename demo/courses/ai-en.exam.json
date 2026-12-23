@@ -1,0 +1,98 @@
+{
+  "format": "exam-bundle/1",
+  "exam": {
+    "title": "Customer communication review assessment",
+    "style": "standard",
+    "audience": "course",
+    "description": "Select the best action for each situation. Five questions worth 20 points each. Review your responses before submitting. The 10-minute clock continues if you leave.",
+    "max_attempts": 2,
+    "pass_score": 80,
+    "duration_minutes": 10,
+    "allow_skip": true,
+    "allow_response_review": true,
+    "shuffle_options": true,
+    "shuffle_questions": true
+  },
+  "questions": [
+    {
+      "position": 0,
+      "type": "single",
+      "description": "Operations expects dispatch on May 8 if testing passes. A draft says “Delivery confirmed May 8.” Which wording can you approve?",
+      "options": [
+        "We guarantee dispatch on May 8.",
+        "We expect delivery on May 8 if testing passes.",
+        "Testing is complete and dispatch is planned for May 8.",
+        "We expect to dispatch on May 8 if testing passes."
+      ],
+      "solution": [
+        3
+      ],
+      "explanation": "Retain the original event, uncertainty and condition.",
+      "points": 20
+    },
+    {
+      "position": 1,
+      "type": "single",
+      "description": "Only fictional data is allowed in the writing tool. You need help with the tone of a complaint response. Which input meets this rule?",
+      "options": [
+        "The email after removing the signature",
+        "An invented complaint using placeholders for names and references",
+        "The transcript with the customer’s name abbreviated",
+        "The ticket number and the original order details"
+      ],
+      "solution": [
+        1
+      ],
+      "explanation": "Removing one identifier can leave other identifying details in a genuine record.",
+      "points": 20
+    },
+    {
+      "position": 2,
+      "type": "single",
+      "description": "After the draft was prepared, the lab approved the sample. There is still no carrier estimate. Which update is supported?",
+      "options": [
+        "Confirm sample approval and keep the delivery date pending.",
+        "Confirm arrival using the usual transit time.",
+        "Mark the shipment as dispatched.",
+        "Promise delivery on the customer’s requested date."
+      ],
+      "solution": [
+        0
+      ],
+      "explanation": "Approval, departure and delivery are distinct events with separate sources.",
+      "points": 20
+    },
+    {
+      "position": 3,
+      "type": "single",
+      "description": "You discover a customer email address in a prompt already sent to a restricted tool. What should happen first?",
+      "options": [
+        "Replace the address in the next prompt.",
+        "Forward the conversation to the entire sales team.",
+        "Stop using the tool and report through the designated channel with the incident reference.",
+        "Delete the visible chat and mark the matter resolved."
+      ],
+      "solution": [
+        2
+      ],
+      "explanation": "Deleting a local view does not establish what happened to submitted data.",
+      "points": 20
+    },
+    {
+      "position": 4,
+      "type": "single",
+      "description": "The customer asks for a firm date. The planning log and a salesperson’s note disagree. What is the best next step?",
+      "options": [
+        "Use the latest timestamp regardless of the author.",
+        "State what is confirmed, request clarification from planning and give a follow-up time.",
+        "Ask the writing tool to select the most likely date.",
+        "Confirm the earlier date to meet the request."
+      ],
+      "solution": [
+        1
+      ],
+      "explanation": "A follow-up commitment is within your control while the source owner verifies the date.",
+      "points": 20
+    }
+  ]
+}

@@ -1,0 +1,98 @@
+{
+  "format": "exam-bundle/1",
+  "exam": {
+    "title": "Document control assessment",
+    "style": "standard",
+    "audience": "course",
+    "description": "Select the best action for each situation. Five questions worth 20 points each. Review your responses before submitting. The 10-minute clock continues if you leave.",
+    "max_attempts": 2,
+    "pass_score": 80,
+    "duration_minutes": 10,
+    "allow_skip": true,
+    "allow_response_review": true,
+    "shuffle_options": true,
+    "shuffle_questions": true
+  },
+  "questions": [
+    {
+      "position": 0,
+      "type": "single",
+      "description": "A coordinator is leaving. The signed contract and editable draft are in a personal folder. How should the team preserve continuity?",
+      "options": [
+        "Email a copy to every reviewer.",
+        "Bookmark the personal folder in a team chat.",
+        "Transfer the controlled files to a team workspace and verify ownership and permissions.",
+        "Rename the draft with the new coordinator’s initials."
+      ],
+      "solution": [
+        2
+      ],
+      "explanation": "The team must retain access and version history after the account changes.",
+      "points": 20
+    },
+    {
+      "position": 1,
+      "type": "single",
+      "description": "Version 12 lost a warranty clause. Version 13 contains an approved price change. How do you repair the document?",
+      "options": [
+        "Restore the verified clause into v13, check the price and save a new revision.",
+        "Restore all of v11 and circulate it immediately.",
+        "Publish v13 with a note that the terms will follow.",
+        "Make the older contract a second working master."
+      ],
+      "solution": [
+        0
+      ],
+      "explanation": "Recover only the missing content so later approved changes survive.",
+      "points": 20
+    },
+    {
+      "position": 2,
+      "type": "single",
+      "description": "A reviewer sends an offline edit after the team has revised the same section. Which process prevents an unnoticed overwrite?",
+      "options": [
+        "Replace the online copy with the newest email attachment.",
+        "Accept whichever paragraph is longer.",
+        "Ask reviewers to vote on filenames.",
+        "Compare both edits, agree on the wording with the owner and record the merge."
+      ],
+      "solution": [
+        3
+      ],
+      "explanation": "Resolve overlapping edits before incorporating them into the shared file.",
+      "points": 20
+    },
+    {
+      "position": 3,
+      "type": "single",
+      "description": "The client may only read the approved PDF. Their group already has edit rights to the parent folder. Which action meets the requirement?",
+      "options": [
+        "Send a read-only link inside the same editable folder.",
+        "Use a restricted delivery location and verify the client’s effective access.",
+        "Change the PDF filename to include “read only”.",
+        "Send the folder link with a request to avoid editing."
+      ],
+      "solution": [
+        1
+      ],
+      "explanation": "A link cannot remove access inherited from the folder.",
+      "points": 20
+    },
+    {
+      "position": 4,
+      "type": "single",
+      "description": "Which release record supports a later audit of exactly what the client received?",
+      "options": [
+        "Approved revision, delivered file, recipient, permission and reviewer",
+        "The editable document’s current link alone",
+        "The number of reviewers on the project",
+        "The date the team folder was created"
+      ],
+      "solution": [
+        0
+      ],
+      "explanation": "Identify the released artifact and who could see it at delivery time.",
+      "points": 20
+    }
+  ]
+}

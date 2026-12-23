@@ -1,0 +1,98 @@
+{
+  "format": "exam-bundle/1",
+  "exam": {
+    "title": "供應商付款查核考試",
+    "style": "standard",
+    "audience": "course",
+    "description": "請依情境選出最適當的處置。共五題，每題 20 分。交卷前可回頭檢查。限時 10 分鐘，離開畫面仍會繼續計時。",
+    "max_attempts": 2,
+    "pass_score": 80,
+    "duration_minutes": 10,
+    "allow_skip": true,
+    "allow_response_review": true,
+    "shuffle_options": true,
+    "shuffle_questions": true
+  },
+  "questions": [
+    {
+      "position": 0,
+      "type": "single",
+      "description": "往來已久的供應商在原郵件串要求改收款人，採購單與驗收單相符。還須獨立查證什麼？",
+      "options": [
+        "採購是否下過訂單",
+        "供應商是否授權這次收款人變更",
+        "倉庫是否收到貨",
+        "發票是否列出採購單號"
+      ],
+      "solution": [
+        1
+      ],
+      "explanation": "驗收確認到貨，變更收款人須另行確認。",
+      "points": 20
+    },
+    {
+      "position": 1,
+      "type": "single",
+      "description": "銀行證明與新的回撥電話一起寄來，應使用哪個聯絡管道查證？",
+      "options": [
+        "附件所列的分行電話",
+        "寄件人的新專線",
+        "同一郵件串第二封信的聯絡人",
+        "異動前就已核准的供應商聯絡資料"
+      ],
+      "solution": [
+        3
+      ],
+      "explanation": "查證管道要獨立於本次異動要求。",
+      "points": 20
+    },
+    {
+      "position": 2,
+      "type": "single",
+      "description": "回撥查證屬實，依規定仍須第二人覆核，但覆核人不在。距離截止只剩五分鐘，應怎麼做？",
+      "options": [
+        "暫停付款，尋找有權代理的覆核人。",
+        "先匯一筆小額款項確認收款。",
+        "不確認原帳戶狀態，直接匯到原帳戶。",
+        "先放行，明天再補簽。"
+      ],
+      "solution": [
+        0
+      ],
+      "explanation": "回撥確認真實性，覆核是另一道必要程序。",
+      "points": 20
+    },
+    {
+      "position": 3,
+      "type": "single",
+      "description": "供應商否認變更帳戶，同批另有兩筆發票也使用新帳戶，該怎麼處理？",
+      "options": [
+        "只移除第一筆發票。",
+        "請寄件人重寄三份附件。",
+        "暫停所有受影響款項，保留原始要求並向內部通報。",
+        "整批退採購，不另記錄異常。"
+      ],
+      "solution": [
+        2
+      ],
+      "explanation": "依異常收款帳戶追查未付款項並保留證據。",
+      "points": 20
+    },
+    {
+      "position": 4,
+      "type": "single",
+      "description": "哪一項紀錄足以讓覆核人還原查證過程？",
+      "options": [
+        "在銀行欄註記「電話確認」",
+        "核准通訊錄來源、聯絡人職務、時間、查證範圍和結果",
+        "異動申請及附件副本",
+        "顯示通話秒數的截圖"
+      ],
+      "solution": [
+        1
+      ],
+      "explanation": "覆核人需要確認聯絡資料來源及實際查證內容。",
+      "points": 20
+    }
+  ]
+}

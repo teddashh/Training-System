@@ -1,0 +1,98 @@
+{
+  "format": "exam-bundle/1",
+  "exam": {
+    "title": "Evaluación de relevo de turno",
+    "style": "standard",
+    "audience": "course",
+    "description": "Elige la mejor actuación para cada caso. Cinco preguntas de 20 puntos. Revisa las respuestas antes de entregar. Los 10 minutos siguen contando aunque salgas.",
+    "max_attempts": 2,
+    "pass_score": 80,
+    "duration_minutes": 10,
+    "allow_skip": true,
+    "allow_response_review": true,
+    "shuffle_options": true,
+    "shuffle_questions": true
+  },
+  "questions": [
+    {
+      "position": 0,
+      "type": "single",
+      "description": "La orden B62 incluye 240 piezas montadas. Hay 12 retenidas y otras 6 para reproceso. El resto está autorizado. ¿Cuántas se pueden enviar?",
+      "options": [
+        "228 piezas",
+        "234 piezas",
+        "222 piezas",
+        "240 piezas"
+      ],
+      "solution": [
+        2
+      ],
+      "explanation": "Descuenta del total tanto las piezas retenidas como las de reproceso.",
+      "points": 20
+    },
+    {
+      "position": 1,
+      "type": "single",
+      "description": "El total coincide con el registro, pero la última caja indica otra orden. El camión espera. ¿Qué haces primero?",
+      "options": [
+        "Apartar la caja y comprobar su orden y autorización.",
+        "Cambiar la etiqueta según el tablero.",
+        "Incluirla porque coincide el total.",
+        "Cargarla aparte y pedir la corrección tras la salida."
+      ],
+      "solution": [
+        0
+      ],
+      "explanation": "La coincidencia del total no acredita la procedencia de la caja.",
+      "points": 20
+    },
+    {
+      "position": 2,
+      "type": "single",
+      "description": "¿Qué anotación permite actuar si calidad no responde a tiempo?",
+      "options": [
+        "B62 pendiente. Consultar a calidad antes de enviar.",
+        "B62, caja 5. Inspección prevista tras el descanso.",
+        "B62, 12 retenidas. Calidad tiene los datos. Entrega hoy.",
+        "B62, 12 retenidas en caja 5. A las 18:30 el jefe llamará a calidad si falta autorización. Mantener retención."
+      ],
+      "solution": [
+        3
+      ],
+      "explanation": "Se necesitan cantidad, ubicación, responsable, hora y medida de respaldo.",
+      "points": 20
+    },
+    {
+      "position": 3,
+      "type": "single",
+      "description": "Un lote tiene 72 aceptadas y 18 retenidas. Una nota firmada libera seis de las retenidas. ¿Cuál es el nuevo saldo?",
+      "options": [
+        "78 aceptadas, 18 retenidas",
+        "78 aceptadas, 12 retenidas",
+        "72 aceptadas, 12 retenidas",
+        "90 aceptadas, ninguna retenida"
+      ],
+      "solution": [
+        1
+      ],
+      "explanation": "El cambio de estado mantiene el total de 90.",
+      "points": 20
+    },
+    {
+      "position": 4,
+      "type": "single",
+      "description": "Tras una liberación parcial el responsable entrante repite el límite anterior. ¿Cómo cierras el relevo?",
+      "options": [
+        "Dejar la autorización en la carpeta para más tarde.",
+        "Pedir que expedición ajuste la cantidad al cargar.",
+        "Contrastar la autorización juntos, actualizar el registro y confirmar el límite en voz alta.",
+        "Conservar la cifra anterior hasta el siguiente relevo."
+      ],
+      "solution": [
+        2
+      ],
+      "explanation": "Resuelve la discrepancia antes de transferir la responsabilidad.",
+      "points": 20
+    }
+  ]
+}

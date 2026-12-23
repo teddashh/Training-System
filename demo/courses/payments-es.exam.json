@@ -1,0 +1,98 @@
+{
+  "format": "exam-bundle/1",
+  "exam": {
+    "title": "Evaluación de controles de pago",
+    "style": "standard",
+    "audience": "course",
+    "description": "Elige la mejor actuación para cada caso. Cinco preguntas de 20 puntos. Revisa las respuestas antes de entregar. Los 10 minutos siguen contando aunque salgas.",
+    "max_attempts": 2,
+    "pass_score": 80,
+    "duration_minutes": 10,
+    "allow_skip": true,
+    "allow_response_review": true,
+    "shuffle_options": true,
+    "shuffle_questions": true
+  },
+  "questions": [
+    {
+      "position": 0,
+      "type": "single",
+      "description": "Un proveedor solicita otro beneficiario en un hilo habitual. Pedido y recepción coinciden. ¿Qué falta verificar de forma independiente?",
+      "options": [
+        "Si compras pidió los bienes",
+        "Si el proveedor autorizó al nuevo beneficiario",
+        "Si el almacén recibió los bienes",
+        "Si la factura menciona el pedido"
+      ],
+      "solution": [
+        1
+      ],
+      "explanation": "La recepción acredita la entrega. El cambio de beneficiario requiere otra confirmación.",
+      "points": 20
+    },
+    {
+      "position": 1,
+      "type": "single",
+      "description": "Llegan juntos una carta bancaria firmada y un nuevo teléfono. ¿Qué contacto utilizas para verificar?",
+      "options": [
+        "El teléfono de la sucursal del adjunto",
+        "La línea nueva del remitente",
+        "El contacto del segundo mensaje del hilo",
+        "El contacto autorizado registrado antes de la solicitud"
+      ],
+      "solution": [
+        3
+      ],
+      "explanation": "El canal debe ser independiente de la solicitud.",
+      "points": 20
+    },
+    {
+      "position": 2,
+      "type": "single",
+      "description": "La llamada confirma el cambio. La política exige otra aprobación y el responsable está ausente. Faltan cinco minutos. ¿Cómo procedes?",
+      "options": [
+        "Retener el pago y buscar un suplente autorizado.",
+        "Enviar una cantidad pequeña para confirmar recepción.",
+        "Pagar a la cuenta anterior sin comprobar su estado.",
+        "Pagar y recabar la firma mañana."
+      ],
+      "solution": [
+        0
+      ],
+      "explanation": "La llamada valida la autenticidad. La aprobación es un control distinto.",
+      "points": 20
+    },
+    {
+      "position": 3,
+      "type": "single",
+      "description": "El proveedor niega el cambio. Otras dos facturas del lote usan la misma cuenta nueva. ¿Qué haces?",
+      "options": [
+        "Retirar solo la primera factura.",
+        "Pedir tres PDF nuevos al remitente.",
+        "Retener todos los pagos afectados, conservar la solicitud y avisar internamente.",
+        "Devolver el lote a compras sin registrar la discrepancia."
+      ],
+      "solution": [
+        2
+      ],
+      "explanation": "Rastrea la cuenta en los pagos pendientes y conserva las pruebas.",
+      "points": 20
+    },
+    {
+      "position": 4,
+      "type": "single",
+      "description": "¿Qué registro permite reconstruir la llamada?",
+      "options": [
+        "«Confirmado por teléfono» junto a la cuenta",
+        "Referencia del directorio aprobado, cargo, hora, alcance y resultado",
+        "Copia de la solicitud y del adjunto",
+        "Captura de la duración de la llamada"
+      ],
+      "solution": [
+        1
+      ],
+      "explanation": "Se necesitan el origen independiente y los datos verificados.",
+      "points": 20
+    }
+  ]
+}

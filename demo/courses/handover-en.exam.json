@@ -1,0 +1,98 @@
+{
+  "format": "exam-bundle/1",
+  "exam": {
+    "title": "Shift handover assessment",
+    "style": "standard",
+    "audience": "course",
+    "description": "Select the best action for each situation. Five questions worth 20 points each. Review your responses before submitting. The 10-minute clock continues if you leave.",
+    "max_attempts": 2,
+    "pass_score": 80,
+    "duration_minutes": 10,
+    "allow_skip": true,
+    "allow_response_review": true,
+    "shuffle_options": true,
+    "shuffle_questions": true
+  },
+  "questions": [
+    {
+      "position": 0,
+      "type": "single",
+      "description": "Order B62 lists 240 assembled units. Of these, 12 are held for inspection and 6 others need rework. All remaining units are released. What quantity belongs on the shipping authorization?",
+      "options": [
+        "228 units",
+        "234 units",
+        "222 units",
+        "240 units"
+      ],
+      "solution": [
+        2
+      ],
+      "explanation": "Subtract both held and rework quantities from the assembled total.",
+      "points": 20
+    },
+    {
+      "position": 1,
+      "type": "single",
+      "description": "The board and the release log agree, but the last tote carries a different work order. The truck is waiting. What should you do first?",
+      "options": [
+        "Set the tote aside and verify its order and release record.",
+        "Relabel it using the order on the board.",
+        "Include it because the lot totals match.",
+        "Load it separately and request a correction after departure."
+      ],
+      "solution": [
+        0
+      ],
+      "explanation": "A matching total does not establish which lot the tote belongs to.",
+      "points": 20
+    },
+    {
+      "position": 2,
+      "type": "single",
+      "description": "Which entry gives the incoming shift enough information to act on a missed inspection update?",
+      "options": [
+        "B62 pending. Check with QA before dispatch.",
+        "B62, bin 5. Inspection expected after the break.",
+        "B62, 12 held. QA has the details. Delivery due tonight.",
+        "B62, 12 held in bin 5. At 18:30 the shift lead calls QA if no release is recorded. Keep on hold."
+      ],
+      "solution": [
+        3
+      ],
+      "explanation": "The next shift needs the quantity, location, owner, check time and fallback action.",
+      "points": 20
+    },
+    {
+      "position": 3,
+      "type": "single",
+      "description": "A batch has 72 accepted and 18 held. A signed note releases six of the held pieces. What should the new balance show?",
+      "options": [
+        "78 accepted, 18 held",
+        "78 accepted, 12 held",
+        "72 accepted, 12 held",
+        "90 accepted, none held"
+      ],
+      "solution": [
+        1
+      ],
+      "explanation": "A transfer between statuses must preserve the total of 90.",
+      "points": 20
+    },
+    {
+      "position": 4,
+      "type": "single",
+      "description": "At handover the receiving lead repeats the old dispatch limit after a partial release. How should the outgoing lead close the handover?",
+      "options": [
+        "Leave the signed release in the folder for later.",
+        "Ask dispatch to adjust the count at loading.",
+        "Reconcile the release together, update the log and confirm the new limit aloud.",
+        "Keep the old figure on the log until the next shift ends."
+      ],
+      "solution": [
+        2
+      ],
+      "explanation": "Resolve the mismatch before responsibility changes hands.",
+      "points": 20
+    }
+  ]
+}
