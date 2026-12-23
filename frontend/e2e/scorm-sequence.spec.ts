@@ -146,7 +146,9 @@ test('rollup reports the assessment outcome and routes a failed SCO through revi
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
 });
 
-test('bounded retries wait for termination, honor the final result and close on exitAll', async ({page}) => {
+for (const redraw of [false, true]) {
+test(redraw ? 'shared cluster rules redraw one lesson on retry and keep the final limit' :
+  'bounded retries wait for termination, honor the final result and close on exitAll', async ({page}) => {
   test.setTimeout(90000);
   await login(page);
   const title = 'Attempt limits ' + Date.now();
@@ -156,11 +158,13 @@ test('bounded retries wait for termination, honor the final result and close on 
   zip.file('imsmanifest.xml', `<manifest>
     <metadata><schemaversion>2004 4th Edition</schemaversion></metadata>
     <organizations><organization identifier="course">
-      <item identifier="quiz" identifierref="a"><title>Assessment</title>
-        <sequencing><sequencingRules>
-          <postConditionRule><ruleConditions><ruleCondition operator="not" condition="satisfied"/></ruleConditions>
-          <ruleAction action="retry"/></postConditionRule>
-        </sequencingRules><limitConditions attemptLimit="2"/></sequencing>
+      ${redraw ? `<item identifier="pool">
+        <item identifier="quiz" identifierref="a"><title>Assessment</title></item>
+        <item identifier="alternate" identifierref="c"><title>Alternate</title></item>
+        <sequencing IDRef="two">
+          <randomizationControls selectionTiming="onEachNewAttempt" selectCount="1"/>
+        </sequencing>` :
+        '<item identifier="quiz" identifierref="a"><title>Assessment</title><sequencing IDRef="two"/>'}
       </item>
       <item identifier="lab" identifierref="b"><title>Lab</title></item>
       <sequencing><controlMode choice="false" flow="true" forwardOnly="true"/>
@@ -169,8 +173,15 @@ test('bounded retries wait for termination, honor the final result and close on 
     <resources>
       <resource identifier="a" scormtype="sco" href="quiz.html"/>
       <resource identifier="b" scormtype="sco" href="lab.html"/>
-    </resources></manifest>`);
-  for (const lesson of ['quiz', 'lab']) {
+      ${redraw ? '<resource identifier="c" scormtype="sco" href="alternate.html"/>' : ''}
+    </resources>
+    <sequencingCollection>
+      <sequencing ID="two"><sequencingRules>
+        <postConditionRule><ruleConditions><ruleCondition operator="not" condition="satisfied"/></ruleConditions>
+        <ruleAction action="retry"/></postConditionRule>
+      </sequencingRules><limitConditions attemptLimit="2"/></sequencing>
+    </sequencingCollection></manifest>`);
+  for (const lesson of redraw ? ['quiz', 'lab', 'alternate'] : ['quiz', 'lab']) {
     zip.file(lesson + '.html', `<!doctype html><body><h1>${lesson}</h1>
     <button id="fail">Mark failed</button><button id="pass">Pass</button><button id="end">Finish</button>
     <script>
@@ -206,6 +217,8 @@ test('bounded retries wait for termination, honor the final result and close on 
   await expect(nav).toContainText('Attempts 1/2');
   await player.locator('#end').click();
   await expect(nav).toContainText('Attempts 2/2');
+  await expect(nav.locator('option')).toHaveCount(2);
+  await expect(player.getByRole('heading')).toHaveText(await nav.locator('select').inputValue());
   await page.setViewportSize({width: 390, height: 844});
   await player.locator('#fail').click();
   await expect(nav).toContainText('Failed');
@@ -222,3 +235,4 @@ test('bounded retries wait for termination, honor the final result and close on 
   await page.goto(path);
   await expect(page.getByText('No attempts remain for this course.', {exact: true})).toBeVisible();
 });
+}

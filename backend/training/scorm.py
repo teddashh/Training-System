@@ -33,6 +33,7 @@ from .scorm_sequence import (
     ordered_items,
     player_run,
     record_post_condition,
+    resolve_sequences,
     select_activity,
     tag,
     text,
@@ -165,6 +166,8 @@ def _manifest(root, files):
     version = text(child(meta, 'schemaversion')).casefold()
     modern = '2004' in version or version.startswith(('1.3', 'cam 1.3'))
 
+    if organization is not None:
+        resolve_sequences(root, organization)
     activities = []
     # Keep ordinary single-SCO launches lightweight, but never skip declared
     # attempt boundaries just because the organization has a single resource.
@@ -174,7 +177,7 @@ def _manifest(root, files):
         for node in organization.iter()
     )
     if len(resources) > 1 or len(items) > 1 or sequencing:
-        if organization is None or None in resources or child(root, 'sequencingcollection') is not None:
+        if organization is None or None in resources:
             invalid_sequence()
         # Include unselected SCOs in the private launch-file guard as well.
         paths = [_launch_path(root, listing, r, None, files) for r in resources.values()]

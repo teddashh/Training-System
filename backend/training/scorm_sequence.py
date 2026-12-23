@@ -39,6 +39,38 @@ def _flag(node, key, default):
     return value in ('true', '1')
 
 
+def resolve_sequences(root, organization):
+    """Apply shared definitions before detecting single-SCO attempt controls."""
+    collections = [node for node in root if tag(node) == 'sequencingcollection']
+    if len(collections) > 1:
+        invalid_sequence()
+    definitions = {}
+    for definition in collections[0] if collections else ():
+        key = definition.get('ID')
+        kinds = {tag(prop) for prop in definition}
+        if (tag(definition) != 'sequencing' or not key or len(key) > 200 or key in definitions
+                or 'IDRef' in definition.attrib or len(kinds) != len(definition)):
+            invalid_sequence()
+        definitions[key] = definition, sum(1 for _ in definition.iter())
+
+    # Do not follow references recursively. Limit the total work performed by
+    # the compiler if a small manifest reuses a large set of rules many times.
+    budget = 32768
+    for node in list(organization.iter()):
+        if tag(node) != 'sequencing' or 'IDRef' not in node.attrib:
+            continue
+        key = node.attrib.pop('IDRef')
+        if key not in definitions or 'ID' in node.attrib:
+            invalid_sequence()
+        shared, size = definitions[key]
+        budget -= size
+        if budget < 0:
+            invalid_sequence()
+        local = {tag(element) for element in node}
+        # Inline properties replace the entire corresponding top-level element.
+        node.extend(element for element in shared if tag(element) not in local)
+
+
 def _barriers(sequence, identifier, writers):
     """Resolve local satisfied-status reads to a preceding global objective writer."""
     objectives = child(sequence, 'objectives')
@@ -372,7 +404,7 @@ def ordered_items(organization):
     variable = set()
     seen, prior, writers = set(), set(), {}
 
-    def visit(node, trail, choice=True, flow=True, forward=False):
+    def visit(node, trail, choice=True, flow=True, forward=False, choice_scopes=()):
         identifier = node.get('identifier', '')
         if (not re.fullmatch(r'[\w.:-]{1,200}', identifier) or identifier in seen
                 or len(trail) > 24 or len(seen) >= 512):
@@ -404,7 +436,9 @@ def ordered_items(organization):
         choice = choice and _flag(controls, 'choice', True) and _flag(node, 'isvisible', True)
         flow = flow and _flag(controls, 'flow', True)
         forward = forward or _flag(controls, 'forwardOnly', False)
-        if (not choice and not flow) or not _flag(controls, 'choiceExit', True):
+        if node is not organization and not _flag(controls, 'choiceExit', True):
+            choice_scopes = (*choice_scopes, identifier)
+        if not flow and (not choice or choice_scopes):
             invalid_sequence()
         policy = _rollup(sequence, bool(children))
         prerequisites = child(node, 'prerequisites')
@@ -430,7 +464,7 @@ def ordered_items(organization):
                 group['selection'] = selection
             start = len(leaves)
             for nested in children:
-                visit(nested, path, choice, flow, forward)
+                visit(nested, path, choice, flow, forward, choice_scopes)
             if 'limit' in clusters[0]:
                 group.update(start=start, stop=len(leaves))
             if selection:
@@ -450,6 +484,8 @@ def ordered_items(organization):
             'choice': choice, 'flow': flow, 'forward_only': forward,
             'requires_completion': required, 'requires_pass': _barriers(sequence, identifier, writers),
         }))
+        if choice_scopes:
+            leaves[-1][1]['choice_scopes'] = choice_scopes
         if attempts:
             leaves[-1][1]['limit'] = attempts
         if policy is not None:
@@ -602,6 +638,10 @@ def navigation(package, user, current=None, *, run=None, terminating=False):
         if i == index:
             return True
         if (run and run.retry) or not unlocked[i] or not item['choice']:
+            return False
+        # A choice cannot leave the innermost locked branch. Flow operations
+        # have separate rules and may continue past the end of that branch.
+        if active.get('choice_scopes') and active['choice_scopes'][-1] not in item.get('choice_scopes', ()):
             return False
         return index < i <= first_pending if item['forward_only'] or active['forward_only'] else True
 

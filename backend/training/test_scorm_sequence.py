@@ -134,6 +134,31 @@ class ManifestTests(TestCase):
         self.assertEqual(one['path'], 'intro.html')
         self.assertTrue(two['choice'])
 
+    def test_shared_sequencing_rules_merge_with_top_level_inline_overrides(self):
+        shared = '<sequencingCollection><sequencing ID="common"><controlMode choice="false"/>' \
+                 '<limitConditions attemptAbsoluteDurationLimit="PT6M"/></sequencing></sequencingCollection>'
+        inline = '<sequencing IDRef="common"><controlMode choice="true"/></sequencing>'
+        xml = sequence_xml(first=inline, second='<sequencing IDRef="common"/>').replace('</manifest>', shared + '</manifest>')
+        manifest = {}
+        archive, *_ = inspect_package(bundle(xml, *ROUTE_FILES), manifest=manifest)
+        archive.close()
+        one, two, three = manifest['activities']
+        self.assertTrue(one['choice'])
+        self.assertFalse(two['choice'])
+        self.assertTrue(three['choice'])
+        for item in (one, two):
+            self.assertEqual(item['launch']['cmi.max_time_allowed'], 'PT6M')
+        self.assertNotIn('cmi.max_time_allowed', three['launch'])
+
+    def test_invalid_sequencing_collection_cannot_silently_remove_attempt_limits(self):
+        template = sequence_xml(first='<sequencing IDRef="shared"/>')
+        for data in ['', '<sequencing ID="other"/>', '<sequencing ID="shared" IDRef="sub"/>',
+                     '<sequencing ID="shared"/><sequencing ID="shared"/>',
+                     '<sequencing ID="shared"><controlMode/><controlMode/></sequencing>']:
+            bad = '<sequencingCollection>' + data + '</sequencingCollection>'
+            with self.subTest(data=data), self.assertRaises(ValidationError):
+                inspect_package(bundle(template.replace('</manifest>', bad + '</manifest>'), *ROUTE_FILES))
+
     def test_reject_unordered_duplicate_external_unknown_and_unsupported_rule_inputs(self):
         for before, after in [('identifier="lab"', 'identifier="intro"'),
                               ('identifier="r2"', 'identifier="r1"'), ('identifierref="r2"', 'identifierref="missing"'),
@@ -245,6 +270,32 @@ class SequenceTests(TestCase):
         self.client.force_login(self.owner)
         self.assertEqual(self.start()['current'], 'intro')
         self.denied('lab')
+
+    def test_choice_exit_restricts_only_choices_out_of_the_current_cluster(self):
+        controls = '<sequencing><controlMode choiceExit="false"/></sequencing>'
+        xml = sequence_xml().replace('<item identifier="intro"', '<item identifier="chapter"><item identifier="intro"')
+        xml = xml.replace('<item identifier="end"', controls + '</item><item identifier="end"')
+        self.upload(xml, *ROUTE_FILES)
+        nav = self.start()
+        self.assertEqual([item['available'] for item in nav['items']], [True, True, False])
+        self.denied('end')
+        self.start(nonce=self.nonce, activity='quiz', navigation='choice')
+        nav = self.save(COMPLETE)['navigation']
+        self.assertEqual(nav['next'], 'end')
+        self.denied('end')
+        nav = self.start(nonce=self.nonce, activity='end', navigation='continue')
+        self.assertTrue(all(item['available'] for item in nav['items']))
+
+    def test_choice_exit_on_a_leaf_disables_choice_but_preserves_flow(self):
+        controls = '<sequencing><controlMode choiceExit="false"/></sequencing>'
+        self.upload(sequence_xml(first=controls), *ROUTE_FILES)
+        nav = self.start()
+        self.assertEqual([item['available'] for item in nav['items']], [True, False, False])
+        self.save(COMPLETE)
+        self.denied('quiz')
+        self.assertEqual(self.start(nonce=self.nonce, activity='quiz', navigation='continue')['current'], 'quiz')
+        with self.assertRaises(ValidationError):
+            inspect_package(bundle(sequence_xml(first=controls.replace('choiceExit=', 'flow="false" choiceExit=')), *ROUTE_FILES))
 
     def test_choice_is_scoped_to_eligible_activities_and_default_resumes_unfinished_work(self):
         self.upload(LEGACY, 'intro.html', 'lab.html')
@@ -626,6 +677,19 @@ class SequenceTests(TestCase):
         self.assertEqual(self.start()['current'], 'quiz')
         self.save(COMPLETE)
         self.assertEqual(self.start()['current'], 'end')
+
+    def test_single_sco_organization_gets_attempt_limit_from_reference(self):
+        controls = '<controlMode choice="false" flow="true" forwardOnly="true"/><limitConditions attemptLimit="1"/>'
+        xml = linear_xml().replace(controls, '').replace('<sequencing></sequencing>', '<sequencing IDRef="once"/>')
+        xml = xml.replace('<item identifier="quiz" identifierref="r2"></item>', '').replace(
+            '<item identifier="end" identifierref="r3"></item>', '')
+        for number, name in [(2, 'quiz'), (3, 'end')]:
+            xml = xml.replace(f'<resource identifier="r{number}" scormtype="sco" href="{name}.html"/>', '')
+        xml = xml.replace('</manifest>', f'<sequencingCollection><sequencing ID="once">{controls}</sequencing></sequencingCollection></manifest>')
+        self.upload(xml, 'intro.html')
+        self.assertEqual(self.start()['attempt'], {'number': 1, 'limit': 1})
+        self.assertTrue(self.save(COMPLETE)['completed'])
+        self.assertEqual(self.client.post(self.base + 'launch/', {}, format='json').status_code, 403)
 
     def test_limit_requires_deterministic_bounded_flow(self):
         for xml in [

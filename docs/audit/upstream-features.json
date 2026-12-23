@@ -2220,7 +2220,8 @@
         "frontend/src/Courses.tsx",
         "backend/training/scorm_rollup.py",
         "backend/training/models.py",
-        "backend/training/migrations/0051_scorm_run.py"
+        "backend/training/migrations/0051_scorm_run.py",
+        "backend/training/migrations/0063_scorm_pinned_choices.py"
       ],
       "verification": [
         "backend/training/test_scorm_sequence.py::test_hierarchy_objective_barrier_navigation_and_feedback",
@@ -2255,9 +2256,21 @@
         "backend/training/test_scorm_sequence.py::test_one_sco_with_explicit_attempt_rules_does_not_bypass_the_sequence",
         "backend/training/test_scorm_sequence.py::test_incomplete_explicit_exit_can_retry_but_runtime_timeout_seals_last_attempt",
         "backend/training/test_scorm_sequence.py::test_explicit_incomplete_exit_without_retry_rule_ends_the_course_attempt",
-        "frontend/e2e/scorm-sequence.spec.ts::bounded retries wait for termination"
+        "frontend/e2e/scorm-sequence.spec.ts::bounded retries wait for termination",
+        "backend/training/test_scorm_sequence.py::test_shared_sequencing_rules_merge_with_top_level_inline_overrides",
+        "backend/training/test_scorm_sequence.py::test_invalid_sequencing_collection_cannot_silently_remove_attempt_limits",
+        "backend/training/test_scorm_sequence.py::test_choice_exit_restricts_only_choices_out_of_the_current_cluster",
+        "backend/training/test_scorm_sequence.py::test_choice_exit_on_a_leaf_disables_choice_but_preserves_flow",
+        "backend/training/test_scorm_sequence.py::test_bounded_draw_is_pinned_across_resume_and_retry_all",
+        "backend/training/test_scorm_sequence.py::test_bounded_group_reset_uses_selected_span_instead_of_source_offsets",
+        "backend/training/test_scorm_sequence.py::test_new_unit_attempt_redraws_without_changing_completed_siblings",
+        "backend/training/test_scorm_sequence.py::test_retry_all_shuffles_only_the_original_selection",
+        "backend/training/test_scorm_sequence.py::test_bounded_flow_holds_at_a_required_objective_even_before_an_intermediate_lesson",
+        "backend/training/test_scorm_sequence.py::test_exit_parent_cannot_skip_a_requirement_of_a_later_sibling",
+        "backend/training/test_scorm_sequence.py::test_single_sco_organization_gets_attempt_limit_from_reference",
+        "frontend/e2e/scorm-sequence.spec.ts::shared cluster rules redraw one lesson"
       ],
-      "assessment": "The activity tree supports scoped choice, prerequisites, mapped primary objectives, stable registration draws, weighted nested rollup and review-before-retry. One or multiple SCOs can opt into deterministic forward flow with choice disabled and a finite root attemptLimit (1–999). This path resolves known-status and measure conditions, attemptLimitExceeded, exitParent, exitAll, ancestor exit rules, retry of a lesson or cluster, and retryAll. The player shows attempt counts. The server seals transitions, keeps suspended attempts, blocks stale sessions, and resets only the retried subtree while preserving feedback and cumulative time. Scoped retries cannot mix with random selection, previous, or mapped prerequisites. Arbitrary IMS sequencing and conformance certification remain outside this supported subset.",
+      "assessment": "The activity tree supports scoped choice, prerequisites, mapped primary objectives, stable registration draws, weighted nested rollup and review-before-retry. One or multiple SCOs can opt into deterministic forward flow with choice disabled and a finite root attemptLimit (1–999). This path resolves known-status and measure conditions, attemptLimitExceeded, exitParent, exitAll, ancestor exit rules, retry of a lesson or cluster, and retryAll. The player shows attempt counts. The server seals transitions, keeps suspended attempts, blocks stale sessions, and resets only the retried subtree while preserving feedback and cumulative time. Courses can reuse sequencing definitions with inline overrides. Choice exit scopes constrain direct choices independently of flow. Bounded attempts enforce prerequisite and mapped objective gates, allow fixed or per-attempt selection and shuffling, and preserve sibling state on retry. Not all IMS sequencing rules and navigation requests are supported.",
       "priority": 2,
       "routes": []
     },
