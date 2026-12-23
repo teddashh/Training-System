@@ -29,3 +29,24 @@ test('an administrator can confirm a single retry for the displayed program job'
   expect(writes).toBe(1);
   expect(await queue.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
+
+test('a failed readiness check can be retried independently from the grading queue', async ({page}) => {
+  await login(page);
+  let unavailable = true;
+  let retries = 0;
+  await page.route('**/api/readiness/', route => {
+    if (unavailable) return route.fulfill({status:503, json:{detail:'Checks unavailable'}});
+    retries++;
+    return route.continue();
+  });
+  await page.goto((process.env.E2E_SUBPATH || '') + '/settings');
+  await page.getByText('Advanced maintenance', {exact:true}).click();
+  const readiness = page.getByRole('region', {name:'Deployment readiness'});
+  await expect(readiness).toContainText('Checks unavailable');
+  await expect(page.getByRole('region', {name:'Program grading queue'}).getByRole('status')).toContainText('queued');
+  unavailable = false;
+  await readiness.getByRole('button', {name:'Try again'}).click();
+  await expect(readiness.locator('.readiness-check').first()).toBeVisible();
+  await expect(readiness).not.toContainText('Checks unavailable');
+  expect(retries).toBe(1);
+});

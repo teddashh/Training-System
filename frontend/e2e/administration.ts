@@ -96,7 +96,11 @@ export async function peopleManagementWorkflow(page: Page, browser = page.contex
   await expect(page.locator('.readiness-panel')).toHaveCount(0);
   await page.getByText('Advanced maintenance', { exact: true }).click();
   await expect(page.getByRole('link', { name: 'Open data maintenance' })).toHaveAttribute('href', url('/admin/data/'));
-  await expect(page.locator('.readiness-panel')).toBeVisible();
+  const readiness = page.getByRole('region', {name: 'Deployment readiness'});
+  const queue = page.getByRole('region', {name: 'Program grading queue'});
+  await expect(readiness).toBeVisible();
+  await expect(readiness.locator('.readiness-check').first()).toBeVisible();
+  await expect(queue.getByRole('status')).toContainText('queued');
   await page.goto(url('/manage'));
   await expect(page.getByRole('heading', { name: 'Management center', exact: true })).toBeVisible();
   for (const [locale, title] of [['zh-TW', '管理中心'], ['es', 'Centro de administración'], ['en', 'Management center']]) {
