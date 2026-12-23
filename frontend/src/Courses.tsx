@@ -374,7 +374,7 @@ interface ActivityNavigation {
 
 interface ActivityMove {
   activity: string;
-  navigation: 'continue' | 'previous' | 'choice';
+  navigation: 'continue' | 'previous' | 'choice' | 'jump';
   nonce: string;
 }
 
@@ -558,6 +558,7 @@ export function ScormPlayer({
       setStatus("Saving learning progress\u2026");
       queue.current = queue.current.then(async () => {
         try {
+          const discard = message.navigation_request === 'abandon' || message.navigation_request === 'abandonAll';
           const result = await api<{
             completed: boolean;
             progress: number;
@@ -567,6 +568,8 @@ export function ScormPlayer({
             nonce: launch.nonce,
             sequence: message.sequence,
             terminated: message.terminated === true || Boolean(message.close_request),
+            navigation_request: discard || message.navigation_request === 'exitAll'
+              ? message.navigation_request : undefined,
             cmi: message.cmi,
           }, 15000);
           if (result.navigation) setNavigation(result.navigation);
@@ -581,6 +584,12 @@ export function ScormPlayer({
             launch.origin,
           );
           setError("");
+          if (discard) {
+            clearTimeout(closeTimer.current);
+            destination.current = null;
+            finishClose.current();
+            return;
+          }
           setSavedProgress(result.progress_known ? result.progress : null);
           setStatus(
             result.completed
@@ -593,17 +602,24 @@ export function ScormPlayer({
           const nav = result.navigation;
           // In bounded flow a terminal rule can supersede the SCO's request.
           // A background commit only previews the outcome and never moves the player.
+          if (message.terminated && ['exit', 'exitAll', 'suspendAll'].includes(message.navigation_request)) {
+            clearTimeout(closeTimer.current);
+            destination.current = null;
+            finishClose.current();
+            return;
+          }
           const ended = message.terminated && message.cmi?.['cmi.exit'] !== 'suspend';
           const requested = ended && nav?.attempt
             ? (nav.next ? 'continue' : 'exitAll')
             : message.navigation_request ?? (ended && nav?.action ? 'continue' : undefined);
           if (nav && typeof requested === 'string' && !closeRequest.current) {
-            const choice = /^\{target=([^}]+)\}choice$/.exec(requested);
+            const choice = /^\{target=([^}]+)\}(choice|jump)$/.exec(requested);
             const target = requested === 'continue' ? nav.next : requested === 'previous' ? nav.previous :
               nav.items.find(item => item.id === choice?.[1] && item.available)?.id;
             if (target) destination.current = {
               nonce: launch.nonce, activity: target,
-              navigation: requested === 'continue' || requested === 'previous' ? requested : 'choice',
+              navigation: requested === 'continue' || requested === 'previous' ? requested :
+                choice?.[2] === 'jump' ? 'jump' : 'choice',
             };
             if (target || ['exit', 'exitAll', 'suspendAll'].includes(requested)) finishClose.current();
           }

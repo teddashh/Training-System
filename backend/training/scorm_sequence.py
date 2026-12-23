@@ -8,7 +8,7 @@ from django.db.models.fields.json import KeyTextTransform
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from .i18n import translate
-from .models import ScormRun, ScormState
+from .models import ScormRun, ScormSession, ScormState
 from .scorm_rollup import can_finish, leaf_outcome, post_action, rollup
 
 
@@ -425,6 +425,12 @@ def _selected_clusters(clusters, ids, entries):
 
 def player_run(package, user, session_id=None, *, launch=False, content=False):
     if not package.manifest.get('managed_sequence'):
+        # Older signed links predate session IDs. New launches can be sealed
+        # even when the package does not need a sequencing registration.
+        if content and session_id is not None and not ScormSession.objects.filter(
+                pk=session_id, package=package, user=user,
+        ).exclude(results__has_key='_ended').exists():
+            raise PermissionDenied(translate('Invalid player session.'))
         return None
     qs = ScormRun.objects.filter(package=package, user=user)
     if launch:
@@ -747,10 +753,13 @@ def select_activity(package, request, previous, run):
         return _enter(package, request.user, run)
     if not previous or previous.get('nonce') != request.data.get('nonce') or not previous.get('activity'):
         raise PermissionDenied(translate('Invalid player session.'))
-    if run and previous.get('session') != run.session_id:
-        raise PermissionDenied(translate('Invalid player session.'))
+    if run:
+        if previous.get('session') != run.session_id or '_ended' in run.session.results:
+            raise PermissionDenied(translate('Invalid player session.'))
+    else:
+        player_run(package, request.user, previous.get('session'), content=True)
     source = navigation(package, request.user, previous['activity'], run=run)
-    if operation == 'choice':
+    if operation == 'choice' or (operation == 'jump' and package.version == '2004'):
         allowed = [item['id'] for item in source['items'] if item['available']]
     elif operation in ('continue', 'previous'):
         allowed = [source['next' if operation == 'continue' else 'previous']]
@@ -848,19 +857,27 @@ def _linear_navigation(clusters, lessons, snapshots, session, current, terminati
             'available': activity['id'] == current,
         } for activity in lessons if activity['id'] == current or _visible(activity, passed)],
     }
+    if '_abandoned' in session.results:
+        # No automatic destination. Reopening charges the nearest limited
+        # scope for abandon, or the entire registration for abandonAll.
+        target = clusters[0] if session.results['_abandoned'] == 'abandonAll' else scope
+        return {**result, 'action': 'retry', 'retry_scope': target['id']}
     skipped = _skipped(lessons, passed)
     status = statuses[current]
     reason = session.results.get('cmi.exit')
     explicit_exit = reason in ('time-out', 'timeout', 'normal', 'logout')
     if explicit_exit or reason != 'suspend' and (status.completed or status.satisfied is False):
         result.update(_transition(clusters, lessons, statuses, attempts, index, skipped))
-    if explicit_exit and 'action' not in result:
-        result['action'] = 'exitAll'
     if (not terminating and '_ended' not in session.results
             or result.get('action') != 'exitAll' or result.get('exhausted')
             or not status.completed or any(i not in skipped for i in range(index + 1, len(lessons)))):
         result['progress'] = min(99, progress)
         outcome['completion_status'] = 'incomplete'
+    # Closing can end an attempt, but it cannot convert a hold or a
+    # required retry into a successful course completion.
+    if session.results.get('_exit_all') or (explicit_exit and 'action' not in result):
+        result.update(action='exitAll', next=None)
+        result.pop('retry_scope', None)
     return result
 
 

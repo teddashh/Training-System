@@ -85,7 +85,8 @@ def _evaluate(cmi, policy):
 
 
 def time_budget(package, learner, *, activity='', policy=None):
-    # Only suspended attempts carry elapsed time into a new SCO launch.
+    # Discarding changes on a timed SCO must not refill its clock. Bounded
+    # attempts start a fresh clock only after the server charges the retry.
     launch = package.manifest.get('launch', {}) if policy is None else policy
     modern = package.version != '1.2'
     limit = launch.get('cmi.max_time_allowed' if modern else 'cmi.student_data.max_time_allowed')
@@ -98,7 +99,13 @@ def time_budget(package, learner, *, activity='', policy=None):
         package=package, user=learner, activity=activity, saved_at__isnull=False,
     ).order_by('-saved_at', '-pk').first()
     used = 0
-    if previous and previous.results.get('cmi.exit' if modern else 'cmi.core.exit') == 'suspend':
+    if not previous:
+        return maximum * 10, 0
+    if '_abandoned' in previous.results:
+        carry = '_attempts' not in previous.results
+    else:
+        carry = previous.results.get('cmi.exit' if modern else 'cmi.core.exit') == 'suspend'
+    if carry:
         # Each score snapshot replaces the current launch; never sum retries.
         elapsed = int((previous.saved_at - previous.started_at).total_seconds() * 100)
         used = previous.results.get('_before_cs', 0) + max(elapsed, previous.centiseconds)

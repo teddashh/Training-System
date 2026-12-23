@@ -194,7 +194,7 @@ test(redraw ? 'shared cluster rules redraw one lesson on retry and keep the fina
       document.querySelector('#fail').onclick = () => mark('failed');
       document.querySelector('#pass').onclick = () => mark('passed');
       document.querySelector('#end').onclick = () => {
-        api.SetValue('adl.nav.request', 'continue');
+        api.SetValue('adl.nav.request', '${redraw ? 'exit' : 'continue'}');
         api.Terminate('');
       };
     </script></body>`);
@@ -216,6 +216,11 @@ test(redraw ? 'shared cluster rules redraw one lesson on retry and keep the fina
   await expect(nav.getByRole('button', {name: 'Retry'})).toBeEnabled();
   await expect(nav).toContainText('Attempts 1/2');
   await player.locator('#end').click();
+  if (redraw) {
+    // Exit closes the frame. On reopen the server still owns the pending retry.
+    await expect(page.locator(frame)).toHaveCount(0);
+    await page.goto(path);
+  }
   await expect(nav).toContainText('Attempts 2/2');
   await expect(nav.locator('option')).toHaveCount(2);
   await expect(player.getByRole('heading')).toHaveText(await nav.locator('select').inputValue());
@@ -226,6 +231,10 @@ test(redraw ? 'shared cluster rules redraw one lesson on retry and keep the fina
   await player.locator('#pass').click();
   await expect(nav.getByRole('button', {name: 'Next'})).toBeEnabled();
   await player.locator('#end').click();
+  if (redraw) {
+    await expect(page.locator(frame)).toHaveCount(0);
+    await page.goto(path);
+  }
   await expect(player.getByRole('heading')).toHaveText('lab');
   await player.locator('#pass').click();
   await expect(nav).toContainText('Passed');
@@ -236,3 +245,58 @@ test(redraw ? 'shared cluster rules redraw one lesson on retry and keep the fina
   await expect(page.getByText('No attempts remain for this course.', {exact: true})).toBeVisible();
 });
 }
+
+async function openChoiceCourse(page: import('@playwright/test').Page) {
+  await login(page);
+  const title = 'Targeted navigation ' + Date.now();
+  const course = await post<{id: number}>(page, 'courses/', {title, published: true, blocks: []});
+  const {default: JSZip} = await import('../../vendor/scormly/node_modules/jszip/lib/index.js');
+  const zip = new JSZip();
+  zip.file('imsmanifest.xml', '<manifest><metadata><schemaversion>2004 4th Edition</schemaversion></metadata>' +
+    '<organizations><organization identifier="course"><item identifier="first" identifierref="a"/>' +
+    '<item identifier="second" identifierref="b"/></organization></organizations><resources>' +
+    '<resource identifier="a" scormtype="sco" href="overview.html"/>' +
+    '<resource identifier="b" scormtype="sco" href="lab.html"/></resources></manifest>');
+  for (const lesson of ['overview', 'lab']) {
+    zip.file(lesson + '.html', '<!doctype html><body><h1>' + lesson + '</h1><button>Jump</button>' +
+      '<script>const api=parent.API_1484_11;api.Initialize("");' +
+      'document.body.insertAdjacentHTML("beforeend","<p></p><button id=drop>Discard</button>");' +
+      'document.querySelector("p").textContent=api.GetValue("cmi.location")||"Start";' +
+      'document.querySelector("#drop").onclick=()=>{api.SetValue("cmi.location","bookmark");api.Commit("");' +
+      'api.SetValue("cmi.location","discarded");api.SetValue("cmi.completion_status","completed");' +
+      'api.SetValue("adl.nav.request","abandon");api.Terminate("")};' +
+      'document.querySelector("button").onclick=()=>{api.SetValue("adl.nav.request","{target=second}jump");' +
+      'api.Terminate("")}</script></body>');
+  }
+  const buffer = await zip.generateAsync({type: 'nodebuffer'});
+  await page.goto('/authoring');
+  const row = await findTraining(page, title);
+  await row.locator('summary').click();
+  await row.getByRole('button', {name: 'Upload SCORM', exact: true}).click();
+  const upload = page.waitForResponse(r => r.url().endsWith('/api/courses/' + course.id + '/upload/'));
+  await page.locator('input[type=file]').setInputFiles({name: 'targets.zip', mimeType: 'application/zip', buffer});
+  expect((await upload).ok()).toBe(true);
+  const url = '/courses?course=' + course.id + '&action=learn';
+  await page.goto(url);
+  const player = page.frameLocator('iframe[title="SCORM course player"]').frameLocator('#sco');
+  await expect(player.getByRole('heading')).toHaveText('overview');
+  return {player, url};
+}
+
+test('a targeted SCO jump uses a newly authorized launch', async ({page}) => {
+  const {player} = await openChoiceCourse(page);
+  const move = page.waitForRequest(r => r.url().endsWith('/launch/') && r.method() === 'POST');
+  await player.getByRole('button', {name: 'Jump'}).click();
+  expect((await move).postDataJSON().navigation).toBe('jump');
+  await expect(player.getByRole('heading')).toHaveText('lab');
+});
+
+test('discard closes the player and reopens the last explicitly committed bookmark', async ({page}) => {
+  const {player, url} = await openChoiceCourse(page);
+  await expect(player.locator('p')).toHaveText('Start');
+  await player.getByRole('button', {name: 'Discard'}).click();
+  await expect(page.locator('iframe[title="SCORM course player"]')).toHaveCount(0);
+  await page.goto(url);
+  await expect(player.getByRole('heading')).toHaveText('overview');
+  await expect(player.locator('p')).toHaveText('bookmark');
+});

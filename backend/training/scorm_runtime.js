@@ -18,7 +18,7 @@
   };
   let initialized = false, terminated = false, error = '0', sequence = 0, timer;
   let dirty = true, pending = false, explicitProgress = false;
-  let nav = CONFIG.navigation, request = '_none_';
+  let nav = CONFIG.navigation, request = '_none_', discarded = false;
   const decimal = /^[+-]?(?:\d+\.?\d*|\.\d+)$/;
   const span = /^(?:P(?=\d|T\d)(?:\d+Y)?(?:\d+M)?(?:\d+D)?(?:T(?=\d)(?:\d+H)?(?:\d+M)?(?:\d+(?:\.\d{1,2})?S)?)?)$/;
   const clock = /^\d{2,4}:[0-5]\d:[0-5]\d(?:\.\d{1,2})?$/;
@@ -260,12 +260,12 @@
       if (!initialized || terminated) return fail(state(122, 123), '');
       error = '0';
       if (typeof key !== 'string' || key.includes('#')) return fail(201, '');
-      if (modern && nav && key.startsWith('adl.nav.')) {
+      if (modern && (nav || CONFIG.version === '2004') && key.startsWith('adl.nav.')) {
         if (key === 'adl.nav.request') return request;
-        if (key === 'adl.nav.request_valid.continue') return String(Boolean(nav.next));
-        if (key === 'adl.nav.request_valid.previous') return String(Boolean(nav.previous));
-        const choice = /^adl\.nav\.request_valid\.choice\.\{target=([^}]+)\}$/.exec(key);
-        if (choice) return String(nav.items.some(item => item.id === choice[1] && item.available));
+        if (key === 'adl.nav.request_valid.continue') return String(Boolean(nav?.next));
+        if (key === 'adl.nav.request_valid.previous') return String(Boolean(nav?.previous));
+        const choice = /^adl\.nav\.request_valid\.(?:choice|jump)\.\{target=([^}]+)\}$/.exec(key);
+        if (choice) return String(Boolean(nav?.items.some(item => item.id === choice[1] && item.available)));
         return fail(401, '');
       }
       const path = schema(key);
@@ -287,12 +287,12 @@
     function set(key, value) {
       if (!initialized || terminated) return fail(state(132, 133));
       if (typeof key !== 'string' || key.includes('#') || !['string', 'number', 'boolean'].includes(typeof value)) return fail(201);
-      if (modern && nav && key.startsWith('adl.nav.')) {
+      if (modern && (nav || CONFIG.version === '2004') && key.startsWith('adl.nav.')) {
         if (key.startsWith('adl.nav.request_valid.')) return fail(404);
         if (key !== 'adl.nav.request') return fail(401);
-        const match = /^\{target=([^}]+)\}choice$/.exec(value);
-        if (match ? !nav.items.some(item => item.id === match[1])
-          : !['_none_', 'continue', 'previous', 'exit', 'exitAll', 'suspendAll'].includes(value)) return fail(406);
+        const match = /^\{target=([^}]+)\}(?:choice|jump)$/.exec(value);
+        if (match ? !nav?.items.some(item => item.id === match[1])
+          : !['_none_', 'continue', 'previous', 'exit', 'exitAll', 'suspendAll', 'abandon', 'abandonAll'].includes(value)) return fail(406);
         request = value;
         error = '0';
         return 'true';
@@ -357,6 +357,7 @@
         terminated = true;
         clearInterval(timer);
         if (limitTimer !== undefined) clearTimeout(limitTimer);
+        discarded = request === 'abandon' || request === 'abandonAll';
         if (request === 'suspendAll') cmi['cmi.exit'] = 'suspend';
         flush(undefined, false, request === '_none_' ? undefined : request, true);
         error = '0'; return 'true';
@@ -386,6 +387,11 @@
     } catch { /* Other packages keep their standard SCORM reporting. */ }
   }
   function flush(closeRequest, automatic = false, navigationRequest, ended = false) {
+    if (discarded) {
+      parent.postMessage({ type: 'scorm.commit', nonce: CONFIG.nonce, sequence: ++sequence,
+        close_request: closeRequest, navigation_request: request, terminated: true, cmi: {} }, CONFIG.origin);
+      return;
+    }
     const before = cmi['cmi.progress_measure'];
     samplePackageProgress();
     evaluateStatus();
@@ -406,7 +412,8 @@
     if (event.data.type === 'scorm.flush' && typeof event.data.close_request === 'string') {
       // A close flush includes buffered values even after LMSFinish. The parent
       // only removes this frame after the matching durable save succeeds.
-      if (initialized) flush(event.data.close_request);
+      if (initialized) flush(event.data.close_request, false,
+        terminated && request !== '_none_' ? request : undefined, terminated);
       else parent.postMessage({ type: 'scorm.flushed', nonce: CONFIG.nonce, close_request: event.data.close_request }, CONFIG.origin);
     }
     if (event.data.type === 'scorm.ack' && event.data.sequence === sequence) {

@@ -298,3 +298,54 @@ test('post-conditions can distinguish an actual termination from intermediate co
   assert.equal(messages.at(-1)?.terminated, true);
   assert.equal(messages.at(-1)?.navigation_request, undefined);
 });
+
+test('jump reports current access and delivers a named request only on termination', () => {
+  const { modern: api, messages } = launch({}, undefined, {items: [
+    {id: 'lab', available: true}, {id: 'locked', available: false},
+  ]});
+  api.Initialize('');
+  assert.equal(api.GetValue('adl.nav.request_valid.jump.{target=lab}'), 'true');
+  assert.equal(api.GetValue('adl.nav.request_valid.jump.{target=locked}'), 'false');
+  assert.equal(api.SetValue('adl.nav.request', '{target=missing}jump'), 'false');
+  assert.equal(api.GetLastError(), '406');
+  assert.equal(api.SetValue('adl.nav.request', '{target=lab}jump'), 'true');
+  api.Commit('');
+  assert.equal(messages.at(-1)?.navigation_request, undefined);
+  api.Terminate('');
+  assert.equal(messages.at(-1)?.navigation_request, '{target=lab}jump');
+});
+
+test('abandon and abandonAll discard buffered values even on a close retry', () => {
+  for (const action of ['abandon', 'abandonAll']) {
+    const {modern: api, messages, events, parent} = launch({}, undefined, {items: []});
+    api.Initialize('');
+    api.SetValue('cmi.location', 'saved');
+    api.Commit('');
+    api.SetValue('cmi.location', 'discard me');
+    assert.equal(api.SetValue('adl.nav.request', action), 'true');
+    api.Terminate('');
+    events.message({source: parent, origin: 'https://example.test',
+      data: {nonce: 'test', type: 'scorm.flush', close_request: 'retry'}});
+    assert.equal(messages.length, 3);
+    assert.equal(messages[0].cmi['cmi.location'], 'saved');
+    for (const message of messages.slice(1)) {
+      assert.equal(message.navigation_request, action);
+      assert.equal(message.terminated, true);
+      assert.deepEqual(Object.keys(message.cmi), []);
+    }
+    assert.equal(messages[2].close_request, 'retry');
+  }
+});
+
+test('a close retry carries the terminal request and final snapshot', () => {
+  const {modern: api, messages, events, parent} = launch({}, undefined, {items: []});
+  api.Initialize('');
+  api.SetValue('cmi.location', 'final');
+  api.SetValue('adl.nav.request', 'exitAll');
+  api.Terminate('');
+  events.message({source: parent, origin: 'https://example.test',
+    data: {nonce: 'test', type: 'scorm.flush', close_request: 'save-again'}});
+  assert.equal(messages.at(-1)?.navigation_request, 'exitAll');
+  assert.equal(messages.at(-1)?.terminated, true);
+  assert.equal(messages.at(-1)?.cmi['cmi.location'], 'final');
+});

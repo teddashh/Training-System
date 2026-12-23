@@ -383,11 +383,20 @@ class SequenceTests(TestCase):
         self.assertTrue(nav['items'][1]['available'])
         self.assertEqual(self.start(nonce=self.nonce, activity='lab', navigation='choice')['current'], 'lab')
 
+    def test_jump_rechecks_objective_after_final_commit_and_rejects_unknown_targets(self):
+        self.upload(MULTI.replace('choice="false"', 'choice="true"'), 'unit/intro.html', 'unit/lab.html')
+        self.start()
+        self.denied('lab', 'jump')
+        self.save({**COMPLETE, 'cmi.score.scaled': '0.9'})
+        self.denied('other', 'jump')
+        self.assertEqual(self.start(nonce=self.nonce, activity='lab', navigation='jump')['current'], 'lab')
+
     def test_choice_is_scoped_to_eligible_activities_and_default_resumes_unfinished_work(self):
         self.upload(LEGACY, 'intro.html', 'lab.html')
         nav = self.start()
         self.assertEqual([r['available'] for r in nav['items']], [True, True, False])
         self.denied('three')
+        self.denied('two', 'jump')
         self.start(nonce=self.nonce, navigation='choice', activity='two')
         self.assertEqual(self.save({'cmi.core.lesson_status': 'passed'})['progress'], 33)
         self.denied('three')
@@ -612,6 +621,87 @@ class SequenceTests(TestCase):
         for name in ('attempted', 'activityProgressKnown'):
             with self.subTest(name=name), self.assertRaises(ValidationError):
                 inspect_package(bundle(sequence_xml(first=post_rule('retry', f'condition="{name}"')), *ROUTE_FILES))
+
+    def abandon(self, action='abandon', **override):
+        return self.client.post(self.base + 'commit/', {
+            'nonce': self.nonce, 'cmi': {}, 'navigation_request': action, 'terminated': True, **override,
+        }, format='json')
+
+    def test_discard_is_terminal_idempotent_and_cannot_erase_a_bookmark_or_replenish_time(self):
+        policy = '<sequencing><limitConditions attemptAbsoluteDurationLimit="PT1M"/></sequencing>'
+        self.upload(sequence_xml(first=policy), *ROUTE_FILES)
+        self.start()
+        self.save({'cmi.location': 'saved', 'cmi.session_time': 'PT7S'})
+        for bad in [{'cmi': COMPLETE}, {'terminated': False}, {'navigation_request': []}]:
+            self.assertEqual(self.abandon(**bad).status_code, 400)
+        self.assertEqual(self.abandon(sequence=2).status_code, 200)
+        self.assertEqual(self.abandon(sequence=2).status_code, 200)
+        self.assertEqual(self.abandon(sequence=1).status_code, 409)
+        self.assertEqual(self.abandon(sequence=3, navigation_request=None, cmi=COMPLETE).status_code, 409)
+        self.denied('quiz', 'jump')
+        self.assertEqual(self.start()['current'], 'intro')
+        self.assertEqual(self.config['cmi']['cmi.location'], 'saved')
+        self.assertEqual(self.config['cmi']['cmi.total_time'], 'PT7S')
+        self.assertEqual(self.config['time_limit_ms'], 53000)
+
+    def test_exit_all_cannot_turn_a_required_final_retry_into_course_credit(self):
+        self.upload(linear_xml(third=limited()), *ROUTE_FILES)
+        for activity in ('intro', 'quiz'):
+            self.assertEqual(self.start()['current'], activity)
+            self.save(COMPLETE)
+        self.assertEqual(self.start()['current'], 'end')
+        result = self.abandon('exitAll', cmi={**COMPLETE, 'cmi.success_status': 'failed'})
+        self.assertEqual(result.status_code, 200)
+        self.assertFalse(result.data['completed'])
+        self.assertEqual(result.data['navigation']['rollup']['completion_status'], 'incomplete')
+        self.assertFalse(self.save(COMPLETE)['completed'])
+        self.assertEqual(self.client.post(self.base + 'launch/', {}, format='json').status_code, 403)
+
+    def test_exit_all_saves_work_but_cannot_advance_or_grant_completion(self):
+        self.upload(linear_xml(), *ROUTE_FILES)
+        self.start()
+        data = {**COMPLETE, 'cmi.location': 'final'}
+        self.assertEqual(self.abandon('exitAll', terminated=False, cmi=data).status_code, 400)
+        result = self.abandon('exitAll', cmi=data)
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(result.data['navigation']['action'], 'exitAll')
+        self.assertIsNone(result.data['navigation']['next'])
+        self.assertFalse(result.data['completed'])
+        self.assertEqual(ScormState.objects.get().cmi['cmi.location'], 'final')
+        self.denied('quiz', 'continue')
+        self.assertEqual(self.client.post(self.base + 'launch/', {}, format='json').status_code, 403)
+
+    def test_abandon_charges_only_bounded_lesson_and_abandon_all_exhausts_root(self):
+        self.upload(linear_xml(second=limited()), *ROUTE_FILES)
+        self.start()
+        self.save(COMPLETE)
+        self.assertEqual(self.start()['current'], 'quiz')
+        self.assertEqual(self.abandon().status_code, 200)
+        self.denied('end', 'continue')
+        self.denied('quiz', 'continue')
+        retry = self.start()
+        self.assertEqual(retry['current'], 'quiz')
+        self.assertEqual(retry['attempt'], {'number': 2, 'limit': 2})
+        self.assertTrue(retry['items'][0]['completed'])
+        self.assertEqual(self.abandon('abandonAll').status_code, 200)
+        self.assertEqual(self.client.post(self.base + 'launch/', {}, format='json').status_code, 403)
+
+    def test_abandon_all_skips_remaining_leaf_retries_and_opens_a_new_root(self):
+        self.upload(linear_xml(second=limited(), limit=2), *ROUTE_FILES)
+        self.start()
+        self.save(COMPLETE)
+        self.assertEqual(self.start()['current'], 'quiz')
+        self.assertEqual(self.abandon('abandonAll').status_code, 200)
+        new = self.start()
+        self.assertEqual(new['current'], 'intro')
+        self.assertEqual(new['attempt']['number'], 2)
+        self.assertFalse(new['items'][0]['completed'])
+
+    def test_legacy_sco_cannot_discard_with_2004_navigation(self):
+        self.upload(LEGACY, 'intro.html', 'lab.html')
+        self.start()
+        self.assertEqual(self.abandon().status_code, 400)
+        self.assertEqual(ScormSession.objects.get().sequence, 0)
 
     def test_bounded_retry_charges_new_attempts_only_and_locks_the_final_exit(self):
         self.upload(linear_xml(second=limited()), *ROUTE_FILES)
@@ -1043,6 +1133,22 @@ class SequenceTests(TestCase):
         ]:
             with self.subTest(xml=xml), self.assertRaises(ValidationError):
                 inspect_package(bundle(xml, *ROUTE_FILES))
+
+    def test_sealed_unmanaged_session_loses_ticket_cookie_and_navigation(self):
+        self.upload(sequence_xml(), *ROUTE_FILES)
+        self.assertFalse(self.package.manifest.get('managed_sequence'))
+        response = self.client.post(self.base + 'launch/', {}, format='json')
+        self.nonce = response.data['nonce']
+        ticket = parse_qs(urlsplit(response.data['url']).query)['ticket'][0]
+        path = f'/packages/{self.package.pk}/intro.html'
+        with override_settings(ROOT_URLCONF='config.content_urls'):
+            self.assertEqual(self.content.get('/launch', {'ticket': ticket}).status_code, 200)
+            self.assertEqual(self.content.get(path).status_code, 200)
+            ScormSession.objects.update(results={'_ended': True})
+            self.assertEqual(self.content.get('/launch', {'ticket': ticket}).status_code, 403)
+            self.assertEqual(self.content.get(path).status_code, 403)
+        self.denied('quiz', 'jump')
+        self.assertEqual(self.start()['current'], 'intro')
 
     def test_superseded_player_loses_ticket_and_cookie_access_without_changing_the_draw(self):
         controls = '<randomizationControls randomizationTiming="onEachNewAttempt" reorderChildren="true"/>'

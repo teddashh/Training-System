@@ -489,8 +489,26 @@ def commit(request, package_id):
         raise ValidationError(translate('Invalid SCORM data format.'))
     if run:
         run.session = session
+    action = request.data.get('navigation_request')
+    discard = action if action in ('abandon', 'abandonAll') else None
+    if action is not None and (
+        (not discard and action != 'exitAll') or package.version != '2004'
+        or request.data.get('terminated') is not True or (discard and cmi)
+    ):
+        raise ValidationError(translate('Invalid SCORM data format.'))
+    if '_abandoned' in session.results and discard != session.results['_abandoned']:
+        return Response({'detail': translate('Invalid player session.')}, status=409)
+    if discard and '_ended' not in session.results:
+        if sequence == session.sequence:
+            return Response({'detail': translate('Invalid player session.')}, status=409)
+        # Keep the last confirmed snapshot. A discarded buffer must never
+        # replace a bookmark, award progress, or execute a post-condition.
+        session.results.update(_abandoned=discard, _ended=True)
+        session.sequence = sequence
+        session.saved_at = timezone.now()
+        session.save(update_fields=['results', 'sequence', 'saved_at'])
     if sequence == session.sequence or '_ended' in session.results:
-        if session.activity:
+        if session.activity and not discard:
             extra['navigation'] = navigation(package, request.user, session.activity, run=run)
         return Response({
             **extra,
@@ -518,6 +536,8 @@ def commit(request, package_id):
         # it can call Terminate. A reload must not grant it a fresh time budget.
         if '_attempts' in session.results and cmi.get('cmi.exit') in ('time-out', 'timeout'):
             terminated = True
+        if action == 'exitAll' and '_attempts' in session.results:
+            session.results['_exit_all'] = True
         record_post_condition(package, run, session, cmi)
         nav = navigation(package, request.user, session.activity, run=run, terminating=terminated)
         extra['navigation'] = nav
@@ -582,6 +602,7 @@ def content_launch(request):
             "nonce": payload["nonce"],
             "time_limit_ms": payload.get("time_limit_ms"),
             "navigation": nav,
+            "version": package.version,
             "src": settings.SCORM_BASE_PATH + "/packages/" + str(package.id) + "/" + selected['path'],
         }
     ).replace("<", "\\u003c")
