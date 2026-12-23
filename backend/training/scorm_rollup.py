@@ -36,13 +36,17 @@ def _facts(child):
     }
 
 
-def _matches(rule, child):
-    facts = _facts(child)
-    # Negation cannot convert an unknown outcome into a passing condition.
-    values = [None if facts[key] is None else facts[key] != negate for key, negate in rule['tests']]
-    if rule['combine'] == 'all':
+def combine_conditions(mode, values):
+    """Three-valued logic keeps missing evidence distinct from failure."""
+    if mode == 'all':
         return False if False in values else None if None in values else True
     return True if True in values else None if None in values else False
+
+
+def _matches(rule, child):
+    facts = _facts(child)
+    values = [None if facts[key] is None else facts[key] != negate for key, negate in rule['tests']]
+    return combine_conditions(rule['combine'], values)
 
 
 def _applies(rule, children):
@@ -112,31 +116,34 @@ def rollup(clusters, lessons, snapshots, *, attempts=None):
     }, results
 
 
+def condition_value(outcome, name, negate, threshold, *, exhausted=False):
+    if threshold is not None:
+        if outcome.measure is None:
+            return None
+        if name == 'objectiveMeasureLessThan':
+            value = outcome.measure < Decimal(threshold)
+        else:
+            value = outcome.measure > Decimal(threshold)
+    elif name == 'always':
+        value = True
+    elif name == 'attemptLimitExceeded':
+        value = exhausted
+    else:
+        value = _facts(outcome)[name]
+    return None if value is None else value != negate
+
+
 def post_action(rules, outcome, *, exhausted=False):
     """Return the first matching action or hold when required evidence is missing."""
     if outcome is None or not outcome.attempted:
         return None
-    facts = {**_facts(outcome), 'always': True, 'attemptLimitExceeded': exhausted}
     for rule in rules:
-        values = []
-        for name, negate, threshold in rule['tests']:
-            if threshold is not None:
-                if outcome.measure is None:
-                    value = None
-                elif name == 'objectiveMeasureLessThan':
-                    value = outcome.measure < Decimal(threshold)
-                else:
-                    value = outcome.measure > Decimal(threshold)
-            else:
-                value = facts[name]
-            values.append(None if value is None else value != negate)
-        if (rule['combine'] == 'all' and False in values) or (rule['combine'] == 'any' and True not in values and None not in values):
-            continue
-        if None in values and not (rule['combine'] == 'any' and True in values):
-            if rule['action'] not in ('continue', 'exit'):
-                return 'hold'
-            continue
-        return rule['action']
+        values = [condition_value(outcome, *test, exhausted=exhausted) for test in rule['tests']]
+        matched = combine_conditions(rule['combine'], values)
+        if matched:
+            return rule['action']
+        if matched is None and rule['action'] not in ('continue', 'exit'):
+            return 'hold'
     return None
 
 

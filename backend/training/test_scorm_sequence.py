@@ -150,6 +150,41 @@ class ManifestTests(TestCase):
             self.assertEqual(item['launch']['cmi.max_time_allowed'], 'PT6M')
         self.assertNotIn('cmi.max_time_allowed', three['launch'])
 
+    def test_shared_control_flags_are_validated_before_inheritance(self):
+        for attr in ['flow="sometimes"', 'forwardOnly="maybe"', 'choice="maybe"', 'choiceExit="neither"',
+                     'useCurrentAttemptObjectiveInfo="false"', 'useCurrentAttemptProgressInfo="false"',
+                     'forwardonly="true"']:
+            definition = f'<sequencing ID="rule"><controlMode {attr}/></sequencing>'
+            xml = linear_xml(second='<sequencing IDRef="rule"/>').replace(
+                '</manifest>', f'<sequencingCollection>{definition}</sequencingCollection></manifest>')
+            with self.subTest(attr=attr), self.assertRaises(ValidationError):
+                inspect_package(bundle(xml, *ROUTE_FILES))
+
+    def test_single_sco_cannot_silently_ignore_a_gate_or_duplicate_sequence(self):
+        for definition in [
+            ('<sequencing><sequencingRules><preConditionRule><ruleConditions>'
+            '<ruleCondition condition="always"/></ruleConditions><ruleAction action="disabled"/>'
+            '</preConditionRule></sequencingRules></sequencing>'),
+            '<sequencing/><sequencing><limitConditions attemptAbsoluteDurationLimit="PT1M"/></sequencing>',
+            ('<sequencing><limitConditions attemptAbsoluteDurationLimit="PT2M"/>'
+            '<limitConditions attemptAbsoluteDurationLimit="PT3M"/></sequencing>'),
+        ]:
+            xml = f"""<manifest><metadata><schemaversion>2004</schemaversion></metadata>
+                <organizations><organization identifier="course"><item identifier="one" identifierref="ref">
+                {definition}</item></organization></organizations>
+                <resources><resource identifier="ref" scormtype="sco" href="lesson.html"/></resources></manifest>"""
+            with self.subTest(definition=definition), self.assertRaises(ValidationError):
+                inspect_package(bundle(xml, 'lesson.html'))
+
+    def test_global_writers_and_local_objectives_must_be_unambiguous(self):
+        for old, new in [
+            ('writeNormalizedMeasure="true"', 'writeNormalizedMeasure="true" readMeasure="false"'),
+            ('<primaryObjective>', '<primaryObjective/><primaryObjective>'),
+            ('<objective objectiveID="gate">', '<objective objectiveID="gate"/><objective objectiveID="gate">'),
+        ]:
+            with self.subTest(new=new), self.assertRaises(ValidationError):
+                inspect_package(bundle(measured_xml().replace(old, new), *ROUTE_FILES))
+
     def test_invalid_sequencing_collection_cannot_silently_remove_attempt_limits(self):
         template = sequence_xml(first='<sequencing IDRef="shared"/>')
         for data in ['', '<sequencing ID="other"/>', '<sequencing ID="shared" IDRef="sub"/>',
@@ -754,6 +789,80 @@ class SequenceTests(TestCase):
         self.assertTrue(saved.data['completed'])
         self.assertEqual(ScormState.objects.get().cmi, COMPLETE)
 
+    def test_mixed_objective_any_requires_both_sources_to_be_ready(self):
+        self.upload(mixed_xml('any'), *ROUTE_FILES)
+        self.start()
+        self.assertIsNone(self.save({**COMPLETE, 'cmi.score.scaled': '.7'})['navigation']['next'])
+        self.assertEqual(self.save({**COMPLETE, 'cmi.score.scaled': '.8'})['navigation']['next'], 'quiz')
+        self.start(nonce=self.nonce, activity='quiz', navigation='continue')
+        self.assertIsNone(self.save({**COMPLETE, 'cmi.success_status': 'failed'})['navigation']['next'])
+        self.assertEqual(self.save({**COMPLETE, 'cmi.success_status': 'passed'})['navigation']['next'], 'end')
+
+    def test_mixed_objective_all_can_be_repaired_by_the_second_writer(self):
+        self.upload(mixed_xml('all'), *ROUTE_FILES)
+        self.start()
+        self.assertEqual(self.save({**COMPLETE, 'cmi.score.scaled': '.65'})['navigation']['next'], 'quiz')
+        self.start(nonce=self.nonce, activity='quiz', navigation='continue')
+        self.assertIsNone(self.save(COMPLETE)['navigation']['next'])
+        self.assertEqual(self.save({**COMPLETE, 'cmi.success_status': 'passed'})['navigation']['next'], 'end')
+
+    def test_mapped_measure_visibility_is_distinct_from_forward_flow(self):
+        xml = measured_xml().replace('action="disabled"', 'action="hiddenFromChoice"')
+        self.upload(xml, *ROUTE_FILES)
+        self.assertEqual(len(self.start()['items']), 2)
+        self.save({**COMPLETE, 'cmi.score.scaled': '.70'})
+        self.start(nonce=self.nonce, activity='quiz', navigation='continue')
+        self.assertEqual(self.save(COMPLETE)['navigation']['next'], 'end')
+        self.denied('end', 'jump')
+        self.assertEqual(self.start(nonce=self.nonce, activity='end', navigation='continue')['current'], 'end')
+
+    def test_skip_uses_known_measure_and_keeps_optional_material_available_by_choice(self):
+        xml = optional_xml().replace('writeSatisfiedStatus', 'writeNormalizedMeasure').replace(
+            'condition="satisfied"', 'condition="objectiveMeasureGreaterThan" measureThreshold=".8"')
+        self.upload(xml, *ROUTE_FILES)
+        self.start()
+        self.assertEqual(self.save(COMPLETE)['navigation']['next'], 'quiz')
+        self.assertEqual(self.save({**COMPLETE, 'cmi.score.scaled': '.8'})['navigation']['next'], 'quiz')
+        self.assertEqual(self.save({**COMPLETE, 'cmi.score.scaled': '.81'})['navigation']['next'], 'end')
+        self.assertEqual(self.start(nonce=self.nonce, activity='quiz', navigation='choice')['current'], 'quiz')
+
+    def test_global_measure_requires_real_score_and_unlocks_at_exact_threshold(self):
+        self.upload(measured_xml(), *ROUTE_FILES)
+        self.start()
+        for score in (None, 'NaN', '3.0', '0.749999'):
+            data = {**COMPLETE, 'cmi.success_status': 'passed'}
+            if score is not None:
+                data['cmi.score.scaled'] = score
+            result = self.save(data)['navigation']
+            self.assertIsNone(result['next'])
+            self.denied('end', 'jump')
+            self.assertEqual(self.start()['current'], 'intro')
+        self.assertEqual(self.save({**COMPLETE, 'cmi.score.scaled': '0.75'})['navigation']['next'], 'quiz')
+        self.start(nonce=self.nonce, activity='quiz', navigation='continue')
+        self.assertEqual(self.save(COMPLETE)['navigation']['next'], 'end')
+        self.assertEqual(self.start(nonce=self.nonce, activity='end', navigation='jump')['current'], 'end')
+
+    def test_bounded_global_measure_holds_at_the_writer_across_relaunch(self):
+        self.upload(measured_xml(bounded=True), *ROUTE_FILES)
+        self.start()
+        self.assertIsNone(self.save({**COMPLETE, 'cmi.score.scaled': '.7'})['navigation']['next'])
+        self.assertEqual(self.start()['current'], 'intro')
+        self.assertEqual(self.save({**COMPLETE, 'cmi.score.scaled': '.8'})['navigation']['next'], 'quiz')
+        self.assertEqual(self.start()['current'], 'quiz')
+        self.assertEqual(self.save(COMPLETE)['navigation']['next'], 'end')
+
+    def test_measure_mappings_cannot_read_unpublished_fields_or_invalid_thresholds(self):
+        for old, new in [
+            ('readNormalizedMeasure="true"', 'readNormalizedMeasure="false"'),
+            ('writeNormalizedMeasure="true"', 'writeSatisfiedStatus="true"'),
+            ('measureThreshold="0.75"', 'measureThreshold="NaN"'),
+            ('measureThreshold="0.75"', 'measureThreshold="1.2"'),
+            ('measureThreshold="0.75"', ''),
+            ('readNormalizedMeasure="true"', 'readNormalizedMeasure="sometimes"'),
+        ]:
+            with self.subTest(new=new), self.assertRaises(ValidationError):
+                inspect_package(bundle(measured_xml().replace(old, new), *ROUTE_FILES))
+
     def test_untracked_reader_has_no_credit_or_answer_state_and_does_not_block_flow(self):
         self.check_untracked(sequence_xml)
 
@@ -1300,6 +1409,26 @@ def sequence_xml(controls='', *, first='', second='', third=''):
      <resource identifier="r2" scormtype="sco" href="quiz.html"/>
      <resource identifier="r3" scormtype="sco" href="end.html"/>
     </resources></manifest>"""
+
+
+def mixed_xml(mode):
+    return alternative_xml(mode, bounded=True).replace('writeSatisfiedStatus', 'writeNormalizedMeasure', 1).replace(
+        'referencedObjective="x" operator="not" condition="satisfied"',
+        'referencedObjective="x" condition="objectiveMeasureLessThan" measureThreshold=".75"')
+
+
+def measured_xml(*, bounded=False):
+    writer = """<sequencing><objectives><primaryObjective>
+        <mapInfo targetObjectiveID="entry" writeNormalizedMeasure="true"/>
+        </primaryObjective></objectives></sequencing>"""
+    reader = """<sequencing><sequencingRules><preConditionRule><ruleConditions>
+        <ruleCondition referencedObjective="gate" condition="objectiveMeasureLessThan" measureThreshold="0.75"/>
+        </ruleConditions><ruleAction action="disabled"/></preConditionRule></sequencingRules>
+        <objectives><objective objectiveID="gate"><mapInfo targetObjectiveID="entry"
+        readNormalizedMeasure="true" readSatisfiedStatus="false"/></objective></objectives></sequencing>"""
+    if bounded:
+        return linear_xml(first=writer, third=reader)
+    return sequence_xml(first=writer, third=reader).replace('flow="true"', 'flow="true" forwardOnly="true"')
 
 
 def optional_xml(*, bounded=False):

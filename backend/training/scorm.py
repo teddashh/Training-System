@@ -173,7 +173,7 @@ def _manifest(root, files):
     # Keep ordinary single-SCO launches lightweight, but never skip declared
     # attempt boundaries just because the organization has a single resource.
     sequencing = organization is not None and any(
-        tag(node) in ('postconditionrule', 'exitconditionrule')
+        tag(node) in ('preconditionrule', 'postconditionrule', 'exitconditionrule')
         or tag(node) == 'limitconditions' and 'attemptLimit' in node.attrib
         for node in organization.iter()
     )
