@@ -1312,7 +1312,20 @@ class SimpleTrainingRoundTwoTests(TrainingFixture, TestCase):
         self.assertFalse(OutboundEmail.objects.filter(recipient_user=absent_person).exists())
 
     # 6. Short session and quiz mails
+    @override_settings(NOTIFICATION_TIME_ZONE='America/New_York')
+    def test_registration_mail_shows_both_dates_for_an_overnight_session(self):
+        from .notifications import session_when
+        self.session.starts_at = timezone.datetime(2026, 12, 25, 4, 55, tzinfo=UTC)
+        self.session.ends_at = self.session.starts_at + timedelta(hours=1)
+        self.assertEqual(session_when(self.session),
+            'Thursday, December 24, 2026 · 11:55 PM – Friday, December 25, 2026 · 12:55 AM (EST)')
+
+    @override_settings(NOTIFICATION_TIME_ZONE='America/New_York')
     def test_session_mails_are_short_and_describe_only_the_first(self):
+        # A daytime fixture keeps this compact, single-date assertion valid at any hour.
+        self.session.starts_at = (self.now + timedelta(days=2)).replace(hour=15, minute=0, second=0, microsecond=0)
+        self.session.ends_at = self.session.starts_at + timedelta(hours=1)
+        self.session.save()
         self.course.description = 'Synthetic description. ' * 40; self.course.category = 'Synthetic category'
         self.course.duration_minutes = 45; self.course.venue = 'onsite'; self.course.save()
         self.second.cancelled = True; self.second.save()
