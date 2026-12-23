@@ -72,7 +72,8 @@ def _status(rules, children, field, negative):
 
 def rollup(clusters, lessons, snapshots):
     policies = {node['id']: node.get('rollup', {}) for node in [*clusters, *lessons]}
-    results = {item['id']: snapshots.get(item['id'], Outcome(0, None, None, None, False)) for item in lessons}
+    unknown = Outcome(0, None, None, None, False)
+    results = {item['id']: snapshots.get(item['id'], unknown) for item in lessons}
     for group in reversed(clusters):
         members = [(results[key], policies[key]) for key in group['members'] if key in results]
         if not members:

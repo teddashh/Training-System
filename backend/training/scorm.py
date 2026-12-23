@@ -397,7 +397,7 @@ def launch(request, package_id):
     )
     if run:
         run.session = session
-        run.save(update_fields=['session'])
+        run.save(update_fields=['session', 'activity_ids', 'pinned_choices'])
         if '_attempts' in results:
             timing['navigation'] = navigation(package, request.user, activity, run=run)
     launches.pop(str(package.id), None)

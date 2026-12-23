@@ -562,13 +562,78 @@ class SequenceTests(TestCase):
         self.assertEqual(ScormState.objects.get(activity='intro').cmi['cmi.location'], 'finished')
         self.assertTrue(self.save({**COMPLETE, 'cmi.success_status': 'passed'})['completed'])
 
+    def test_new_unit_attempt_redraws_without_changing_completed_siblings(self):
+        rules = limited().replace('</sequencing>', '<randomizationControls selectionTiming="onEachNewAttempt" selectCount="1"/></sequencing>')
+        self.upload(grouped_xml(rules), *ROUTE_FILES)
+        with patch('training.scorm_sequence.SystemRandom.sample', side_effect=[[1], [0]]) as draw:
+            self.assertEqual(self.start()['current'], 'intro')
+            self.save({**COMPLETE, 'cmi.location': 'finished'})
+            self.assertEqual(self.start()['current'], 'end')
+            self.assertEqual(self.start()['current'], 'end')
+            move = self.save({**COMPLETE, 'cmi.success_status': 'failed'})['navigation']
+            self.denied('quiz', 'continue')
+            nav = self.start(nonce=self.nonce, activity=move['next'], navigation='continue')
+            self.assertEqual(nav['current'], 'quiz')
+            self.assertEqual(nav['attempt']['number'], 2)
+            self.assertEqual([item['id'] for item in nav['items']], ['intro', 'quiz'])
+            self.assertEqual(self.start()['current'], 'quiz')
+            self.denied('end')
+            self.assertEqual(draw.call_count, 2)
+        self.assertEqual(ScormState.objects.get(activity='intro').cmi['cmi.location'], 'finished')
+        self.assertEqual(ScormState.objects.get(activity='end').cmi, {})
+        self.assertTrue(self.save({**COMPLETE, 'cmi.success_status': 'passed'})['completed'])
+
+    def test_retry_all_shuffles_only_the_original_selection(self):
+        rules = '<randomizationControls selectionTiming="once" selectCount="2" randomizationTiming="onEachNewAttempt" reorderChildren="true"/>'
+        self.upload(linear_xml(first=post_rule('retryAll'), root_rules=rules, limit=2), *ROUTE_FILES)
+        with patch('training.scorm_sequence.SystemRandom.sample', side_effect=[[0, 2], [1, 0]]):
+            self.assertEqual(self.start()['current'], 'intro')
+            self.save({**COMPLETE, 'cmi.success_status': 'failed'})
+            nav = self.start()
+            self.assertEqual([item['id'] for item in nav['items']], ['end', 'intro'])
+            self.assertEqual(nav['current'], 'end')
+            self.assertEqual(self.start()['current'], 'end')
+            self.denied('quiz')
+
+    def test_bounded_flow_holds_at_a_required_objective_even_before_an_intermediate_lesson(self):
+        xml = MULTI.replace(' </organization>', ' <sequencing><controlMode flow="true" choice="false" forwardOnly="true"/>'
+                            '<limitConditions attemptLimit="2"/></sequencing></organization>')
+        xml = xml.replace('<item identifier="lab"', '<item identifier="notes" identifierref="r3"/><item identifier="lab"')
+        xml = xml.replace('</resources>', '<resource identifier="r3" scormtype="sco" href="notes.html"/></resources>')
+        self.upload(xml, 'unit/intro.html', 'unit/notes.html', 'unit/lab.html')
+        self.start()
+        self.assertIsNone(self.save({**COMPLETE, 'cmi.score.scaled': '0.79'})['navigation']['next'])
+        self.denied('notes', 'continue')
+        self.denied('lab')
+        self.assertEqual(self.start()['current'], 'intro')
+        self.assertEqual(self.save({**COMPLETE, 'cmi.score.scaled': '0.8'})['navigation']['next'], 'notes')
+        self.assertEqual(self.start()['current'], 'notes')
+        self.save(COMPLETE)
+        self.assertEqual(self.start()['current'], 'lab')
+        self.assertTrue(self.save(COMPLETE)['completed'])
+
+    def test_exit_parent_cannot_skip_a_requirement_of_a_later_sibling(self):
+        xml = linear_xml(first=post_rule('exitParent'), third='<prerequisites>quiz</prerequisites>')
+        xml = xml.replace('<item identifier="intro"', '<item identifier="unit"><item identifier="intro"')
+        xml = xml.replace('<item identifier="end"', '</item><item identifier="end"')
+        self.upload(xml, *ROUTE_FILES)
+        self.start()
+        nav = self.save({**COMPLETE, 'cmi.success_status': 'failed'})['navigation']
+        self.assertIsNone(nav['next'])
+        self.denied('end', 'continue')
+        self.assertEqual(self.start()['current'], 'intro')
+        self.save({**COMPLETE, 'cmi.success_status': 'passed'})
+        self.assertEqual(self.start()['current'], 'quiz')
+        self.save(COMPLETE)
+        self.assertEqual(self.start()['current'], 'end')
+
     def test_limit_requires_deterministic_bounded_flow(self):
         for xml in [
             linear_xml(limit=0), linear_xml(limit='-1'), linear_xml(limit='1.0'), linear_xml(limit='1001'),
             linear_xml().replace('choice="false"', 'choice="true"'),
             linear_xml().replace('forwardOnly="true"', 'forwardOnly="false"'),
             linear_xml(first=post_rule('retry')), linear_xml(second=post_rule('previous')),
-            linear_xml(root_rules='<randomizationControls selectCount="1" selectionTiming="onEachNewAttempt"/>'),
+            linear_xml(root_rules='<randomizationControls selectCount="4" selectionTiming="onEachNewAttempt"/>'),
             sequence_xml(first=limited()), sequence_xml(first=post_rule('exitAll')),
             linear_xml(first=post_rule('exitAll', 'condition="attemptLimitExceeded"')),
             linear_xml().replace('attemptLimit="1"', 'attemptLimit="1" attemptAbsoluteDurationLimit="PT1H"'),

@@ -159,8 +159,7 @@ def _check_boundaries(organization, clusters, lessons):
     if bounded:
         controls = child(child(organization, 'sequencing'), 'controlmode')
         if (_flag(controls, 'choice', True) or not _flag(controls, 'flow', False)
-                or not _flag(controls, 'forwardOnly', False)
-                or any(item['requires_completion'] or item['requires_pass'] for item in lessons)):
+                or not _flag(controls, 'forwardOnly', False)):
             invalid_sequence()
     for node in [*clusters, *lessons]:
         if not bounded and ('limit' in node or 'exit' in node):
@@ -285,7 +284,7 @@ def _selection(node, size):
             'select_again': selection == 'onEachNewAttempt', 'shuffle_again': shuffle == 'onEachNewAttempt'}
 
 
-def _draw(groups):
+def _draw(groups, pinned, *, scope=None):
     """Select before reordering. Retrying a leaf never starts a new cluster attempt."""
     rng = SystemRandom()
     by_id = {group['id']: group for group in groups}
@@ -297,13 +296,29 @@ def _draw(groups):
         members = group['members']
         selection = group.get('selection')
         if selection:
-            indexes = rng.sample(range(len(members)), selection['count'])
-            if not selection['shuffle']:
-                indexes.sort()
+            size = len(members)
+            count = selection['count']
+            # Reselecting children can coexist with a permutation fixed for
+            # the registration. Keep that permutation over all candidates.
+            if selection['select_again'] and selection['shuffle'] and not selection['shuffle_again']:
+                if key not in pinned:
+                    pinned[key] = rng.sample(range(size), size)
+                selected = set(rng.sample(range(size), count))
+                indexes = [i for i in pinned[key] if i in selected]
+            elif key in pinned:
+                indexes = pinned[key]
+                if selection['shuffle_again']:
+                    indexes = [indexes[i] for i in rng.sample(range(count), count)]
+            else:
+                indexes = rng.sample(range(size), count)
+                if not selection['shuffle']:
+                    indexes.sort()
+                if not selection['select_again']:
+                    pinned[key] = indexes
             members = [members[i] for i in indexes]
         return [leaf for item in members for leaf in visit(item)]
 
-    return visit(groups[0]['id'])
+    return visit(scope or groups[0]['id'])
 
 
 def _selected_clusters(clusters, ids, entries):
@@ -340,9 +355,10 @@ def player_run(package, user, session_id=None, *, launch=False, content=False):
         return None
     qs = ScormRun.objects.filter(package=package, user=user)
     if launch:
-        return ScormRun.objects.get_or_create(
-            package=package, user=user, defaults={'activity_ids': lambda: _draw(package.manifest['clusters'])},
-        )[0]
+        run, created = qs.get_or_create(package=package, user=user, defaults={'activity_ids': list})
+        if created:
+            run.activity_ids = _draw(package.manifest['clusters'], run.pinned_choices)
+        return run
     run = qs.select_related('session').filter(session_id=session_id).first() if session_id else None
     if (run is None or run.session.user_id != user.pk or run.session.package_id != package.pk
             or content and '_ended' in run.session.results):
@@ -411,8 +427,6 @@ def ordered_items(organization):
             clusters.append(group)
             selection = _selection(child(sequence, 'randomizationcontrols'), len(children))
             if selection:
-                if 'limit' in clusters[0] and (selection['select_again'] or selection['shuffle_again']):
-                    invalid_sequence()
                 group['selection'] = selection
             start = len(leaves)
             for nested in children:
@@ -531,7 +545,10 @@ def navigation(package, user, current=None, *, run=None, terminating=False):
     if clusters:
         if 'limit' in clusters[0]:
             states = states.exclude(cmi={})
-        states = states.filter(activity__in=run.activity_ids)
+        # Only subsets need the additional list of selected IDs. Rollup
+        # consumes statuses by manifest key, never stray registration rows.
+        if len(lessons) < len(entries):
+            states = states.filter(activity__in=run.activity_ids)
         fields.extend(KeyTextTransform(key, 'cmi') for key in (
             'cmi.completion_status', 'cmi.success_status', 'cmi.score.scaled',
         ))
@@ -667,29 +684,32 @@ def linear_launch(package, request, previous, run):
     scope = next((node for node in [*groups, *activities] if node['id'] == scope_id), None)
     if not scope or 'limit' not in scope:
         raise PermissionDenied(translate('Invalid player session.'))
-    reset = {scope_id}
-    if 'members' in scope:
-        start, stop = scope['start'], scope['stop']
-        clear = run.activity_ids[start:stop]
-        pending = list(scope['members'])
-        children = {group['id']: group['members'] for group in groups}
-        while pending:
-            key = pending.pop()
-            reset.add(key)
-            pending.extend(children.get(key, ()))
-    else:
-        clear = [scope_id]
-    count = attempts.get(scope['id'], 1)
+    count = attempts.get(scope_id, 1)
     if count >= scope['limit']:
         raise PermissionDenied(translate('No attempts remain for this course.'))
+    reset = {scope_id}
+    target = scope_id
+    if 'members' in scope:
+        start, stop = scope['start'], scope['stop']
+        clusters = package.manifest['clusters']
+        # Walk the source tree, including branches absent from this draw.
+        redraw = False
+        for group in clusters:
+            if group['id'] in reset:
+                reset.update(group['members'])
+                config = group.get('selection', {})
+                redraw |= config.get('select_again', False) or config.get('shuffle_again', False)
+        if redraw:
+            run.activity_ids[start:stop] = _draw(clusters, run.pinned_choices, scope=scope_id)
+        target = run.activity_ids[start]
     # A fresh activity attempt discards its previous tracking data, not its
     # historical time or feedback. A new parent attempt resets child counters.
-    ScormState.objects.filter(package=package, user=request.user, activity__in=clear).update(
+    ScormState.objects.filter(package=package, user=request.user, activity__in=reset).update(
         cmi={}, progress=0, satisfied=False,
     )
     counts = {key: value for key, value in attempts.items() if key not in reset}
     counts[scope_id] = count + 1
-    return clear[0], counts
+    return target, counts
 
 
 def _linear_navigation(clusters, lessons, snapshots, session, current, terminating):
@@ -766,6 +786,14 @@ def _transition(clusters, lessons, statuses, attempts, index):
             return {}
         stop = node.get('stop', index + 1)
         if path and stop < path[-1]['stop']:
+            # A forward-only learner cannot repair a missed prerequisite after
+            # leaving its writer. Check every future reader, including after
+            # an exitParent that skips intervening activities.
+            behind = {item['id'] for item in lessons[:stop]}
+            for later in lessons[stop:]:
+                if (any(key in behind and not statuses[key].satisfied for key in later['requires_pass'])
+                        or any(key in behind and not statuses[key].completed for key in later['requires_completion'])):
+                    return {}
             return {'action': 'continue', 'next': lessons[stop]['id']}
         # Crossing the end of a cluster also terminates its attempt.
     return {'action': 'exitAll'}

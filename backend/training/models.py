@@ -415,6 +415,8 @@ class ScormRun(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     package = models.ForeignKey(ScormPackage, on_delete=models.CASCADE)
     activity_ids = models.JSONField()
+    # Selection made once survives even when a parent omits this branch on a later attempt.
+    pinned_choices = models.JSONField(default=dict, db_default={})
     session = models.ForeignKey(ScormSession, null=True, on_delete=models.SET_NULL)
     retry = models.CharField(blank=True, default='', max_length=200)
     review = models.CharField(blank=True, default='', max_length=200)
