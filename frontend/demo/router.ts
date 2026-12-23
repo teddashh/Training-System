@@ -203,44 +203,31 @@ export function createRouter(state: DemoState, options: {
     }
     return { ...row, quiz };
   }
-  function examOpensFor(exam: typeof state.data.exams[number]): string | null {
-    if (exam.audience !== 'course')
-      return exam.starts_at;
-    const rows = state.data.enrollments.filter(e => e.user_id === state.data.userId && e.status === 'approved' && e.attendance !== 'absent' && exam.courses.includes(e.course));
-    const ends: string[] = [];
-    for (const r of rows) {
-      const c = state.data.courses.find(course => course.id === r.course);
-      if (!c)
-        continue;
-      if (c.delivery_mode !== 'scheduled')
-        return exam.starts_at;
-      const s = c.sessions.find(session => session.id === r.session?.id && !session.cancelled);
-      if (s)
-        ends.push(s.ends_at);
-    }
-    if (!ends.length)
-      return null;
-    const sessionEnd = ends.sort((a, b) => Date.parse(a) - Date.parse(b))[0];
-    return exam.starts_at && Date.parse(exam.starts_at) > Date.parse(sessionEnd) ? exam.starts_at : sessionEnd;
-  }
-  function isAvailableToMe(exam: typeof state.data.exams[number], person=state.data.userId): boolean {
-    if (!exam.published)
-      return false;
-    if (exam.audience === 'course') {
-      return state.data.enrollments.some(e => {
-        if (e.user_id !== person || e.status !== 'approved' || e.attendance === 'absent' || !exam.courses.includes(e.course))
-          return false;
-        if (exam.completionCourses?.includes(e.course) && !e.completed_at) return false;
-        const c = state.data.courses.find(course => course.id === e.course);
-        if (!c)
-          return false;
-        return c.delivery_mode !== 'scheduled' || c.sessions.some(s => s.id === e.session?.id && !s.cancelled);
-      });
-    }
-    return exam.available_to_me;
-  }
-  /** Whether this training lets people take this quiz before their session ends (changed on the Training page). */
   const early = (course: number, exam: number) => state.data.earlyQuizzes.includes(`${course}:${exam}`);
+  // Admission and timing must use the same registration. An unfinished
+  // self-paced course cannot shorten a different link's session wait.
+  function examAccess(exam: typeof state.data.exams[number], person=state.data.userId) {
+    const denied = {available:false, opens:null};
+    const immediate = {available:true, opens:exam.starts_at};
+    if (!exam.published) return denied;
+    if (state.data.assignments.some(a => a.kind === 'exam' && a.user_id === person &&
+        a.target_id === exam.id && a.available)) return immediate;
+    if (exam.audience !== 'course') return exam.available_to_me ? immediate : denied;
+    let first: string | null = null;
+    for (const row of state.data.enrollments) {
+      if (row.user_id !== person || row.status !== 'approved' || !exam.courses.includes(row.course)) continue;
+      const course = state.data.courses.find(c => c.id === row.course);
+      if (!course || !released(course)) continue;
+      if (exam.completionCourses?.includes(row.course) && !row.completed_at) continue;
+      if (course.delivery_mode !== 'scheduled') return immediate;
+      const session = course.sessions.find(s => s.id === row.session?.id);
+      if (!session || session.cancelled || row.attendance === 'absent') continue;
+      if (early(row.course,exam.id)) return immediate;
+      if (!first || Date.parse(session.ends_at) < Date.parse(first)) first = session.ends_at;
+    }
+    if (!first) return denied;
+    return {available:true, opens:exam.starts_at && Date.parse(exam.starts_at) > Date.parse(first) ? exam.starts_at : first};
+  }
   function examView(exam: typeof state.data.exams[number]) {
     return examViewForAttempts(exam, state.data.attempts.filter(a => a.exam_id === exam.id && a.user_id === state.data.userId));
   }
@@ -252,8 +239,7 @@ export function createRouter(state: DemoState, options: {
     const submitted = attempts.filter(a => a.status !== 'in_progress' || (a.reopen_count || 0) > 0 || a.style === 'standard');
     const last = submitted.filter(a => a.status !== 'in_progress').at(-1);
     const can_manage = !guest && !!current()?.access.exams && current()?.access.exams !== 'none';
-    const available_to_me = isAvailableToMe(exam);
-    const opens = examOpensFor(exam);
+    const {available:available_to_me, opens} = examAccess(exam);
     const starts_at = can_manage ? exam.starts_at : opens;
     const unsubmitted = attempts.some(a => a.status === 'in_progress' && !(a.reopen_count || 0) && a.style !== 'standard');
     const latest = [...submitted].sort((a, b) => b.number - a.number)[0];
@@ -398,7 +384,7 @@ export function createRouter(state: DemoState, options: {
     return json(publicAttempt(attempt));
   }
   function startAttempt(exam: typeof state.data.exams[number], owner: {id: number; display_name: string}, guest = false): Response {
-    if (exam.completionCourses?.length && (guest || !isAvailableToMe(exam,owner.id)))
+    if (exam.completionCourses?.length && (guest || !examAccess(exam,owner.id).available))
       return error('You are not assigned to this exam.',403);
     const attempts = state.data.attempts.filter(a => a.exam_id === exam.id && a.user_id === owner.id);
     let active = attempts.find(a => a.status === 'in_progress');
@@ -409,7 +395,7 @@ export function createRouter(state: DemoState, options: {
     const newStandard = exam.style === 'standard';
     const view = examViewForAttempts(exam, newStandard ? attempts.filter(a => a !== active) : attempts, guest);
     if (!exam.published || (!guest && !view.available_to_me)) return error('You are not assigned to this exam.', 403);
-    const opens = guest ? exam.starts_at : examOpensFor(exam);
+    const opens = guest ? exam.starts_at : examAccess(exam).opens;
     const closed = !!exam.ends_at && Date.parse(exam.ends_at) <= now();
     const extended = !newStandard && active?.deadline && Date.parse(active.deadline) > now();
     if ((opens && Date.parse(opens) > now()) || (closed && !extended)) return error('This exam is outside its availability window.', 403);
@@ -506,7 +492,7 @@ export function createRouter(state: DemoState, options: {
     const user = current() || (guestSession && parts[0] === 'attempts' ? d.users[2] : undefined);
     if (parts[0] === 'learning') {
       if (!user || user.is_active===false) return error('Sign in to continue.',403);
-      return learningRequest({data:d,viewer:user,released,available:isAvailableToMe,json,changed,error},method,path,query,body);
+      return learningRequest({data:d,viewer:user,released,available:(exam,person) => examAccess(exam,person).available,json,changed,error},method,path,query,body);
     }
     if (key === 'auth/session/' && method === 'GET')
       return json({ user: user || null, entra_enabled: false, demo_mode: true, languages: ['en', 'zh-TW', 'es'], sign_in: { entra: false, google: false, password: true }, email_enabled: false, options: d.options });
@@ -611,11 +597,11 @@ export function createRouter(state: DemoState, options: {
       : key === 'courses/' ? method === 'POST' && editingCourse
       : key === 'courses/:id/'
       ? method === 'DELETE' || method === 'PATCH' && (editingCourse || Object.keys(body).length === 1 && (body.published === true || 'content_timing' in body))
-      : key === 'courses/:id/assessments/' ? method === 'PATCH' && (typeof body.allow_before_session_end === 'boolean' || 'release' in body)
+      : key === 'courses/:id/assessments/' ? method === 'POST' || method === 'PATCH'
       : key === 'courses/:id/sessions/:session/' ? method === 'DELETE'
       : key === 'question-bank/:id/' ? method === 'PATCH'
       : key === 'settings/:section/' ? method === 'PUT' && parts[1] === 'options'
-      : key === 'exams/:id/' ? method === 'DELETE' || method === 'PATCH' && ['title','style','questions','question_pools','questions_per_attempt'].some(field => field in body)
+      : key === 'exams/:id/' ? method === 'DELETE' || method === 'PATCH' && ['title','style','questions','question_pools','questions_per_attempt','published'].some(field => field in body)
       : key === 'previews/:id/' ? ['PATCH','POST','DELETE'].includes(method)
       : key === 'courses/:id/materials/uploads/' ? ['POST','DELETE'].includes(method)
       : key === 'courses/:id/materials/:material/' ? ['PATCH','DELETE'].includes(method) : key === 'attempts/:id/' ? ['PATCH', 'POST'].includes(method) : method === 'POST');
@@ -963,8 +949,9 @@ export function createRouter(state: DemoState, options: {
         const mine = method === 'GET' && query.get('mine') === '1';
         if (mine ? !view.can_learn : !manager() || user.access.results !== 'all')
           return error('Permission denied.', 403);
-        const rows = (d.scormActivity || []).filter(r => r.course === id && (!mine || r.user === user.id));
+        const history = d.scormActivity || [];
         if (method === 'POST') {
+          const rows = history.filter(r => r.course === id);
           const session = rows.find(r => r.id === Number(body.session) && r.saved_at);
           if (!session) return error('Not found.', 404);
           if (typeof body.feedback !== 'string' || body.feedback.length > 4000) return error(notSaved, 400);
@@ -972,19 +959,28 @@ export function createRouter(state: DemoState, options: {
           for (const row of rows) if (row.user === session.user) row.feedback = feedback;
           return changed({ feedback });
         }
-        const before = Number(query.get('before') || Infinity);
+        const cursor = query.get('before');
+        const before = cursor === null ? Infinity : Number(cursor);
         const search = (query.get('search') || '').trim().toLowerCase();
-        const items = rows.filter(row => row.id < before).flatMap(row => {
-          const person = d.users.find(p => p.id === row.user);
-          if (!person || ![person.display_name, person.username].some(s => s.toLowerCase().includes(search))) return [];
-          return [{
+        if ((cursor !== null && (!Number.isSafeInteger(before) || before < 1)) || search.length > 100)
+          return error('Invalid request.', 400);
+        const people = new Map(d.users.filter(p => (!mine || p.id === user.id) &&
+          (!search || [p.display_name, p.username].some(s => s.toLowerCase().includes(search)))).map(p => [p.id,p]));
+        const items = [];
+        // Launch prepends sessions in descending id order, as in the server report.
+        for (const row of history) {
+          if (row.course !== id || row.id >= before) continue;
+          const person = people.get(row.user);
+          if (!person) continue;
+          if (items.length === 20) return json({ items, next: items[19].id });
+          items.push({
             id: row.id, learner: person.display_name || person.username, package: course.package?.title || course.title,
             version: course.package?.version || '', started_at: row.started_at, saved_at: row.saved_at,
             centiseconds: row.saved_at ? Math.max(0, Math.round((Date.parse(row.saved_at) - Date.parse(row.started_at)) / 10)) : 0,
             feedback: row.feedback, status: row.status, success: row.success ?? null, score: row.score ?? null, scaled: false, interactions: row.interactions ?? [], comments: [],
-          }];
-        });
-        return json({ items: items.slice(0, 20), next: items.length > 20 ? items[19].id : null });
+          });
+        }
+        return json({ items, next: null });
       }
       if (key === 'courses/:id/' && method === 'GET')
         return json(view);
@@ -1208,26 +1204,44 @@ export function createRouter(state: DemoState, options: {
           session: session.id, rows: report, counts: Object.fromEntries([...new Set(report.map(r => r.outcome))].map(outcome => [outcome, report.filter(r => r.outcome === outcome).length])), notified: 0
         });
       }
-      if (key === 'courses/:id/assessments/' && method === 'PATCH') {
-        // The option of one quiz of this training; kept for this visit like the demo's other changes.
-        const pair = `${id}:${Number(body.exam)}`;
-        const linked = d.exams.find(e => e.id === Number(body.exam) && e.courses.includes(id));
-        if (!linked) return error(notSaved);
-        if ('release' in body) {
-          if (course.delivery_mode !== 'self_paced' || (body.release !== 'immediate' && body.release !== 'after_completion')) return error(notSaved);
-          const courses = new Set(linked.completionCourses);
-          if (body.release === 'after_completion') courses.add(id);
-          else courses.delete(id);
-          linked.completionCourses = [...courses];
-          return changed({linked:courseView(course).assessments, available:d.exams.filter(e => !e.courses.includes(id)).map(examView)});
+      if (key === 'courses/:id/assessments/') {
+        if (method !== 'GET') {
+          const exam = d.exams.find(e => e.id === body.exam);
+          if (!exam) return error(notSaved);
+          const attached = exam.courses.includes(id);
+          const {attach = true, release, allow_before_session_end: allow, publish = false} = body;
+          const scheduled = course.delivery_mode === 'scheduled';
+          if (typeof attach !== 'boolean' || typeof publish !== 'boolean' ||
+              (allow !== undefined && typeof allow !== 'boolean') ||
+              (release !== undefined && release !== 'immediate' && release !== (scheduled ? 'after_session' : 'after_completion')) ||
+              (method === 'PATCH' && (!attached || !attach || publish || (release === undefined && allow === undefined))) ||
+              (publish && (!attach || exam.audience === 'invitation' || !exam.question_count))) return error(notSaved);
+          if (publish && !exam.published) {
+            if (exam.audience === 'all') exam.audience = 'course';
+            exam.published = true;
+          }
+          if (attach !== attached) {
+            if (attach) exam.courses.push(id);
+            else exam.courses = exam.courses.filter(cid => cid !== id);
+          }
+          if (!attach || release !== undefined) {
+            const required = new Set(exam.completionCourses);
+            if (attach && release === 'after_completion') required.add(id);
+            else required.delete(id);
+            exam.completionCourses = [...required];
+          }
+          const pair = id + ':' + exam.id;
+          if (!attach || allow !== undefined || release === 'immediate' || !attached) {
+            d.earlyQuizzes = d.earlyQuizzes.filter(key => key !== pair);
+            if (attach && scheduled && (allow ?? (release === 'immediate' || !attached))) d.earlyQuizzes.push(pair);
+          }
+          state.save();
         }
-        d.earlyQuizzes = d.earlyQuizzes.filter(value => value !== pair);
-        if (body.allow_before_session_end) d.earlyQuizzes.push(pair);
-        state.save();
-        return json({ ok: true });
+        return json({
+          linked: (method === 'GET' ? view : courseView(course)).assessments,
+          available: d.exams.filter(e => !e.courses.includes(id)).map(e => ({...examView(e), other_courses:e.courses.length})),
+        });
       }
-      if (key === 'courses/:id/assessments/' && method === 'GET')
-        return json({ linked: view.assessments, available: d.exams.filter(e => !e.courses.includes(id)).map(examView) });
     }
     const paged = query.has('page') || query.has('page_size');
     if (['users/', 'courses/', 'question-bank/'].includes(key) && method === 'GET' && paged &&
@@ -1249,6 +1263,9 @@ export function createRouter(state: DemoState, options: {
       const source = duplicatingExam ? d.exams.find(e => e.id === id) : undefined;
       if (duplicatingExam && !d.options.duplicate) return error('Permission denied.', 403);
       if (duplicatingExam) return source ? changed(examView(copyExam(source)), 201) : error('Not found.', 404);
+      if ('published' in body && typeof body.published !== 'boolean') return error(notSaved);
+      if ('courses' in body && (!Array.isArray(body.courses) || new Set(body.courses).size !== body.courses.length ||
+          body.courses.some(cid => !d.courses.some(course => course.id === cid)))) return error(notSaved);
       if ('style' in body && !['internal', 'standard'].includes(String(body.style))) return json({style: ['Invalid exam style.']}, 400);
       const existing = key === 'exams/:id/' ? d.exams.find(e => e.id === id) : undefined;
       if (key === 'exams/:id/' && !existing) return error('Not found.', 404);
@@ -1263,6 +1280,7 @@ export function createRouter(state: DemoState, options: {
       if (exam.completionCourses) exam.completionCourses = exam.completionCourses.filter(cid => exam.courses.includes(cid));
       const plan = planPaper(exam);
       if (typeof plan === 'string') return error(plan);
+      if (exam.published && !plan.count) return error('Add questions before publishing.');
       if ('practice_ids' in body) {
         const ids = body.practice_ids;
         if (!Array.isArray(ids) || new Set(ids).size !== ids.length || ids.length > 50)
@@ -1296,7 +1314,7 @@ export function createRouter(state: DemoState, options: {
       const view = examView(exam);
       if (key === 'exams/:id/practice/') {
         const paper = d.practice[exam.id];
-        const opens = examOpensFor(exam);
+        const opens = examAccess(exam).opens;
         if (!paper?.questions.length || !view.available_to_me || (opens && Date.parse(opens) > now()) ||
             (exam.ends_at && Date.parse(exam.ends_at) <= now())) return error('Permission denied.', 403);
         const saved = paper.progress[user.id] ??= {revision:crypto.randomUUID(), results:{}};
@@ -1358,7 +1376,7 @@ export function createRouter(state: DemoState, options: {
         return changed({used,limit:budget.limit ?? exam.max_attempts,operation:body.operation});
       }
       if (key === 'exams/:id/budget/' && method === 'GET')
-        return json({ ...view, starts_at: examOpensFor(exam) });
+        return json({ ...view, starts_at: examAccess(exam).opens });
       if (key === 'exams/:id/marks/regrades/' || key === 'exams/:id/marks/regrades/:record/') {
         if (user.access.results !== 'all') return error('Permission denied.',403);
         const submitted = d.attempts.filter(a => a.exam_id === id && ['graded','pending_review'].includes(a.status));

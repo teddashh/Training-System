@@ -306,3 +306,66 @@ test('a self-hosted course can require SCORM completion before a separate native
     await learner.close();
   }
 });
+
+test('course managers link two papers and learners see both unlocked papers after completion',async({page})=>{
+  await page.goto(url+'?lang=en');
+  const card=page.locator('[data-course=handover]');
+  await expect(card.locator('.final-exam')).toHaveCount(1);
+  const settings=url+'?route='+encodeURIComponent(base+'authoring?course=9&action=edit');
+  await page.goto(settings);
+  const editor=page.locator('.course-assessments');
+  const choices=editor.getByLabel('Existing quiz',{exact:true});
+  const extra='Supplier payment';
+  const option=choices.locator('option').filter({hasText:extra});
+  await choices.selectOption((await option.getAttribute('value'))!);
+  await editor.getByRole('button',{name:'Attach quiz',exact:true}).click();
+  const row=editor.locator('.assessment-link').filter({hasText:extra});
+  await row.getByRole('checkbox').click();
+  await expect(row).toContainText('This setting applies to this course only.');
+  await page.goto(url);
+  await page.locator('.demo-bar select').selectOption('learner');
+  await expect(card.locator('.text-btn')).toHaveCount(0);
+  await expect(card.locator('.exam-start')).toHaveCount(0);
+  await card.locator('.case-actions .primary').click();
+  const frame=page.frameLocator('.scorm-frame');
+  await lessons(frame);
+  await complete(frame);
+  await page.locator('.learning-player .modal-footer .primary').click();
+  await expect(card.locator('.exam-start')).toHaveCount(2);
+  await card.locator('.final-exam').filter({hasText:extra}).locator('.exam-start').click();
+  await expect(page.getByRole('dialog')).toContainText(extra);
+});
+
+test('an instructor adds a Taiwan pair once, then publishes its exam independently in the course editor',async({page})=>{
+  const settings=url+'?lang=en&route='+encodeURIComponent(base+'settings');
+  await page.goto(settings);
+  const title='製造現場的跨班交接與工單追蹤';
+  const catalog=page.getByRole('dialog');
+  const row=catalog.locator('article').filter({hasText:title});
+  async function browse() {
+    await page.getByRole('button',{name:'Browse courses'}).click();
+    await catalog.getByLabel('Country').selectOption('TW');
+  }
+  await browse();
+  await row.getByRole('checkbox').check();
+  await catalog.getByRole('button',{name:'Add drafts (1)'}).click();
+  await expect(row.getByRole('checkbox')).toBeDisabled();
+  await row.getByRole('button',{name:'Edit course',exact:true}).click();
+  await expect(page.getByLabel('Course title',{exact:true})).toHaveValue(title);
+  const link=page.locator('.assessment-link').filter({hasText:title});
+  await expect(link.getByRole('checkbox')).toBeChecked();
+  await link.getByRole('button',{name:'Publish quiz',exact:true}).click();
+  const confirm=page.getByRole('dialog',{name:'Publish quiz',exact:true});
+  await expect(confirm).toContainText('when they complete it');
+  await confirm.getByRole('button',{name:'Publish quiz',exact:true}).click();
+  await expect(link.getByText('Published',{exact:true})).toBeVisible();
+  await page.goto(settings);
+  await browse();
+  await expect(row.getByRole('checkbox')).toBeDisabled();
+  await row.getByRole('button',{name:'Edit course',exact:true}).click();
+  await expect(link.getByText('Published',{exact:true})).toBeVisible();
+  const edit=new URL(page.url());
+  edit.searchParams.set('lang','es');
+  await page.goto(edit.href);
+  await expect(link.getByRole('checkbox')).toBeChecked();
+});

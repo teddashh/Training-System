@@ -1921,3 +1921,106 @@ test('each SCORM course releases a separate final only to the learner who comple
     state.switchView('learner');
   }
 });
+
+test('assessment links persist, detach independently, and never publish a draft implicitly', async () => {
+  const {state, call, storage, now, route} = setup();
+  const path = 'courses/9/assessments/';
+  const other = 'courses/10/assessments/';
+  const exam = state.data.exams.find(e => e.completionCourses?.includes(10))!.id;
+  const link = {exam,attach:true};
+  type Options = {linked:Course['assessments'];available:Course['assessments']};
+  for (let n=0;n<2;n++) {
+    const updated = await call<Options>(path,'POST',link);
+    assert.equal(updated.linked.filter(e => e.id === exam).length,1);
+    assert.equal(updated.available.some(e => e.id === exam),false);
+  }
+  await call(path,'PATCH',{exam,release:'after_completion'});
+  const restored = createState(storage,now).data.exams.find(e => e.id===exam)!;
+  assert.deepEqual(restored.completionCourses,[10,9]);
+  state.switchView('learner');
+  assert.equal(route('POST',path,undefined,{exam,attach:false}).status,403);
+  state.switchView('admin');
+  for (let n=0;n<2;n++) {
+    const updated = await call<Options>(path,'POST',{exam,attach:false});
+    assert.equal(updated.available.some(e=>e.id===exam),true);
+    assert.equal(updated.linked.some(e=>e.id===exam),false);
+  }
+  assert.deepEqual(state.data.exams.find(e=>e.id===exam)?.completionCourses,[10]);
+  assert.equal((await call<Options>(other)).linked[0].release,'after_completion');
+  const draft=await route('POST','exams/'+exam+'/duplicate/').json() as Exam;
+  const response=await call<Options>(path,'POST',{exam:draft.id,attach:true});
+  assert.equal(response.linked.find(e=>e.id===draft.id)?.published,false);
+  assert.equal(route('POST',path,undefined,{exam,attach:'false'}).status,400);
+});
+
+test('regional drafts publish independently from course settings with their completion gate intact',async()=>{
+  const {state,route,call,storage,now}=setup();
+  await call('settings/curriculum/','POST',{country:'US',ids:[(await call<{items:{id:string}[]}>('settings/curriculum/?country=US')).items[0].id]});
+  const course=state.data.courses.at(-1)!, exam=state.data.exams.at(-1)!;
+  const paper='exams/'+exam.id+'/', path='courses/'+course.id+'/';
+  assert.equal((await call<Exam>(paper,'PATCH',{published:true,audience:'course'})).published,true);
+  assert.equal(course.published,false);
+  assert.deepEqual(exam.completionCourses,[course.id]);
+  await call(path,'PATCH',{published:true});
+  state.switchView('learner');
+  assert.equal(route('PATCH',paper,undefined,{published:false}).status,403);
+  await call(path+'enroll/','POST');
+  assert.equal(route('POST',paper+'start/').status,403);
+  await call(path+'complete/','POST');
+  assert.equal((await call<Exam>(paper)).available_to_me,true);
+  state.switchView('admin');
+  await call(paper,'PATCH',{published:false});
+  assert.equal(createState(storage,now).data.exams.at(-1)?.published,false);
+  assert.equal(course.published,true);
+  const empty=await call<Exam>('exams/','POST',{title:'No paper'});
+  assert.equal(route('PATCH','exams/'+empty.id+'/',undefined,{published:true}).status,400);
+  assert.equal(route('PATCH',paper,undefined,{published:'true'}).status,400);
+  assert.equal(exam.published,false);
+});
+
+test('the earliest eligible enrollment sets the exam clock without borrowing an unfinished link',async()=>{
+  const {state,call,route,now}=setup();
+  const scheduled=state.data.courses.find(c=>c.id===7)!;
+  const session=scheduled.sessions[0];
+  const registration=state.data.enrollments.find(e=>e.course===7 && e.user_id===3)!;
+  registration.status='approved';
+  const exam=state.data.exams.find(e=>e.id===2)!;
+  exam.courses.push(1);
+  exam.completionCourses=[1];
+  const path='exams/2/';
+  state.switchView('learner');
+  assert.equal((await call<Exam>(path)).starts_at,session.ends_at);
+  assert.equal(route('POST',path+'start/').status,403);
+  state.switchView('admin');
+  await call('courses/7/assessments/','PATCH',{exam:2,allow_before_session_end:true});
+  state.switchView('learner');
+  assert.equal((await call<Exam>(path)).starts_at,exam.starts_at);
+  scheduled.published=false;
+  assert.equal((await call<Exam>(path)).available_to_me,false);
+  const self=state.data.enrollments.find(e=>e.course===1 && e.user_id===3)!;
+  self.completed_at=new Date(now).toISOString();
+  assert.equal((await call<Exam>(path)).available_to_me,true);
+  state.data.courses[0].release_at=new Date(now+86400000).toISOString();
+  assert.equal((await call<Exam>(path)).available_to_me,false);
+});
+
+test('SCORM activity paginates newest first, validates cursors and filters before slicing',async()=>{
+  const {call,route,state}=setup();
+  const path='courses/4/scorm-sessions/';
+  type Page={items:{id:number}[];next:number|null};
+  await call('scorm/demo-digital-tools/launch/','POST');
+  state.switchView('learner');
+  for (let i=0;i<24;i++) await call('scorm/demo-digital-tools/launch/','POST');
+  const first=await call<Page>(path+'?mine=1');
+  assert.equal(first.items.length,20);
+  assert.equal(first.next,6);
+  const second=await call<Page>(path+'?mine=1&before='+first.next);
+  assert.deepEqual(second.items.map(row=>row.id),[5,4,3,2]);
+  assert.equal(second.next,null);
+  for(const arg of ['before=no','before=-1','before=0','before=2.5','search='+'a'.repeat(101)])
+    assert.equal(route('GET',path,new URLSearchParams('mine=1&'+arg)).status,400,arg);
+  state.switchView('admin');
+  assert.deepEqual((await call<Page>(path+'?mine=1')).items.map(row=>row.id),[1]);
+  assert.equal((await call<Page>(path+'?search=missing')).next,null);
+  assert.deepEqual((await call<Page>(path+'?before=3')).items.map(row=>row.id),[2,1]);
+});

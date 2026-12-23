@@ -4,7 +4,8 @@ import { api } from '../src/api';
 import { LanguagePicker, t, useLocale } from '../src/i18n';
 import { appPath } from '../src/paths';
 import { examLearnerState } from '../src/examLearnerState';
-import type { Course } from '../src/types';
+import { RetryMessage, useRetryStatus } from '../src/RetryAvailability';
+import type { Assessment, Course } from '../src/types';
 import { ErrorBox, Spinner } from '../src/ui';
 import { catalogue } from './showcase/library';
 import type { DemoState } from './state';
@@ -16,15 +17,13 @@ function workspace(path: string) {
   return appPath('/?route=' + encodeURIComponent(appPath(path)));
 }
 
-function FinalExam({course, state}: {course:Course; state:DemoState}) {
-  const paper = state.data.exams.find(e => e.courses.includes(course.id) && e.published);
-  const exam = course.assessments.find(a => a.id === paper?.id);
-  const status = exam?.available_to_me ? examLearnerState(exam).state : null;
-  const result = exam?.last_result;
+function FinalExam({exam}: {exam:Assessment}) {
+  const retry = useRetryStatus(exam);
+  const status = examLearnerState(exam, retry.now).state;
+  const result = exam.last_result;
   const canStart = status === 'ready' || status === 'active' || status === 'retake';
   return <div className="final-exam">
-    <strong>{!status && <LockKeyhole size={16}/>}{t('End-of-course exam')}</strong>
-    {exam && status ? <>
+      <strong>{t('End-of-course exam')}</strong>
       <span>{exam.title}</span>
       {result && <a className="exam-result" href={workspace('/attempt/' + result.id)}>
         {t('View exam result')}{result.score != null && ' · ' + result.score + ' · ' + (result.passed ? t('Passed') : t('Failed'))}
@@ -32,9 +31,8 @@ function FinalExam({course, state}: {course:Course; state:DemoState}) {
       {canStart && <a className="btn exam-start" href={workspace('/exams?exam=' + exam.id + '&action=start')}>
         {status === 'active' ? t('Resume') : status === 'retake' ? t('Retake') : t('Review exam rules')} <ArrowRight size={16}/>
       </a>}
-      {!canStart && !result && <span>{t('Exam unavailable')}</span>}
-    </> : <span>{paper && !course.enrollment?.completed_at ?
-      t('Complete and close the course to unlock the exam.') : t('Exam unavailable')}</span>}
+      <RetryMessage value={exam} status={retry} showOpening />
+      {!canStart && !result && !retry.waiting && !exam.round_awaiting_grading && <span>{t('Exam unavailable')}</span>}
   </div>;
 }
 
@@ -97,7 +95,14 @@ export default function Showcase({state}: {state: DemoState}) {
               <a className="btn" href={appPath('/courses/' + item.slug + '-' + lang + '.zip')}>SCORM {t('Course ZIP')} ↓</a>
               {course.can_manage && <button className="text-btn" onClick={() => setReport({course,mine:false})}>{t('Class activity')}</button>}
             </div>
-            <FinalExam course={course} state={state} />
+            {course.assessments.filter(e => e.published && e.available_to_me)
+              .map(exam => <FinalExam key={exam.id} exam={exam} />)}
+            {!course.enrollment?.completed_at && state.data.exams.some(e =>
+              e.published && e.courses.includes(course.id) && e.completionCourses?.includes(course.id)) &&
+              <div className="final-exam">
+                <strong><LockKeyhole size={16}/>{t('End-of-course exam')}</strong>
+                <span>{t('Complete and close the course to unlock the exam.')}</span>
+              </div>}
           </section>
         </article>;
       })}
