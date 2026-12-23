@@ -71,6 +71,22 @@ class TrainingLifecycleTests(TestCase):
         self.assertEqual(preview['counts'], {'sessions': 1, 'enrollments': 1, 'assignments': 0})
         self.assertEqual(preview['title'], self.course.title)
 
+    def test_confirmation_is_bound_to_impact_and_target_even_with_equal_titles(self):
+        url = f'/api/courses/{self.course.pk}/'
+        preview = self.client.get(url + 'deletion-preview/').data
+        body = {'confirm_title': self.course.title, 'confirm_preview': preview}
+        duplicate = Course.objects.create(owner=self.owner, title=self.course.title, delivery_mode='scheduled')
+        self.assertEqual(self.client.delete(f'/api/courses/{duplicate.pk}/', body, format='json').status_code, 400)
+        for field, value in [('kind', 'exam'), ('id', duplicate.pk), ('counts', {})]:
+            invalid = {**body, 'confirm_preview': {**preview, field: value}}
+            self.assertEqual(self.client.delete(url, invalid, format='json').status_code, 400)
+        Enrollment.objects.create(course=self.course, user=self.other, session=self.session)
+        self.assertEqual(self.client.delete(url, body, format='json').status_code, 400)
+        self.assertEqual(self.course.enrollments.count(), 2)
+        body['confirm_preview'] = self.client.get(url + 'deletion-preview/').data
+        self.assertEqual(self.client.delete(url, body, format='json').status_code, 204)
+        self.assertTrue(Course.objects.filter(pk=duplicate.pk).exists())
+
     def test_course_delete_cleans_dependencies_but_preserves_exam_results(self):
         attempt = start_attempt(self.exam.pk, identity_for_user(self.learner))
         LearningAssignment.objects.create(course=self.course, user=self.learner, created_by=self.owner)

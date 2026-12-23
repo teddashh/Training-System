@@ -28,7 +28,7 @@ def deletion_preview(user, model, pk):
         counts = {'questions': target.questions.count(), 'attempts': target.attempt_set.count(),
                   'assignments': LearningAssignment.objects.filter(exam=target).count(),
                   'invitations': target.invitation_set.count(), 'courses': target.assessment_links.count()}
-    return {'title': target.title, 'counts': counts}
+    return {'id': target.pk, 'kind': model._meta.model_name, 'title': target.title, 'counts': counts}
 
 
 @transaction.atomic
@@ -56,6 +56,10 @@ def delete_training(user, model, pk, data):
             assessment_links__course=target).order_by('pk'))
     kind = 'course' if model is Course else 'exam'
     detail = deletion_preview(user, model, pk)
+    # Older clients only send the title. Updated clients must still be looking
+    # at the same object and counts after acquiring the deletion locks.
+    if 'confirm_preview' in data and data['confirm_preview'] != detail:
+        raise ValidationError(translate('The records have changed. Reopen the dialog to review them before deleting.'))
     if model is Exam and target.attempt_set.exists():
         raise ValidationError(translate('This exam has attempts or results and cannot be deleted. Unpublish it instead.'))
     # Preserve delivery evidence while preventing queued messages from linking to a removed target.

@@ -20088,5 +20088,15 @@
     "en": "Select a course",
     "zh-TW": "選擇課程",
     "es": "Seleccionar un curso"
+  },
+  "The records have changed. Reopen the dialog to review them before deleting.": {
+    "en": "The records have changed. Reopen the dialog to review them before deleting.",
+    "zh-TW": "資料已異動。請重新開啟視窗，確認最新資料後再刪除。",
+    "es": "Los datos han cambiado. Vuelve a abrir el diálogo para revisarlos antes de eliminar."
+  },
+  "Built-in demo examples are protected. You can delete your own drafts.": {
+    "en": "Built-in demo examples are protected. You can delete your own drafts.",
+    "zh-TW": "內建展示範例受保護。你可以刪除自己建立的草稿。",
+    "es": "Los ejemplos de la demostración están protegidos. Puedes eliminar tus borradores."
   }
 }

@@ -1,3 +1,4 @@
+import { removeTraining } from './lifecycle.ts';
 import {learningRequest} from './learning.ts';
 import {lessonId,lessonRequest,lessonSections,sampleClip,updateProgress} from './lessons.ts';
 import taiwan from '../../shared/curriculum/TW.json' with { type: 'json' };
@@ -602,12 +603,12 @@ export function createRouter(state: DemoState, options: {
     const supportedWrite = route.write && (key === 'dashboard/costs/:id/' ? method === 'DELETE'
       : key === 'courses/' ? method === 'POST' && editingCourse
       : key === 'courses/:id/'
-      ? method === 'PATCH' && (editingCourse || Object.keys(body).length === 1 && (body.published === true || 'content_timing' in body))
+      ? method === 'DELETE' || method === 'PATCH' && (editingCourse || Object.keys(body).length === 1 && (body.published === true || 'content_timing' in body))
       : key === 'courses/:id/assessments/' ? method === 'PATCH' && typeof body.allow_before_session_end === 'boolean'
       : key === 'courses/:id/sessions/:session/' ? method === 'DELETE'
       : key === 'question-bank/:id/' ? method === 'PATCH'
       : key === 'settings/:section/' ? method === 'PUT' && parts[1] === 'options'
-      : key === 'exams/:id/' ? method === 'PATCH' && ['title','style','questions','question_pools','questions_per_attempt'].some(field => field in body)
+      : key === 'exams/:id/' ? method === 'DELETE' || method === 'PATCH' && ['title','style','questions','question_pools','questions_per_attempt'].some(field => field in body)
       : key === 'previews/:id/' ? ['PATCH','POST','DELETE'].includes(method)
       : key === 'courses/:id/materials/uploads/' ? ['POST','DELETE'].includes(method)
       : key === 'courses/:id/materials/:material/' ? ['PATCH','DELETE'].includes(method) : key === 'attempts/:id/' ? ['PATCH', 'POST'].includes(method) : method === 'POST');
@@ -617,6 +618,32 @@ export function createRouter(state: DemoState, options: {
       return error(notAvailable);
     if (!user)
       return error('Sign in to continue.', 403);
+    if (['courses/:id/deletion-preview/', 'exams/:id/deletion-preview/'].includes(key)
+        || (method === 'DELETE' && ['courses/:id/', 'exams/:id/'].includes(key))) {
+      const kind = parts[0] === 'courses' ? 'course' : 'exam';
+      if (user.access[kind === 'course' ? 'courses' : 'exams'] !== 'all') return error('Permission denied.', 403);
+      const target = (kind === 'course' ? d.courses : d.exams).find(row => row.id === id);
+      if (!target) return error('Not found.', 404);
+      const sample = createData(now());
+      const protected_sample = (kind === 'course' ? sample.courses : sample.exams).some(row => row.id === id);
+      const assignments = d.assignments.filter(a => a.kind === kind && a.target_id === id).length;
+      const counts = 'sessions' in target
+        ? {assignments, sessions:target.sessions.length, enrollments:ownRows(id).length}
+        : {assignments, questions:target.question_count, attempts:d.attempts.filter(a=>a.exam_id===id).length,
+          courses:target.courses.length, invitations:d.generalInvitations.filter(row=>row.exam===id).length};
+      const preview = {id, kind, protected_sample, title:target.title, counts};
+      if (method === 'GET') return json(preview);
+      if (protected_sample) return error(notSaved);
+      if (body.confirm_title !== target.title) return error('Enter the exact title to confirm deletion.');
+      if ('confirm_preview' in body && JSON.stringify(body.confirm_preview) !== JSON.stringify(preview))
+        return error('The records have changed. Reopen the dialog to review them before deleting.');
+      if (counts.attempts) return error('This exam has attempts or results and cannot be deleted. Unpublish it instead.');
+      if (kind === 'course' && d.courses.some(c => c.prerequisite === id))
+        return error('Remove this prerequisite from other courses before deleting it.');
+      if (kind === 'course') for (const m of d.materials) if (m.course === id) videos.delete(m.id);
+      removeTraining(d, kind, id);
+      return changed(null, 204);
+    }
     if (key === 'courses/inbox/' || key === 'courses/:id/discussion/' || key === 'courses/:id/announcements/')
       return community(d, user, id, parts[2] || 'inbox', query, method === 'GET' ? null : body, {
         manage:manager(), now:now(), released, json, changed, error,
@@ -1179,10 +1206,6 @@ export function createRouter(state: DemoState, options: {
       }
       if (key === 'courses/:id/assessments/' && method === 'GET')
         return json({ linked: view.assessments, available: d.exams.filter(e => !e.courses.includes(id)).map(examView) });
-      if (key === 'courses/:id/deletion-preview/' && method === 'GET')
-        return json({
-          title: course.title, counts: { sessions: course.sessions.length, enrollments: rows.length, assignments: d.assignments.filter(a => a.kind === 'course' && a.target_id === id).length }
-        });
     }
     const paged = query.has('page') || query.has('page_size');
     if (['users/', 'courses/', 'question-bank/'].includes(key) && method === 'GET' && paged &&
@@ -1313,8 +1336,6 @@ export function createRouter(state: DemoState, options: {
       }
       if (key === 'exams/:id/budget/' && method === 'GET')
         return json({ ...view, starts_at: examOpensFor(exam) });
-      if (key === 'exams/:id/deletion-preview/' && method === 'GET')
-        return json({ title: exam.title, counts: { attempts: d.attempts.filter(a => a.exam_id === id).length, questions: exam.question_count } });
       if (key === 'exams/:id/marks/regrades/' || key === 'exams/:id/marks/regrades/:record/') {
         if (user.access.results !== 'all') return error('Permission denied.',403);
         const submitted = d.attempts.filter(a => a.exam_id === id && ['graded','pending_review'].includes(a.status));

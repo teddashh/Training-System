@@ -4,7 +4,7 @@ import { t, useLocale } from './i18n';
 import { ErrorBox, Modal, Spinner } from './ui';
 import type { Course, CourseSession } from './types';
 
-type Preview = { title: string; counts: Record<string, number> };
+type Preview = { id: number; kind: 'course' | 'exam'; protected_sample?: boolean; title: string; counts: Record<string, number> };
 const countLabels: Record<string, string> = {
   sessions: 'Sessions', enrollments: 'Enrollments', assignments: 'Assignments',
   questions: 'Questions', attempts: 'Attempts', invitations: 'Invitations', courses: 'Linked courses',
@@ -15,7 +15,7 @@ export function DeleteTraining({ kind, target, onDeleted }: {
 }) {
   const [open, setOpen] = useState(false);
   return <><button type="button" className="danger-text" onClick={() => setOpen(true)}>{t(kind === 'course' ? 'Delete course' : 'Delete exam')}</button>
-    {open && <DeleteDialog kind={kind} target={target} onClose={() => setOpen(false)} onDeleted={onDeleted} />}</>;
+    {open && <DeleteDialog key={kind + target.id} kind={kind} target={target} onClose={() => setOpen(false)} onDeleted={onDeleted} />}</>;
 }
 
 function DeleteDialog({ kind, target, onClose, onDeleted }: {
@@ -29,12 +29,12 @@ function DeleteDialog({ kind, target, onClose, onDeleted }: {
     api<Preview>(path + 'deletion-preview/').then(data => { if (active) setPreview(data); }).catch(e => { if (active) setError(e.message); });
     return () => { active = false; };
   }, [path]);
-  const blocked = kind === 'exam' && !!preview?.counts.attempts;
+  const blocked = !!preview?.protected_sample || (kind === 'exam' && !!preview?.counts.attempts);
   async function remove(e: React.FormEvent) {
     e.preventDefault(); e.stopPropagation();
     if (!preview || confirmation !== preview.title || blocked || busy) return;
     setBusy(true); setError('');
-    try { await api(path, 'DELETE', { confirm_title: confirmation }); onClose(); onDeleted(); }
+    try { await api(path, 'DELETE', { confirm_title: confirmation, confirm_preview: preview }); onClose(); onDeleted(); }
     catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   return <Modal title={t(kind === 'course' ? 'Delete course' : 'Delete exam')} onClose={onClose} closeDisabled={busy}>
@@ -46,7 +46,8 @@ function DeleteDialog({ kind, target, onClose, onDeleted }: {
           ? 'Permanently delete this course, its content, sessions, enrollments, attendance, learning progress and assignments. Linked exams and their results are kept.'
           : 'Permanently delete this exam, its questions, invitations and assignments, and remove its course links. Courses are kept. Exams with attempts or results cannot be deleted.')}</p>
         <ul>{Object.entries(preview.counts).map(([key, value]) => <li key={key}>{t(countLabels[key])}: {value}</li>)}</ul>
-        {blocked ? <p role="status" className="notice">{t('This exam has attempts or results and cannot be deleted. Unpublish it instead.')}</p>
+        {preview.protected_sample ? <p role="status" className="notice">{t('Built-in demo examples are protected. You can delete your own drafts.')}</p>
+          : blocked ? <p role="status" className="notice">{t('This exam has attempts or results and cannot be deleted. Unpublish it instead.')}</p>
           : <label>{t('Type the title to confirm')}<input autoComplete="off" value={confirmation} disabled={busy} onChange={e => setConfirmation(e.target.value)} /></label>}
       </>}
       <ErrorBox message={error} />

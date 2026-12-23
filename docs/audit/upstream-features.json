@@ -530,7 +530,7 @@
       "id": "Y18",
       "repository": "yaksh",
       "feature": "Offline course ZIP and Markdown course import/export",
-      "status": "partial",
+      "status": "implemented",
       "source": [
         {
           "path": "yaksh/views.py",
@@ -539,10 +539,19 @@
       ],
       "implementation": [
         "vendor/scormly/src/lib/exportProjectZip.ts",
-        "backend/training/scorm.py"
+        "backend/training/scorm.py",
+        "backend/training/portable_courses.py",
+        "backend/training/views.py",
+        "frontend/src/PortableCourse.tsx",
+        "frontend/src/CourseManagement.tsx",
+        "frontend/src/Courses.tsx"
       ],
-      "verification": [],
-      "assessment": "Scormly project/package downloads exist. Yaksh offline course bundles, Markdown uploads/downloads and LMS restore mapping are absent.",
+      "verification": [
+        "backend/training/test_portable_courses.py",
+        "frontend/e2e/portable-course.spec.ts",
+        "frontend/demo/demo.test.ts"
+      ],
+      "assessment": "Native online manager ZIP and Markdown. Signed preview 20 min, 100 MiB ZIP, 4 MiB Markdown, per-scope exam relinking. No hidden, view-only, timed content or learner data. Creates course and lesson drafts only.",
       "priority": 2,
       "routes": [
         "yaksh:download_course",
@@ -1519,7 +1528,7 @@
       "id": "Y47",
       "repository": "yaksh",
       "feature": "Safe Exam Browser config and request verification",
-      "status": "missing",
+      "status": "implemented",
       "source": [
         {
           "path": "yaksh/seb.py",
@@ -1530,9 +1539,28 @@
           "line": 3414
         }
       ],
-      "implementation": [],
-      "verification": [],
-      "assessment": "No SEB policy, config download or request hash verification; current platform has no proctoring claim.",
+      "implementation": [
+        "backend/training/seb.py",
+        "backend/training/models.py",
+        "backend/training/views.py",
+        "backend/training/services.py",
+        "backend/training/exam_files.py",
+        "backend/training/duplication.py",
+        "backend/training/version_snapshots.py",
+        "frontend/src/SafeExamBrowser.tsx",
+        "frontend/src/sebProof.ts",
+        "frontend/src/ExamBudget.tsx",
+        "frontend/src/Exams.tsx",
+        "frontend/src/Attempt.tsx",
+        "frontend/src/useAttemptSession.ts",
+        "frontend/src/App.tsx"
+      ],
+      "verification": [
+        "backend/training/test_seb.py",
+        "frontend/src/sebProof.test.ts",
+        "frontend/e2e/seb.spec.ts"
+      ],
+      "assessment": "Exam managers can generate a plain SEB exam plist or publish a password-protected exam envelope and its write-only Config Key. Admission uses configured APP_ORIGIN and APP_BASE_PATH, checks the official per-URL SEB header or a supported same-origin SEB page proof, and stops on mismatches. Current invitation/account admission still applies. Active attempts block policy changes. Native and guest starts and restarts, GET/PATCH/submit, heartbeat, attachments and desktop answers are covered. Protected exams disable separate phone grants and redemption. Demo mode refuses secret entry. No proctoring guarantee. Django SQLite, local synthetic accounts, random test-only values and Chromium with a simulated SEB page API. No installed Windows/macOS/iOS SEB client or hardware verification. Encrypted profiles accept only bounded password-protected exam envelopes (pswd, 1 MiB). The publisher must test the actual encrypted settings on target devices. Generated profiles use the standard unencrypted plist format. All generated profiles point only to the local exam landing page without invitation or secret material.",
       "priority": 2,
       "routes": [
         "yaksh:download_seb_config"
@@ -3579,16 +3607,25 @@
       "id": "D04",
       "repository": "dashboard",
       "feature": "Financial chart",
-      "status": "upstream_placeholder",
+      "status": "implemented",
       "source": [
         {
           "path": "src/app/components/FinanceChart.tsx",
           "line": 1
         }
       ],
-      "implementation": [],
-      "verification": [],
-      "assessment": "Upstream uses hard-coded income/expense arrays and has no finance model. Company training spend reporting would be a new feature, not a working upstream capability.",
+      "implementation": [
+        "backend/training/training_costs.py",
+        "frontend/src/TrainingCosts.tsx",
+        "frontend/src/ReportsOverview.tsx",
+        "frontend/demo/router.ts"
+      ],
+      "verification": [
+        "backend/training/test_training_costs.py",
+        "frontend/e2e/training-costs.spec.ts",
+        "frontend/demo/costs.test.ts"
+      ],
+      "assessment": "System administrators record expenses and income by course and currency. Monthly totals, voiding and CSV use the same year and currency. No inferred balances or currency conversion.",
       "priority": 2,
       "routes": []
     },
@@ -3931,7 +3968,7 @@
       "id": "D17",
       "repository": "dashboard",
       "feature": "Generic entity forms and delete modals",
-      "status": "upstream_placeholder",
+      "status": "implemented",
       "source": [
         {
           "path": "src/app/components/FormModal.tsx",
@@ -3942,9 +3979,20 @@
           "line": 1
         }
       ],
-      "implementation": [],
-      "verification": [],
-      "assessment": "Only subject/class/teacher actions are implemented upstream. Most other form submits log to the console and most generic delete operations are incorrectly mapped to the subject deletion action. Do not count these as completed business workflows.",
+      "implementation": [
+        "backend/training/lifecycle.py",
+        "frontend/src/TrainingLifecycle.tsx",
+        "frontend/demo/lifecycle.ts",
+        "frontend/src/CourseManagement.tsx",
+        "frontend/src/Exams.tsx",
+        "frontend/src/Management.tsx"
+      ],
+      "verification": [
+        "backend/training/test_lifecycle.py",
+        "frontend/e2e/lifecycle.spec.ts",
+        "frontend/demo/lifecycle.test.ts"
+      ],
+      "assessment": "Entity-specific forms cover people, cohorts, courses and exams. Confirmed deletion is bound to current counts, object ID and kind. Existing exam attempts are protected. Demo examples are preserved.",
       "priority": 2,
       "routes": []
     },
@@ -3952,7 +4000,7 @@
       "id": "D18",
       "repository": "dashboard",
       "feature": "Real-time notifications and messages",
-      "status": "upstream_placeholder",
+      "status": "implemented",
       "source": [
         {
           "path": "src/app/components/Navbar.tsx",
@@ -3963,9 +4011,18 @@
           "line": 1
         }
       ],
-      "implementation": [],
-      "verification": [],
-      "assessment": "README claims real-time updates, but navigation badges are static and Message is commented out. No working notification transport was found.",
+      "implementation": [
+        "backend/training/course_communication.py",
+        "frontend/src/MyTraining.tsx",
+        "frontend/src/CourseCommunity.tsx",
+        "frontend/demo/community.ts"
+      ],
+      "verification": [
+        "backend/training/test_course_communication.py",
+        "frontend/e2e/course-community.spec.ts",
+        "frontend/demo/community.test.ts"
+      ],
+      "assessment": "Published and withdrawn announcements appear in the recipient inbox. While visible, the personal training view rechecks access and unread counts every 20 seconds and on focus. Failed checks back off to 120 seconds. No WebSocket or direct chat claim.",
       "priority": 2,
       "routes": []
     },

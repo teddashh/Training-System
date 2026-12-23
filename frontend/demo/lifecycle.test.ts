@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createState } from './state.ts';
+import { createRouter } from './router.ts';
+
+test('deletion checks the displayed impact, preserves linked exams and supports reinstall', async () => {
+  const state = createState();
+  state.switchView('admin');
+  const route = createRouter(state);
+  const list = 'settings/curriculum/';
+  const first = (await route('GET', list, new URLSearchParams('country=TW')).json()).items[0].id;
+  const install = () => route('POST', list, undefined, {country:'TW', ids:[first]});
+  assert.equal((await install().json()).created, 1);
+  const id = state.data.starters.TW[first];
+  const path = 'courses/' + id + '/';
+  const exam = state.data.exams.find(e => e.courses.includes(id))!;
+  const preview = (await route('GET', path + 'deletion-preview/').json());
+  const body = {confirm_title:preview.title, confirm_preview:preview};
+  assert.equal(route('DELETE', path, undefined, {...body, confirm_preview:{...preview, id:id+1}}).status, 400);
+  state.switchView('learner');
+  assert.equal(route('DELETE', path, undefined, body).status, 403);
+  state.switchView('admin');
+  assert.equal(route('DELETE', path, undefined, body).status, 204);
+  assert.equal(route('GET', path).status, 404);
+  assert.deepEqual(exam.courses, []);
+  const paper = 'exams/' + exam.id + '/';
+  const confirmed = await route('GET', paper + 'deletion-preview/').json();
+  assert.equal(route('DELETE', paper, undefined, {confirm_title:exam.title, confirm_preview:confirmed}).status, 204);
+  assert.equal((await install().json()).created, 1);
+});
