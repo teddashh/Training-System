@@ -7,9 +7,9 @@ import { api } from "./api";
 import { t, countLabel } from "./i18n";
 import { Badge, ErrorBox } from "./ui";
 import { useAccess } from "./access";
-import type { Course, Exam } from "./types";
+import type { Assessment, Course } from "./types";
 
-type Option = Pick<Exam, "audience" | "id" | "title" | "published" | "question_count" | "can_manage" | "starts_at" | "ends_at"> & {other_courses: number};
+type Option = Pick<Assessment, "release" | "audience" | "id" | "title" | "published" | "question_count" | "can_manage" | "starts_at" | "ends_at"> & {other_courses: number};
 type Options = { linked: Option[]; available: Option[] };
 
 export default function CourseAssessments({ course, onSaved }: { course: Course; onSaved: () => void }) {
@@ -23,10 +23,10 @@ export default function CourseAssessments({ course, onSaved }: { course: Course;
     setOptions(await api<Options>(`courses/${course.id}/assessments/`));
   }
   useEffect(() => { void refresh().catch(e => setError(e.message)); }, [course.id]);
-  async function link(exam: number, attach: boolean) {
+  async function link(exam: number, change: {attach:boolean} | {release:"immediate" | "after_completion"}) {
     setBusy(true); setError("");
     try {
-      setOptions(await api<Options>(`courses/${course.id}/assessments/`, "POST", { exam, attach }));
+      setOptions(await api<Options>(`courses/${course.id}/assessments/`, "attach" in change ? "POST" : "PATCH", { exam, ...change }));
       setChosen(""); onSaved();
     } catch (e) { setError((e as Error).message); }
     finally { setBusy(false); }
@@ -42,6 +42,16 @@ export default function CourseAssessments({ course, onSaved }: { course: Course;
         <InvitationOnlyNotice exam={option}/>
                 {option.audience !== "invitation" && !option.published && !option.can_manage && <p className="muted">{t("Ask the exam owner to publish.")}</p>}
         <AssessmentWindow exam={option}/>
+        {course.delivery_mode === 'self_paced' && (option.audience === 'course' || (!option.published && option.audience === 'all')) && <>
+          <label className="checkbox-label">
+            <input type="checkbox" checked={option.release === 'after_completion'} disabled={busy}
+              onChange={e => void link(option.id, {release: e.target.checked ? 'after_completion' : 'immediate'})}/>
+            {t("Open this exam after course completion")}
+          </label>
+          {option.release === 'after_completion' && <p className="muted">
+            {t("This setting applies to this course only. Other courses, assignments, invitations and exam audiences can grant access separately.")}
+          </p>}
+        </>}
         {publish
           ? <PublishQuiz exam={option} courseUnpublished={!course.published} onChanged={async () => {await refresh(); onSaved();}}/>
           : <a className="btn" href={appPath(`/exams?exam=${option.id}${option.can_manage ? '&action=preview' : ''}`)}>{t(option.can_manage ? 'Preview exam' : 'Open')}</a>}
@@ -49,7 +59,7 @@ export default function CourseAssessments({ course, onSaved }: { course: Course;
           <div data-keep-menu><ParticipantLink exam={option}/></div>
           {publish && <a href={appPath(`/exams?exam=${option.id}&action=preview`)}>{t('Preview exam')}</a>}
           {option.can_manage && access.exams !== "none" && <button type="button" onClick={() => setEditing(option.id)}>{t('Edit quiz')}</button>}
-          <button type="button" disabled={busy} onClick={() => void link(option.id, false)}>{t('Detach quiz')}</button>
+          <button type="button" disabled={busy} onClick={() => void link(option.id, {attach:false})}>{t('Detach quiz')}</button>
         </ActionMenu>
       </div>;
     })}
@@ -60,7 +70,7 @@ export default function CourseAssessments({ course, onSaved }: { course: Course;
           <option value="">{t("Choose existing quiz")}</option>
           {options.available.map(e => <option key={e.id} value={e.id}>{e.title} · {t(e.published ? "Published" : "Draft")} · {countLabel(e.question_count, "{count} question", "{count} questions")}{e.other_courses ? ` · ${countLabel(e.other_courses, "Also used by {count} course", "Also used by {count} courses")}` : ""}{e.audience === "invitation" ? ` · ${t("Invitation only")}` : ""}</option>)}
         </select>
-        <button className="btn" type="button" disabled={!chosen || busy} onClick={() => void link(Number(chosen), true)}>{t("Attach quiz")}</button>
+        <button className="btn" type="button" disabled={!chosen || busy} onClick={() => void link(Number(chosen), {attach:true})}>{t("Attach quiz")}</button>
       </>}
     </div><ErrorBox message={error} />
     {editing !== undefined && <ExamEditor id={editing} initialCourseId={course.id} courses={[course]} onClose={() => setEditing(undefined)} onSaved={() => { void refresh().catch(e => setError(e.message)); onSaved(); }} />}

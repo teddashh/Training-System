@@ -75,7 +75,7 @@ export function InvitationOnlyNotice({exam}: {exam: Pick<Assessment, "audience" 
 }
 
 export function PublishQuiz({exam, onChanged, courseUnpublished = false}: {
-  exam: Pick<Assessment, "id" | "title" | "published" | "can_manage" | "audience" | "question_count">;
+  exam: Pick<Assessment, "id" | "title" | "published" | "can_manage" | "audience" | "question_count"> & Partial<Pick<Assessment, "release">>;
   onChanged?: () => void | Promise<unknown>; courseUnpublished?: boolean;
 }) {
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
@@ -84,7 +84,9 @@ export function PublishQuiz({exam, onChanged, courseUnpublished = false}: {
   if (!onChanged || (exam.published && !open) || !exam.can_manage || exam.audience === "invitation") return null;
   const effectiveAudience = exam.audience === 'all' ? audience : exam.audience;
   const message = t(effectiveAudience === "course"
-    ? "Publish “{title}”? Approved participants of this course can take it."
+    ? exam.release === "after_completion"
+      ? "Publish “{title}”? Participants gain access through this course when they complete it."
+      : "Publish “{title}”? Approved participants of this course can take it."
     : effectiveAudience === "all"
     ? "Publish “{title}”? Everyone with an account can take it, not only this course's participants."
     : "Publish “{title}”? Its exam audience and approved participants of this course can take it.", {title: exam.title});

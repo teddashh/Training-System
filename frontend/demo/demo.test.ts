@@ -63,7 +63,7 @@ test('fixtures keep local session and deadline times at every load hour, includi
 });
 test('only linked course finals default to standard mode, create and edit keep the style after restoring demo state', async () => {
   const {state, call, storage, now} = setup();
-  assert.ok(state.data.exams.every(exam => exam.style === (exam.completionRequired ? 'standard' : 'internal')));
+  assert.ok(state.data.exams.every(exam => exam.style === (exam.completionCourses?.length ? 'standard' : 'internal')));
   assert.ok(state.data.attempts.every(attempt => attempt.style === 'internal'));
   assert.equal((await call<Exam>('exams/1/')).style, 'internal');
   await call('guest/exchange/', 'POST', {token: 'demo-exam-link'});
@@ -1165,6 +1165,7 @@ test('curriculum explanations stay private until a graded visible review', async
   state.data.courses.at(-1)!.published = true;
   state.switchView('learner');
   await call('courses/'+exam.courses[0]+'/enroll/', 'POST');
+  assert.equal((await call('courses/'+exam.courses[0]+'/complete/', 'POST')).progress,100);
   const attempt=await call<Attempt>('exams/'+exam.id+'/start/', 'POST');
   assert.equal(attempt.questions.some(q=>'explanation' in q), false);
   const done=await call<Attempt>('attempts/'+attempt.id+'/', 'POST', {answers:{}});
@@ -1860,6 +1861,26 @@ test('SCORM copies use the original case with independent registrations, includi
     }
     assert.ok(!state.data.scormActivity.some(a => a.course === original.id));
   }
+});
+
+test('an editor changes just the selected link, and newly imported papers wait for completion', async () => {
+  const {state,call,route} = setup();
+  await call('settings/curriculum/', 'POST', {country:'TW', ids:['quality-hold']});
+  const course = state.data.courses.at(-1)!;
+  const exam = state.data.exams.at(-1)!;
+  const path = 'courses/' + course.id + '/assessments/';
+  const get = async () => (await call<{linked:Course['assessments']}>(path)).linked[0];
+  assert.equal((await get()).release,'after_completion');
+  assert.equal(exam.style,'standard');
+  assert.equal(exam.shuffle_questions,true);
+  await call(path,'PATCH',{exam:exam.id,release:'immediate'});
+  assert.equal((await get()).release,'immediate');
+  await call(path,'PATCH',{exam:exam.id,release:'after_completion'});
+  assert.equal((await get()).release,'after_completion');
+  state.switchView('learner');
+  assert.ok([403,404].includes(route('PATCH',path,new URLSearchParams(),{exam:exam.id,release:'immediate'}).status));
+  state.switchView('admin');
+  assert.equal((await get()).release,'after_completion');
 });
 
 test('each SCORM course releases a separate final only to the learner who completed it', async () => {

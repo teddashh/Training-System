@@ -48,6 +48,49 @@ class CourseAssessmentTests(TestCase):
     def link(self, course=None, attach=True):
         return self.client.post(f'/api/courses/{(course or self.course).pk}/assessments/', {'exam': self.exam.pk, 'attach': attach}, format='json')
 
+    def test_completion_release_is_per_enrollment_and_checked_on_direct_starts(self):
+        self.exam.audience = 'course'
+        self.exam.save()
+        path = f'/api/courses/{self.course.pk}/assessments/'
+        start = f'/api/exams/{self.exam.pk}/start/'
+        data = {'exam': self.exam.pk, 'release': 'after_completion'}
+        attached = self.client.post(path, data, format='json')
+        self.assertEqual(attached.status_code, 200)
+        self.assertEqual(attached.data['linked'][0]['release'], 'after_completion')
+        row = Enrollment.objects.create(user=self.learner, course=self.course, status='approved', progress=100)
+        Enrollment.objects.create(user=self.admin, course=self.course, status='approved', completed_at=timezone.now())
+        self.client.force_authenticate(self.learner)
+        self.assertEqual(self.client.patch(path, {**data, 'release': 'immediate'}, format='json').status_code, 403)
+        self.assertEqual(self.client.get('/api/exams/').data, [])
+        self.assertEqual(self.client.post(start, {}, format='json').status_code, 404)
+        self.assertFalse(Attempt.objects.exists())
+        row.completed_at = timezone.now()
+        row.save(update_fields=['completed_at'])
+        self.assertEqual([exam['id'] for exam in self.client.get('/api/exams/').data], [self.exam.pk])
+        self.assertEqual(self.client.post(start, {}, format='json').status_code, 200)
+
+    def test_completion_release_does_not_override_an_independent_course_grant(self):
+        self.exam.audience = 'course'
+        self.exam.save()
+        self.link()
+        path = f'/api/courses/{self.course.pk}/assessments/'
+        def release(value):
+            self.client.force_authenticate(self.owner)
+            response = self.client.patch(path, {'exam': self.exam.pk, 'release': value}, format='json')
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.data['linked'][0]['release'], value)
+            self.client.force_authenticate(self.learner)
+        Enrollment.objects.create(user=self.learner, course=self.course, status='approved')
+        release('after_completion')
+        self.assertEqual(self.client.get('/api/exams/').data, [])
+        other_link = CourseAssessment.objects.create(course=self.other, exam=self.exam)
+        Enrollment.objects.create(user=self.learner, course=self.other, status='approved')
+        self.assertEqual(len(self.client.get('/api/exams/').data), 1)
+        other_link.delete()
+        self.assertEqual(self.client.get('/api/exams/').data, [])
+        release('immediate')
+        self.assertEqual(len(self.client.get('/api/exams/').data), 1)
+
     def test_course_audience_serializer_needs_no_members(self):
         self.client.force_authenticate(self.admin)
         response = self.client.post('/api/exams/', {'title': 'Course-only draft', 'audience': 'course'}, format='json')

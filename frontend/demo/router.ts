@@ -230,7 +230,7 @@ export function createRouter(state: DemoState, options: {
       return state.data.enrollments.some(e => {
         if (e.user_id !== person || e.status !== 'approved' || e.attendance === 'absent' || !exam.courses.includes(e.course))
           return false;
-        if (exam.completionRequired && !e.completed_at) return false;
+        if (exam.completionCourses?.includes(e.course) && !e.completed_at) return false;
         const c = state.data.courses.find(course => course.id === e.course);
         if (!c)
           return false;
@@ -288,7 +288,7 @@ export function createRouter(state: DemoState, options: {
     copy.id = Math.max(...exams.map(e => e.id)) + 1;
     copy.title = ('Copy of ' + source.title).slice(0, 200);
     copy.published = false;
-    if (!course) delete copy.completionRequired;
+    delete copy.completionCourses;
     copy.courses = course ? [course.id] : [];
     copy.course_links = course ? [{id: course.id, title: course.title, can_remove: true}] : [];
     copy.next_attempt_at = copy.next_round_at = copy.assignment_due_at = copy.last_result = copy.active_attempt_id = null;
@@ -325,7 +325,8 @@ export function createRouter(state: DemoState, options: {
       can_duplicate: state.data.options.duplicate && manager(), lessons_state, blocks:lessons_state==='open' && can_learn ?course.blocks:[],package:lessons_state==='open' && can_learn ?course.package:null, sessions, enrollment, can_manage: manager(), can_learn, progress: enrollment ? enrollment.progress : null, progress_known: enrollment ? enrollment.progress_known !== false : true, enrolled_count: rows.filter(e => e.status === 'approved').length, server_time: relative(now(), 0), assessments: state.data.exams.filter(e => e.courses.includes(course.id)).map(e => {
         const ev = examView(e);
         const window_state = ev.starts_at && Date.parse(ev.starts_at) > now() ? 'upcoming' : ev.ends_at && Date.parse(ev.ends_at) <= now() ? 'closed' : 'open';
-        return { ...ev, allow_before_session_end: early(course.id, e.id), gateable: e.audience === 'course' && course.delivery_mode === 'scheduled', gated: e.audience === 'course' && course.delivery_mode === 'scheduled' && !early(course.id, e.id), release: course.delivery_mode === 'scheduled' ? 'after_session' : 'immediate', window_state, other_courses: Math.max(0, e.courses.length - 1) };
+        const afterCompletion = e.completionCourses?.includes(course.id);
+        return { ...ev, allow_before_session_end: early(course.id, e.id), gateable: e.audience === 'course' && course.delivery_mode === 'scheduled', gated: e.audience === 'course' && (afterCompletion || course.delivery_mode === 'scheduled' && !early(course.id, e.id)), release: afterCompletion ? 'after_completion' : course.delivery_mode === 'scheduled' ? 'after_session' : 'immediate', window_state, other_courses: Math.max(0, e.courses.length - 1) };
       }).filter(e => manager() || e.available_to_me)
     };
   }
@@ -397,7 +398,7 @@ export function createRouter(state: DemoState, options: {
     return json(publicAttempt(attempt));
   }
   function startAttempt(exam: typeof state.data.exams[number], owner: {id: number; display_name: string}, guest = false): Response {
-    if (exam.completionRequired && (guest || !isAvailableToMe(exam,owner.id)))
+    if (exam.completionCourses?.length && (guest || !isAvailableToMe(exam,owner.id)))
       return error('You are not assigned to this exam.',403);
     const attempts = state.data.attempts.filter(a => a.exam_id === exam.id && a.user_id === owner.id);
     let active = attempts.find(a => a.status === 'in_progress');
@@ -610,7 +611,7 @@ export function createRouter(state: DemoState, options: {
       : key === 'courses/' ? method === 'POST' && editingCourse
       : key === 'courses/:id/'
       ? method === 'DELETE' || method === 'PATCH' && (editingCourse || Object.keys(body).length === 1 && (body.published === true || 'content_timing' in body))
-      : key === 'courses/:id/assessments/' ? method === 'PATCH' && typeof body.allow_before_session_end === 'boolean'
+      : key === 'courses/:id/assessments/' ? method === 'PATCH' && (typeof body.allow_before_session_end === 'boolean' || 'release' in body)
       : key === 'courses/:id/sessions/:session/' ? method === 'DELETE'
       : key === 'question-bank/:id/' ? method === 'PATCH'
       : key === 'settings/:section/' ? method === 'PUT' && parts[1] === 'options'
@@ -937,6 +938,7 @@ export function createRouter(state: DemoState, options: {
         const ids = new Map<number,number>();
         const copied_exams = d.exams.filter(e => e.courses.includes(id)).map(source => {
           const exam = copyExam(source, copy);
+          if (source.completionCourses?.includes(id)) exam.completionCourses = [copy.id];
           ids.set(source.id, exam.id);
           if (early(id, source.id)) d.earlyQuizzes.push(copy.id + ':' + exam.id);
           return {id: exam.id, title: exam.title};
@@ -1209,7 +1211,16 @@ export function createRouter(state: DemoState, options: {
       if (key === 'courses/:id/assessments/' && method === 'PATCH') {
         // The option of one quiz of this training; kept for this visit like the demo's other changes.
         const pair = `${id}:${Number(body.exam)}`;
-        if (!d.exams.some(e => e.id === Number(body.exam) && e.courses.includes(id))) return error(notSaved);
+        const linked = d.exams.find(e => e.id === Number(body.exam) && e.courses.includes(id));
+        if (!linked) return error(notSaved);
+        if ('release' in body) {
+          if (course.delivery_mode !== 'self_paced' || (body.release !== 'immediate' && body.release !== 'after_completion')) return error(notSaved);
+          const courses = new Set(linked.completionCourses);
+          if (body.release === 'after_completion') courses.add(id);
+          else courses.delete(id);
+          linked.completionCourses = [...courses];
+          return changed({linked:courseView(course).assessments, available:d.exams.filter(e => !e.courses.includes(id)).map(examView)});
+        }
         d.earlyQuizzes = d.earlyQuizzes.filter(value => value !== pair);
         if (body.allow_before_session_end) d.earlyQuizzes.push(pair);
         state.save();
@@ -1249,6 +1260,7 @@ export function createRouter(state: DemoState, options: {
         'published', 'audience', 'allowed_departments', 'allowed_users', 'allowed_groups', 'shuffle_questions',
         'shuffle_options', 'questions_per_attempt', 'question_pools', 'starts_at', 'ends_at', 'questions'] as const;
       for (const field of fields) if (field in body) Object.assign(exam, {[field]: structuredClone(body[field])});
+      if (exam.completionCourses) exam.completionCourses = exam.completionCourses.filter(cid => exam.courses.includes(cid));
       const plan = planPaper(exam);
       if (typeof plan === 'string') return error(plan);
       if ('practice_ids' in body) {
@@ -1563,7 +1575,7 @@ export function createRouter(state: DemoState, options: {
           solution: [q.answer], explanation: q.explanation, points: 20, position: index,
         }));
         d.exams.push({
-          ...defaults.exams[0], id: exam, title: item.title + (country === 'TW' ? '測驗' : ' quiz'),
+          ...defaults.exams[0], id: exam, style:'standard', completionCourses:[course], shuffle_questions:true, title: item.title + (country === 'TW' ? '測驗' : ' quiz'),
           courses: [course], course_links: [{ id: course, title: item.title, can_remove: true }],
           description: '', audience: 'course', questions, question_count: questions.length, published: false,
           starts_at: null, ends_at: null, max_attempts: 2, pass_score: 80, duration_minutes: 10,

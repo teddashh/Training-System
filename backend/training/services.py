@@ -142,11 +142,15 @@ def exam_audience_sets(user, *, refresh_completion=True):
     links = CourseAssessment.objects.filter(
         course__enrollments__user=user, course__enrollments__status='approved', course__published=True,
     ).exclude(exam__audience='invitation').filter(Q(course__release_at=None) | Q(course__release_at__lte=now))
-    for exam_id, release, end, cancelled, attendance, mode, allow_before_session_end in links.values_list(
+    for exam_id, release, end, cancelled, attendance, mode, allow_before_session_end, completed in links.values_list(
             'exam_id', 'release', 'course__enrollments__session__ends_at', 'course__enrollments__session__cancelled',
-            'course__enrollments__attendance', 'course__delivery_mode', 'allow_before_session_end'):
+            'course__enrollments__attendance', 'course__delivery_mode', 'allow_before_session_end',
+            'course__enrollments__completed_at'):
+        # Only this enrollment grants access. A progress estimate is not completion.
+        if release == 'after_completion' and completed is None:
+            continue
         # "After the session" only exists for scheduled courses; otherwise the link acts as immediate.
-        if release == 'immediate' or mode != 'scheduled' or allow_before_session_end:
+        if release in ('immediate', 'after_completion') or mode != 'scheduled' or allow_before_session_end:
             result['participation'].add(exam_id)
             result['immediate_participation'].add(exam_id)
         # Same eligibility as on-site automatic completion: an active ended session,

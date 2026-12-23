@@ -17,7 +17,7 @@ function workspace(path: string) {
 }
 
 function FinalExam({course, state}: {course:Course; state:DemoState}) {
-  const paper = state.data.exams.find(e => e.completionRequired && e.courses.includes(course.id) && e.published);
+  const paper = state.data.exams.find(e => e.courses.includes(course.id) && e.published);
   const exam = course.assessments.find(a => a.id === paper?.id);
   const status = exam?.available_to_me ? examLearnerState(exam).state : null;
   const result = exam?.last_result;

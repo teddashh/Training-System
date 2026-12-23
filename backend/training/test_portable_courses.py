@@ -113,6 +113,7 @@ class PortableCoursesTests(TestCase):
         self.lesson.video = video
         self.lesson.markers = [{'at': 1, 'title': 'Check', 'question': 'Ready?', 'choices': ['Yes', 'No'], 'answer': 0}]
         self.lesson.save()
+        CourseAssessment.objects.filter(course=self.source).update(release='after_completion')
         mapped = Exam.objects.create(title='Mapped', owner=self.owner, audience='course')
         foreign = Exam.objects.create(title='Not mine', owner=self.other)
         raw = self.download()
@@ -140,6 +141,7 @@ class PortableCoursesTests(TestCase):
         self.assertFalse(draft.enrollments.exists())
         self.assertFalse(draft.registration_key)
         self.assertEqual(draft.assessments.get(), mapped)
+        self.assertEqual(draft.assessment_links.get().release, 'after_completion')
         lesson = draft.lessons.get()
         self.assertFalse(lesson.published)
         self.assertEqual(lesson.exam, mapped)

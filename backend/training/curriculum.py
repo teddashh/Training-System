@@ -48,7 +48,7 @@ def install(country, items, owner):
         if not new:
             continue
         exam = Exam.objects.create(
-            owner=owner, audience='course', duration_minutes=10, pass_score=80,
+            owner=owner, audience='course', style='standard', duration_minutes=10, pass_score=80, shuffle_questions=True,
             title=course.title + ('測驗' if country == 'TW' else ' quiz'), shuffle_options=True,
         )
         Question.objects.bulk_create([
@@ -56,7 +56,7 @@ def install(country, items, owner):
                      solution=[q['answer']], explanation=q['explanation'], points=20)
             for index, q in enumerate(item['questions'])
         ])
-        CourseAssessment.objects.create(course=course, exam=exam, created_by=owner)
+        CourseAssessment.objects.create(course=course, exam=exam, created_by=owner, release='after_completion')
         audit(owner, 'exam.created', exam.pk, {'starter': course.starter_key})
         audit(owner, 'course.created', course.pk, {'starter': course.starter_key})
         created += 1

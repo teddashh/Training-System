@@ -1,9 +1,9 @@
-import { expect, test, type FrameLocator } from '@playwright/test';
+import { expect, test, type FrameLocator, type Page } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { preview, type PreviewServer } from 'vite';
-import { csrfHeaders, login, post } from './exam-helpers';
+import { csrfHeaders, login, post, startInPlayer } from './exam-helpers';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const base = '/Training-System/demo/';
@@ -226,8 +226,17 @@ test('completion unlocks the separate, shuffled exam with a reviewable submitted
   const preflight = page.getByRole('dialog');
   await expect(preflight).toContainText('Shift handover assessment',{timeout:15000});
   await preflight.locator('.modal-footer .primary').click();
-  const bank: {prompt:string;choices:string[];answer:number}[] =
+  await sitHandoverExam(page);
+  await page.goto(url);
+  await expect(card.locator('.final-exam')).toContainText('100');
+  await card.locator('.final-exam a').click();
+  await expect(page.locator('.result-score')).toContainText('100');
+});
+
+const bank: {prompt:string;choices:string[];answer:number;explanation:string}[] =
     JSON.parse(readFileSync(root+'demo/showcase/finals.json','utf8'))['demo-handover'].questions;
+
+async function sitHandoverExam(page: Page) {
   const sheet = page.locator('.question-paper');
   for (let i=0;i<5;i++) {
     await expect(sheet.getByRole('radio')).toHaveCount(4);
@@ -240,8 +249,60 @@ test('completion unlocks the separate, shuffled exam with a reviewable submitted
   }
   await page.getByRole('dialog').getByRole('button',{name:'Confirm submission',exact:true}).click();
   await expect(page.locator('.result-score')).toContainText('100');
-  await page.goto(url);
-  await expect(card.locator('.final-exam')).toContainText('100');
-  await card.locator('.final-exam a').click();
-  await expect(page.locator('.result-score')).toContainText('100');
+}
+
+test('a self-hosted course can require SCORM completion before a separate native exam', async ({page, browser}) => {
+  test.setTimeout(150000);
+  await login(page);
+  const title = 'Release after handover ' + Date.now();
+  const course = await post<{id:number}>(page,'courses/',{title,published:true,blocks:[]});
+  const uploaded = await page.request.post('/api/courses/' + course.id + '/upload/', {
+    headers: await csrfHeaders(page),
+    multipart:{file:{name:'handover-en.zip',mimeType:'application/zip',buffer:readFileSync(root+'dist-demo/courses/handover-en.zip')}},
+  });
+  expect(uploaded.ok()).toBeTruthy();
+  const exam = await post<{id:number}>(page,'exams/',{
+    title:title + ' exam', audience:'course', style:'standard', courses:[course.id],
+    pass_score:80, max_attempts:2, duration_minutes:10, shuffle_questions:true, shuffle_options:true,
+    questions:bank.map((q,position)=>({type:'single',position,description:q.prompt,options:q.choices,
+      solution:[q.answer],explanation:q.explanation,points:20})),
+  });
+  const edit = '/authoring?course='+course.id+'&action=edit';
+  await page.goto(edit);
+  const link = page.locator('.assessment-link').filter({hasText:title});
+  const gate = link.getByRole('checkbox',{name:'Open this exam after course completion'});
+  await expect(gate).not.toBeChecked();
+  await gate.click();
+  await expect(link).toContainText('This setting applies to this course only.');
+  await page.reload();
+  await expect(gate).toBeChecked();
+  await link.getByRole('button',{name:'Publish quiz',exact:true}).click();
+  const dialog = page.getByRole('dialog',{name:'Publish quiz',exact:true});
+  await expect(dialog).toContainText('when they complete it');
+  await dialog.getByRole('button',{name:'Publish quiz',exact:true}).click();
+  await expect(link.getByText('Published',{exact:true})).toBeVisible();
+
+  const learner = await browser.newPage({baseURL:new URL(page.url()).origin,viewport:{width:390,height:820}});
+  try {
+    await login(learner,'learner1@example.com');
+    const path = 'courses/'+course.id+'/';
+    await post(learner,path+'enroll/',{});
+    await learner.goto('/courses?course='+course.id+'&action=learn');
+    const frame = learner.frameLocator('.scorm-frame').frameLocator('#sco');
+    await lessons(frame);
+    const denied = await learner.request.post('/api/exams/'+exam.id+'/start/',{headers:await csrfHeaders(learner),data:{}});
+    expect(denied.status()).toBe(404);
+    await complete(frame);
+    const close = learner.locator('.learning-player .modal-footer .primary');
+    await close.click();
+    await expect(close).toHaveCount(0);
+    const learned = await (await learner.request.get('/api/'+path)).json();
+    expect(learned.assessments).toMatchObject([{id:exam.id,release:'after_completion',available_to_me:true}]);
+    await startInPlayer(learner,exam.id);
+    await sitHandoverExam(learner);
+    const sessions = await (await learner.request.get('/api/'+path+'scorm-sessions/?mine=1')).json();
+    expect(sessions.items[0]).toMatchObject({status:'completed',score:null});
+  } finally {
+    await learner.close();
+  }
 });

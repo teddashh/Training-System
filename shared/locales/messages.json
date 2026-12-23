@@ -12954,6 +12954,21 @@
     "zh-TW": "更改對象以開放課程學員。",
     "es": "Cambie el público para admitir alumnos."
   },
+  "Open this exam after course completion": {
+    "en": "Open this exam after course completion",
+    "zh-TW": "完課後開放考試",
+    "es": "Abrir el examen al completar el curso"
+  },
+  "This setting applies to this course only. Other courses, assignments, invitations and exam audiences can grant access separately.": {
+    "en": "This setting applies to this course only. Other courses, assignments, invitations and exam audiences can grant access separately.",
+    "zh-TW": "此設定只適用於這門課。學員仍可透過其他課程、個別指派、邀請或考試對象設定取得應試資格。",
+    "es": "Solo se aplica a este curso. Otros cursos, asignaciones, invitaciones o grupos autorizados para el examen pueden dar acceso por separado."
+  },
+  "Publish “{title}”? Participants gain access through this course when they complete it.": {
+    "en": "Publish “{title}”? Participants gain access through this course when they complete it.",
+    "zh-TW": "確定發布「{title}」？透過本課程取得應試資格的學員須先完課。",
+    "es": "¿Publicar «{title}»? Quienes accedan a través de este curso deberán completarlo primero."
+  },
   "Approved learners can take published quizzes unless invitation-only.": {
     "en": "Approved participants can take published quizzes, except those that are by invitation only.",
     "zh-TW": "已核准的學員可參加已發布的測驗，但僅限受邀的測驗除外。",

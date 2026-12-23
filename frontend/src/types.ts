@@ -54,7 +54,7 @@ export type Enrollment = {
   completed_at: string | null;
 };
 export type Assessment = Pick<Exam, "style" | "audience" | "id" | "title" | "published" | "can_manage" | "available_to_me" | "starts_at" | "ends_at" | "active_attempt_id" | "last_result" | "has_passed" | "attempts_remaining" | "next_attempt_at"> & {
-  release: 'immediate' | 'after_session' | null; gated: boolean; gateable: boolean; allow_before_session_end: boolean;
+  release: 'immediate' | 'after_session' | 'after_completion' | null; gated: boolean; gateable: boolean; allow_before_session_end: boolean;
   next_round_at?: string | null; round_awaiting_grading?: boolean; attempts_used?: number;
   retry_interval_minutes?: number; server_time?: string;
   question_count: number; other_courses: number; window_state: "open" | "upcoming" | "closed";

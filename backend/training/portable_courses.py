@@ -31,7 +31,7 @@ from .lessons import LessonInput, validate_references
 from .material_timing import phase
 from .material_uploads import require_video
 from .materials import TYPES, MaterialInput, inspect_file
-from .models import Course, CourseLesson, CourseMaterial, Exam
+from .models import Course, CourseAssessment, CourseLesson, CourseMaterial, Exam
 from .serializers import CourseSerializer
 from .services import audit
 from .versioning import capture_course_version
@@ -355,7 +355,8 @@ def validate_definition(data, request):
     for slot, row in enumerate(data['exams'], 1):
         if (not isinstance(row, dict) or set(row) != {'title', 'release', 'allow_before_session_end'}
                 or not isinstance(row['title'], str) or not 0 < len(row['title']) <= 200
-                or row['release'] not in ('immediate', 'after_session') or type(row['allow_before_session_end']) is not bool):
+                or not isinstance(row['release'], str) or row['release'] not in dict(CourseAssessment.RELEASES)
+                or type(row['allow_before_session_end']) is not bool):
             raise invalid()
         require_release(course, row['release'])
         exams[slot] = row

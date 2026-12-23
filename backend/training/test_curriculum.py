@@ -48,6 +48,9 @@ class CurriculumTests(TestCase):
                 self.assertEqual(exam.course_id, course.pk)
                 self.assertFalse(exam.published)
                 self.assertEqual(exam.audience, 'course')
+                self.assertEqual(course.assessment_links.get().release, 'after_completion')
+                self.assertEqual(exam.style, 'standard')
+                self.assertTrue(exam.shuffle_questions)
                 self.assertEqual(exam.current_version, 1)
                 self.assertEqual(exam.questions.count(), 5)
                 for q, expected in zip(exam.questions.all(), item['questions'], strict=True):
@@ -111,6 +114,8 @@ class CurriculumTests(TestCase):
         self.assertEqual(self.client.post(url + 'start/').status_code, 404)
         self.assertEqual(self.client.post(course_url + 'enroll/').status_code, 200)
         self.assertEqual(self.client.get(course_url).data['blocks'], course.blocks)
+        self.assertEqual(self.client.post(url + 'start/').status_code, 404)
+        self.assertEqual(self.client.post(course_url + 'complete/', {}, format='json').data['progress'], 100)
         attempt = self.client.post(url + 'start/', {}, format='json').data
         key = {q.pk: q.options[q.solution[0]] for q in exam.questions.all()}
         answers = {}
@@ -140,6 +145,7 @@ class CurriculumTests(TestCase):
         learner = User.objects.create_user('reader')
         self.client.force_authenticate(learner)
         self.client.post(f'/api/courses/{course.pk}/enroll/')
+        self.assertEqual(self.client.post(f'/api/courses/{course.pk}/complete/', {}, format='json').status_code, 200)
         paper = self.client.post(f'/api/exams/{exam.pk}/start/', {}, format='json').data
         self.assertTrue(all('explanation' not in q for q in paper['questions']))
         expected = {q.pk: q.explanation for q in exam.questions.all()}

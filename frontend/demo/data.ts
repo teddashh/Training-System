@@ -33,7 +33,7 @@ export type DemoBankQuestion = Question & {
   id: number; category: string; topic: string; language: string; tags: string[];
   archived: boolean; updated_at: string;
 };
-export type DemoExam = Exam & { completionRequired?: boolean };
+export type DemoExam = Exam & { completionCourses?: number[] };
 
 // Keep authored courses and exam IDs intact when upgrading an existing demo tab.
 export function addFinals(courses: Course[], exams: DemoExam[], template: Exam) {
@@ -47,7 +47,7 @@ export function addFinals(courses: Course[], exams: DemoExam[], template: Exam) 
       solution:[q.answer], explanation:q.explanation, points:20,
     }));
     exams.push({
-      ...template, id:++examId, title:paper.title, style:'standard', completionRequired:true,
+      ...template, id:++examId, title:paper.title, style:'standard', completionCourses:[course.id],
       description:'Select the best action for each situation. Five questions worth 20 points each. Review your responses before submitting. The 10-minute clock continues if you leave.',
       courses:[course.id], course_links:[{id:course.id,title:course.title,can_remove:true}],
       audience:'course', questions, question_count:questions.length, starts_at:null, ends_at:null,

@@ -25,6 +25,8 @@ def gateable(link, course=None):
 
 
 def gated(link, course=None):
+    if link.release == 'after_completion':
+        return link.exam.audience == 'course'
     return gateable(link, course) and not link.allow_before_session_end
 
 

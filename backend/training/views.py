@@ -314,10 +314,12 @@ class Courses(viewsets.ModelViewSet):
             raise PermissionDenied()
         if request.method in ('POST', 'PATCH'):
             from rest_framework import serializers
+            from .models import CourseAssessment
+
             class LinkInput(serializers.Serializer):
                 exam = serializers.IntegerField(min_value=1)
                 attach = serializers.BooleanField(default=True)
-                release = serializers.ChoiceField(choices=['immediate', 'after_session'], required=False)
+                release = serializers.ChoiceField(choices=CourseAssessment.RELEASES, required=False)
                 allow_before_session_end = serializers.BooleanField(required=False)
                 publish = serializers.BooleanField(default=False)
             form = LinkInput(data=request.data)
@@ -331,7 +333,6 @@ class Courses(viewsets.ModelViewSet):
             require_release(course, form.validated_data.get('release'))
             exam = get_object_or_404(Exam.objects.select_for_update(no_key=True), pk=form.validated_data['exam'])
             attach = form.validated_data.get('attach', True)
-            from .models import CourseAssessment
             if request.method == 'PATCH':
                 link = get_object_or_404(CourseAssessment, course=course, exam=exam)
                 changed = []
