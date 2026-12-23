@@ -21,6 +21,7 @@ type Actions = {
 // One writer per mounted attempt. New edits never compete with an older save;
 // the server revision also detects writes made by another browser window.
 export function useAttemptSession(id: string, preview = false) {
+  const [browserExam, setBrowserExam] = useState<number>();
   const [generation, setGeneration] = useState(0);
   const [clock] = useState(() => awakeClock());
   const [left, setLeft] = useState<(LeftAttempt & {message: string}) | null>(null);
@@ -55,6 +56,7 @@ export function useAttemptSession(id: string, preview = false) {
     let uncertain: { revision: number; answers: Answers } | null = null;
     let saving: Promise<void> | null = null,
       timer: ReturnType<typeof setTimeout> | undefined;
+    setBrowserExam(undefined);
     setLeft(null);
     setAttempt(null);
     setAnswers({});
@@ -73,6 +75,16 @@ export function useAttemptSession(id: string, preview = false) {
       setBusy(false);
     }
     function ended(reason: unknown) {
+      if (!preview && reason instanceof ApiError && reason.code === "seb_required") {
+        // Preserve server-saved answers. Stop all writers and hide the old sheet until verified again.
+        blocked = true; dirty = false; uncertain = null;
+        clearTimeout(timer);
+        current = null; latest = {};
+        setAttempt(null); setAnswers({}); setConflict(true);
+        setError(reason.message); setTimingError("");
+        setBrowserExam(Number(reason.fields?.exam_id));
+        return true;
+      }
       const message = reason instanceof ApiError && attemptExit(reason);
       if (!preview && message && current && examStyle(current.style) === "internal") { endRun(current, message, reason instanceof ApiError && reason.code === "run_expired" ? "run_expired" : undefined); return true; }
       return false;
@@ -352,6 +364,7 @@ export function useAttemptSession(id: string, preview = false) {
         const data = await call<Attempt | LeftAttempt>(endpoint);
         if (!alive) return;
         if (data.left) { accept(data, requestedAt); return; }
+        setBrowserExam(undefined);
         latest = data.answers;
         uncertain = null;
         dirty = false;
@@ -368,7 +381,7 @@ export function useAttemptSession(id: string, preview = false) {
         setSaveState("Saved answers loaded");
         setRemaining(remainingSeconds(deadline, performance.now()));
       } catch (reason) {
-        if (alive) {
+        if (alive && !ended(reason)) {
           setError((reason as Error).message);
           setConflict(true);
         }
@@ -478,6 +491,7 @@ export function useAttemptSession(id: string, preview = false) {
     saveState,
     busy,
     conflict,
+    browserExam,
     fileChanged: () => actions.current?.fileChanged(),
     change: (key: string, value: Answers[string]) =>
       actions.current?.change(key, value),

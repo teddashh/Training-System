@@ -149,6 +149,7 @@ export type Question = {
 export type TextMatchingMode = "normalized" | "lower" | "exact";
 export type ExamStyle = "internal" | "standard";
 export type Exam = {
+  seb_required?: boolean;
   record_id?: string;
   current_version?: number | null;
   style?: ExamStyle;
@@ -207,6 +208,7 @@ export type Exam = {
 };
 export type LeftAttempt = {id: string; exam_id: number; title: string; status: "in_progress"; left: true; code?: "run_expired"};
 export type Attempt = {
+  seb_required?: boolean;
   answer_files?: Record<string, {name: string; uploaded_at: string}>;
   style?: ExamStyle;
   run?: string;
@@ -289,6 +291,7 @@ export type Dashboard = {
   distribution: number[];
 };
 export type Guest = {
+  seb_required?: boolean;
   effective_attempt_limit?: number;
   round_attempts_used?: number;
   round_number?: number;

@@ -1,3 +1,4 @@
+import { ExportCourse } from './PortableCourse';
 import { CourseLessons } from './CourseLessons';
 import { TeachingTeamButton } from './TeachingTeam';
 import CourseCommunity from "./CourseCommunity";
@@ -77,6 +78,7 @@ export default function CourseManagement({ course, onOpen, onSettings, onEnrollm
       {native && access.scorm_upload && <a href={appPath(`/studio/?course=${course.id}#/app`)}><Pencil size={16} />{t("Open in Studio")}</a>}
       {course.venue !== "onsite" && access.scorm_upload && <button type="button" onClick={onUpload}><Upload size={16} />{t(hasContent ? "Replace content" : "Upload SCORM")}</button>}
       {access.scorm_source && course.package?.has_source && <a href={appPath(`/api/courses/${course.id}/source/`)}><Download size={16} />{t("Content backup")}</a>}
+      {course.can_duplicate && course.venue === "online" && !course.package && <ExportCourse course={course} />}
       {course.can_duplicate && <DuplicateTraining<Course> kind="course" target={course} onDuplicated={onDuplicated} />}
       <CancelTraining course={course} onSaved={onSaved} />
       <DeleteTraining kind="course" target={course} onDeleted={onSaved} />

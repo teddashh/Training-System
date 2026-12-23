@@ -1,3 +1,4 @@
+import { ImportCourse } from './PortableCourse';
 import { LessonReader } from './LessonReader';
 import { MyTeachingAssignments } from './TeachingTeam';
 import { browserTimeZone, localDateTimeToIso } from './datetime';
@@ -864,6 +865,7 @@ export default function Courses({
           <TrainingCalendar courses={available} scope="manage" onSaved={onSaved} go={go}/>
           <ActionMenu title={t("Training")} label={t("More")}>
             <button type="button" onClick={() => setEditing(null)}><Plus size={16} />{t("Create course")}</button>
+            {manage && options.duplicate && <ImportCourse onSaved={onSaved} />}
             {user.access.scorm_upload && <a href={appPath("/studio/#/app")}><Pencil size={16} />{t("Open Studio")}</a>}
           </ActionMenu>
           <a className="btn primary" href={appPath("/authoring/new")} onClick={event => { event.preventDefault(); go("/authoring/new"); }}><Plus size={17} />{t("New training")}</a>

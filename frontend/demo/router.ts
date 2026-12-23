@@ -3,7 +3,7 @@ import {lessonId,lessonRequest,lessonSections,sampleClip,updateProgress} from '.
 import taiwan from '../../shared/curriculum/TW.json' with { type: 'json' };
 import usa from '../../shared/curriculum/US.json' with { type: 'json' };
 import {trainingLinkOptions,quizLinkOptions,timingOptions,materialIsVideo} from '../src/materialSettings.ts';
-import { courseSections, gradeCsv, gradeRow, normalizePolicy } from './courseGrades.ts';
+import { courseSections, gradeCsv, reportCsv, gradeRow, normalizePolicy } from './courseGrades.ts';
 import { availableQuestions, markPreview, recordAnswers } from './paperAnswers.ts';
 import { questionPoints, scoreAttempt, validPoints } from './grading.ts';
 import { applyRegrade, prepareRegrade, selectPapers, variants, type DemoRegrade } from './regrading.ts';
@@ -24,6 +24,7 @@ export const notSaved = 'This demo does not save this change.';
 export const notAvailable = 'Not available in this demo.';
 // This is the router's actual dispatch table, also checked against frontend call sites.
 const reads = [
+  'dashboard/costs/',
   'courses/inbox/', 'courses/:id/discussion/', 'courses/:id/announcements/',
   'learning/structure/', 'learning/team/', 'learning/records/:id/', 'learning/profiles/:id/',
   'learning/levels/:id/', 'learning/cohorts/:id/',
@@ -47,6 +48,7 @@ const reads = [
   'attempts/:id/reopenings/:record/', 'exams/:id/marks/imports/:record/',
 ];
 const writes = [
+  'dashboard/costs/', 'dashboard/costs/:id/',
   'courses/inbox/', 'courses/:id/discussion/', 'courses/:id/announcements/',
   'learning/levels/', 'learning/levels/:id/', 'learning/cohorts/', 'learning/cohorts/:id/', 'learning/profiles/:id/',
   'exams/:id/marks/regrades/', 'exams/:id/marks/regrades/:record/',
@@ -68,11 +70,13 @@ const writes = [
 ];
 const postReads = ['registration/lookup/', 'trainings/check-people/', 'courses/:id/content/', 'courses/:id/registration-link/', 'attempts/:id/heartbeat/', 'scorm/:id/launch/', 'guest/exchange/', 'assignments/group-preview/'];
 const unavailable = [
+  'exams/:id/seb/', 'exams/:id/seb/download/',
   'question-attachments/', 'question-attachments/:key/', 'exams/:id/submissions/',
   'answer-upload/', 'attempts/:id/questions/:qid/attachments/:key/',
   'attempts/:id/questions/:qid/phone/', 'attempts/:id/questions/:qid/answer/',
   'attempts/:id/reopenings/:record/questions/:qid/answer/', 'results/:id/questions/:qid/answer/',
   'auth/register/',
+  'courses/:id/portable/',
   'question-bank/exchange/',
   'results-folder/', 'results-folder/test/', 'results-folder/rules/',
   'results-folder/rules/:id/', 'results-folder/rules/:id/write/',
@@ -83,6 +87,7 @@ const unavailable = [
   'question-figures/:id/', 'auth/entra/', 'auth/google/start/',
 ];
 const unsaved = [
+  'courses/restore/',
   'auth/password/', 'auth/email/request/', 'auth/email/verify/', 'trainings/',
   'courses/:id/cancel-training/', 'courses/:id/upload/',
   'courses/:id/materials/:material/',
@@ -594,7 +599,8 @@ export function createRouter(state: DemoState, options: {
       return new Response(materialPdf(),{headers:{'Content-Type':'application/pdf','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Content-Disposition':path.endsWith('/view/')?'inline; filename="material.pdf"':'attachment; filename="material.pdf"'}});
     }
     const editingCourse = ['hidden', 'prerequisite', 'require_exam_pass', 'enrollment_opens_at', 'enrollment_closes_at'].some(field => field in body);
-    const supportedWrite = route.write && (key === 'courses/' ? method === 'POST' && editingCourse
+    const supportedWrite = route.write && (key === 'dashboard/costs/:id/' ? method === 'DELETE'
+      : key === 'courses/' ? method === 'POST' && editingCourse
       : key === 'courses/:id/'
       ? method === 'PATCH' && (editingCourse || Object.keys(body).length === 1 && (body.published === true || 'content_timing' in body))
       : key === 'courses/:id/assessments/' ? method === 'PATCH' && typeof body.allow_before_session_end === 'boolean'
@@ -607,7 +613,7 @@ export function createRouter(state: DemoState, options: {
       : key === 'courses/:id/materials/:material/' ? ['PATCH','DELETE'].includes(method) : key === 'attempts/:id/' ? ['PATCH', 'POST'].includes(method) : method === 'POST');
     if (method !== 'GET' && !supportedWrite && !(route.postRead && method === 'POST'))
       return error(notSaved);
-    if (route.unavailable || query.has('export'))
+    if (route.unavailable || query.has('export') && key !== 'dashboard/costs/')
       return error(notAvailable);
     if (!user)
       return error('Sign in to continue.', 403);
@@ -1554,6 +1560,51 @@ export function createRouter(state: DemoState, options: {
       return json({
         courses: { total: d.courses.length, published: d.courses.filter(c => c.published).length }, exams: { total: d.exams.length, published: d.exams.filter(e => e.published).length }, people: { total: d.users.length, active: d.users.length }, pending_enrollments: d.enrollments.filter(e => e.status === 'pending').length, pending_reviews: d.attempts.filter(a => a.status === 'pending_review').length, enrollment_requests: d.courses.map(c => ({ course_id: c.id, course__title: c.title, count: ownRows(c.id).filter(e => e.status === 'pending').length })).filter(c => c.count), drafts: d.courses.filter(c => !c.published).map(c => ({ kind: 'course', id: c.id, title: c.title })), activity: []
       });
+    if (key === 'dashboard/costs/' || key === 'dashboard/costs/:id/') {
+      if (!user.access.system_admin) return error('Permission denied.', 403);
+      const costs = d.costs ??= [];
+      if (method === 'DELETE') {
+        const item = costs.find(row => row.id === Number(parts[2]) && !row.voided);
+        if (!item) return error('Not found.', 404);
+        item.voided = true;
+        return changed(null, 204);
+      }
+      if (method === 'POST') {
+        const course = d.courses.find(row => row.id === Number(body.course));
+        const {date, currency, description, key: nonce, kind} = body;
+        const text = String(body.amount);
+        if (!course || typeof description !== 'string' || !description.trim() || description.trim().length > 180
+          || typeof nonce !== 'string' || !/^[0-9a-f-]{36}$/i.test(nonce)
+          || (currency !== 'USD' && currency !== 'TWD') || (kind !== 'income' && kind !== 'expense')
+          || !/^(0|[1-9]\d{0,8})(\.\d{1,2})?$/.test(text) || Number(text) <= 0
+          || typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)
+          || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0,10) !== date
+          || date < '1900-01-01' || date > '9998-12-31') return error('Invalid request.');
+        const cents = Math.round(Number(text) * 100);
+        const previous = costs.find(row => row.key === nonce);
+        if (previous) return previous.voided || previous.course !== course.id || previous.cents !== cents
+          || previous.date !== date || previous.currency !== currency || previous.kind !== kind
+          || previous.description !== description.trim()
+          ? error('This entry has already changed. Refresh and try again.', 409) : json({id: previous.id});
+        const id = costs.length + 1;
+        costs.push({id, date, cents, kind, currency, key: nonce, course: course.id, title: course.title,
+          description: description.trim(), voided: false});
+        return changed({id}, 201);
+      }
+      const year = query.get('year'), currency = query.get('currency'), page = Number(query.get('page') ?? 1);
+      if (!year || !/^\d{4}$/.test(year) || +year < 1900 || +year > 9998 || !Number.isInteger(page)
+        || page < 1 || page > 1000000 || !['USD','TWD'].includes(currency || '')) return error('Invalid date range.');
+      const items = costs.filter(row => !row.voided && row.date.startsWith(year) && row.currency === currency)
+        .sort((a,b) => b.date.localeCompare(a.date) || b.id - a.id);
+      if (query.get('export') === 'csv') return reportCsv('training-costs.csv', [
+        ['Date', 'Course', 'Description', 'Type', 'Currency', 'Amount'],
+        ...items.map(row => [row.date, row.title, row.description, row.kind, row.currency, (row.cents / 100).toFixed(2)]),
+      ]);
+      const months = Array.from({length:12}, (_,i) => ({month:i + 1, income:0, expense:0}));
+      for (const row of items) months[Number(row.date.slice(5,7)) - 1][row.kind] += row.cents;
+      return json({total: items.length, items: items.slice((page - 1) * 25, page * 25),
+        months: months.filter(row => row.income || row.expense)});
+    }
     if (key === 'dashboard/' && method === 'GET') {
       const attempts = filteredAttempts(query), s = summary(attempts), department = query.get('department');
       const rows = d.enrollments.filter(e => !department || e.department === department || t(e.department) === department), users = d.users.filter(u => !department || u.department === department || t(u.department) === department), completed = rows.filter(e => e.progress === 100).length;

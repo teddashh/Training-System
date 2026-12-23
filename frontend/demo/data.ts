@@ -124,6 +124,8 @@ export function createData(now = Date.now()) {
       saved_at: string | null; status: string; feedback: string }[],
     starters: { TW: {}, US: {} } as Record<'TW' | 'US', Record<string, number>>,
     announcements: [] as Announcement[],
+    costs: [] as {id:number; date:string; cents:number; kind:'expense' | 'income'; currency:string;
+      course:number; key:string; title:string; description:string; voided:boolean}[],
     topics: [] as Topic[],
     practice: {1: {questions: structuredClone(questionBank.slice(3, 5)), progress: {}}} as Record<number, {
       questions: DemoBankQuestion[];

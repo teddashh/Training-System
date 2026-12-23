@@ -30,6 +30,7 @@ import { isCountdownVisible } from "./attemptTiming";
 import type { Attempt as Data, Exam, Guest } from "./types";
 import { Spinner, ErrorBox, Modal, Badge } from "./ui";
 import { questionTypes, answerText, answerProvided } from "./questionTypes";
+import { BrowserNotice } from "./SafeExamBrowser";
 import ExamPolicyNotice from "./ExamPolicyNotice";
 import { options } from "./options";
 import QuestionAnswer from "./QuestionAnswer";
@@ -183,6 +184,7 @@ export function GuestExam({ go, idleNotice = false, onStarted }: { go: (p: strin
             <QuizRules style={guest.style} timed={guest.duration_minutes > 0 || !!guest.ends_at} />
             <RetryPolicy value={guest} />
             <RetryNotice value={guestExam!} showOpening />
+            {guest.seb_required && <BrowserNotice id={guest.exam_id} />}
             <ExamPolicyNotice value={guest} />
             {guest.retry_interval_minutes > 0 && (
               <button
@@ -236,6 +238,7 @@ export default function Attempt({
     restart,
     answers,
     fileChanged,
+    browserExam,
     remaining,
     error,
     saveState,
@@ -323,6 +326,7 @@ export default function Attempt({
     return (
       <div className="attempt-shell">
         <ErrorBox message={error} />
+        {browserExam && <BrowserNotice id={browserExam} />}
         {preview && (
           <button className="btn" onClick={() => go(examsPath)}>
             {t("Back to exams")}

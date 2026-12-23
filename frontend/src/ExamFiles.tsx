@@ -141,7 +141,7 @@ export function AnswerUpload({attempt, question, disabled, onBusy, changed}: {
         <button className="text-btn" type="button" disabled={disabled || busy || !!grant}
           onClick={() => write("answer/", "DELETE")}>{t("Remove")}</button>
       </div>}
-      {grant ? <>
+      {attempt.seb_required ? <p className="muted">{t("Phone uploads are unavailable in Safe Exam Browser.")}</p> : grant ? <>
         <img className="phone-qr" src={grant.code} alt={t("Single-use upload code")} />
         <p>{t("Scan with your phone. Keep this code private. Expires at {time}.",
           {time: new Date(grant.expires_at).toLocaleTimeString()})}</p>

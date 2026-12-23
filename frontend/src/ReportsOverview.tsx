@@ -1,3 +1,4 @@
+import TrainingCosts from './TrainingCosts';
 import { examDuration } from "./examDuration";
 import { audiencePadding, roundedPercent } from "./reportLogic";
 import { countLabel, attemptCount, t, useLocale } from "./i18n";
@@ -27,7 +28,7 @@ import {
   Bar,
 } from "recharts";
 import { api } from "./api";
-import type { Dashboard as Data, Exam, User } from "./types";
+import type { Dashboard as Data, Course, Exam, User } from "./types";
 import {
   Spinner,
   ErrorBox,
@@ -36,10 +37,12 @@ import {
   Empty,
   Badge,
 } from "./ui";
-export default function ReportsOverview({user, exams, go, refreshKey}: {
+export default function ReportsOverview({user, courses, exams, go, refreshKey}: {
+  courses: Course[];
   user: User; exams: Exam[]; go: (path: string) => void; refreshKey: number;
 }) {
   useLocale();
+  const [costs, setCosts] = useState(false);
   const [data, setData] = useState<Data | null>(null),
     [days, setDays] = useState("30"),
     [department, setDepartment] = useState(""),
@@ -111,6 +114,7 @@ export default function ReportsOverview({user, exams, go, refreshKey}: {
   const published = exams.filter((e) => e.published).slice(0, 3);
   return (
     <>
+      {costs && user.access.system_admin && <TrainingCosts courses={courses} close={() => setCosts(false)}/>}
       <div className="page-heading">
         <div>
 
@@ -120,6 +124,7 @@ export default function ReportsOverview({user, exams, go, refreshKey}: {
 
         </div>
         <div className="heading-actions">
+          {user.access.system_admin && <button className="btn" onClick={() => setCosts(true)}>{t('Training costs')}</button>}
           <select
             aria-label={t("Filter by department")}
             value={department}

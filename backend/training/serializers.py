@@ -1037,6 +1037,8 @@ class ExamSerializer(serializers.ModelSerializer):
         finally:
             for key, write_only in hidden.items():
                 self.fields[key].write_only = write_only
+        if obj.seb_mode != 'off':
+            data["seb_required"] = True
         data["practice_count"] = len(obj.practice)
         if self.get_can_manage(obj):
             data["practice_items"] = [{"id": q["id"], "description": q["description"]} for q in obj.practice]

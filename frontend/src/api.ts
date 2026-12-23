@@ -1,12 +1,25 @@
 import { t, getLocale } from "./i18n";
 import { readBody } from "./responseBody";
 import { noteArrival } from "./serverClock";
+import { browserProof } from "./sebProof";
 import { appPath } from "./paths";
 import { fileNameFrom } from "./fileName";
 
 /** `fetch` whose failure reads as a sentence: browsers report a lost connection or a timeout as "Failed to fetch" or "Load failed". */
 export async function request(input: string, init: RequestInit): Promise<Response> {
   try {
+    const prefix = appPath("/api/");
+    const security = window.SafeExamBrowser?.security;
+    if (security && input.startsWith(prefix)) {
+      const page = location.href;
+      const proof = await browserProof(input.slice(prefix.length), security);
+      if (proof) {
+        if (location.href !== page) throw new Error();
+        const headers = new Headers(init.headers);
+        headers.set("X-Training-SEB-ConfigKeyHash", proof);
+        return await fetch(input, { ...init, headers, redirect: "error", referrerPolicy: "same-origin" });
+      }
+    }
     return await fetch(input, init);
   } catch (reason) {
     throw unreachable(reason);

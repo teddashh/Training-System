@@ -15,6 +15,7 @@ from .models import (
     CourseLesson,
     CourseMaterial,
     Exam,
+    ExamBrowserProfile,
     Question,
     ScormPackage,
 )
@@ -24,7 +25,7 @@ from .versioning import capture_course_version, capture_exam_version
 COURSE_FIELDS = ['description', 'category', 'cover', 'duration_minutes', 'venue', 'delivery_mode', 'requires_approval',
                  'enrollment_opens_at', 'enrollment_closes_at', 'prerequisite_id', 'require_exam_pass',
                  'hidden', 'release_at', 'reminders', 'content_timing', 'blocks']
-EXAM_FIELDS = ['description', 'style', 'duration_minutes', 'max_attempts', 'retry_interval_minutes', 'attempt_reset_minutes', 'allow_skip', 'allow_response_review', 'practice', 'practice_version', 'pass_score', 'shuffle_questions', 'shuffle_options', 'questions_per_attempt', 'question_pools', 'starts_at', 'ends_at', 'audience', 'allowed_departments']
+EXAM_FIELDS = ['seb_mode', 'seb_revision', 'description', 'style', 'duration_minutes', 'max_attempts', 'retry_interval_minutes', 'attempt_reset_minutes', 'allow_skip', 'allow_response_review', 'practice', 'practice_version', 'pass_score', 'shuffle_questions', 'shuffle_options', 'questions_per_attempt', 'question_pools', 'starts_at', 'ends_at', 'audience', 'allowed_departments']
 QUESTION_FIELDS = ['attachments', 'allow_file_upload', 'pool', 'description', 'type', 'options', 'solution', 'answer_tolerances', 'answer_matching', 'figure_id', 'figure_alt', 'figure_caption', 'grading_guide', 'explanation', 'points', 'partial_grading', 'position']
 MATERIAL_FIELDS = ['title', 'position', 'access', 'timing', 'filename', 'size', 'url']
 PACKAGE_FIELDS = ['version', 'launch_path', 'title', 'has_source', 'manifest']
@@ -66,6 +67,9 @@ def duplicate_exam(source, actor, *, record=True):
     if groups:
         lock_groups(groups)
     exam = Exam.objects.create(owner=actor, title=title(source), published=False, **values(source, EXAM_FIELDS))
+    if source.seb_mode == 'custom':
+        profile = ExamBrowserProfile.objects.get(exam=source)
+        ExamBrowserProfile.objects.create(exam=exam, data=profile.data, encrypted_key=profile.encrypted_key)
     exam.allowed_users.set(source.allowed_users.all())
     exam.allowed_groups.set(groups)
     Question.objects.bulk_create([

@@ -137,10 +137,12 @@ def session(request):
 @csrf_protect
 @api_view(["POST"])
 @permission_classes([AllowAny])
-def password_login(request):
+def password_login(request, *, legacy=False, format=None):
     if not settings.PASSWORD_SIGN_IN:
         return Response({"detail": translate("Password sign-in is off.")}, status=403)
-    identifier = str(request.data.get("identifier", ""))
+    if not isinstance(request.data, dict):
+        raise ValidationError(translate("Check the required fields."))
+    identifier = str(request.data.get("username" if legacy else "identifier", ""))
     rate_limit(request, identifier)
     existing = find_user(identifier)
     user = authenticate(
@@ -155,7 +157,7 @@ def password_login(request):
     identity_for_user(user)
     login(request, user)
     audit(user, "auth.password", user.id)
-    return Response({"user": user_data(user)})
+    return Response({"user": user_data(user)}, status=201 if legacy else 200)
 
 
 def email_code_allowed(user):

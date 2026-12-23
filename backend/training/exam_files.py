@@ -142,7 +142,7 @@ def current_question(attempt, qid, run):
 @api_view(['GET'])
 @permission_classes([AllowAny])
 def attempt_attachment(request, pk, qid, key):
-    attempt = get_object_or_404(Attempt.objects.select_related('identity'), pk=pk)
+    attempt = get_object_or_404(Attempt.objects.select_related('identity', 'exam'), pk=pk)
     accessible_attempt(request, attempt)
     question = current_question(attempt, qid, request.headers.get('X-Attempt-Run'))
     if not any(row['key'] == str(key) for row in question.get('attachments', [])):
@@ -159,7 +159,7 @@ def answer_question(attempt, qid, run, reopen):
 
 
 def candidate(request, pk, qid, *, lock=False):
-    attempts = Attempt.objects.select_related('identity')
+    attempts = Attempt.objects.select_related('identity', 'exam')
     if lock:
         attempts = attempts.select_for_update(of=('self',))
     attempt = get_object_or_404(attempts, pk=pk)
@@ -267,6 +267,8 @@ def qr_image(url):
 @transaction.atomic
 def phone_grant(request, pk, qid):
     attempt = candidate(request, pk, qid, lock=request.method != 'GET')
+    if attempt.exam.seb_mode != 'off':
+        raise PermissionDenied()
     slots = attempt.answer_files.filter(question_id=qid).defer('data')
     if request.method == 'GET':
         slot = slots.first()
@@ -303,7 +305,9 @@ def phone_upload(request):
     with transaction.atomic():
         # Match submission/restart lock order. One use even if two phones race on the same code.
         attempt = get_object_or_404(Attempt.objects.select_for_update(of=('self',)).select_related(
-            'identity__user', 'invitation'), pk=ticket.attempt_id)
+            'identity__user', 'invitation', 'exam'), pk=ticket.attempt_id)
+        if attempt.exam.seb_mode != 'off':
+            raise PermissionDenied()
         slot = get_object_or_404(slots, pk=ticket.pk, expires_at__gt=timezone.now())
         answer_question(attempt, slot.question_id, slot.run, slot.reopen_count)
         if attempt.invitation_id:

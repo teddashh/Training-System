@@ -227,6 +227,16 @@ class Courses(viewsets.ModelViewSet):
         lock_policy_edit(request)
         return super().create(request, *args, **kwargs)
 
+    @action(detail=True, methods=['get'], permission_classes=[DuplicateEnabled])
+    def portable(self, request, pk=None):
+        from .portable_courses import export_course
+        return export_course(request, pk)
+
+    @action(detail=False, methods=['post'], permission_classes=[DuplicateEnabled])
+    def restore(self, request):
+        from .portable_courses import restore_course
+        return restore_course(request)
+
     @action(detail=True, methods=['get', 'post'])
     def lessons(self, request, pk=None):
         from .lessons import lessons
@@ -614,7 +624,7 @@ class Exams(viewsets.ModelViewSet):
     def start(self, request, pk=None):
         exam = self.get_object()
         return Response(
-            public_start_attempt(start_attempt(exam.id, identity_for_user(request.user))),
+            public_start_attempt(start_attempt(exam.id, identity_for_user(request.user), request=request)),
             headers={"Cache-Control": "no-store"},
         )
 
@@ -890,6 +900,7 @@ def guest_info(inv, request=None, *, include_materials=True):
     invitation_remaining = None if inv.general_id else max(0, inv.max_attempts - inv.used)
     return {
         "exam_id": inv.exam_id,
+        **({"seb_required": True} if inv.exam.seb_mode != "off" else {}),
         "title": inv.exam.title,
         "style": inv.exam.style,
         "description": inv.exam.description,
@@ -938,7 +949,7 @@ def guest_exam(request):
     inv = session_invite(request)
     if request.method == "GET":
         return Response(guest_info(inv, request))
-    return Response(public_start_attempt(start_attempt(inv.exam_id, inv.identity, inv)))
+    return Response(public_start_attempt(start_attempt(inv.exam_id, inv.identity, inv, request=request)))
 
 
 @never_cache
@@ -951,13 +962,14 @@ def guest_end(request):
 
 
 def accessible_attempt(request, attempt):
-    if request.user.is_authenticated and attempt.identity.user_id == request.user.id:
-        # Existing owned attempts and historical results retain their admission.
-        # New starts/listing use in_exam_audience; invitation access stays separate.
-        return
-    inv = session_invite(request)
-    if inv.identity_id != attempt.identity_id or inv.exam_id != attempt.exam_id:
-        raise PermissionDenied()
+    # Existing owned attempts retain admission. Guest sessions still require a live invitation.
+    if not request.user.is_authenticated or attempt.identity.user_id != request.user.id:
+        inv = session_invite(request)
+        if inv.identity_id != attempt.identity_id or inv.exam_id != attempt.exam_id:
+            raise PermissionDenied()
+    if attempt.status == "in_progress" and attempt.exam.seb_mode != "off":
+        from .seb import require_seb
+        require_seb(request, attempt.exam, attempt=attempt)
 
 
 @never_cache
@@ -977,38 +989,44 @@ def attempt_detail(request, pk):
         if blocked is not None:
             return blocked
         if request.method != "GET" and attempt.status == "in_progress":
-            revision = request.data.get("answer_revision")
-            if attempt.reopen_count and revision is None:
-                return Response(
-                    {
-                        "detail": translate(
-                            "Reload this reopened attempt before continuing."
-                        ),
-                        "code": "answer_conflict",
-                    },
-                    status=409,
-                )
-            if revision is not None:
-                if type(revision) is not int or revision < 0:
-                    raise ValidationError(translate("Invalid answer revision."))
-                if revision != attempt.answer_revision:
-                    return Response(
-                        {
-                            "detail": translate(
-                                "This attempt was updated in another window. Reload saved answers before continuing."
-                            ),
-                            "code": "answer_conflict",
-                        },
-                        status=409,
-                    )
-            record_answers(
-                attempt,
-                request.data.get("answers", attempt.answers),
+            conflict = save_attempt_answers(
+                attempt, request.data.get("answers", attempt.answers), request.data.get("answer_revision"),
                 submitting=request.method == "POST",
             )
-            if request.method == "POST":
-                finalize(attempt)
+            if conflict is not None:
+                return conflict
         return Response(public_attempt(attempt))
+
+
+def save_attempt_answers(attempt, answers, revision, *, submitting):
+    """Both APIs hold the row lock and pass access and run checks before writing."""
+    if attempt.reopen_count and revision is None:
+        return Response(
+            {
+                "detail": translate(
+                    "Reload this reopened attempt before continuing."
+                ),
+                "code": "answer_conflict",
+            },
+            status=409,
+        )
+    if revision is not None:
+        if type(revision) is not int or revision < 0:
+            raise ValidationError(translate("Invalid answer revision."))
+        if revision != attempt.answer_revision:
+            return Response(
+                {
+                    "detail": translate(
+                        "This attempt was updated in another window. Reload saved answers before continuing."
+                    ),
+                    "code": "answer_conflict",
+                },
+                status=409,
+            )
+    record_answers(attempt, answers, submitting=submitting)
+    if submitting:
+        finalize(attempt)
+    return None
 
 
 def scoped_attempts(user):

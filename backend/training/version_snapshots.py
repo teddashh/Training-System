@@ -38,6 +38,9 @@ def exam_snapshot_v1(exam):
                   'allowed_departments starts_at ends_at shuffle_questions shuffle_options questions_per_attempt')
     data.update(schema=1, allowed_users=list(exam.allowed_users.order_by('pk').values_list('pk', flat=True)),
                 allowed_groups=list(exam.allowed_groups.order_by('pk').values_list('pk', flat=True)))
+    if getattr(exam, 'seb_revision', 0):
+        data['seb_mode'] = exam.seb_mode
+        data['seb_revision'] = exam.seb_revision
     if getattr(exam, 'practice', None):
         data['practice'] = safe_content(exam.practice)
     if getattr(exam, 'question_pools', None):

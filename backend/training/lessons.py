@@ -58,19 +58,29 @@ class LessonInput(serializers.Serializer):
         video = data['video_id']
         resources = set(data['resources'])
         materials = course.materials.in_bulk(resources | ({video} if video else set()))
-        if (len(data['resources']) != len(resources) or resources - materials.keys()
-                or any(is_video(materials[pk]) for pk in resources)
-                or video and (video not in materials or not is_video(materials[video]))
-                or data['exam_id'] and not course.assessment_links.filter(exam_id=data['exam_id']).exists()
-                or data['section'] and data['section'] not in {m['id'] for m in native_modules(course.blocks)}):
-            raise ValidationError(translate('Choose sections, materials and assessments from this course.'))
-        markers = data['markers']
-        markers.sort(key=lambda m: m['at'])
-        if len({m['at'] for m in markers}) != len(markers) or (markers and not video):
-            raise ValidationError(translate('Select a video and use one chapter per timestamp.'))
-        if data['published'] and not any(data[k] for k in ('body', 'section', 'resources', 'video_id', 'exam_id')):
-            raise ValidationError(translate('Add content before publishing a lesson.'))
-        return data
+        exams = {data['exam_id']} if data['exam_id'] and course.assessment_links.filter(
+            exam_id=data['exam_id']).exists() else set()
+        sections = {m['id'] for m in native_modules(course.blocks)} if data['section'] else set()
+        return validate_references(data, materials, exams, sections)
+
+
+def validate_references(data, materials, exams, sections):
+    """Also validate archive slots during preview without creating temporary courses."""
+    video = data['video_id']
+    resources = set(data['resources'])
+    if (len(data['resources']) != len(resources) or resources - materials.keys()
+            or any(is_video(materials[pk]) for pk in resources)
+            or video and (video not in materials or not is_video(materials[video]))
+            or data['exam_id'] and data['exam_id'] not in exams
+            or data['section'] and data['section'] not in sections):
+        raise ValidationError(translate('Choose sections, materials and assessments from this course.'))
+    markers = data['markers']
+    markers.sort(key=lambda m: m['at'])
+    if len({m['at'] for m in markers}) != len(markers) or (markers and not video):
+        raise ValidationError(translate('Select a video and use one chapter per timestamp.'))
+    if data['published'] and not any(data[k] for k in ('body', 'section', 'resources', 'video_id', 'exam_id')):
+        raise ValidationError(translate('Add content before publishing a lesson.'))
+    return data
 
 
 def require_reader(course, user):

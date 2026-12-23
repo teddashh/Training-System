@@ -19,6 +19,7 @@ import { paperSummary } from './questionPools';
 import { questionPayload } from "./QuestionFigure";
 import { GroupPicker } from "./Groups";
 import { PeoplePicker } from "./PeopleDirectory";
+import { BrowserPolicy } from "./SafeExamBrowser";
 import ExamBudget from "./ExamBudget";
 import { useExamPreflight } from "./useExamPreflight";
 import { RetryCountdown, RetryMessage, useRetryStatus } from "./RetryAvailability";
@@ -607,12 +608,14 @@ function ExamEditorForm({
   );
 }
 export default function Exams({
+  demo,
   exams,
   courses,
   user,
   onSaved,
   go,
 }: {
+  demo: boolean;
   exams: Exam[];
   courses: Course[];
   user: User;
@@ -621,6 +624,7 @@ export default function Exams({
 }) {
   useLocale();
   const [search, setSearch] = useState(""),
+    [browserExam, setBrowserExam] = useState<Exam | null>(null),
     [exporting, setExporting] = useState<Exam | null | undefined>(),
     [history, setHistory] = useState<Exam | null>(null),
     [editing, setEditing] = useState<Exam | null | undefined>(),
@@ -729,6 +733,8 @@ export default function Exams({
   return (
     <>
       {exporting !== undefined && <ExamExport exam={exporting} onClose={() => setExporting(undefined)} />}
+      {browserExam && <BrowserPolicy exam={browserExam} demo={demo}
+        close={() => setBrowserExam(null)} saved={onSaved} />}
       {history && <RecordHistory kind="exams" record={history} onClose={() => setHistory(null)} />}
       {monitoring !== null && (
         <ExamMonitor
@@ -766,7 +772,7 @@ export default function Exams({
           <Search size={16}/><input value={search} onChange={e => setSearch(e.target.value)} aria-label={t('Search exams')} placeholder={t('Search exam titles or IDs…')}/>
         </div>
       </div>}
-      <ErrorBox message={error} />
+      {!starting && !budget && <ErrorBox message={error} />}
       {matchingExams.length ? (
         <div className={manage ? "exam-list exam-manage-list" : "exam-list"}>
           {matchingExams
@@ -792,6 +798,7 @@ export default function Exams({
                     <ActionMenu title={exam.title}>
                       {canExport && exam.can_view_results && <button type="button" onClick={() => setExporting(exam)}>{t('Export exam')}</button>}
                       {exam.can_manage && <>
+                      <button type="button" onClick={() => setBrowserExam(exam)}>{t("Safe Exam Browser")}</button>
                       <DuplicateTraining<Exam> kind="exam" target={exam} onDuplicated={copy => { onSaved(); setEditing(copy); }} />
                       <button type="button" onClick={() => setHistory(exam)}>{t('Version history')}</button>
                       {!exam.published && <button type="button" disabled={busy || !exam.question_count} onClick={async () => {

@@ -476,7 +476,8 @@ test('all advertised read routes respond; API authored text is translated at res
     for (const entry of routes.filter(r => r.read)) {
       const path = entry.pattern.replace('courses/:id/lessons/', 'courses/6/lessons/').replace(':lesson', '1').replace('regrades/:record/', 'regrades/' + preview.id + '/').replace(':material','7').replace(':enrollment', '3').replace(':session', '73').replace(':id', entry.pattern.startsWith('attempts') || entry.pattern.startsWith('results/') ? 'demo-result-1' : entry.pattern.startsWith('courses') ? '7' : '1');
       const protectedGuest=path==='guest/training/'||path.startsWith('guest/materials/');
-      const query = path === 'settings/curriculum/' ? new URLSearchParams('country=US') : undefined;
+      const query = path === 'settings/curriculum/' ? new URLSearchParams('country=US')
+        : path === 'dashboard/costs/' ? new URLSearchParams('year=2026&currency=USD') : undefined;
       const response = route('GET', path, query, undefined, new Headers({'X-Material-Viewer':'1'}));
       assert.equal(response.status, protectedGuest?403:path.endsWith('/view-status/')?204:200, path);
       if(response.status===204){assert.equal(await response.text(),'');continue;}
@@ -1708,4 +1709,15 @@ test('demo allows only the built-in chapter template through the download guard'
   assert.equal(blocked(chapterTemplate),false);
   assert.equal(blocked(chapterTemplate+'extra'),true);
   assert.equal(blocked('data:application/json,[]'),true);
+});
+
+test('native archive transfers never return protected definitions or create draft records in the demo', async () => {
+  const { route, state } = setup();
+  const before = JSON.stringify(state.data.courses);
+  for (const kind of ['zip', 'markdown']) {
+    const response = route('GET', 'courses/6/portable/', new URLSearchParams({kind}));
+    assert.equal((await response.json()).detail, notAvailable);
+  }
+  assert.equal((await route('POST', 'courses/restore/').json()).detail, notSaved);
+  assert.equal(JSON.stringify(state.data.courses), before);
 });

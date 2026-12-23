@@ -27,6 +27,7 @@ import {
   GraduationCap,
 } from "lucide-react";
 import { api } from "./api";
+import { BrowserEntry } from "./SafeExamBrowser";
 import { PhoneAnswer } from "./ExamFiles";
 import { appPath, routePath } from "./paths";
 import type { Course, Exam, User } from "./types";
@@ -123,7 +124,7 @@ function Application({ session, environmentLabel, setEnvironmentLabel }: {
         }
       } else {
         // Email verification on the public page completes locally.
-        if (path === "/upload-answer" || path === "/register" || path === "/join" || path === "/invite") return;
+        if (path.startsWith("/seb/") || path === "/upload-answer" || path === "/register" || path === "/join" || path === "/invite") return;
         const raw = sessionStorage.getItem("training-registration");
         sessionStorage.removeItem("training-registration");
         const target = parseRegistrationReturn(raw);
@@ -251,6 +252,8 @@ function Application({ session, environmentLabel, setEnvironmentLabel }: {
       </div>
     );
   if (registrationBusy || (user && path === "/")) return <Spinner />;
+  const browserEntry = /^\/seb\/([1-9]\d*)$/.exec(path);
+  if (browserEntry) return <BrowserEntry id={browserEntry[1]} go={go} />;
   if (path === "/upload-answer") return <PhoneAnswer />;
   if (path === "/register") return <Registration user={user} entra={entra} onLogin={setUser} />;
   if (path === "/join") return <GuestTrainingPage go={go} onLeave={() => {
@@ -467,7 +470,7 @@ function Application({ session, environmentLabel, setEnvironmentLabel }: {
             ) : path === "/manage" ? (
               <Administration go={go} />
             ) : path === "/reports" ? (
-              <ReportsOverview user={user} exams={exams} go={go} refreshKey={refreshKey}/>
+              <ReportsOverview courses={courses} user={user} exams={exams} go={go} refreshKey={refreshKey}/>
             ) : path === "/my-training" ? (
               <MyTraining refreshKey={refreshKey} onSaved={refresh} go={go}/>
             ) : path === "/my-exams" ? (
@@ -497,7 +500,7 @@ function Application({ session, environmentLabel, setEnvironmentLabel }: {
             ) : trainingRoute ? (
               <TrainingPage key={path} id={Number(path.split("/")[2])} go={go} onSaved={refresh} />
             ) : path === "/exams" ? (
-              <Exams key={"exams" + window.location.search}
+              <Exams demo={demo} key={"exams" + window.location.search}
                 exams={exams}
                 courses={courses}
                 user={user}

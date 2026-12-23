@@ -208,16 +208,16 @@ def next_attempt_at(rules, last_started_at):
     return last_started_at + timedelta(minutes=rules.retry_interval_minutes)
 
 
-def start_attempt(exam_id, identity, invitation=None):
+def start_attempt(exam_id, identity, invitation=None, *, request=None):
     with transaction.atomic():
         try:
-            return _start_attempt(exam_id, identity, invitation)
+            return _start_attempt(exam_id, identity, invitation, request=request)
         except PermissionDenied as exc:
             denial = exc
     raise denial
 
 
-def _start_attempt(exam_id, identity, invitation=None):
+def _start_attempt(exam_id, identity, invitation=None, *, request=None):
     # Lock the exam first, including first-ever budgets. PostgreSQL serializes
     # account and guest starts, even when two workers race on an absent budget.
     # The exam row is the mutex of starts, reopenings and exam edits. It is taken
@@ -234,6 +234,9 @@ def _start_attempt(exam_id, identity, invitation=None):
         .filter(exam=exam, identity=identity, status="in_progress")
         .first()
     )
+    if exam.seb_mode != "off":
+        from .seb import require_seb
+        require_seb(request, exam, restarting=active)
     if active:
         active.exam = exam
         active.identity = identity
@@ -747,6 +750,8 @@ def public_attempt(attempt, *, for_review=False):
         "title": attempt.exam.title,
         "number": attempt.number,
         **({"style": attempt.style} if isinstance(attempt, Attempt) else {}),
+        **({"seb_required": True} if active and isinstance(attempt, Attempt)
+           and attempt.exam.seb_mode != "off" else {}),
         "status": attempt.status,
         "deadline": public_deadline(attempt.deadline),
         "extra_time_minutes": getattr(attempt, "extra_time_minutes", 0),

@@ -1,0 +1,30 @@
+import { test, expect } from '@playwright/test';
+import { login, post } from './exam-helpers';
+
+test('admin records, exports and voids training costs by currency on a phone', async ({page}) => {
+  await login(page);
+  await page.setViewportSize({width:390,height:844});
+  const course = await post<{id:number}>(page, 'courses/', {title:'Reporting ' + Date.now()});
+  await page.goto((process.env.E2E_SUBPATH || '') + '/reports');
+  await page.getByRole('button', {name:'Training costs'}).click();
+  const panel = page.getByRole('dialog', {name:'Training costs'});
+  await panel.getByLabel('Year').fill('1995');
+  await panel.getByRole('combobox', {name:'Course', exact:true}).selectOption(String(course.id));
+  await panel.getByLabel('Date', {exact:true}).fill('1995-12-16');
+  await panel.getByLabel('Amount (USD)').fill('78.32');
+  await panel.getByLabel('Description').fill('Room ' + course.id);
+  await panel.getByRole('button', {name:'Record entry'}).click();
+  const item = panel.locator('article').filter({hasText:'Room ' + course.id});
+  await expect(item).toContainText('78.32');
+  await expect(panel.locator('.recharts-wrapper')).toBeVisible();
+  expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  const download = page.waitForEvent('download');
+  await panel.getByRole('button', {name:'Download CSV'}).click();
+  expect((await download).suggestedFilename()).toBe('training-costs.csv');
+  await panel.getByRole('combobox', {name:'Currency'}).selectOption('TWD');
+  await expect(panel.getByText('No entries for this year and currency.')).toBeVisible();
+  await panel.getByRole('combobox', {name:'Currency'}).selectOption('USD');
+  await item.getByRole('button', {name:'Void entry'}).click();
+  await item.getByRole('button', {name:'Confirm void'}).click();
+  await expect(panel.getByText('No entries for this year and currency.')).toBeVisible();
+});

@@ -446,6 +446,9 @@ class ScormState(models.Model):
 
 
 class Exam(models.Model):
+    seb_mode = models.CharField(max_length=12, default="off", db_default="off", editable=False,
+                                choices=[("off", "Off"), ("generated", "Generated"), ("custom", "Custom")])
+    seb_revision = models.PositiveIntegerField(default=0, db_default=0, editable=False)
     style = models.CharField(
         max_length=16, choices=[("internal", "Internal training exam"), ("standard", "Standard exam")],
         default="internal", db_default="internal",
@@ -529,6 +532,10 @@ class Exam(models.Model):
                 update_fields = set(update_fields)
             if not creating:
                 stored = Exam.objects.select_for_update(no_key=True).get(pk=self.pk)
+                # The browser policy has its own revision and publisher. A stale full edit
+                # (including a background save) must not revert a newer admission policy.
+                if update_fields is None:
+                    self.seb_mode, self.seb_revision = stored.seb_mode, stored.seb_revision
                 self.course_id = self.assessment_links.order_by('created_at', 'pk').values_list('course_id', flat=True).first()
                 if update_fields is not None:
                     kwargs['update_fields'] = update_fields | {'course'}
@@ -566,6 +573,13 @@ class Exam(models.Model):
                 name="bounded_attempt_reset",
             ),
         ]
+
+
+class ExamBrowserProfile(models.Model):
+    """Only custom, instructor-provided SEB settings. Never part of an exam serializer."""
+    exam = models.OneToOneField(Exam, on_delete=models.CASCADE, primary_key=True)
+    data = models.BinaryField()
+    encrypted_key = models.TextField(editable=False)
 
 
 def question_figure_key():
@@ -1371,4 +1385,54 @@ class PreservedAnswerFile(models.Model):
     class Meta:
         constraints: ClassVar = [
             models.UniqueConstraint(fields=['reopening', 'question_id'], name='one_preserved_file_per_question'),
+        ]
+
+
+class LegacyQuestionSet(models.Model):
+    """A reusable, owner-scoped draw instruction. The exam still stores its own question copies."""
+    owner = models.ForeignKey(User, on_delete=models.CASCADE)
+    name = models.CharField(max_length=60)
+    draw = models.PositiveSmallIntegerField()
+    points = models.FloatField()
+    bank_ids = models.JSONField()
+
+
+class LegacyQuestionSource(models.Model):
+    question = models.OneToOneField(Question, on_delete=models.CASCADE, related_name='legacy_source')
+    bank = models.ForeignKey(BankQuestion, on_delete=models.CASCADE)
+    pool = models.ForeignKey(LegacyQuestionSet, null=True, on_delete=models.SET_NULL)
+
+
+class LegacySitting(models.Model):
+    """Stable numeric handle for clients that cannot represent a UUID in the legacy URL."""
+    attempt = models.OneToOneField(Attempt, on_delete=models.CASCADE)
+    course = models.ForeignKey(Course, null=True, on_delete=models.SET_NULL)
+
+
+class LegacyAnswer(models.Model):
+    sitting = models.ForeignKey(LegacySitting, on_delete=models.CASCADE)
+    # References a frozen snapshot entry, not a mutable authored question.
+    question_id = models.PositiveBigIntegerField()
+
+    class Meta:
+        constraints: ClassVar = [
+            models.UniqueConstraint(fields=['sitting', 'question_id'], name='unique_legacy_answer'),
+        ]
+
+
+class TrainingCost(models.Model):
+    key = models.UUIDField(unique=True)
+    course = models.ForeignKey(Course, null=True, on_delete=models.SET_NULL)
+    title = models.CharField(max_length=200)
+    date = models.DateField()
+    currency = models.CharField(max_length=3, choices=[('USD', 'USD'), ('TWD', 'TWD')])
+    kind = models.CharField(max_length=7, choices=[('expense', 'Expense'), ('income', 'Income')])
+    cents = models.PositiveBigIntegerField()
+    description = models.CharField(max_length=180)
+    voided_at = models.DateTimeField(null=True)
+
+    class Meta:
+        indexes: ClassVar = [models.Index(fields=['currency', 'voided_at', '-date', '-id'])]
+        constraints: ClassVar = [
+            models.CheckConstraint(condition=models.Q(cents__gt=0), name='positive_training_cost'),
         ]

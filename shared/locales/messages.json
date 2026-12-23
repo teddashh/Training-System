@@ -19773,5 +19773,320 @@
     "en": "Updates paused",
     "zh-TW": "更新暫停",
     "es": "Actualizaciones en pausa"
+  },
+  "Browser policy": {
+    "en": "Browser policy",
+    "zh-TW": "應試瀏覽器設定",
+    "es": "Política del navegador"
+  },
+  "Choose a Safe Exam Browser policy.": {
+    "en": "Choose a Safe Exam Browser policy.",
+    "zh-TW": "請選擇 Safe Exam Browser 的使用方式。",
+    "es": "Elige una política de Safe Exam Browser."
+  },
+  "Config Key": {
+    "en": "Config Key",
+    "zh-TW": "設定金鑰（Config Key）",
+    "es": "Clave de configuración (Config Key)"
+  },
+  "Continue with an account": {
+    "en": "Continue with an account",
+    "zh-TW": "使用帳號繼續",
+    "es": "Continuar con una cuenta"
+  },
+  "Currently published settings": {
+    "en": "Currently published settings",
+    "zh-TW": "目前已發佈的設定檔",
+    "es": "Configuración publicada"
+  },
+  "Download exam settings (.seb)": {
+    "en": "Download exam settings (.seb)",
+    "zh-TW": "下載考試設定檔（.seb）",
+    "es": "Descargar configuración del examen (.seb)"
+  },
+  "Enable Browser & Config Keys in the exam settings. Share the password separately.": {
+    "en": "Enable Browser & Config Keys in the exam settings. Share the password separately.",
+    "zh-TW": "請在考試設定中啟用「Browser & Config Keys」，並另行通知考生密碼。",
+    "es": "Activa Browser & Config Keys en la configuración del examen. Comparte la contraseña por separado."
+  },
+  "Enter an invitation link for this site.": {
+    "en": "Enter an invitation link for this site.",
+    "zh-TW": "請輸入這個網站的邀請連結。",
+    "es": "Introduce un enlace de invitación de este sitio."
+  },
+  "Generate exam settings": {
+    "en": "Generate exam settings",
+    "zh-TW": "自動產生考試設定檔",
+    "es": "Generar configuración del examen"
+  },
+  "No browser restriction": {
+    "en": "No browser restriction",
+    "zh-TW": "不限瀏覽器",
+    "es": "Sin restricciones de navegador"
+  },
+  "Only valid SEB requests can open or update this exam. Direct file answers are supported. Phone uploads are disabled.": {
+    "en": "Only valid SEB requests can open or update this exam. Direct file answers are supported. Phone uploads are disabled.",
+    "zh-TW": "必須通過 SEB 驗證才能開啟考試或儲存作答。考生可以直接上傳檔案，手機上傳功能會停用。",
+    "es": "Se requiere la validación de SEB para abrir el examen o guardar respuestas. Puedes subir archivos directamente. La carga desde el teléfono está desactivada."
+  },
+  "Open invitation": {
+    "en": "Open invitation",
+    "zh-TW": "開啟邀請",
+    "es": "Abrir invitación"
+  },
+  "Open the current exam settings in Safe Exam Browser to continue.": {
+    "en": "Open the current exam settings in Safe Exam Browser to continue.",
+    "zh-TW": "請在 Safe Exam Browser 開啟最新版考試設定檔後繼續。",
+    "es": "Abre la configuración vigente del examen en Safe Exam Browser para continuar."
+  },
+  "Open the downloaded settings in Safe Exam Browser. Sign in there or enter your original invitation link.": {
+    "en": "Open the downloaded settings in Safe Exam Browser. Sign in there or enter your original invitation link.",
+    "zh-TW": "請用 Safe Exam Browser 開啟下載的設定檔，再登入或輸入原始邀請連結。",
+    "es": "Abre la configuración descargada con Safe Exam Browser. Inicia sesión allí o introduce el enlace de invitación original."
+  },
+  "Original invitation link": {
+    "en": "Original invitation link",
+    "zh-TW": "原始邀請連結",
+    "es": "Enlace de invitación original"
+  },
+  "Password-protected exam file (up to 1 MiB)": {
+    "en": "Password-protected exam file (up to 1 MiB)",
+    "zh-TW": "有密碼保護的考試設定檔（上限 1 MiB）",
+    "es": "Archivo del examen protegido con contraseña (hasta 1 MiB)"
+  },
+  "Phone uploads are unavailable in Safe Exam Browser.": {
+    "en": "Phone uploads are unavailable in Safe Exam Browser.",
+    "zh-TW": "使用 Safe Exam Browser 時無法透過手機上傳。",
+    "es": "La carga desde el teléfono no está disponible en Safe Exam Browser."
+  },
+  "Publish a password-protected .seb file": {
+    "en": "Publish a password-protected .seb file",
+    "zh-TW": "發佈有密碼保護的 .seb 設定檔",
+    "es": "Publicar un archivo .seb protegido con contraseña"
+  },
+  "Safe Exam Browser": {
+    "en": "Safe Exam Browser",
+    "zh-TW": "Safe Exam Browser",
+    "es": "Safe Exam Browser"
+  },
+  "Safe Exam Browser is disabled in the demo. Never enter a Config Key here.": {
+    "en": "Safe Exam Browser is disabled in the demo. Never enter a Config Key here.",
+    "zh-TW": "展示版已停用 Safe Exam Browser。請勿在這裡輸入設定金鑰。",
+    "es": "Safe Exam Browser está desactivado en la demostración. No introduzcas aquí una clave de configuración."
+  },
+  "Safe Exam Browser required": {
+    "en": "Safe Exam Browser required",
+    "zh-TW": "須使用 Safe Exam Browser 應試",
+    "es": "Se requiere Safe Exam Browser"
+  },
+  "Save browser policy": {
+    "en": "Save browser policy",
+    "zh-TW": "儲存瀏覽器設定",
+    "es": "Guardar política del navegador"
+  },
+  "Saving replaces both the file and the key. The server cannot inspect encrypted settings.": {
+    "en": "Saving replaces both the file and the key. The server cannot inspect encrypted settings.",
+    "zh-TW": "儲存時會一起取代設定檔和金鑰。伺服器無法檢查加密設定檔的內容。",
+    "es": "Al guardar se sustituyen el archivo y la clave. El servidor no puede inspeccionar la configuración cifrada."
+  },
+  "Start URL for the SEB configuration tool": {
+    "en": "Start URL for the SEB configuration tool",
+    "zh-TW": "請將此起始網址填入 SEB 設定工具",
+    "es": "URL de inicio para la herramienta de configuración de SEB"
+  },
+  "Test the settings on each device before the exam. This check does not provide proctoring.": {
+    "en": "Test the settings on each device before the exam. This check does not provide proctoring.",
+    "zh-TW": "請在考試前用各種應試裝置測試設定檔。這項檢查不提供監考功能。",
+    "es": "Prueba la configuración en cada dispositivo antes del examen. Esta comprobación no supervisa el examen."
+  },
+  "The browser policy changed. Reload before saving.": {
+    "en": "The browser policy changed. Reload before saving.",
+    "zh-TW": "瀏覽器設定已變更，請重新載入後再儲存。",
+    "es": "Ha cambiado la política del navegador. Vuelve a cargar antes de guardar."
+  },
+  "Use a password-protected exam .seb file up to 1 MiB and its 64-character Config Key.": {
+    "en": "Use a password-protected exam .seb file up to 1 MiB and its 64-character Config Key.",
+    "zh-TW": "請使用有密碼保護且不超過 1 MiB 的 .seb 考試設定檔，並輸入對應的 64 碼設定金鑰。",
+    "es": "Usa un archivo .seb de examen protegido con contraseña de hasta 1 MiB y su clave de configuración de 64 caracteres."
+  },
+  "Wait for active attempts to end before changing the browser policy.": {
+    "en": "Wait for active attempts to end before changing the browser policy.",
+    "zh-TW": "仍有考生應試中，請等他們結束考試後再變更瀏覽器設定。",
+    "es": "Espera a que terminen los intentos activos antes de cambiar la política del navegador."
+  },
+  "Code execution and file grading are unavailable. No submission was processed.": {
+    "en": "Code execution and file grading are unavailable. No submission was processed.",
+    "zh-TW": "目前無法執行程式或評閱檔案，系統未處理此次提交。",
+    "es": "La ejecución de código y la evaluación de archivos no están disponibles. No se procesó el envío."
+  },
+  "Restricted training cannot be exported.": {
+    "en": "Restricted training cannot be exported.",
+    "zh-TW": "無法匯出受限制的訓練內容。",
+    "es": "No se puede exportar una capacitación restringida."
+  },
+  "Check the course format, file names, sizes and references.": {
+    "en": "Check the course format, file names, sizes and references.",
+    "zh-TW": "請檢查課程格式、檔名、大小與引用項目。",
+    "es": "Revisa el formato del curso, los nombres y tamaños de los archivos y las referencias."
+  },
+  "Export course": {
+    "en": "Export course",
+    "zh-TW": "匯出課程",
+    "es": "Exportar curso"
+  },
+  "Import course": {
+    "en": "Import course",
+    "zh-TW": "匯入課程",
+    "es": "Importar curso"
+  },
+  "Keep the ZIP private. It includes draft lessons, video check answers, downloadable files and exam titles. Exam questions, sessions and learner records stay here.": {
+    "en": "Keep the ZIP private. It includes draft lessons, video check answers, downloadable files and exam titles. Exam questions, sessions and learner records stay here.",
+    "zh-TW": "請妥善保管 ZIP 檔。內容包含課堂草稿、影片檢核答案、可下載檔案與測驗名稱。測驗題目、場次與學員紀錄僅保留於原系統。",
+    "es": "Mantén el ZIP en privado. Incluye lecciones en borrador, respuestas de los videos, archivos descargables y títulos de exámenes. Las preguntas, sesiones y registros del alumnado se quedan aquí."
+  },
+  "Markdown contains editable course and lesson text only. Hidden courses, timed content and view-only materials block export.": {
+    "en": "Markdown contains editable course and lesson text only. Hidden courses, timed content and view-only materials block export.",
+    "zh-TW": "Markdown 只包含可編輯的課程與課堂文字。隱藏課程、限時內容或僅供檢視的教材無法匯出。",
+    "es": "Markdown solo incluye el texto editable del curso y sus lecciones. Los cursos ocultos y los materiales con horario restringido o de solo lectura impiden la exportación."
+  },
+  "Course transfers are disabled in this demo.": {
+    "en": "Course transfers are disabled in this demo.",
+    "zh-TW": "此示範環境已停用課程匯入與匯出。",
+    "es": "La transferencia de cursos está desactivada en esta demostración."
+  },
+  "Download Markdown": {
+    "en": "Download Markdown",
+    "zh-TW": "下載 Markdown",
+    "es": "Descargar Markdown"
+  },
+  "Download ZIP": {
+    "en": "Download ZIP",
+    "zh-TW": "下載 ZIP",
+    "es": "Descargar ZIP"
+  },
+  "Course and lessons saved as drafts. Review permissions before publishing.": {
+    "en": "Course and lessons saved as drafts. Review permissions before publishing.",
+    "zh-TW": "課程與課堂已存成草稿。發布前請檢查存取權限。",
+    "es": "El curso y las lecciones se guardaron como borradores. Revisa los permisos antes de publicar."
+  },
+  "Open draft": {
+    "en": "Open draft",
+    "zh-TW": "開啟草稿",
+    "es": "Abrir borrador"
+  },
+  "Choose a course ZIP up to 100 MB or UTF-8 Markdown up to 4 MB. Previewing creates no records.": {
+    "en": "Choose a course ZIP up to 100 MB or UTF-8 Markdown up to 4 MB. Previewing creates no records.",
+    "zh-TW": "請選擇 100 MB 以內的課程 ZIP 檔或 4 MB 以內的 UTF-8 Markdown 檔。預覽不會建立資料。",
+    "es": "Selecciona un ZIP del curso de hasta 100 MB o un Markdown UTF-8 de hasta 4 MB. La vista previa no crea registros."
+  },
+  "Markdown format": {
+    "en": "Markdown format",
+    "zh-TW": "Markdown 格式",
+    "es": "Formato Markdown"
+  },
+  "Start with # and the course title. Use ## for sections, > for callouts, ### for modules and #### for lessons. Links and HTML stay plain text.": {
+    "en": "Start with # and the course title. Use ## for sections, > for callouts, ### for modules and #### for lessons. Links and HTML stay plain text.",
+    "zh-TW": "第一行用 # 加課程名稱。以 ## 表示章節、> 表示提醒、### 表示單元、#### 表示課堂。連結與 HTML 會保留為純文字。",
+    "es": "Empieza con # y el título del curso. Usa ## para secciones, > para avisos, ### para módulos y #### para lecciones. Los enlaces y HTML se conservan como texto."
+  },
+  "Course file": {
+    "en": "Course file",
+    "zh-TW": "課程檔案",
+    "es": "Archivo del curso"
+  },
+  "{blocks} blocks · {lessons} lessons · {materials} materials": {
+    "en": "{blocks} blocks · {lessons} lessons · {materials} materials",
+    "zh-TW": "{blocks} 個區塊 · {lessons} 堂課 · {materials} 份教材",
+    "es": "{blocks} bloques · {lessons} lecciones · {materials} materiales"
+  },
+  "Choose a local exam you manage for each link, or skip it. Existing exams will not be published. Confirm within 20 minutes.": {
+    "en": "Choose a local exam you manage for each link, or skip it. Existing exams will not be published. Confirm within 20 minutes.",
+    "zh-TW": "請為每個連結選取您可管理的本機測驗，或略過。匯入不會發布現有測驗。請於 20 分鐘內確認。",
+    "es": "Selecciona un examen local que administres para cada enlace u omítelo. No se publicarán los exámenes existentes. Confirma en 20 minutos."
+  },
+  "Choose an exam": {
+    "en": "Choose an exam",
+    "zh-TW": "選擇測驗",
+    "es": "Elegir un examen"
+  },
+  "Leave unlinked": {
+    "en": "Leave unlinked",
+    "zh-TW": "略過連結",
+    "es": "Dejar sin vincular"
+  },
+  "Create draft": {
+    "en": "Create draft",
+    "zh-TW": "建立草稿",
+    "es": "Crear borrador"
+  },
+  "Enter an amount greater than zero.": {
+    "en": "Enter an amount greater than zero.",
+    "zh-TW": "請輸入大於零的金額。",
+    "es": "Introduce un importe mayor que cero."
+  },
+  "This entry has already changed. Refresh and try again.": {
+    "en": "This entry has already changed. Refresh and try again.",
+    "zh-TW": "這筆紀錄已異動，請重新整理後再試。",
+    "es": "Esta entrada cambió. Actualiza e inténtalo de nuevo."
+  },
+  "Amount": {
+    "en": "Amount",
+    "zh-TW": "金額",
+    "es": "Importe"
+  },
+  "Training costs": {
+    "en": "Training costs",
+    "zh-TW": "訓練收支",
+    "es": "Costes de formación"
+  },
+  "Record training costs": {
+    "en": "Record training costs",
+    "zh-TW": "登錄訓練收支",
+    "es": "Registrar costes de formación"
+  },
+  "Currency": {
+    "en": "Currency",
+    "zh-TW": "幣別",
+    "es": "Moneda"
+  },
+  "Year": {
+    "en": "Year",
+    "zh-TW": "年度",
+    "es": "Año"
+  },
+  "Income": {
+    "en": "Income",
+    "zh-TW": "收入",
+    "es": "Ingresos"
+  },
+  "Expense": {
+    "en": "Expense",
+    "zh-TW": "支出",
+    "es": "Gasto"
+  },
+  "No entries for this year and currency.": {
+    "en": "No entries for this year and currency.",
+    "zh-TW": "這個年度及幣別尚無收支紀錄。",
+    "es": "No hay registros para este año y moneda."
+  },
+  "Record entry": {
+    "en": "Record entry",
+    "zh-TW": "新增紀錄",
+    "es": "Registrar movimiento"
+  },
+  "Void entry": {
+    "en": "Void entry",
+    "zh-TW": "作廢紀錄",
+    "es": "Anular movimiento"
+  },
+  "Confirm void": {
+    "en": "Confirm void",
+    "zh-TW": "確認作廢",
+    "es": "Confirmar anulación"
+  },
+  "Select a course": {
+    "en": "Select a course",
+    "zh-TW": "選擇課程",
+    "es": "Seleccionar un curso"
   }
 }
