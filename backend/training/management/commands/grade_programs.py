@@ -24,7 +24,7 @@ class Command(BaseCommand):
             raise CommandError('--limit must be between 1 and 1000.')
         if options['retry_failed']:
             ProgramJob.objects.filter(status='failed', bank=None).update(
-                status='queued', tries=0, available_at=timezone.now())
+                status='queued', tries=0, available_at=timezone.now(), updated_at=timezone.now())
         cleanup_at = 0
         while True:
             if options['watch']:

@@ -175,6 +175,7 @@ urlpatterns = [
     path("api/exams/<int:pk>/insights/", reporting.exam_insights),
     path("api/audit/", views.audit_log),
     path("api/readiness/", operations.readiness),
+    path("api/grading/jobs/", program_views.submission_jobs),
     path("api/documents/convert/", convert_document),
     path("api/courses/<int:course_id>/upload/", scorm.upload_package),
     path("api/courses/<int:course_id>/scorm-sessions/", scorm_reports.sessions),

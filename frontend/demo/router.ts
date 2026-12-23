@@ -71,6 +71,7 @@ const writes = [
 ];
 const postReads = ['registration/lookup/', 'trainings/check-people/', 'courses/:id/content/', 'courses/:id/registration-link/', 'attempts/:id/heartbeat/', 'scorm/:id/launch/', 'guest/exchange/', 'assignments/group-preview/'];
 const unavailable = [
+  'grading/jobs/',
   'exams/:id/seb/', 'exams/:id/seb/download/',
   'question-attachments/', 'question-attachments/:key/', 'exams/:id/submissions/',
   'answer-upload/', 'attempts/:id/questions/:qid/attachments/:key/',

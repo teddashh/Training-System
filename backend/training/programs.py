@@ -229,3 +229,26 @@ def run_one():
             result = None
     _settle(job, result)
     return True
+
+
+@transaction.atomic
+def retry_submission(pk, revision, actor):
+    from .services import audit
+    # Match submit/settlement lock order. Never dispatch from the API process.
+    job = ProgramJob.objects.filter(pk=pk, attempt__isnull=False).first()
+    if not job or job.status != 'failed' or job.updated_at != revision:
+        return False
+    current = _input(job, lock=True)
+    if not current:
+        return False
+    attempt, question, _ = current
+    if (attempt.status != 'pending_review'
+            or attempt.manual_grades.get(str(job.question_id), {}).get('points') is not None):
+        return False
+    configured_spec(question['solution'])
+    now = timezone.now()
+    if not ProgramJob.objects.filter(pk=pk, status='failed', updated_at=revision).update(
+            status='queued', tries=0, available_at=now, updated_at=now):
+        return False
+    audit(actor, 'attempt.program_requeued', attempt.pk, {'question': job.question_id, 'job': str(pk)})
+    return True

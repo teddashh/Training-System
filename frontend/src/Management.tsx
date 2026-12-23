@@ -13,6 +13,7 @@ import { AddToGroup, GroupFilter, GroupsView } from "./Groups";
 import { DirectorySync, PeoplePagination, usePeoplePage } from "./PeopleDirectory";
 import { appPath } from "./paths";
 import Readiness from "./Readiness";
+import GradingJobs from "./GradingJobs";
 import Activity, { activityLabel, type ActivityEntry } from "./Activity";
 import InvitationBatch from "./InvitationBatch";
 import GeneralInvitations from "./GeneralInvitations";
@@ -1197,6 +1198,7 @@ export function Settings({ user, exams, go }: { user: User; exams: Exam[]; go: (
       <p>{t("Technical configuration checks and direct data tools for system operators. Manage everyday training through the management center.")}</p>
       {user.access.system_admin && user.is_staff && <a className="btn small" href={appPath("/admin/data/")} target="_blank" rel="noreferrer">{t("Open data maintenance")}<ExternalLink size={16} /></a>}
       {maintenance && <Readiness />}
+      {maintenance && user.access.system_admin && !import.meta.env.STATIC_DEMO && <GradingJobs/>}
     </details>
   </div>;
 }

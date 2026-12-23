@@ -1,6 +1,6 @@
 # Upstream feature audit
 
-**Full upstream feature parity has not been achieved.** The supported application contains tested enterprise workflows, but archiving Yaksh or retaining Scormly source does not mean every upstream workflow is integrated.
+**1 of 147 feature groups still require acceptance.** See [remaining implementation work](#remaining-implementation-work).
 
 Source audit: 2026-12-22. Starting application revision: `670fdbfdd7ce945c7f9219ea641881c768b4db56`. Assessments below include the fixes recorded in this report.
 
@@ -29,10 +29,8 @@ Coverage anchors: **147 feature groups**, **157 Yaksh route declarations**, **33
 
 ## Findings that affect acceptance
 
-- **Yaksh:** integer, numeric-with-tolerance, ordering and configurable text assessments, shared retry intervals, sequential navigation, response visibility, private instructor previews and live monitoring, saved-answer inspection, audited extensions/reopening, reviewed marks CSV imports and course enrollment approvals now have end-to-end acceptance. The active application still lacks programming/file assessments, native course modules and prerequisites, weighted course grading, forums, bulk automatic regrading. Exact legacy API compatibility is also incomplete.
-- **SCORM LMS:** the current single-SCO runtime persists learning state, but lacks the source's complete typed data model, cumulative time handling, manifest-backed context and session reporting. The source demo itself does not implement full SCORM 2004 sequencing.
-- **Scormly:** The integrated editor supports 33 block types. The source inventory lists exclusions for executable HTML widgets, standalone routing, branding, locale infrastructure and associated assets and tests. Many capabilities still need individual authoring → export → LMS interaction acceptance. Local folders, OPFS and cmi5/LRS behavior need separate environment checks.
-- **School dashboard:** several advertised workflows are placeholders. Only subject/class/teacher write actions are implemented upstream; most other forms log to the console, and most generic delete mappings point to subject deletion. Finance and performance examples contain fixed values. Scheduled sessions, attendance and rosters exist; full attendance charts, cohorts, supervisor relationships, calendar views and announcements remain missing.
+Each feature row ties its scope to a pinned source and local evidence. The SCORM source selects a launch resource without implementing arbitrary SCORM 2004 sequencing. The integrated player documents its own supported rules in [S21](#s21).
+
 - **Company mapping:** school parents/classes/schedules are interpreted as supervisors/training cohorts/training sessions. This preserves the useful workflows in company terminology; no school reference code or assets are copied. The dashboard README claims MIT, but the referenced license file is absent at the pinned revision.
 - **Visual reference:** The interface uses deployment brand packs and Fluent workspace conventions; see DESIGN.md. Upstream source identities and attribution remain intact.
 - **Deployment acceptance:** live Entra/Graph, SMTP, infrastructure and realistic workload acceptance remain deployment-stage work. Unit tests do not certify tenant configuration or 500+ concurrent learners.
@@ -81,14 +79,7 @@ These are recorded local results for the audit changes. They do not replace the 
 
 ## Remaining implementation work
 
-The following are required completion workstreams, not exclusions. Each must update the feature assessments and add acceptance evidence before being called complete.
-
-1. **Learning structure:** modules, lessons/files/video, prerequisites, course instructors/TAs, deep cloning, import/export, progress and weighted course grades (unresolved rows in Y08–Y21; Y07 admission review is implemented).
-2. **Assessment parity:** file/code responses, sandboxed evaluators, partial credit, native question imports, special attempts, mixed pools, practice and bulk regrading (unresolved rows in Y22–Y47; Y24, Y25, Y26, Y36, Y37, Y43, Y45 and Y46 are implemented).
-3. **SCORM data model:** manifest context and launch selection, typed/version-specific APIs, entry/exit, cumulative time, preferences, objectives/interactions and session reporting (S02, S04, S06–S20).
-4. **Authoring acceptance:** exercise every block in editor, preview and published player; verify project round-trip, undo, storage, accessibility, responsive layouts and cmi5 against a real LRS (B01–B33, A01–A23).
-5. **Company training operations:** supervisor relationships, named cohorts, full attendance charts and calendars, announcements and scoped profile/transcript views (D03, D06–D14, D16, D20).
-6. **Final acceptance:** all unresolved feature rows need implemented evidence or an explicit scope decision; then run live identity, migration, browser/accessibility and workload acceptance on the target deployment. No source placeholder is counted as an implemented feature.
+- [S21](#s21) Full SCORM 2004 sequencing (partial)
 
 ## FOSSEE/online_test
 

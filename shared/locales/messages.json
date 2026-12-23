@@ -20323,5 +20323,30 @@
     "en": "No attempts remain for this course.",
     "zh-TW": "這門課程已達嘗試次數上限。",
     "es": "No quedan intentos para este curso."
+  },
+  "Program grading queue": {
+    "en": "Program grading queue",
+    "zh-TW": "程式題評測佇列",
+    "es": "Cola de evaluación de programas"
+  },
+  "Submitted exams only. Check the grading service before retrying a failed job.": {
+    "en": "Submitted exams only. Check the grading service before retrying a failed job.",
+    "zh-TW": "僅顯示已交卷的考試。重新送出失敗的工作前，請先確認評測服務正常。",
+    "es": "Solo exámenes entregados. Verifica el servicio antes de reintentar una tarea fallida."
+  },
+  "{queued} queued, {running} running, {failed} failed": {
+    "en": "{queued} queued, {running} running, {failed} failed",
+    "zh-TW": "等待中 {queued} 件、評測中 {running} 件、失敗 {failed} 件",
+    "es": "En cola {queued}, en curso {running}, fallidos {failed}"
+  },
+  "Retry grading": {
+    "en": "Retry grading",
+    "zh-TW": "重新評測",
+    "es": "Reintentar evaluación"
+  },
+  "Confirm retry": {
+    "en": "Confirm retry",
+    "zh-TW": "確認重試",
+    "es": "Confirmar reintento"
   }
 }

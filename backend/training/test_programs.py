@@ -4,7 +4,7 @@ from io import StringIO
 from unittest.mock import patch
 
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import TestCase, TransactionTestCase, skipUnlessDBFeature
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 from rest_framework.test import APIClient
@@ -55,6 +55,53 @@ class ProgramFixture(TestCase):
 
 
 class ProgramQueueTests(ProgramFixture):
+    def test_admin_recovers_only_current_submissions_without_exposing_source(self):
+        attempt = self.begin()
+        finalize(attempt)
+        job = ProgramJob.objects.get()
+        ProgramJob.objects.update(status='failed', tries=3)
+        client = APIClient()
+        endpoint = '/api/grading/jobs/'
+        body = {'job': str(job.pk), 'revision': job.updated_at.isoformat()}
+        for user in (self.instructor, self.learner):
+            client.force_authenticate(user)
+            self.assertEqual(client.get(endpoint).status_code, 403)
+            self.assertEqual(client.post(endpoint, body, format='json').status_code, 403)
+        client.force_authenticate(User.objects.create_user('ops', role='admin'))
+        response = client.get(endpoint)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('no-store', response['Cache-Control'])
+        data = response.json()
+        self.assertEqual(data['counts'], {'failed': 1, 'queued': 0, 'running': 0})
+        self.assertEqual(data['items'][0]['job'], str(job.pk))
+        for text in ('first submission', 'private-example', 'secret-answer', self.learner.username):
+            self.assertNotIn(text, str(data))
+        self.assertEqual(client.post(endpoint, {**body, 'revision': timezone.now().isoformat()}, format='json').status_code, 409)
+        self.languages.return_value = []
+        self.assertEqual(client.post(endpoint, body, format='json').status_code, 400)
+        self.languages.return_value = ['python']
+        self.assertEqual(client.post(endpoint, body, format='json').status_code, 202)
+        self.assertEqual(client.post(endpoint, body, format='json').status_code, 409)
+        self.assertEqual(client.get(endpoint).json()['counts']['queued'], 1)
+        self.assertTrue(run_one())
+        attempt.refresh_from_db()
+        self.assertEqual(attempt.status, 'graded')
+        self.assertEqual(client.get(endpoint).json()['items'], [])
+
+    def test_recovery_does_not_replace_a_human_grade_or_a_changed_response(self):
+        attempt = self.begin()
+        finalize(attempt)
+        job = ProgramJob.objects.get()
+        ProgramJob.objects.update(status='failed')
+        client = APIClient()
+        client.force_authenticate(User.objects.create_user('ops', role='admin'))
+        body = {'job': str(job.pk), 'revision': job.updated_at.isoformat()}
+        for changes in ({'manual_grades': {self.key: {'points': 1}}},
+                        {'manual_grades': {}, 'answers': {self.key: 'replacement'}}):
+            Attempt.objects.filter(pk=attempt.pk).update(**changes)
+            self.assertEqual(client.post('/api/grading/jobs/', body, format='json').status_code, 409)
+        self.assertEqual(ProgramJob.objects.get().status, 'failed')
+
     def test_disabled_and_blank_submission_never_runs(self):
         self.languages.return_value = []
         with self.assertRaises(ValidationError):
@@ -442,3 +489,54 @@ class JudgeLoopbackTests(TestCase):
             self.assertEqual(jobs, [(17, False), (17, False)])
             self.assertNotIn('sensitive-output', str(ProgramJob.objects.get().result))
             self.assertNotIn('private-example', str(public_attempt(attempt)))
+
+
+@skipUnlessDBFeature('has_select_for_update_skip_locked')
+class ProgramConcurrencyTests(TransactionTestCase):
+    def test_locked_job_does_not_block_another_worker_or_allow_a_second_claim(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Event
+
+        from django.db import connections, transaction
+
+        author = User.objects.create_user('queue-author', role='instructor')
+        exam = Exam.objects.create(title='Concurrency', published=True, owner=author, style='standard')
+        question = Question.objects.create(exam=exam, description='Example', type='code', solution=[SPEC], points=3)
+        with patch('training.judge.available_languages', return_value=['python']):
+            for index in range(2):
+                user = User.objects.create_user('participant-' + str(index))
+                attempt = start_attempt(exam.pk, identity_for_user(user))
+                record_answers(attempt, {str(question.pk): 'case ' + str(index)})
+                finalize(attempt)
+        first, second = ProgramJob.objects.order_by('available_at', 'pk')
+        contacted = Event()
+        release = Event()
+
+        def evaluate(spec, source):
+            if source == 'case 1':
+                contacted.set()
+                self.assertTrue(release.wait(15))
+            return VERDICT
+
+        def worker():
+            try:
+                return run_one()
+            finally:
+                connections.close_all()
+
+        with patch('training.judge.evaluate', side_effect=evaluate) as remote, ThreadPoolExecutor(2) as pool:
+            try:
+                with transaction.atomic():
+                    ProgramJob.objects.select_for_update().get(pk=first.pk)
+                    active = pool.submit(worker)
+                    self.assertTrue(contacted.wait(10))
+                    leased = ProgramJob.objects.select_for_update(nowait=True).get(pk=second.pk)
+                    self.assertEqual((leased.status, leased.tries), ('running', 1))
+                self.assertTrue(pool.submit(worker).result(timeout=10))
+                self.assertFalse(pool.submit(worker).result(timeout=10))
+            finally:
+                release.set()
+            self.assertTrue(active.result(timeout=10))
+            self.assertEqual(remote.call_count, 2)
+        self.assertEqual(ProgramJob.objects.filter(status='done', tries=1).count(), 2)
+        self.assertEqual(Attempt.objects.filter(status='graded').count(), 2)

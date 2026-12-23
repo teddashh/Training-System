@@ -1,15 +1,20 @@
 """Authenticated feedback on a saved answer. Code editing and submission remain native writes."""
 from django.db import transaction
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
+from rest_framework import serializers
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.exceptions import NotFound
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from . import judge, views
+from .access import AdminOnly
+from .i18n import translate
 from .models import Attempt
 from .previews import finish_preview, own_preview
 from .programs import code_results, configured_spec, enqueue, job_data
@@ -78,3 +83,33 @@ def bank_program(request, bank, question):
     return Response({'code': job_data(job), 'maximum': bank.points,
                      'points': awarded(bank.points, job.result) if job.result else None},
                     status=202 if request.method == 'POST' else 200, headers={'Cache-Control': 'no-store'})
+
+
+class RetrySubmission(serializers.Serializer):
+    job = serializers.UUIDField()
+    revision = serializers.DateTimeField()
+
+
+@never_cache
+@api_view(['GET', 'POST'])
+@permission_classes([AdminOnly])
+def submission_jobs(request):
+    """Monitor submitted work only. No learner identities, source, fixtures or output."""
+    from .models import ProgramJob
+    from .programs import retry_submission
+    if request.method == 'POST':
+        form = RetrySubmission(data=request.data)
+        form.is_valid(raise_exception=True)
+        data = form.validated_data
+        if not retry_submission(data['job'], data['revision'], request.user):
+            return Response({'detail': translate('This entry has already changed. Refresh and try again.')}, status=409)
+        return Response({'status': 'queued'}, status=202)
+    base = ProgramJob.objects.filter(attempt__status='pending_review', status__in=('failed', 'queued', 'running'))
+    counts = base.aggregate(**{name: Count('pk', filter=Q(status=name)) for name in ('failed', 'queued', 'running')})
+    rows = base.filter(status='failed').order_by('updated_at', 'pk')
+    paginator = PageNumberPagination()
+    paginator.page_size = 25
+    page = paginator.paginate_queryset(rows.values('pk', 'updated_at', 'attempt__exam__title', 'question_id'), request)
+    return Response({'counts': counts, 'pages': paginator.page.paginator.num_pages,
+                     'items': [{'job': row['pk'], 'revision': row['updated_at'].isoformat(),
+                                'exam': row['attempt__exam__title'], 'question': row['question_id']} for row in page]})
