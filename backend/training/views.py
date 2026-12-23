@@ -314,6 +314,7 @@ class Courses(viewsets.ModelViewSet):
             raise PermissionDenied()
         if request.method in ('POST', 'PATCH'):
             from rest_framework import serializers
+
             from .models import CourseAssessment
 
             class LinkInput(serializers.Serializer):
