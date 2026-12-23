@@ -610,17 +610,19 @@ export function ScormPlayer({
             return;
           }
           const ended = message.terminated && message.cmi?.['cmi.exit'] !== 'suspend';
-          const requested = ended && nav?.attempt
-            ? (nav.next ? 'continue' : 'exitAll')
-            : message.navigation_request ?? (ended && nav?.action ? 'continue' : undefined);
-          if (nav && typeof requested === 'string' && !closeRequest.current) {
-            const choice = /^\{target=([^}]+)\}(choice|jump)$/.exec(requested);
-            const target = requested === 'continue' ? nav.next : requested === 'previous' ? nav.previous :
-              nav.items.find(item => item.id === choice?.[1] && item.available)?.id;
+          if (nav && !closeRequest.current) {
+            let requested = message.navigation_request ?? (ended && nav.action ? 'continue' : undefined);
+            const choice = typeof requested === 'string' && /^\{target=([^}]+)\}(choice|jump)$/.exec(requested);
+            let target = requested === 'continue' ? nav.next : requested === 'previous' ? nav.previous :
+              choice ? nav.items.find(item => item.id === choice[1] && item.available && item.id !== nav.current)?.id : null;
+            if (ended && nav.attempt && !target) {
+              requested = nav.next ? 'continue' : 'exitAll';
+              target = nav.next;
+            }
             if (target) destination.current = {
               nonce: launch.nonce, activity: target,
               navigation: requested === 'continue' || requested === 'previous' ? requested :
-                choice?.[2] === 'jump' ? 'jump' : 'choice',
+                choice && choice[2] === 'jump' ? 'jump' : 'choice',
             };
             if (target || ['exit', 'exitAll', 'suspendAll'].includes(requested)) finishClose.current();
           }
@@ -630,9 +632,15 @@ export function ScormPlayer({
           ) {
             clearTimeout(closeTimer.current);
             if (nav?.attempt && destination.current) {
-              destination.current = nav.next
-                ? { nonce: launch.nonce, activity: nav.next, navigation: 'continue' }
-                : null;
+              const move = destination.current;
+              const allowed = move.navigation === 'previous' ? nav.previous === move.activity :
+                move.navigation === 'continue' ? nav.next === move.activity :
+                nav.items.some(item => item.id === move.activity && item.available);
+              if (!allowed) {
+                destination.current = nav.next
+                  ? { nonce: launch.nonce, activity: nav.next, navigation: 'continue' }
+                  : null;
+              }
             }
             finishClose.current();
           }

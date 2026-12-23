@@ -871,6 +871,38 @@ class SequenceTests(TestCase):
         self.assertEqual(self.start()['current'], 'intro')
         self.assertEqual(self.save({**COMPLETE, 'cmi.success_status': 'passed'})['navigation']['next'], 'quiz')
 
+    def test_nested_checkpoint_waits_for_the_selected_chapter_rollup(self):
+        self.upload(checkpoint_xml(), *ROUTE_FILES)
+        self.start()
+        self.denied('end', 'jump')
+        self.save({**COMPLETE, 'cmi.success_status': 'passed'})
+        self.start(nonce=self.nonce, navigation='continue', activity='quiz')
+        result = self.save({**COMPLETE, 'cmi.success_status': 'failed'})
+        self.assertIsNone(result['navigation']['next'])
+        self.denied('end', 'choice')
+        self.save({**COMPLETE, 'cmi.success_status': 'passed'})
+        self.start(nonce=self.nonce, activity='end', navigation='jump')
+        self.assertTrue(self.save(COMPLETE)['completed'])
+
+    def test_chapter_conditions_use_three_valued_all_and_any(self):
+        for mode in ('all', 'any'):
+            with self.subTest(mode=mode):
+                xml = checkpoint_xml(bounded=False).replace(
+                    '<ruleConditions>', f'<ruleConditions conditionCombination="{mode}">'
+                    '<ruleCondition condition="completed" operator="not"/>')
+                self.upload(xml, *ROUTE_FILES)
+                self.start()
+                self.save(COMPLETE)
+                self.start(nonce=self.nonce, navigation='continue', activity='quiz')
+                nav = self.save({**COMPLETE, 'cmi.success_status': 'failed'})['navigation']
+                self.assertEqual(nav['next'], 'end' if mode == 'all' else None)
+                self.package.delete()
+
+    def test_impossible_chapter_checkpoint_fails_before_publishing(self):
+        xml = checkpoint_xml().replace('condition="satisfied" operator="not"', 'condition="completed"')
+        with self.assertRaises(ValidationError):
+            inspect_package(bundle(xml, *ROUTE_FILES))
+
     def test_unreachable_forward_gate_is_rejected_before_an_attempt(self):
         for rule in [stop_rule().replace('satisfied', 'always'),
                      stop_rule().replace('satisfied', 'objectiveMeasureLessThan').replace(
@@ -1192,11 +1224,83 @@ class SequenceTests(TestCase):
         self.assertTrue(self.save(COMPLETE)['completed'])
         self.assertEqual(self.client.post(self.base + 'launch/', {}, format='json').status_code, 403)
 
+    def test_bounded_free_choice_revisits_unfinished_lessons_within_one_attempt(self):
+        self.upload(free_xml(), *ROUTE_FILES)
+        first = self.start()
+        self.assertTrue(all(item['available'] for item in first['items']))
+        self.denied('missing', 'jump')
+        self.denied('end', 'continue')
+        old = self.nonce
+        self.save({**COMPLETE, 'cmi.location': 'first visit'})
+        self.start(nonce=old, activity='end', navigation='jump')
+        self.assertEqual(self.client.post(self.base + 'launch/', {
+            'activity': 'intro', 'navigation': 'previous', 'nonce': old,
+        }, format='json').status_code, 403)
+        result = self.save(COMPLETE)
+        self.assertFalse(result['completed'])
+        self.assertEqual(result['navigation']['previous'], 'quiz')
+        nav = self.start(nonce=self.nonce, activity='quiz', navigation='previous')
+        self.assertEqual(nav['attempt'], {'number': 1, 'limit': 2})
+        self.start(nonce=self.nonce, activity='intro', navigation='choice')
+        self.assertEqual(self.config['cmi']['cmi.location'], 'first visit')
+        self.start(nonce=self.nonce, activity='quiz', navigation='choice')
+        self.save(COMPLETE)
+        self.assertEqual(self.start()['current'], 'end')
+        self.assertTrue(self.save(COMPLETE)['completed'])
+        self.denied('intro')
+        fresh = self.start()
+        self.assertEqual(fresh['attempt']['number'], 2)
+        self.assertFalse(any(item['completed'] for item in fresh['items']))
+
+    def test_bounded_choice_cannot_evade_a_retry_or_reopen_exhausted_attempts(self):
+        self.upload(free_xml(second=limited(), limit=1), *ROUTE_FILES)
+        self.start()
+        self.denied('end')
+        self.start(nonce=self.nonce, activity='quiz', navigation='choice')
+        failed = {**COMPLETE, 'cmi.success_status': 'failed'}
+        self.assertEqual(self.save(failed)['navigation']['action'], 'retry')
+        self.denied('intro', 'previous')
+        self.denied('end', 'jump')
+        self.assertEqual(self.start()['attempt']['number'], 2)
+        self.assertFalse(self.save(failed)['completed'])
+        self.denied('end')
+        self.assertEqual(self.client.post(self.base + 'launch/', {}, format='json').status_code, 403)
+
+    def test_bounded_choice_rechecks_chapter_evidence_and_scoped_exit(self):
+        xml = chapter_xml(action='disabled', bounded=True).replace('choice="false"', 'choice="true"').replace(
+            'forwardOnly="true"', 'forwardOnly="false"')
+        self.upload(xml, *ROUTE_FILES)
+        self.start()
+        self.denied('end')
+        self.save({**COMPLETE, 'cmi.score.scaled': '.9'})
+        self.start(nonce=self.nonce, activity='end', navigation='jump')
+        self.start(nonce=self.nonce, activity='intro', navigation='choice')
+        self.save({**COMPLETE, 'cmi.score.scaled': '.1'})
+        self.denied('end', 'jump')
+
+    def test_bounded_backward_flow_does_not_grant_direct_choice(self):
+        self.upload(linear_xml().replace('forwardOnly="true"', 'forwardOnly="false"'), *ROUTE_FILES)
+        self.start()
+        self.save(COMPLETE)
+        nav = self.start()
+        self.assertEqual(nav['previous'], 'intro')
+        self.denied('intro')
+        self.assertEqual(self.start(nonce=self.nonce, activity='intro', navigation='previous')['current'], 'intro')
+
+    def test_bounded_forward_choice_cannot_skip_a_pending_lesson(self):
+        self.upload(linear_xml().replace('choice="false"', 'choice="true"'), *ROUTE_FILES)
+        self.start()
+        self.denied('quiz')
+        self.save(COMPLETE)
+        self.denied('end')
+        self.start(nonce=self.nonce, activity='quiz', navigation='choice')
+        self.denied('intro', 'previous')
+
     def test_limit_requires_deterministic_bounded_flow(self):
         for xml in [
             linear_xml(limit=0), linear_xml(limit='-1'), linear_xml(limit='1.0'), linear_xml(limit='1001'),
-            linear_xml().replace('choice="false"', 'choice="true"'),
-            linear_xml().replace('forwardOnly="true"', 'forwardOnly="false"'),
+            linear_xml().replace('flow="true"', 'flow="false"'),
+            linear_xml().replace('choice="false"', 'choice="sometimes"'),
             linear_xml(first=post_rule('retry')), linear_xml(second=post_rule('previous')),
             linear_xml(root_rules='<randomizationControls selectCount="4" selectionTiming="onEachNewAttempt"/>'),
             sequence_xml(first=limited()), sequence_xml(first=post_rule('exitAll')),
@@ -1597,6 +1701,12 @@ def stop_rule():
         <ruleAction action="stopForwardTraversal"/></preConditionRule></sequencingRules></sequencing>"""
 
 
+def checkpoint_xml(bounded=True):
+    xml = free_xml() if bounded else sequence_xml()
+    return xml.replace('<item identifier="intro"', '<item identifier="unit"><item identifier="intro"').replace(
+        '<item identifier="end"', stop_rule() + '</item><item identifier="end"')
+
+
 def mixed_xml(mode):
     return alternative_xml(mode, bounded=True).replace('writeSatisfiedStatus', 'writeNormalizedMeasure', 1).replace(
         'referencedObjective="x" operator="not" condition="satisfied"',
@@ -1676,6 +1786,11 @@ def linear_xml(first='', second='', third='', *, limit=1, root_rules=''):
     return sequence_xml(root, first=first, second=second, third=third).replace(
         '<controlMode flow="true"/>', '<controlMode choice="false" flow="true" forwardOnly="true"/>',
     )
+
+
+def free_xml(*, limit=2, **kwargs):
+    return linear_xml(limit=limit, **kwargs).replace('choice="false"', 'choice="true"').replace(
+        'forwardOnly="true"', 'forwardOnly="false"')
 
 
 def limited(action='retry', limit=2):

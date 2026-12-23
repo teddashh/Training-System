@@ -169,8 +169,6 @@ def _barriers(sequence, identifier, writers, *, cluster=False):
             invalid_sequence()
         stop = action.get('action') == 'stopForwardTraversal'
         skip = action.get('action') == 'skip'
-        if cluster and stop:
-            invalid_sequence()
         tests = []
         for condition in conditions:
             name = condition.get('condition')
@@ -195,6 +193,16 @@ def _barriers(sequence, identifier, writers, *, cluster=False):
             ):
                 invalid_sequence()
             tests.append([source, name, operator == 'not', threshold])
+        if cluster and stop:
+            # Chapter outcomes are evaluated once after child rollup, never
+            # against the first or last SCO's private tracking data.
+            if any(source != identifier for source, *_ in tests):
+                invalid_sequence()
+            gates.setdefault('checkpoints', []).append({
+                'action': 'stopForwardTraversal', 'combine': conditions.get('conditionCombination', 'all'),
+                'tests': [test[1:] for test in tests],
+            })
+            continue
         # Retain the compact, monotonic barrier format for simple status gates.
         if stop or any(isinstance(source, list) or name != 'satisfied' or negate == skip
                        for source, name, negate, _ in tests):
@@ -359,14 +367,15 @@ def _check_post_rules(lessons, variable, bounded):
 
 
 def _check_boundaries(organization, clusters, lessons):
-    """Scoped exits and retries require contiguous, deterministic, forward-only flow."""
+    """Bind retries to their enclosing registration, independently of choice and flow."""
     root = clusters[0]
     bounded = 'limit' in root
     if bounded:
         controls = child(child(organization, 'sequencing'), 'controlmode')
-        if (_flag(controls, 'choice', True) or not _flag(controls, 'flow', False)
-                or not _flag(controls, 'forwardOnly', False)):
+        if not _flag(controls, 'flow', True):
             invalid_sequence()
+        if _flag(controls, 'choice', True) or not _flag(controls, 'forwardOnly', False):
+            root['interactive'] = True
     for node in [*clusters, *lessons]:
         if not bounded and any(key in node for key in ('limit', 'exit', 'prior_progress', 'prior_objective')):
             invalid_sequence()
@@ -570,7 +579,7 @@ def _selected_clusters(clusters, ids, entries):
         spans[group['id']] = chosen[0][0], chosen[-1][1]
     if spans.get(clusters[0]['id']) != (0, len(ids) - 1):
         raise PermissionDenied(translate('Invalid player session.'))
-    if 'limit' not in clusters[0]:
+    if 'limit' not in clusters[0] and not any(g.get('checkpoints') for g in clusters):
         return clusters
     # Source offsets cannot describe a subset or a shuffled registration.
     return [{**group, 'start': spans[group['id']][0], 'stop': spans[group['id']][1] + 1}
@@ -690,6 +699,11 @@ def ordered_items(organization):
             # Resolve the chapter before visiting its children. A lesson
             # cannot publish the prerequisite for entering its own chapter.
             inherited = _barriers(sequence, identifier, writers, cluster=True)
+            if checkpoints := inherited.pop('checkpoints', []):
+                threshold = (policy or {}).get('threshold')
+                if not can_finish(checkpoints, {'cmi.scaled_passing_score': threshold}):
+                    invalid_sequence()
+                group['checkpoints'] = checkpoints
             rules = child(sequence, 'sequencingrules')
             if rules is not None:
                 if (not len(rules) or rules.attrib or any(
@@ -807,7 +821,7 @@ def ordered_items(organization):
     if bounded and any(lessons[group['start']]['id'] in optional and 'limit' in group for group in clusters):
         invalid_sequence()
     _check_post_rules(lessons, unstable, bounded)
-    if bounded or any('rollup' in node or 'post' in node or 'mapped' in node for node in [*lessons, *clusters]):
+    if bounded or any(g.get('checkpoints') for g in clusters) or any('rollup' in node or 'post' in node or 'mapped' in node for node in [*lessons, *clusters]):
         _check_participation(clusters, lessons)
         return leaves, clusters
     return leaves, clusters if variable else []
@@ -874,6 +888,19 @@ def _enter(package, user, run, target=None):
     return navigation(package, user, target, run=run)
 
 
+def _chapter_gates(clusters, lessons, outcomes, held, blocked):
+    for group in clusters:
+        rules = group.get('checkpoints')
+        if not rules:
+            continue
+        outcome = outcomes[group['id']]
+        if outcome.attempted and post_action(rules, outcome) is None:
+            continue
+        stop = group['stop']
+        held.add(lessons[stop - 1]['id'])
+        blocked.update(item['id'] for item in lessons[stop:])
+
+
 def navigation(package, user, current=None, *, run=None, terminating=False, capture=None):
     """Build the same permission set for the API, player and post-save responses."""
     lessons = package.manifest['activities']
@@ -907,8 +934,11 @@ def navigation(package, user, current=None, *, run=None, terminating=False, capt
             snapshots[key] = leaf_outcome(percent, satisfied, *statuses, attempted=True)
     blocked, held, hidden, skipped = _routing(lessons, progress, passed, snapshots)
     if clusters and 'limit' in clusters[0]:
-        return _linear_navigation(clusters, lessons, snapshots, run.session, current, terminating,
-                                  held=held, hidden=hidden, skipped=skipped, capture=capture)
+        return _bounded_navigation(clusters, lessons, snapshots, run.session, current, terminating,
+                                  blocked=blocked, held=held, hidden=hidden, skipped=skipped, capture=capture)
+    if clusters:
+        percent, summary, outcomes = rollup(clusters, lessons, snapshots)
+        _chapter_gates(clusters, lessons, outcomes, held, blocked)
     unlocked = [item['id'] not in blocked for item in lessons]
     cleared = [item.get('untracked') or (item['id'] not in held and progress.get(item['id']) == 100)
                for item in lessons]
@@ -959,8 +989,8 @@ def navigation(package, user, current=None, *, run=None, terminating=False, capt
     } for i, item in enumerate(lessons) if i == index or item['id'] not in hidden]
     result = {'current': active['id'], 'next': next_id, 'previous': previous, 'items': items}
     if clusters:
-        result['progress'], result['rollup'], _ = rollup(clusters, lessons, snapshots)
-        if gate or run.retry or blocked:
+        result.update(progress=percent, rollup=summary)
+        if gate or run.retry or blocked or held:
             result['progress'] = min(99, result['progress'])
             result['rollup']['completion_status'] = 'incomplete'
         if run.retry:
@@ -990,18 +1020,22 @@ def select_activity(package, request, previous, run):
     else:
         player_run(package, request.user, previous.get('session'), content=True)
     source = navigation(package, request.user, previous['activity'], run=run)
-    if operation == 'choice' or (operation == 'jump' and package.version == '2004'):
-        allowed = [item['id'] for item in source['items'] if item['available']]
-    elif operation in ('continue', 'previous'):
-        allowed = [source['next' if operation == 'continue' else 'previous']]
-    else:
-        allowed = []
-    if not isinstance(requested, str) or requested not in allowed:
+    if not _permitted(source, requested, operation, package.version):
         raise PermissionDenied(translate('Invalid player session.'))
     return _enter(package, request.user, run, requested)
 
 
-def linear_launch(package, request, previous, run):
+def _permitted(source, requested, operation, version):
+    if not isinstance(requested, str):
+        return False
+    if operation == 'choice' or (operation == 'jump' and version == '2004'):
+        return any(item['id'] == requested and item['available'] for item in source['items'])
+    if operation in ('continue', 'previous'):
+        return requested == source['next' if operation == 'continue' else 'previous']
+    return False
+
+
+def bounded_launch(package, request, previous, run):
     """Consume one server-pinned move or resume the open attempt, under the course lock."""
     activities = package.manifest['activities']
     groups = _selected_clusters(package.manifest['clusters'], run.activity_ids, {node['id'] for node in activities})
@@ -1020,11 +1054,22 @@ def linear_launch(package, request, previous, run):
             move = navigation(package, request.user, session.activity, run=run, capture=history)
             if not move.get('action'):
                 raise PermissionDenied(translate('Invalid player session.'))
-    if ('activity' in data or 'navigation' in data) and (
-            not move or not move.get('next') or data.get('navigation') != 'continue'
-            or data.get('activity') != move['next'] or not isinstance(previous, dict)
-            or previous.get('session') != session.pk or previous.get('nonce') != data.get('nonce')):
-        raise PermissionDenied(translate('Invalid player session.'))
+    if 'activity' in data or 'navigation' in data:
+        if (not session or not isinstance(previous, dict) or previous.get('session') != session.pk
+                or previous.get('nonce') != data.get('nonce') or previous.get('activity') != session.activity):
+            raise PermissionDenied(translate('Invalid player session.'))
+        operation = data.get('navigation', 'choice')
+        requested = data.get('activity')
+        permissions = move or navigation(package, request.user, session.activity, run=run)
+        if not _permitted(permissions, requested, operation, package.version):
+            raise PermissionDenied(translate('Invalid player session.'))
+        if operation != 'continue':
+            if requested == session.activity or not root.get('interactive'):
+                raise PermissionDenied(translate('Invalid player session.'))
+            move = {'action': 'continue', 'next': requested}
+        elif not move:
+            # Continue and retry require a sealed transition, not a preview.
+            raise PermissionDenied(translate('Invalid player session.'))
     if not session:
         return run.activity_ids[0], metadata
     if history:
@@ -1067,7 +1112,7 @@ def linear_launch(package, request, previous, run):
     return target, metadata
 
 
-def _linear_navigation(clusters, lessons, snapshots, session, current, terminating, *, held, hidden, skipped, capture):
+def _bounded_navigation(clusters, lessons, snapshots, session, current, terminating, *, blocked, held, hidden, skipped, capture):
     """Preview the next move. Only a terminating commit freezes and authorizes it."""
     attempts = session.results.get('_attempts') if session else None
     limits = {node['id']: node['limit'] for node in [*clusters, *lessons] if 'limit' in node}
@@ -1081,6 +1126,7 @@ def _linear_navigation(clusters, lessons, snapshots, session, current, terminati
     progress, outcome, statuses = rollup(
         clusters, lessons, snapshots, attempts=attempts, history=session.results.get('_history'), capture=capture,
     )
+    _chapter_gates(clusters, lessons, statuses, held, blocked)
     scope = lessons[index]
     if 'limit' not in scope:
         scope = next(group for group in reversed(clusters)
@@ -1106,7 +1152,7 @@ def _linear_navigation(clusters, lessons, snapshots, session, current, terminati
         result.update(_transition(clusters, lessons, statuses, attempts, index, skipped, held))
     if (not terminating and '_ended' not in session.results
             or result.get('action') != 'exitAll' or result.get('exhausted')
-            or not status.completed or any(i not in skipped for i in range(index + 1, len(lessons)))):
+            or held or not status.completed or any(i not in skipped for i in range(index + 1, len(lessons)))):
         result['progress'] = min(99, progress)
         outcome['completion_status'] = 'incomplete'
     # Closing can end an attempt, but it cannot convert a hold or a
@@ -1114,7 +1160,54 @@ def _linear_navigation(clusters, lessons, snapshots, session, current, terminati
     if session.results.get('_exit_all') or (explicit_exit and 'action' not in result):
         result.update(action='exitAll', next=None)
         result.pop('retry_scope', None)
+    if clusters[0].get('interactive') and result.get('action') in (None, 'continue'):
+        _bounded_choices(result, clusters, lessons, statuses, index, blocked, skipped)
     return result
+
+
+def _bounded_choices(result, clusters, lessons, statuses, index, blocked, skipped):
+    """Constrain manual moves to the active attempt and its mandatory checkpoints."""
+    active = lessons[index]
+    left, right = 0, len(lessons)
+    # Crossing a limited or rule-driven child scope requires its normal exit
+    # transition. A manual jump must not reset or avoid a nested counter.
+    for group in clusters[1:]:
+        if not (group.get('limit') or group.get('exit') or group.get('post')):
+            continue
+        start, stop = group['start'], group['stop']
+        if index < start:
+            right = min(right, start)
+        elif index >= stop:
+            left = max(left, stop)
+        else:
+            left, right = max(left, start), min(right, stop)
+    pending = len(lessons)
+    for i, item in enumerate(lessons):
+        if i in skipped or item.get('untracked'):
+            continue
+        status = statuses[item['id']]
+        if not status.completed:
+            pending = min(pending, i)
+        if item.get('limit') or item.get('post'):
+            if i < index:
+                left = max(left, i + 1)
+            else:
+                right = min(right, i + 1)
+    before = next((i for i in range(index - 1, left - 1, -1) if i not in skipped), None)
+    if (before is not None and active['flow'] and not active['forward_only']
+            and not lessons[before]['forward_only'] and lessons[before]['id'] not in blocked):
+        result['previous'] = lessons[before]['id']
+    choices = {item['id']: item for item in result['items']}
+    for i in range(left, right):
+        candidate = lessons[i]
+        key = candidate['id']
+        if i == index or key not in choices or key in blocked or not candidate['choice']:
+            continue
+        if active.get('choice_scopes') and active['choice_scopes'][-1] not in candidate.get('choice_scopes', ()):
+            continue
+        if (active['forward_only'] or candidate['forward_only']) and not index < i <= pending:
+            continue
+        choices[key]['available'] = True
 
 
 def _transition(clusters, lessons, statuses, attempts, index, skipped, held):
@@ -1160,4 +1253,9 @@ def _transition(clusters, lessons, statuses, attempts, index, skipped, held):
                 return {}
             return {'action': 'continue', 'next': lessons[stop]['id']}
         # Crossing the end of a cluster also terminates its attempt.
+    # Choosing the last lesson first must not charge another root attempt.
+    if (clusters[0].get('interactive') and not statuses[clusters[0]['id']].completed
+            and any(i not in skipped and not item.get('untracked') and not statuses[item['id']].completed
+                    for i, item in enumerate(lessons[:index]))):
+        return {}
     return {'action': 'exitAll'}

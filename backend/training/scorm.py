@@ -26,10 +26,10 @@ from .models import Course, Enrollment, ScormPackage, ScormSession, User
 from .scorm_rollup import can_finish
 from .scorm_sequence import (
     activity_data,
+    bounded_launch,
     child,
     delivery_controls,
     invalid_sequence,
-    linear_launch,
     navigation,
     ordered_items,
     player_run,
@@ -391,7 +391,7 @@ def launch(request, package_id):
     run = player_run(package, request.user, launch=True)
     results = {}
     if run and 'limit' in package.manifest['clusters'][0]:
-        activity, results = linear_launch(package, request, launches.get(str(package.id)), run)
+        activity, results = bounded_launch(package, request, launches.get(str(package.id)), run)
     elif package.manifest.get('activities'):
         previous = launches.get(str(package.id))
         nav = select_activity(package, request, previous if isinstance(previous, dict) else None, run)

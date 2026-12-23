@@ -246,7 +246,7 @@ test(redraw ? 'shared cluster rules redraw one lesson on retry and keep the fina
 });
 }
 
-async function openChoiceCourse(page: import('@playwright/test').Page, untracked = false) {
+async function openChoiceCourse(page: import('@playwright/test').Page, untracked = false, bounded = false) {
   await login(page);
   const title = 'Targeted navigation ' + Date.now();
   const course = await post<{id: number}>(page, 'courses/', {title, published: true, blocks: []});
@@ -256,7 +256,10 @@ async function openChoiceCourse(page: import('@playwright/test').Page, untracked
     '<organizations><organization identifier="course"><item identifier="first" identifierref="a"/>' +
     '<item identifier="second" identifierref="b">' +
     (untracked ? '<sequencing><deliveryControls tracked="false"/></sequencing>' : '') +
-    '</item></organization></organizations><resources>' +
+    '</item>' +
+    (bounded ? '<sequencing><controlMode choice="true" flow="true" forwardOnly="false"/>' +
+      '<limitConditions attemptLimit="2"/></sequencing>' : '') +
+    '</organization></organizations><resources>' +
     '<resource identifier="a" scormtype="sco" href="overview.html"/>' +
     '<resource identifier="b" scormtype="sco" href="lab.html"/></resources></manifest>');
   for (const lesson of ['overview', 'lab']) {
@@ -291,6 +294,18 @@ test('a targeted SCO jump uses a newly authorized launch', async ({page}) => {
   await player.getByRole('button', {name: 'Jump'}).click();
   expect((await move).postDataJSON().navigation).toBe('jump');
   await expect(player.getByRole('heading')).toHaveText('lab');
+});
+
+test('bounded choice, previous and SCO jump share the same attempt', async ({ page }) => {
+  const {player} = await openChoiceCourse(page, false, true);
+  const lesson = page.getByRole('combobox', { name: 'Lesson', exact: true });
+  await lesson.selectOption('second');
+  await expect(player.getByRole('heading')).toHaveText('lab');
+  await page.getByRole('button', { name: 'Previous', exact: true }).click();
+  await expect(player.getByRole('heading')).toHaveText('overview');
+  await player.getByRole('button', { name: 'Jump' }).click();
+  await expect(player.getByRole('heading')).toHaveText('lab');
+  await expect(page.getByText('Attempts 1/2')).toBeVisible();
 });
 
 test('discard closes the player and reopens the last explicitly committed bookmark', async ({page}) => {
