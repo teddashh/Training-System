@@ -42,7 +42,8 @@ test('all cases commit through the product SCORM 2004 API with real scoring and 
       assert.equal(correct(step, picks), matched);
       state.answers.push({picks, seconds:2.33});
       save(api, c, lang, state, 10);
-      assert.deepEqual(resume(c, committed['cmi.suspend_data']), state);
+      if (graded === 4) assert.equal(committed['cmi.suspend_data'], '');
+      else assert.deepEqual(resume(c, committed['cmi.suspend_data']), state);
       assert.equal(committed['cmi.completion_status'], graded < 4 ? 'incomplete' : 'completed');
       assert.equal(committed['cmi.interactions.' + i + '.result'], matched ? 'correct' : 'incorrect');
     }

@@ -913,7 +913,10 @@ export function createRouter(state: DemoState, options: {
         delete copy.record_id;
         delete copy.current_version;
         copy.created_at = relative(now(), 0);
-        if (copy.package) copy.package.id = crypto.randomUUID();
+        if (copy.package) {
+          copy.caseSourceId ??= copy.package.id;
+          copy.package.id = crypto.randomUUID();
+        }
         const materialIds=new Map<number,number>();
         let nextMaterial = Math.max(0, ...d.materials.map(m => m.id));
         for (const item of materials) {

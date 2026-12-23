@@ -51,7 +51,7 @@ export function createData(now = Date.now()) {
   const descriptions = [
     'Build practical security awareness and protect company and personal information in your daily work.', 'Explore our team culture, workflows and collaboration tools as you start your new role.', 'Practice clear communication and active listening to help every collaboration run smoothly.', 'Use Teams, SharePoint and shared documents to organize your digital workspace.', 'Build sound workplace judgment around confidentiality, conflicts of interest and reporting concerns.', 'Consider the customer perspective and apply practical service methods to improve their experience.', 'Practice equipment checks and safe movement with your instructor.', 'Prepare a clear plan and support your team.'
   ];
-  const courses: Course[] = titles.map((title, i) => ({
+  const courses: (Course & {caseSourceId?: string})[] = titles.map((title, i) => ({
     content_timing: 'always', lessons_state: 'open', id: i + 1, title, description: descriptions[i], category: i === 1 ? 'Onboarding' : 'Core training', cover: [
       'scene-tech-badge-access', 'scene-people-onboarding', 'scene-people-handshake', 'scene-office-video-call', 'ethics-and-conduct', 'scene-office-reception', 'scene-safety-forklift', 'scene-learning-mentoring'
     ][i], duration_minutes: [45, 30, 60, 40, 35, 50, 120, 45][i], published: i !== 7, blocks: [

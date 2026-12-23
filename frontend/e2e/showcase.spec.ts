@@ -41,6 +41,7 @@ test('the gallery bookmarks recovery, separates learner results and retains a fa
   await page.locator('.learning-player .language-picker select').selectOption('es');
   await expect(frame.locator('small')).toContainText('Recuperación');
   await close.click();
+  await expect(close).toHaveCount(0);
   const card = page.locator('[data-course="handover"]');
   await expect(card.locator('.case-result')).toContainText('2/5');
   await page.reload();
@@ -54,10 +55,12 @@ test('the gallery bookmarks recovery, separates learner results and retains a fa
   await answer(frame, [1]);
   await expect(frame.locator('.summary h1')).toContainText('50%');
   await close.click();
+  await expect(close).toHaveCount(0);
   await card.locator('.primary').click();
   for (const picks of [[1,3],[2],[2,0,1],[1]]) await answer(frame,picks);
   await expect(frame.locator('.summary h1')).toContainText('100%');
   await close.click();
+  await expect(close).toHaveCount(0);
   await card.locator('button.btn:not(.primary)').click();
   const sessions = page.getByRole('dialog').locator('details');
   // Switching language, explicitly resuming, and retrying each launch a fresh SCORM session.
@@ -67,6 +70,7 @@ test('the gallery bookmarks recovery, separates learner results and retains a fa
   await sessions.nth(1).locator('summary').click();
   await expect(sessions.nth(1).locator('strong')).toHaveCount(5);
   await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.locator('.demo-bar select').selectOption('learner');
   await expect(page.locator('.demo-bar select')).toHaveValue('learner');
   await expect(card.locator('.text-btn')).toHaveCount(0);
@@ -76,6 +80,7 @@ test('the gallery bookmarks recovery, separates learner results and retains a fa
   await expect(frame.locator('.guidance')).toHaveCount(0);
   await answer(frame,[1,3]);
   await close.click();
+  await expect(close).toHaveCount(0);
   await page.locator('.demo-bar select').selectOption('admin');
   await card.locator('.text-btn').click();
   const latest = page.getByRole('dialog').locator('details').first();
@@ -84,6 +89,7 @@ test('the gallery bookmarks recovery, separates learner results and retains a fa
   await latest.locator('form button').click();
   await expect(latest.getByRole('status')).toBeVisible();
   await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.locator('.demo-bar select').selectOption('learner');
   await expect(card.locator('.text-btn')).toHaveCount(0);
   await card.locator('.primary').click();
@@ -92,7 +98,7 @@ test('the gallery bookmarks recovery, separates learner results and retains a fa
 });
 
 test('downloaded SCORM 2004 package resumes and reports all four decisions through the isolated LMS', async ({page}) => {
-  test.setTimeout(90000);
+  test.setTimeout(150000);
   await page.goto(url + '?lang=zh-TW');
   const download = page.waitForEvent('download');
   await page.locator('[data-course="handover"] a[href$=".zip"]').click();
@@ -109,25 +115,48 @@ test('downloaded SCORM 2004 package resumes and reports all four decisions throu
   const frame = page.frameLocator('.scorm-frame').frameLocator('#sco');
   const close = page.locator('.learning-player .modal-footer .primary');
   await page.goto(entry);
+  await frame.locator('.choice').first().waitFor({timeout: 20000});
   await frame.locator('.choice').nth(1).click();
   await close.click();
   await expect(close).toHaveCount(0);
   await page.goto(entry);
+  await frame.locator('.choice').first().waitFor({timeout: 20000});
   await expect(frame.locator('.choice').nth(1)).toHaveAttribute('aria-pressed', 'true');
   await answer(frame, [3]);
   await close.click();
   await expect(close).toHaveCount(0);
   await page.goto(entry);
+  await frame.locator('.choice').first().waitFor({timeout: 20000});
   await expect(frame.locator('small')).toContainText('2 / 4');
-  for (const picks of [[2],[2,0,1],[1]]) await answer(frame, picks);
+  await answer(frame,[0],false);
+  await answer(frame,[1]);
+  await answer(frame,[0,1,2],false);
+  await answer(frame,[1]);
+  await expect(frame.locator('.summary h1')).toContainText('50%');
+  await close.click();
+  await expect(close).toHaveCount(0);
+  const path = 'courses/' + course.id + '/scorm-sessions/';
+  const previous = await (await page.request.get('/api/' + path + '?mine=1')).json();
+  expect(previous.items[0]).toMatchObject({status:'completed',success:'failed',score:'50'});
+  const feedback = await page.request.post('/api/' + path, {
+    headers: await csrfHeaders(page), data: {session: previous.items[0].id, feedback: 'Reconcile A17'},
+  });
+  expect(feedback.ok()).toBeTruthy();
+  await page.goto(entry);
+  await frame.locator('.choice').first().waitFor({timeout: 20000});
+  await expect(frame.locator('.guidance p')).toHaveText('Reconcile A17');
+  await expect(frame.locator('small')).toContainText('1 / 4');
+  for (const picks of [[1,3],[2],[2,0,1],[1]]) await answer(frame, picks);
   await expect(frame.locator('.summary h1')).toContainText('100%');
   await close.click();
   await expect(close).toHaveCount(0);
-  const report = await page.request.get('/api/courses/' + course.id + '/scorm-sessions/?mine=1');
+  const report = await page.request.get('/api/' + path + '?mine=1');
   expect(report.ok()).toBeTruthy();
   const {items} = await report.json();
   expect(items[0]).toMatchObject({status:'completed',success:'passed',score:'100'});
   expect(items[0].interactions).toHaveLength(4);
+  expect(items[1]).toMatchObject({status:'completed',success:'failed',score:'50'});
+  expect(items[1].interactions).toHaveLength(5);
   expect(items[0].interactions[2]).toMatchObject({type:'sequencing',result:'correct'});
 });
 

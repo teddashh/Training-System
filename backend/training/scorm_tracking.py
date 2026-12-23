@@ -166,6 +166,14 @@ def save_session(session, incoming, sequence, policy, *, delivery=None, terminat
 def launch_context(package, learner, language, *, activity='', policy=None):
     state = ScormState.objects.filter(package=package, user=learner, activity=activity).first()
     cmi = _saved(state.cmi) if state else {}
+    launch = package.manifest.get('launch', {}) if policy is None else policy
+    # Only opted-in standalone practice packages start over after a normal completion.
+    # Keep the original session report and learner settings. Suspended work still resumes.
+    retry = (not activity and package.version == '2004'
+             and launch.get('cmi.launch_data') == 'training:retry-on-completion'
+             and cmi.get('cmi.exit') == 'normal' and cmi.get('cmi.completion_status') == 'completed')
+    if retry:
+        cmi = {key: value for key, value in cmi.items() if key.startswith('cmi.learner_preference.')}
     total = ScormSession.objects.filter(user=learner, package=package, activity=activity).aggregate(
         value=Sum('centiseconds', default=0),
     )['value']
@@ -174,7 +182,7 @@ def launch_context(package, learner, language, *, activity='', policy=None):
     cmi.pop('cmi.core.exit', None)
     cmi.pop('cmi.core.session_time', None)
     cmi.pop('cmi.session_time', None)
-    entry = 'ab-initio' if not state or (activity and not state.cmi) else ('resume' if previous_exit == 'suspend' else '')
+    entry = 'ab-initio' if retry or not state or (activity and not state.cmi) else ('resume' if previous_exit == 'suspend' else '')
     learner_name = learner.display_name or learner.get_full_name() or learner.username
     cmi.update({
         'cmi.core.student_id': str(learner.pk),
@@ -185,7 +193,7 @@ def launch_context(package, learner, language, *, activity='', policy=None):
         'cmi.entry': entry,
         'cmi.launch_data': '',
         'cmi.comments_from_lms': state.feedback if state else '',
-        **(package.manifest.get('launch', {}) if policy is None else policy),
+        **launch,
     })
     if state and state.feedback:
         cmi['cmi.comments_from_lms.0.comment'] = state.feedback

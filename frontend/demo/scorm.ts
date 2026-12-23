@@ -12,12 +12,13 @@ declare global { interface Window { API_1484_11: Scorm; demoLaunchContext: DemoS
 async function launch() {
   await setLocale(getLocale());
   const params = new URLSearchParams(location.hash.slice(1));
-  const course = cases.find(c => 'demo-' + c.slug === params.get('package'));
+  const packageId = params.get('package');
   const nonce = params.get('nonce');
-  if (!course || !nonce || parent === window) throw new Error('Invalid player session');
+  if (!packageId || !nonce || parent === window) throw new Error('Invalid player session');
   // Use the exact runtime shipped by the content server, including its flush and acknowledgement protocol.
-  const cmi = parent.demoLaunchContext('demo-' + course.slug, nonce);
-  if (!cmi) throw new Error('Expired player session');
+  const cmi = parent.demoLaunchContext(packageId, nonce);
+  const course = cases.find(c => 'demo-' + c.slug === cmi?.['cmi.launch_data']);
+  if (!cmi || !course) throw new Error('Expired player session');
   Object.assign(window, { CONFIG: { nonce, origin: location.origin, version: '2004', cmi } });
   await new Promise<void>((resolve, reject) => {
     const script = document.createElement('script');

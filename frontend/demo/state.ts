@@ -50,6 +50,7 @@ export function createState(storage?: Storage, now = Date.now()) {
     const active = data.scormActivity.find(a => a.course === course.id && a.user === data.userId);
     if (active?.nonce !== nonce) return;
     return {
+      'cmi.launch_data': course.caseSourceId ?? packageId,
       'cmi.entry': active.suspend ? 'resume' : 'ab-initio',
       'cmi.suspend_data': active.suspend,
       ...(active.feedback ? {'cmi.comments_from_lms.0.comment': active.feedback} : {}),

@@ -77,7 +77,7 @@ export function save(api: Scorm, course: Case, lang: Locale, state: Bookmark, el
   const done = count === steps.length;
   const result = score(course, steps, state.answers);
   write('location', steps[count - Number(state.review)]?.mode || 'summary');
-  write('suspend_data', JSON.stringify(state));
+  write('suspend_data', done ? '' : JSON.stringify(state));
   write('progress_measure', count / steps.length);
   write('completion_status', done ? 'completed' : 'incomplete');
   write('exit', done ? 'normal' : 'suspend');

@@ -17,6 +17,33 @@ from .test_scorm_contract import bundle
 
 
 class ActivityStateTests(TestCase):
+    def test_new_attempt_is_opt_in_and_keeps_feedback_preferences_time_and_history(self):
+        learner = User.objects.create_user('operator')
+        course = Course.objects.create(owner=learner, title='Packaging', published=True)
+        package = ScormPackage.objects.create(course=course, version='2004', launch_path='index.html')
+        session = ScormSession.objects.create(package=package, user=learner)
+        policy = {'cmi.launch_data': 'training:retry-on-completion'}
+        cmi = {'cmi.suspend_data': 'old', 'cmi.completion_status': 'completed', 'cmi.success_status': 'failed',
+               'cmi.score.raw': '50', 'cmi.interactions.4.id': 'fifth', 'cmi.session_time': 'PT15S',
+               'cmi.learner_preference.language': 'es', 'cmi.exit': 'normal'}
+        save_session(session, cmi, 1, policy)
+        ScormState.objects.filter(package=package).update(feedback='Review the counts')
+        retry = launch_context(package, learner, 'en', policy=policy)
+        self.assertEqual(retry['cmi.entry'], 'ab-initio')
+        self.assertEqual(retry['cmi.total_time'], 'PT15S')
+        self.assertEqual(retry['cmi.learner_preference.language'], 'es')
+        self.assertEqual(retry['cmi.comments_from_lms.0.comment'], 'Review the counts')
+        for key in ('cmi.score.raw', 'cmi.success_status', 'cmi.suspend_data', 'cmi.interactions.4.id'):
+            self.assertNotIn(key, retry)
+        session.refresh_from_db()
+        self.assertEqual(session.results['cmi.score.raw'], '50')
+        unchanged = launch_context(package, learner, 'en', policy={})
+        self.assertEqual(unchanged['cmi.score.raw'], '50')
+        save_session(session, {**cmi, 'cmi.exit': 'suspend'}, 2, policy)
+        resumed = launch_context(package, learner, 'en', policy=policy)
+        self.assertEqual(resumed['cmi.entry'], 'resume')
+        self.assertEqual(resumed['cmi.suspend_data'], 'old')
+
     def test_activity_stores_identical_learner_and_package_without_sharing_state(self):
         learner = User.objects.create_user('operator')
         course = Course.objects.create(owner=learner, title='Packaging', published=True)

@@ -1835,3 +1835,29 @@ test('the demo launch context keeps feedback and work out of URLs and isolates a
   const learner = await launch();
   assert.equal(state.launchContext('demo-digital-tools',learner.nonce)?.['cmi.comments_from_lms.0.comment'],undefined);
 });
+
+test('SCORM copies use the original case with independent registrations, including copies of copies', async () => {
+  const {state, call, route} = setup();
+  for (const original of state.data.courses.filter(c => c.package)) {
+    const source = original.package!.id;
+    let current = original.id;
+    for (let depth = 0; depth < 2; depth++) {
+      const response = route('POST','courses/' + current + '/duplicate/');
+      assert.equal(response.status,201);
+      const copy: Course = await response.json();
+      current = copy.id;
+      const id = copy.package!.id;
+      assert.notEqual(id, source);
+      const path = 'scorm/' + id + '/';
+      const launch = () => call<{nonce:string}>(path + 'launch/', 'POST');
+      const {nonce} = await launch();
+      const cmi = state.launchContext(id,nonce);
+      assert.equal(cmi?.['cmi.launch_data'],source);
+      assert.equal(cmi?.['cmi.suspend_data'],'');
+      assert.equal(state.launchContext(source,nonce),undefined);
+      await call(path + 'commit/', 'POST', {nonce, sequence:1, cmi:{'cmi.suspend_data':'draft'}});
+      assert.equal(state.launchContext(id,(await launch()).nonce)?.['cmi.suspend_data'],'draft');
+    }
+    assert.ok(!state.data.scormActivity.some(a => a.course === original.id));
+  }
+});
