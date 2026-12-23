@@ -15,6 +15,7 @@ from rest_framework.exceptions import (
 )
 from rest_framework.response import Response
 
+from . import judge
 from .access import has_exams
 from .bank_exchange import convert_question
 from .i18n import translate
@@ -30,7 +31,7 @@ from .serializers import BankQuestionSerializer
 from .views import Courses, Exams
 
 KINDS = {'mcq': 'single', 'mcc': 'multiple', 'string': 'short', 'float': 'numeric',
-         'integer': 'integer', 'arrange': 'ordering', 'essay': 'essay'}
+         'integer': 'integer', 'arrange': 'ordering', 'essay': 'essay', 'code': 'code'}
 LEGACY = {native: old for old, native in KINDS.items()}
 
 
@@ -107,6 +108,9 @@ def question_data(row, *, author=None):
     result = {'id': row['id'], 'description': text, 'summary': row.get('topic') or text[:100],
               'type': kind, 'points': row['points'], 'test_cases': choices, 'active': not row.get('archived', False),
               'language': row.get('language') or 'python'}
+    if kind == 'code':
+        program = row['solution'][0] if author is not None else row['program']
+        result.update(language=program['language'], snippet=program.get('starter_code', ''))
     if row.get('figure'):
         result.update({k: row[k] for k in ('figure', 'figure_alt', 'figure_caption') if k in row})
     if author is not None:
@@ -119,7 +123,7 @@ def question_data(row, *, author=None):
                 case['correct'] = index in solution
         elif kind == 'arrange':
             result['correct_order'] = solution
-        elif kind not in ('essay',):
+        elif kind not in ('essay', 'code'):
             for index, value in enumerate(solution):
                 case = {'correct': value, 'test_case_type': kind + 'testcase'}
                 if kind == 'string':
@@ -131,11 +135,45 @@ def question_data(row, *, author=None):
     return result
 
 
+def program_input(data, cases):
+    """Import declarative checks only. Never interpret Yaksh hooks or command-line arguments."""
+    if not judge.available_languages():
+        raise UnsupportedEvaluator()
+    if not cases:
+        spec = data.get('solution')
+        if not isinstance(spec, list) or len(spec) != 1 or not isinstance(spec[0], dict):
+            raise UnsupportedEvaluator()
+        return [judge.validate_spec(spec[0])]
+    language = data.get('language')
+    if language not in judge.available_languages():
+        raise UnsupportedEvaluator()
+    if not isinstance(cases, list) or len(cases) > 20:
+        raise invalid()
+    tests = []
+    for case in cases:
+        if not isinstance(case, dict) or case.get('test_case_args'):
+            raise UnsupportedEvaluator()
+        kind = case.get('test_case_type')
+        if kind == 'stdiobasedtestcase':
+            test = {'kind': 'stdin', 'stdin': case.get('expected_input') or '', 'expected': case.get('expected_output')}
+        elif kind == 'standardtestcase':
+            test = {'kind': 'assertion', 'harness': case.get('test_case')}
+        elif kind == 'hooktestcase' and 'expected_output' in case:
+            test = {'kind': 'custom', 'harness': case.get('hook_code'), 'expected': case['expected_output']}
+        else:
+            raise UnsupportedEvaluator()
+        weight = case.get('weight', 1)
+        test['weight'] = int(weight) if type(weight) is float and weight.is_integer() else weight
+        tests.append(test)
+    return [judge.validate_spec({'language': language, 'starter_code': data.get('snippet', ''), 'tests': tests})]
+
+
 def question_input(data):
     kind = data.get('type')
     if not isinstance(kind, str) or not isinstance(data.get('description'), str):
         raise invalid()
-    if kind not in KINDS or any(data.get(key) for key in ('code', 'snippet', 'grade_assignment_upload', 'files')):
+    if (kind not in KINDS or (kind != 'code' and data.get('snippet'))
+            or any(data.get(key) for key in ('code', 'grade_assignment_upload', 'files'))):
         raise UnsupportedEvaluator()
     values = {key: data[key] for key in ('description', 'options', 'solution', 'points', 'answer_matching',
               'answer_tolerances', 'explanation', 'partial_grading', 'tags', 'topic', 'grading_guide') if key in data}
@@ -149,7 +187,9 @@ def question_input(data):
             raise invalid()
         values['archived'] = not data['active']
     cases = data.get('test_cases', data.get('testcase'))
-    if cases:
+    if kind == 'code':
+        values['solution'] = program_input(data, cases)
+    elif cases:
         if not isinstance(cases, list) or len(cases) > 20 or any(not isinstance(case, dict) for case in cases):
             raise invalid()
         evaluator = ('mcq' if kind == 'mcc' else kind) + 'testcase'

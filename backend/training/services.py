@@ -7,6 +7,7 @@ from django.db.models import F, Max, Q
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
+from . import judge, programs
 from .i18n import translate
 from .models import (
     Attempt,
@@ -355,6 +356,7 @@ def restart_sitting(active, exam, invitation, now, *, snapshot=None):
     from .versioning import capture_exam_version
     active.exam_version = capture_exam_version(exam)
     active.invitation = invitation
+    programs.discard_edits(active, {})
     active.answers = {}
     active.snapshot = question_snapshot(exam) if snapshot is None else snapshot
     active.pass_score = exam.pass_score
@@ -460,6 +462,8 @@ def question_snapshot(exam):
     if exam.shuffle_questions:
         random.shuffle(questions)
     for question in questions:
+        if question["type"] == "code":
+            question["solution"] = [programs.configured_spec(question["solution"])]
         if question["type"] == "ordering" or (
             exam.shuffle_options and question["type"] in ("single", "multiple")
         ):
@@ -474,6 +478,8 @@ def question_points(question, answer, manual_grade=None):
     """One grading rule shared by attempt scoring and reporting."""
     if manual_grade is not None and manual_grade.get("points") is not None:
         return manual_grade["points"]
+    if question["type"] == "code":
+        return None if answer_provided(answer) else 0
     if question["type"] == "essay":
         return None
     if question["type"] in ("integer", "numeric"):
@@ -548,6 +554,7 @@ def finalize(attempt):
         if attempt.invitation_id:
             Invitation.objects.select_for_update().get(pk=attempt.invitation_id)
             Invitation.objects.filter(pk=attempt.invitation_id).update(used=F("used") + 1)
+    programs.submit_programs(attempt)
     grade(attempt)
     attempt.submitted_at = timezone.now()
     attempt.save()
@@ -605,7 +612,10 @@ def validate_answers(answers, snapshot):
                 translate("The answers contain questions outside this attempt.")
             )
         q = valid[key]
-        if q["type"] in ("integer", "numeric"):
+        if q["type"] == "code":
+            if value != "":
+                judge.validate_source(value)
+        elif q["type"] in ("integer", "numeric"):
             # Preserve incomplete input (e.g. '-' or '1e') during autosave.
             # Invalid numeric expressions receive zero credit when submitted.
             if not isinstance(value, str) or len(value) > 128:
@@ -694,6 +704,7 @@ def record_answers(attempt, answers, *, submitting=False):
                 ),
             }
         )
+    programs.discard_edits(attempt, answers)
     attempt.answers = answers
     attempt.answer_revision += 1
     if not attempt.allow_skip and all(
@@ -741,6 +752,16 @@ def public_attempt(attempt, *, for_review=False):
         manual_grades = {
             key: value for key, value in manual_grades.items() if key in question_results
         }
+    programming = {}
+    if any(q["type"] == "code" for q in attempt.snapshot):
+        programming = {
+            "programs_pending": attempt.status == "pending_review" and any(
+                q["type"] == "code" and answer_provided(attempt.answers.get(str(q["id"])))
+                and attempt.manual_grades.get(str(q["id"]), {}).get("points") is None
+                for q in attempt.snapshot
+            ),
+            "code_results": programs.code_results(attempt, questions, answers) if visible else {},
+        }
     private_fields = {"solution", "answer_tolerances", "answer_matching", "grading_guide"}
     if not review_available or attempt.status != "graded":
         private_fields.add("explanation")
@@ -760,6 +781,7 @@ def public_attempt(attempt, *, for_review=False):
         "review_available": review_available,
         "question_results": question_results,
         "question_count": len(attempt.snapshot),
+        **programming,
         "answers": answers,
         **({"answer_files": submitted_files(attempt, questions), "reopen_count": attempt.reopen_count}
            if visible and isinstance(attempt, Attempt) and any(q.get("allow_file_upload") for q in questions)
@@ -769,7 +791,7 @@ def public_attempt(attempt, *, for_review=False):
         "questions": [
             {
                 k: v
-                for k, v in q.items()
+                for k, v in programs.safe_question(q).items()
                 if k not in private_fields
             }
             for q in questions

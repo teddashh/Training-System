@@ -1,3 +1,4 @@
+import {ProgramResult} from './ProgramResult';
 import { useEffect, useState } from "react";
 import { gradePayload } from "./reportLogic";
 import { GradingGuide } from "./GradingGuide";
@@ -93,6 +94,7 @@ export function ReviewModal({
                     {" " + t("points") + " "}
                   </Badge>
                   <QuestionContent question={q} />
+                {q.type === 'code' && <ProgramResult code={attempt.code_results?.[String(q.id)]}/>}
                   <GradingGuide question={q} />
                   {q.explanation && <p className="preserve-lines">{t("Answer explanation")} · {q.explanation}</p>}
                   {attempt.answer_files?.[String(q.id)] && <FileButton path={"results/" + id + "/questions/" + q.id + "/answer/"}
@@ -151,7 +153,7 @@ export function ReviewModal({
                     {attempt.manual_grades[String(q.id)] && (
                       <div className="instructor-feedback">
                         <strong>
-                          {t("Imported review")}
+                          {t(attempt.manual_grades[String(q.id)].source === "judge" ? "Program grading" : "Imported review")}
                           {attempt.manual_grades[String(q.id)].points !==
                             null &&
                             ` · ${attempt.manual_grades[String(q.id)].points} / ${q.points}`}

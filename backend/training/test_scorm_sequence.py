@@ -457,6 +457,274 @@ class SequenceTests(TestCase):
         self.assertNotIn('cmi.score.scaled', self.config['cmi'])
         self.assertTrue(self.save({**COMPLETE, 'cmi.score.scaled': '0.75'})['completed'])
 
+    def test_retry_condition_checks_known_measure_without_passing_an_unknown_objective(self):
+        rules = post_rule('retry', 'condition="objectiveMeasureKnown" operator="not"').replace(
+            '</ruleConditions>', '<ruleCondition condition="objectiveStatusKnown" operator="not"/></ruleConditions>',
+        ).replace('<ruleConditions>', '<ruleConditions conditionCombination="any">')
+        self.upload(sequence_xml(first=rules), *ROUTE_FILES)
+        self.start()
+        missing = self.save({**COMPLETE, 'cmi.success_status': 'passed'})['navigation']
+        self.assertEqual(missing['action'], 'retry')
+        self.start()
+        missing = self.save({**COMPLETE, 'cmi.score.scaled': '0.9'})['navigation']
+        self.assertEqual(missing['action'], 'retry')
+        self.start()
+        done = self.save({**COMPLETE, 'cmi.success_status': 'passed', 'cmi.score.scaled': '0.9'})['navigation']
+        self.assertEqual(done['next'], 'quiz')
+        for name in ('attempted', 'activityProgressKnown'):
+            with self.subTest(name=name), self.assertRaises(ValidationError):
+                inspect_package(bundle(sequence_xml(first=post_rule('retry', f'condition="{name}"')), *ROUTE_FILES))
+
+    def test_bounded_retry_charges_new_attempts_only_and_locks_the_final_exit(self):
+        self.upload(linear_xml(second=limited()), *ROUTE_FILES)
+        self.start()
+        self.denied('end')
+        self.save({**COMPLETE, 'cmi.location': 'keep'})
+        self.assertEqual(self.start()['current'], 'quiz')
+        failed = {**COMPLETE, 'cmi.success_status': 'failed', 'cmi.location': 'private'}
+        paused = self.save({**failed, 'cmi.exit': 'suspend'})['navigation']
+        self.assertIsNone(paused['next'])
+        self.assertEqual(self.start()['current'], 'quiz')
+        self.assertEqual(self.config['cmi']['cmi.entry'], 'resume')
+        retry = self.save(failed)['navigation']
+        self.assertEqual((retry['action'], retry['next']), ('retry', 'quiz'))
+        self.denied('end', 'continue')
+        # A second save in the same launch cannot revoke or charge the failed attempt.
+        changed = self.save({**COMPLETE, 'cmi.success_status': 'passed'})
+        self.assertEqual(changed['navigation'], retry)
+        self.start(nonce=self.nonce, navigation='continue', activity='quiz')
+        self.assertEqual(self.config['cmi']['cmi.entry'], 'ab-initio')
+        self.assertNotIn('cmi.location', self.config['cmi'])
+        self.assertEqual(ScormState.objects.get(activity='intro').cmi['cmi.location'], 'keep')
+        final = self.save(failed)
+        self.assertEqual(final['navigation']['action'], 'exitAll')
+        self.assertFalse(final['completed'])
+        self.assertIsNone(final['navigation']['next'])
+        self.denied('quiz', 'continue')
+        self.denied('end')
+        self.assertEqual(self.client.post(self.base + 'launch/', {}, format='json').status_code, 403)
+        self.client.force_login(self.owner)
+        self.assertEqual(self.start()['current'], 'intro')
+
+    def test_limited_attempts_freeze_on_termination_and_reject_false_completion(self):
+        rules = limited('exitAll', 1).replace('condition="satisfied" operator="not"', 'condition="attemptLimitExceeded"')
+        self.upload(linear_xml(third=rules), *ROUTE_FILES)
+        self.start()
+        for target in ('quiz', 'end'):
+            self.save(COMPLETE)
+            self.assertEqual(self.start()['current'], target)
+        bad = self.client.post(self.base + 'commit/', {
+            'nonce': self.nonce, 'cmi': COMPLETE, 'terminated': 'false',
+        }, format='json')
+        self.assertEqual(bad.status_code, 400)
+        pending = self.client.post(self.base + 'commit/', {
+            'nonce': self.nonce, 'cmi': COMPLETE, 'terminated': False,
+        }, format='json')
+        self.assertEqual(pending.status_code, 200)
+        self.assertFalse(pending.data['completed'])
+        done = self.save(COMPLETE)
+        self.assertEqual(done['navigation']['action'], 'exitAll')
+        self.assertTrue(done['completed'])
+        self.assertEqual(self.client.post(self.base + 'launch/', {}, format='json').status_code, 403)
+
+    def test_limit_requires_deterministic_bounded_flow(self):
+        for xml in [
+            linear_xml(limit=0), linear_xml(limit='-1'), linear_xml(limit='1.0'), linear_xml(limit='1001'),
+            linear_xml().replace('choice="false"', 'choice="true"'),
+            linear_xml().replace('forwardOnly="true"', 'forwardOnly="false"'),
+            linear_xml(first=post_rule('retry')), linear_xml(second=post_rule('previous')),
+            linear_xml(root_rules='<randomizationControls selectCount="1" selectionTiming="once"/>'),
+            sequence_xml(first=limited()), sequence_xml(first=post_rule('exitAll')),
+            linear_xml(first=post_rule('exitAll', 'condition="attemptLimitExceeded"')),
+            linear_xml().replace('attemptLimit="1"', 'attemptLimit="1" attemptAbsoluteDurationLimit="PT1H"'),
+        ]:
+            with self.subTest(xml=xml), self.assertRaises(ValidationError):
+                inspect_package(bundle(xml, *ROUTE_FILES))
+
+    def test_exit_parent_bubbles_to_rolled_retry_without_erasing_sibling_units(self):
+        self.upload(grouped_xml(limited(), quiz=post_rule('exitParent')), *ROUTE_FILES)
+        self.start()
+        passed = {**COMPLETE, 'cmi.success_status': 'passed'}
+        failed = {**COMPLETE, 'cmi.success_status': 'failed', 'cmi.location': 'old'}
+        self.save({**passed, 'cmi.location': 'earlier unit'})
+        self.start()
+        retry = self.save(failed)['navigation']
+        self.assertEqual((retry['action'], retry['next']), ('retry', 'quiz'))
+        self.denied('end', 'continue')
+        self.start()
+        self.assertNotIn('cmi.location', self.config['cmi'])
+        self.assertEqual(ScormState.objects.get(activity='intro').cmi['cmi.location'], 'earlier unit')
+        self.save(passed)
+        self.assertEqual(self.start()['current'], 'end')
+        final = self.save(failed)
+        self.assertFalse(final['completed'])
+        self.assertEqual(final['navigation']['action'], 'exitAll')
+        self.assertEqual(self.client.post(self.base + 'launch/', {}, format='json').status_code, 403)
+
+    def test_cluster_retry_at_normal_boundary_resets_every_child_and_its_attempt_limit(self):
+        self.upload(grouped_xml(limited(), quiz=limited()), *ROUTE_FILES)
+        self.start()
+        passed = {**COMPLETE, 'cmi.success_status': 'passed'}
+        failed = {**COMPLETE, 'cmi.success_status': 'failed'}
+        self.save(passed)
+        for i in range(2):
+            self.assertEqual(self.start()['current'], 'quiz')
+            retry = self.save(failed)['navigation']
+            self.assertEqual((retry['action'], retry['next']), ('retry', 'quiz'))
+            self.start()
+            self.save(passed)
+            self.assertEqual(self.start()['current'], 'end')
+            self.assertEqual(self.config['cmi']['cmi.entry'], 'ab-initio')
+            if i == 0:
+                retry = self.save(failed)['navigation']
+                self.assertEqual((retry['action'], retry['next']), ('retry', 'quiz'))
+        self.assertTrue(self.save(passed)['completed'])
+
+    def test_retry_all_charges_root_and_preserves_cumulative_time_and_instructor_feedback(self):
+        self.upload(linear_xml(second=post_rule('retryAll'), limit=2), *ROUTE_FILES)
+        passed = {**COMPLETE, 'cmi.success_status': 'passed'}
+        failed = {**COMPLETE, 'cmi.success_status': 'failed'}
+        self.start()
+        self.save({**passed, 'cmi.session_time': 'PT11S', 'cmi.location': 'old'})
+        ScormState.objects.filter(activity='intro').update(feedback='Run again')
+        self.start()
+        retry = self.save(failed)['navigation']
+        self.assertEqual((retry['action'], retry['next']), ('retry', 'intro'))
+        self.denied('quiz', 'continue')
+        self.start(nonce=self.nonce, activity='intro', navigation='continue')
+        self.assertEqual(self.config['cmi']['cmi.entry'], 'ab-initio')
+        self.assertEqual(self.config['cmi']['cmi.total_time'], 'PT11S')
+        self.assertEqual(self.config['cmi']['cmi.comments_from_lms.0.comment'], 'Run again')
+        self.save(passed)
+        self.start()
+        self.assertEqual(self.save(failed)['navigation']['action'], 'exitAll')
+        self.assertEqual(self.client.post(self.base + 'launch/', {}, format='json').status_code, 403)
+
+    def test_cluster_exit_rules_precede_child_retry_and_do_not_grant_completion(self):
+        failed_exit = post_rule('exit').replace('postConditionRule', 'exitConditionRule')
+        self.upload(grouped_xml(failed_exit, quiz=limited()), *ROUTE_FILES)
+        self.start()
+        self.save(COMPLETE)
+        self.start()
+        failed = self.save({**COMPLETE, 'cmi.success_status': 'failed'})
+        self.assertEqual(failed['navigation']['action'], 'exitAll')
+        self.assertFalse(failed['completed'])
+        self.denied('end')
+
+    def test_cluster_rules_require_valid_scope_limit_and_achievable_outcome(self):
+        for xml in [
+            grouped_xml(limited('retry', limit=1)), grouped_xml(post_rule('previous')),
+            grouped_xml(post_rule('exit')), grouped_xml(post_rule('exitParent').replace('postCondition', 'exitCondition')),
+            grouped_xml(limited().replace('condition="satisfied" operator="not"', 'condition="completed"')),
+            linear_xml(third=post_rule('retryAll')),
+            linear_xml(root_rules=post_rule('exitParent')[12:-13]),
+            linear_xml(first=post_rule('exit').replace('postConditionRule', 'exitConditionRule')),
+            sequence_xml(post_rule('exitAll')[12:-13]),
+        ]:
+            with self.subTest(xml=xml), self.assertRaises(ValidationError):
+                inspect_package(bundle(xml, *ROUTE_FILES))
+
+    def test_open_preview_stays_incomplete_on_replayed_save_and_relaunch(self):
+        self.upload(linear_xml(limit=2), *ROUTE_FILES)
+        for _ in range(2):
+            self.start()
+            self.save(COMPLETE)
+        self.start()
+        data = {'nonce': self.nonce, 'cmi': COMPLETE, 'sequence': 1, 'terminated': False}
+        first = self.client.post(self.base + 'commit/', data, format='json').data
+        duplicate = self.client.post(self.base + 'commit/', data, format='json').data
+        self.assertEqual(first['navigation'], duplicate['navigation'])
+        self.assertEqual(self.start()['rollup']['completion_status'], 'incomplete')
+        self.assertTrue(self.save(COMPLETE)['completed'])
+        restarted = self.start()
+        self.assertEqual(restarted['current'], 'intro')
+        self.assertEqual(restarted['attempt'], {'number': 2, 'limit': 2})
+        self.assertTrue(all(not item['completed'] for item in restarted['items']))
+
+    def test_malformed_attempt_metadata_is_rejected_before_changing_state(self):
+        self.upload(linear_xml(second=limited()), *ROUTE_FILES)
+        self.start()
+        self.save({**COMPLETE, 'cmi.location': 'retain'})
+        current = ScormSession.objects.get()
+        for counts in ({'intro': 2}, {'quiz': 3}, {'quiz': False}, {'quiz': '2'}, {'root': 0}):
+            with self.subTest(counts=counts):
+                ScormSession.objects.filter(pk=current.pk).update(results={**current.results, '_attempts': counts})
+                self.assertEqual(self.client.post(self.base + 'launch/', {}, format='json').status_code, 403)
+                self.assertEqual(ScormSession.objects.count(), 1)
+                self.assertEqual(ScormState.objects.get().cmi['cmi.location'], 'retain')
+
+    def test_retry_until_limit_condition_is_resolved_per_lesson_attempt(self):
+        rule = limited().replace('condition="satisfied"', 'condition="attemptLimitExceeded"')
+        self.upload(linear_xml(first=rule), *ROUTE_FILES)
+        self.assertEqual(self.start()['attempt']['number'], 1)
+        self.assertEqual(self.save(COMPLETE)['navigation']['action'], 'retry')
+        self.assertEqual(self.start()['attempt']['number'], 2)
+        self.assertEqual(self.save(COMPLETE)['navigation']['next'], 'quiz')
+        self.assertEqual(self.start()['current'], 'quiz')
+
+    def test_bounded_rules_cannot_force_an_unconditional_early_exit(self):
+        for xml in [
+            linear_xml(first=post_rule('exitAll', 'condition="always"')),
+            grouped_xml(post_rule('exit', 'condition="always"').replace('postConditionRule', 'exitConditionRule')),
+            linear_xml(second=post_rule('exitParent', 'condition="always"')),
+        ]:
+            with self.subTest(xml=xml), self.assertRaises(ValidationError):
+                inspect_package(bundle(xml, *ROUTE_FILES))
+
+    def test_one_sco_with_explicit_attempt_rules_does_not_bypass_the_sequence(self):
+        xml = f"""<manifest>
+            <metadata><schemaversion>2004</schemaversion></metadata>
+            <organizations><organization identifier="root">
+              <item identifier="quiz" identifierref="r1">{limited()}</item>
+              <sequencing><controlMode choice="false" flow="true" forwardOnly="true"/>
+                <limitConditions attemptLimit="1"/></sequencing>
+            </organization></organizations>
+            <resources><resource identifier="r1" scormtype="sco" href="quiz.html"/></resources>
+        </manifest>"""
+        self.upload(xml, 'quiz.html')
+        self.assertEqual(self.start()['current'], 'quiz')
+        failed = self.save({**COMPLETE, 'cmi.success_status': 'failed'})
+        self.assertFalse(failed['completed'])
+        self.assertEqual(failed['navigation']['action'], 'retry')
+        self.assertEqual(self.start()['attempt']['number'], 2)
+        self.assertTrue(self.save({**COMPLETE, 'cmi.success_status': 'passed'})['completed'])
+        self.assertEqual(self.client.post(self.base + 'launch/', {}, format='json').status_code, 403)
+        for broken in [
+            xml.replace('<limitConditions attemptLimit="1"/>', ''), xml.replace('2004', '1.2'),
+            xml.replace('action="retry"', 'action="unsupported"'),
+            xml.replace('identifierref="r1"', 'identifierref="absent"'),
+        ]:
+            with self.subTest(xml=broken), self.assertRaises(ValidationError):
+                inspect_package(bundle(broken, 'quiz.html'))
+
+    def test_incomplete_explicit_exit_can_retry_but_runtime_timeout_seals_last_attempt(self):
+        rule = limited().replace('condition="satisfied"', 'condition="completed"')
+        self.upload(linear_xml(first=rule), *ROUTE_FILES)
+        self.start()
+        partial = {'cmi.completion_status': 'incomplete', 'cmi.location': 'halfway'}
+        self.save({**partial, 'cmi.exit': 'suspend'})
+        self.assertEqual(self.start()['attempt']['number'], 1)
+        self.assertEqual(self.config['cmi']['cmi.location'], 'halfway')
+        retry = self.save({**partial, 'cmi.exit': 'normal'})
+        self.assertEqual(retry['navigation']['action'], 'retry')
+        self.assertEqual(self.start()['attempt']['number'], 2)
+        # The timer sends a final flush before removing the SCO, with no Terminate.
+        response = self.client.post(self.base + 'commit/', {
+            'nonce': self.nonce, 'cmi': {**partial, 'cmi.exit': 'time-out'}, 'terminated': False,
+        }, format='json')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['navigation']['action'], 'exitAll')
+        self.assertFalse(response.data['completed'])
+        self.assertEqual(self.client.post(self.base + 'launch/', {}, format='json').status_code, 403)
+
+    def test_explicit_incomplete_exit_without_retry_rule_ends_the_course_attempt(self):
+        self.upload(linear_xml(), *ROUTE_FILES)
+        self.start()
+        result = self.save({'cmi.completion_status': 'incomplete', 'cmi.exit': 'logout'})
+        self.assertEqual(result['navigation']['action'], 'exitAll')
+        self.assertFalse(result['completed'])
+        self.assertEqual(self.client.post(self.base + 'launch/', {}, format='json').status_code, 403)
+
     def test_impossible_or_ambiguous_remediation_is_rejected_before_publication(self):
         for xml in [
             sequence_xml(first=post_rule('previous')),
@@ -531,3 +799,20 @@ def sequence_xml(controls='', *, first='', second='', third=''):
      <resource identifier="r2" scormtype="sco" href="quiz.html"/>
      <resource identifier="r3" scormtype="sco" href="end.html"/>
     </resources></manifest>"""
+
+
+def linear_xml(first='', second='', third='', *, limit=1, root_rules=''):
+    root = f'<limitConditions attemptLimit="{limit}"/>{root_rules}'
+    return sequence_xml(root, first=first, second=second, third=third).replace(
+        '<controlMode flow="true"/>', '<controlMode choice="false" flow="true" forwardOnly="true"/>',
+    )
+
+
+def limited(action='retry', limit=2):
+    return post_rule(action).replace('</sequencing>', f'<limitConditions attemptLimit="{limit}"/></sequencing>')
+
+
+def grouped_xml(group, quiz='', end=''):
+    return linear_xml(second=quiz, third=end).replace(
+        '<item identifier="quiz"', '<item identifier="unit"><item identifier="quiz"',
+    ).replace('<sequencing><controlMode choice', group + '</item><sequencing><controlMode choice')

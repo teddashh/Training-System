@@ -13,6 +13,7 @@ from rest_framework.response import Response
 from .access import require_exam
 from .i18n import translate
 from .models import Exam, ExamPreview
+from .programs import safe_question, submit_programs
 from .services import (
     apply_manual_grades,
     audit,
@@ -26,6 +27,7 @@ from .services import (
 
 def finish_preview(preview):
     if preview.status == "in_progress":
+        submit_programs(preview)
         grade(preview)
         preview.submitted_at = timezone.now()
         preview.save()
@@ -40,7 +42,7 @@ def preview_response(preview, *, for_review=False):
     }
     if for_review:
         result.update(
-            questions=preview.snapshot,
+            questions=[safe_question(q) for q in preview.snapshot],
             person=preview.owner.display_name or preview.owner.username,
         )
     return result

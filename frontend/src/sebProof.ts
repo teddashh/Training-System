@@ -10,8 +10,10 @@ declare global {
 
 const participating = /^(?:exams\/[1-9]\d*\/start|guest\/exam|attempts\/[a-f0-9-]+(?:\/heartbeat|\/questions\/[1-9]\d*\/(?:answer|attachments\/[a-f0-9-]+))?)\/$/;
 
+const programming = /^attempts\/[a-f0-9-]+\/code\/[1-9]\d*\/(?:\?id=[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})?$/;
+
 export async function browserProof(path: string, security?: Security, timeout = 3000) {
-  if (!security || !participating.test(path)) return;
+  if (!security || !(participating.test(path) || programming.test(path))) return;
   try {
     if (security.updateKeys) {
       // A single-page navigation changes the document URL. Request a fresh value

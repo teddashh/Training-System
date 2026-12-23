@@ -483,6 +483,10 @@ class QuestionSerializer(serializers.ModelSerializer):
                     "Provide at least two options and valid correct-answer indexes."
                 )
             )
+        if kind == "code":
+            from .programs import configured_spec
+            data["solution"] = [configured_spec(solution)]
+            data["options"] = []
         if kind == "short":
             if not 1 <= len(solution) <= 20 or not all(
                 isinstance(value, str) and value.strip() and len(value) <= 20000

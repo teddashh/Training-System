@@ -77,6 +77,7 @@ const unavailable = [
   'attempts/:id/questions/:qid/phone/', 'attempts/:id/questions/:qid/answer/',
   'attempts/:id/reopenings/:record/questions/:qid/answer/', 'results/:id/questions/:qid/answer/',
   'auth/register/',
+  'attempts/:id/code/:question/', 'previews/:id/code/:question/',
   'courses/:id/portable/',
   'question-bank/exchange/',
   'results-folder/', 'results-folder/test/', 'results-folder/rules/',
@@ -614,6 +615,8 @@ export function createRouter(state: DemoState, options: {
       : key === 'courses/:id/materials/:material/' ? ['PATCH','DELETE'].includes(method) : key === 'attempts/:id/' ? ['PATCH', 'POST'].includes(method) : method === 'POST');
     if (method !== 'GET' && !supportedWrite && !(route.postRead && method === 'POST'))
       return error(notSaved);
+    if (method !== 'GET' && (body.type === 'code' ||
+        Array.isArray(body.questions) && body.questions.some(question => question?.type === 'code'))) return error(notSaved);
     if (route.unavailable || query.has('export') && key !== 'dashboard/costs/')
       return error(notAvailable);
     if (!user)

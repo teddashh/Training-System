@@ -9,7 +9,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from .i18n import translate
 from .models import ScormRun, ScormState
-from .scorm_rollup import leaf_outcome, post_action, rollup
+from .scorm_rollup import can_finish, leaf_outcome, post_action, rollup
 
 
 def invalid_sequence():
@@ -92,7 +92,7 @@ def _fraction(value, *, signed=False):
     return value
 
 
-def _post_rules(sequence):
+def _post_rules(sequence, kind='postconditionrule'):
     rules = child(sequence, 'sequencingrules')
     if rules is None:
         return []
@@ -100,7 +100,7 @@ def _post_rules(sequence):
     local = primary.get('objectiveID') if primary is not None else None
     result = []
     for rule in rules:
-        if tag(rule) != 'postconditionrule':
+        if tag(rule) != kind:
             continue
         conditions = child(rule, 'ruleconditions')
         target = child(rule, 'ruleaction')
@@ -110,7 +110,10 @@ def _post_rules(sequence):
             invalid_sequence()
         combine = conditions.get('conditionCombination', 'all')
         action = target.get('action')
-        if combine not in ('all', 'any') or action not in ('retry', 'previous', 'continue'):
+        actions = ('exit',) if kind == 'exitconditionrule' else (
+            'retry', 'retryAll', 'previous', 'continue', 'exitAll', 'exitParent',
+        )
+        if rule.attrib or combine not in ('all', 'any') or action not in actions:
             invalid_sequence()
         tests = []
         for element in conditions:
@@ -123,8 +126,11 @@ def _post_rules(sequence):
             threshold = None
             if name in ('objectiveMeasureLessThan', 'objectiveMeasureGreaterThan'):
                 threshold = _fraction(element.get('measureThreshold', ''), signed=True)
-            elif ('measureThreshold' in element.attrib or name not in ('satisfied', 'completed', 'always')
-                  or (name == 'always' and (action != 'continue' or operator == 'not'))):
+            elif ('measureThreshold' in element.attrib or name not in (
+                'satisfied', 'completed', 'always', 'objectiveMeasureKnown',
+                'objectiveStatusKnown', 'activityProgressKnown', 'attempted', 'attemptLimitExceeded',
+            )
+                  or (name == 'always' and (action not in ('continue', 'exitAll', 'exit', 'exitParent') or operator == 'not'))):
                 invalid_sequence()
             tests.append([name, operator == 'not', threshold])
         result.append({'action': action, 'combine': combine, 'tests': tests})
@@ -143,6 +149,36 @@ def _check_post_rules(lessons, variable):
                         or previous['id'] in variable or previous.get('post') or previous['requires_pass']
                         or previous['requires_completion']):
                     invalid_sequence()
+
+
+def _check_boundaries(organization, clusters, lessons, variable):
+    """Scoped exits and retries require contiguous, deterministic, forward-only flow."""
+    root = clusters[0]
+    bounded = 'limit' in root
+    if bounded:
+        controls = child(child(organization, 'sequencing'), 'controlmode')
+        if (variable or _flag(controls, 'choice', True) or not _flag(controls, 'flow', False)
+                or not _flag(controls, 'forwardOnly', False)
+                or any(item['requires_completion'] or item['requires_pass'] for item in lessons)):
+            invalid_sequence()
+    for node in [*clusters, *lessons]:
+        if not bounded and ('limit' in node or 'exit' in node):
+            invalid_sequence()
+        if 'members' in node and 'post' in node:
+            policy = {'cmi.scaled_passing_score': node.get('rollup', {}).get('threshold')}
+            if (not can_finish(node['post'], policy, limit=node.get('limit'), terminal=node['stop'] == len(lessons))
+                    or not can_finish(node['exit'], policy, limit=node.get('limit'))):
+                invalid_sequence()
+        for rule in [*node.get('post', []), *node.get('exit', [])]:
+            action = rule['action']
+            if (not bounded and action in ('exitAll', 'exitParent', 'retryAll')
+                    or bounded and action == 'previous'
+                    or bounded and action == 'retry' and node.get('limit', 0) < 2
+                    or action == 'retryAll' and root.get('limit', 0) < 2
+                    or action == 'exitParent' and node is root
+                    or action == 'continue' and node.get('stop') == len(lessons)
+                    or 'limit' not in node and any(name == 'attemptLimitExceeded' for name, _, _ in rule['tests'])):
+                invalid_sequence()
 
 
 def _rollup_rule(node):
@@ -178,7 +214,7 @@ def _rollup_rule(node):
         op = entry.get('operator', 'noOp')
         if (tag(entry) != 'rollupcondition' or len(entry) or set(entry.attrib) - {'condition', 'operator'}
                 or op not in ('noOp', 'not') or test not in (
-                    'satisfied', 'completed', 'objectiveStatusKnown', 'activityProgressKnown', 'attempted', 'objectiveMeasureKnown',
+                    'satisfied', 'completed', 'objectiveStatusKnown', 'activityProgressKnown', 'attempted', 'attemptLimitExceeded', 'objectiveMeasureKnown',
                 )):
             invalid_sequence()
         tests.append([test, op == 'not'])
@@ -291,7 +327,7 @@ def _valid_draw(clusters, ids, entries):
     return spans.get(clusters[0]['id']) == (0, len(ids) - 1)
 
 
-def player_run(package, user, session_id=None, *, launch=False):
+def player_run(package, user, session_id=None, *, launch=False, content=False):
     if not package.manifest.get('managed_sequence'):
         return None
     qs = ScormRun.objects.filter(package=package, user=user)
@@ -299,8 +335,9 @@ def player_run(package, user, session_id=None, *, launch=False):
         return ScormRun.objects.get_or_create(
             package=package, user=user, defaults={'activity_ids': lambda: _draw(package.manifest['clusters'])},
         )[0]
-    run = qs.filter(session_id=session_id).first() if session_id else None
-    if run is None:
+    run = qs.select_related('session').filter(session_id=session_id).first() if session_id else None
+    if (run is None or run.session.user_id != user.pk or run.session.package_id != package.pk
+            or content and '_ended' in run.session.results):
         raise PermissionDenied(translate('Invalid player session.'))
     return run
 
@@ -321,15 +358,24 @@ def ordered_items(organization):
         children = [item for item in node if tag(item) == 'item']
         title = text(child(node, 'title'))[:200] or identifier
         if sequence is not None:
-            supported = {'controlmode', 'objectives', 'rolluprules'}
-            supported.update({'randomizationcontrols'} if children else {'sequencingrules', 'limitconditions'})
+            supported = {'controlmode', 'objectives', 'rolluprules', 'limitconditions', 'sequencingrules'}
+            if children:
+                supported.add('randomizationcontrols')
             kinds = [tag(element) for element in sequence]
             if (sequence.get('IDRef') or len(set(kinds)) != len(kinds) or set(kinds) - supported
                     or sum(tag(element) == 'sequencing' for element in node) != 1):
                 invalid_sequence()
-            limit = child(sequence, 'limitconditions')
-            if limit is not None and set(limit.attrib) - {'attemptAbsoluteDurationLimit'}:
+        limit = child(sequence, 'limitconditions')
+        attempts = None
+        if limit is not None:
+            allowed = {'attemptLimit'} if children else {'attemptLimit', 'attemptAbsoluteDurationLimit'}
+            if len(limit) or set(limit.attrib) - allowed:
                 invalid_sequence()
+            if 'attemptLimit' in limit.attrib:
+                value = limit.get('attemptLimit')
+                if not re.fullmatch('[1-9][0-9]{0,2}', value):
+                    invalid_sequence()
+                attempts = int(value)
         controls = child(sequence, 'controlmode')
         choice = choice and _flag(controls, 'choice', True) and _flag(node, 'isvisible', True)
         flow = flow and _flag(controls, 'flow', True)
@@ -343,6 +389,15 @@ def ordered_items(organization):
                 invalid_sequence()
             path = trail + [title] if node is not organization else trail
             group = {'id': identifier, 'members': [entry.get('identifier') for entry in children]}
+            rules = child(sequence, 'sequencingrules')
+            if rules is not None:
+                if (not len(rules) or rules.attrib or any(
+                        tag(rule) not in ('postconditionrule', 'exitconditionrule') for rule in rules)):
+                    invalid_sequence()
+                group['post'] = _post_rules(sequence)
+                group['exit'] = _post_rules(sequence, 'exitconditionrule')
+            if attempts:
+                group['limit'] = attempts
             if policy is not None:
                 group['rollup'] = policy
             clusters.append(group)
@@ -352,6 +407,8 @@ def ordered_items(organization):
             start = len(leaves)
             for nested in children:
                 visit(nested, path, choice, flow, forward)
+            if 'limit' in clusters[0]:
+                group.update(start=start, stop=len(leaves))
             if selection:
                 variable.update(details['id'] for _, details in leaves[start:])
             return
@@ -369,6 +426,8 @@ def ordered_items(organization):
             'choice': choice, 'flow': flow, 'forward_only': forward,
             'requires_completion': required, 'requires_pass': _barriers(sequence, identifier, writers),
         }))
+        if attempts:
+            leaves[-1][1]['limit'] = attempts
         if policy is not None:
             leaves[-1][1]['rollup'] = policy
         post = _post_rules(sequence)
@@ -377,15 +436,17 @@ def ordered_items(organization):
         prior.add(identifier)
 
     visit(organization, [])
-    if len(leaves) < 2:
+    if not leaves or not clusters or len(leaves) == 1 and 'limit' not in clusters[0]:
         invalid_sequence()
     # Never draw a subset that can omit a prerequisite or reverse its order.
     for _, item in leaves:
         if variable.intersection(item['requires_completion'] + item['requires_pass']):
             invalid_sequence()
     lessons = [item for _, item in leaves]
+    bounded = 'limit' in clusters[0]
+    _check_boundaries(organization, clusters, lessons, variable)
     _check_post_rules(lessons, variable)
-    if any('rollup' in node or 'post' in node for node in [*lessons, *clusters]):
+    if bounded or any('rollup' in node or 'post' in node for node in [*lessons, *clusters]):
         _check_participation(clusters, lessons)
         return leaves, clusters
     return leaves, clusters if variable else []
@@ -402,7 +463,7 @@ def activity_data(package, key):
 
 def record_post_condition(package, run, session, cmi):
     """Pin remediation within the same transaction as the assessment result."""
-    if not run:
+    if not run or '_attempts' in session.results:
         return
     complete = cmi.get('cmi.completion_status') == 'completed'
     passed = cmi.get('cmi.success_status') == 'passed'
@@ -445,7 +506,7 @@ def _enter(package, user, run, target=None):
     return navigation(package, user, target, run=run)
 
 
-def navigation(package, user, current=None, *, run=None):
+def navigation(package, user, current=None, *, run=None, terminating=False):
     """Build the same permission set for the API, player and post-save responses."""
     lessons = package.manifest['activities']
     if package.manifest.get('managed_sequence'):
@@ -459,6 +520,8 @@ def navigation(package, user, current=None, *, run=None):
     fields = ['activity', 'progress', 'satisfied']
     clusters = package.manifest.get('clusters', [])
     if clusters:
+        if 'limit' in clusters[0]:
+            states = states.exclude(cmi={})
         states = states.filter(activity__in=run.activity_ids)
         fields.extend(KeyTextTransform(key, 'cmi') for key in (
             'cmi.completion_status', 'cmi.success_status', 'cmi.score.scaled',
@@ -470,6 +533,8 @@ def navigation(package, user, current=None, *, run=None):
             passed.add(key)
         if clusters:
             snapshots[key] = leaf_outcome(percent, satisfied, *statuses, attempted=True)
+    if clusters and 'limit' in clusters[0]:
+        return _linear_navigation(clusters, lessons, snapshots, run.session, current, terminating)
     unlocked = [
         all(progress.get(dep) == 100 for dep in item['requires_completion'])
         and all(dep in passed for dep in item['requires_pass'])
@@ -521,7 +586,7 @@ def navigation(package, user, current=None, *, run=None):
     } for i, item in enumerate(lessons)]
     result = {'current': active['id'], 'next': next_id, 'previous': previous, 'items': items}
     if clusters:
-        result['progress'], result['rollup'] = rollup(clusters, lessons, snapshots)
+        result['progress'], result['rollup'], _ = rollup(clusters, lessons, snapshots)
         if gate or run.retry:
             result['progress'] = min(99, result['progress'])
             result['rollup']['completion_status'] = 'incomplete'
@@ -558,3 +623,141 @@ def select_activity(package, request, previous, run):
     if not isinstance(requested, str) or requested not in allowed:
         raise PermissionDenied(translate('Invalid player session.'))
     return _enter(package, request.user, run, requested)
+
+
+def linear_launch(package, request, previous, run):
+    """Consume one server-pinned move or resume the open attempt, under the course lock."""
+    root = package.manifest['clusters'][0]
+    activities = package.manifest['activities']
+    first = activities[0]['id']
+    session = run.session
+    data = request.data
+    move = None
+    if session:
+        if session.user_id != request.user.pk or session.package_id != package.pk:
+            raise PermissionDenied(translate('Invalid player session.'))
+        if '_ended' in session.results:
+            # Derive the move from the sealed state. Neither the caller nor a
+            # second copy of the target in session metadata decides the route.
+            move = navigation(package, request.user, session.activity, run=run)
+            if not move.get('action'):
+                raise PermissionDenied(translate('Invalid player session.'))
+    if ('activity' in data or 'navigation' in data) and (
+            not move or not move.get('next') or data.get('navigation') != 'continue'
+            or data.get('activity') != move['next'] or not isinstance(previous, dict)
+            or previous.get('session') != session.pk or previous.get('nonce') != data.get('nonce')):
+        raise PermissionDenied(translate('Invalid player session.'))
+    if not session:
+        return first, {}
+    attempts = session.results.get('_attempts')
+    if not move:
+        return session.activity, attempts
+    if move['action'] == 'continue':
+        return move['next'], attempts
+    groups = package.manifest['clusters']
+    scope_id = root['id'] if move['action'] == 'exitAll' else move['retry_scope']
+    scope = next((node for node in [*groups, *activities] if node['id'] == scope_id), None)
+    if not scope or 'limit' not in scope:
+        raise PermissionDenied(translate('Invalid player session.'))
+    reset = {scope_id}
+    if 'members' in scope:
+        start, stop = scope['start'], scope['stop']
+        clear = run.activity_ids[start:stop]
+        pending = list(scope['members'])
+        children = {group['id']: group['members'] for group in groups}
+        while pending:
+            key = pending.pop()
+            reset.add(key)
+            pending.extend(children.get(key, ()))
+    else:
+        clear = [scope_id]
+    count = attempts.get(scope['id'], 1)
+    if count >= scope['limit']:
+        raise PermissionDenied(translate('No attempts remain for this course.'))
+    # A fresh activity attempt discards its previous tracking data, not its
+    # historical time or feedback. A new parent attempt resets child counters.
+    ScormState.objects.filter(package=package, user=request.user, activity__in=clear).update(
+        cmi={}, progress=0, satisfied=False,
+    )
+    counts = {key: value for key, value in attempts.items() if key not in reset}
+    counts[scope_id] = count + 1
+    return clear[0], counts
+
+
+def _linear_navigation(clusters, lessons, snapshots, session, current, terminating):
+    """Preview the next move. Only a terminating commit freezes and authorizes it."""
+    attempts = session.results.get('_attempts') if session else None
+    limits = {node['id']: node['limit'] for node in [*clusters, *lessons] if 'limit' in node}
+    if (not isinstance(attempts, dict) or session.activity != current
+            or any(type(count) is not int or not 2 <= count <= limits.get(key, 0)
+                   for key, count in attempts.items())):
+        raise PermissionDenied(translate('Invalid player session.'))
+    index = next((i for i, item in enumerate(lessons) if item['id'] == current), None)
+    if index is None:
+        raise PermissionDenied(translate('Invalid player session.'))
+    progress, outcome, statuses = rollup(clusters, lessons, snapshots)
+    scope = lessons[index]
+    if 'limit' not in scope:
+        scope = next(group for group in reversed(clusters)
+                     if 'limit' in group and group['start'] <= index < group['stop'])
+    result = {
+        'attempt': {'number': attempts.get(scope['id'], 1), 'limit': scope['limit']},
+        'current': current, 'previous': None, 'next': None, 'rollup': outcome, 'progress': progress,
+        'items': [{
+            'id': activity['id'], 'title': activity['title'], 'trail': activity['trail'],
+            'completed': bool((status := snapshots.get(activity['id'])) and status.completed),
+            'available': activity['id'] == current,
+        } for activity in lessons],
+    }
+    status = statuses[current]
+    reason = session.results.get('cmi.exit')
+    explicit_exit = reason in ('time-out', 'timeout', 'normal', 'logout')
+    if explicit_exit or reason != 'suspend' and (status.completed or status.satisfied is False):
+        result.update(_transition(clusters, lessons, statuses, attempts, index))
+    if explicit_exit and 'action' not in result:
+        result['action'] = 'exitAll'
+    if (not terminating and '_ended' not in session.results
+            or result.get('action') != 'exitAll' or result.get('exhausted')
+            or not status.completed or index + 1 < len(lessons)):
+        result['progress'] = min(99, progress)
+        outcome['completion_status'] = 'incomplete'
+    return result
+
+
+def _transition(clusters, lessons, statuses, attempts, index):
+    def exhausted(node):
+        return 'limit' in node and attempts.get(node['id'], 1) >= node['limit']
+
+    path = [group for group in clusters if group['start'] <= index < group['stop']]
+    # Exit rules run from the root down. The first match terminates that whole
+    # branch before its descendants can request a conflicting retry.
+    for level, group in enumerate(path):
+        if post_action(group.get('exit', []), statuses[group['id']], exhausted=exhausted(group)) == 'exit':
+            path = path[:level + 1]
+            break
+    else:
+        path.append(lessons[index])
+
+    while path:
+        node = path.pop()
+        status = statuses[node['id']]
+        action = post_action(node.get('post', []), status, exhausted=exhausted(node))
+        if action == 'hold':
+            return {}
+        if action in ('retry', 'retryAll'):
+            scope = clusters[0] if action == 'retryAll' else node
+            if exhausted(scope):
+                return {'action': 'exitAll', 'exhausted': True}
+            target = lessons[scope.get('start', index)]
+            return {'action': 'retry', 'next': target['id'], 'retry_scope': scope['id']}
+        if action == 'exitAll':
+            return {'action': 'exitAll'}
+        if action == 'exitParent':
+            continue
+        if 'members' not in node and not status.completed:
+            return {}
+        stop = node.get('stop', index + 1)
+        if path and stop < path[-1]['stop']:
+            return {'action': 'continue', 'next': lessons[stop]['id']}
+        # Crossing the end of a cluster also terminates its attempt.
+    return {'action': 'exitAll'}

@@ -28,6 +28,7 @@ from .scorm_sequence import (
     activity_data,
     child,
     invalid_sequence,
+    linear_launch,
     navigation,
     ordered_items,
     player_run,
@@ -165,7 +166,14 @@ def _manifest(root, files):
     modern = '2004' in version or version.startswith(('1.3', 'cam 1.3'))
 
     activities = []
-    if len(resources) > 1 or len(items) > 1:
+    # Keep ordinary single-SCO launches lightweight, but never skip declared
+    # attempt boundaries just because the organization has a single resource.
+    sequencing = organization is not None and any(
+        tag(node) in ('postconditionrule', 'exitconditionrule')
+        or tag(node) == 'limitconditions' and 'attemptLimit' in node.attrib
+        for node in organization.iter()
+    )
+    if len(resources) > 1 or len(items) > 1 or sequencing:
         if organization is None or None in resources or child(root, 'sequencingcollection') is not None:
             invalid_sequence()
         # Include unselected SCOs in the private launch-file guard as well.
@@ -178,7 +186,8 @@ def _manifest(root, files):
             if resource is None:
                 invalid_sequence()
             settings_for_item = _launch_settings(node, modern)
-            if details.get('post') and not can_finish(details['post'], settings_for_item):
+            if details.get('post') and not can_finish(
+                    details['post'], settings_for_item, limit=details.get('limit'), terminal=node is leaves[-1][0]):
                 invalid_sequence()
             activities.append({
                 **details, 'path': _launch_path(root, listing, resource, node, files),
@@ -369,7 +378,10 @@ def launch(request, package_id):
     launches = request.session.get("scorm_launches", {})
     activity = ''
     run = player_run(package, request.user, launch=True)
-    if package.manifest.get('activities'):
+    results = {}
+    if run and 'limit' in package.manifest['clusters'][0]:
+        activity, results['_attempts'] = linear_launch(package, request, launches.get(str(package.id)), run)
+    elif package.manifest.get('activities'):
         previous = launches.get(str(package.id))
         nav = select_activity(package, request, previous if isinstance(previous, dict) else None, run)
         activity = nav['current']
@@ -378,12 +390,16 @@ def launch(request, package_id):
         raise PermissionDenied(translate('Invalid player session.'))
     settings_for_item = activity_data(package, activity)['launch']
     remaining, used = time_budget(package, request.user, activity=activity, policy=settings_for_item)
+    if used:
+        results['_before_cs'] = used
     session = ScormSession.objects.create(
-        package=package, user=request.user, activity=activity, results={'_before_cs': used} if used else {},
+        package=package, user=request.user, activity=activity, results=results,
     )
     if run:
         run.session = session
         run.save(update_fields=['session'])
+        if '_attempts' in results:
+            timing['navigation'] = navigation(package, request.user, activity, run=run)
     launches.pop(str(package.id), None)
     launches[str(package.id)] = {'nonce': nonce, 'session': session.pk, 'activity': activity}
     request.session["scorm_launches"] = dict(list(launches.items())[-20:])
@@ -465,7 +481,12 @@ def commit(request, package_id):
         Enrollment.objects.select_for_update(), user=request.user, course=course,
     )
     extra = {}
-    if sequence == session.sequence:
+    terminated = request.data.get('terminated', True)
+    if type(terminated) is not bool:
+        raise ValidationError(translate('Invalid SCORM data format.'))
+    if run:
+        run.session = session
+    if sequence == session.sequence or '_ended' in session.results:
         if session.activity:
             extra['navigation'] = navigation(package, request.user, session.activity, run=run)
         return Response({
@@ -490,9 +511,16 @@ def commit(request, package_id):
     from .scorm_progress import progress_percent
     measured = progress_percent(cmi)
     if session.activity:
+        # The runtime removes the timed-out SCO after its final flush, before
+        # it can call Terminate. A reload must not grant it a fresh time budget.
+        if '_attempts' in session.results and cmi.get('cmi.exit') in ('time-out', 'timeout'):
+            terminated = True
         record_post_condition(package, run, session, cmi)
-        nav = navigation(package, request.user, session.activity, run=run)
+        nav = navigation(package, request.user, session.activity, run=run, terminating=terminated)
         extra['navigation'] = nav
+        if '_attempts' in session.results and terminated and nav.get('action'):
+            session.results['_ended'] = True
+            session.save(update_fields=['results'])
         measured = nav['progress']
         complete = measured == 100
     if complete:
@@ -537,7 +565,7 @@ def content_launch(request):
     learner = get_object_or_404(User, pk=payload["user"], is_active=True)
     try:
         check_learning_access(learner, package.course)
-        run = player_run(package, learner, payload.get('session'))
+        run = player_run(package, learner, payload.get('session'), content=True)
         activity = payload.get('activity', '')
         selected = activity_data(package, activity)
         nav = navigation(package, learner, activity, run=run) if activity else None
@@ -591,7 +619,7 @@ def content_file(request, package_id, path):
         if not learner or not package:
             raise signing.BadSignature()
         check_learning_access(learner, package.course)
-        player_run(package, learner, payload.get('session'))
+        player_run(package, learner, payload.get('session'), content=True)
         relative = safe_path(path)
         if relative in package.manifest.get('sco_paths', []):
             active_path = activity_data(package, payload.get('activity', ''))['path']

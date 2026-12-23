@@ -99,7 +99,7 @@ export default function RegradeForm({examId, target, busy, onPreview}:{
         <select disabled={busy} value={action} onChange={e => setAction(e.target.value as RegradeRule['action'])}>
           <option value="rescore">{scoringRule('rescore')}</option>
           <option value="full_credit">{scoringRule('full_credit')}</option>
-          {new Set(selected.options).size === selected.options.length && <option value="replace">{scoringRule('replace')}</option>}
+          {selected.type !== 'code' && new Set(selected.options).size === selected.options.length && <option value="replace">{scoringRule('replace')}</option>}
         </select>
       </label>
       {action === 'replace' && key && <fieldset disabled={busy}>

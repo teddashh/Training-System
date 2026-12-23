@@ -113,8 +113,9 @@ def save_session(session, incoming, sequence, policy):
         if field in cmi:
             session.centiseconds = duration(cmi[field], modern)
     results = {k: v for k, v in cmi.items() if k.startswith(_RESULTS) or k in ('cmi.exit', 'cmi.core.exit')}
-    if '_before_cs' in session.results:
-        results['_before_cs'] = session.results['_before_cs']
+    for field in ('_before_cs', '_attempts'):
+        if field in session.results:
+            results[field] = session.results[field]
     session.results = results
     session.saved_at = timezone.now()
     session.sequence = sequence
@@ -127,9 +128,13 @@ def save_session(session, incoming, sequence, policy):
         legacy = cmi.get('cmi.core.lesson_status')
         completed = legacy in ('completed', 'passed') or cmi.get('cmi.completion_status') == 'completed'
         amount = 100 if completed else min(99, progress_percent(cmi) or 0)
-        state.progress = max(state.progress, amount)
-        if legacy == 'passed' or cmi.get('cmi.success_status') == 'passed':
-            state.satisfied = True
+        passed = legacy == 'passed' or cmi.get('cmi.success_status') == 'passed'
+        if '_attempts' in results:
+            state.progress = amount
+            state.satisfied = passed
+        else:
+            state.progress = max(state.progress, amount)
+            state.satisfied = state.satisfied or passed
     state.save(update_fields=['cmi', 'progress', 'satisfied', 'updated_at'])
     return cmi
 

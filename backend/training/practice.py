@@ -9,6 +9,7 @@ from rest_framework.response import Response
 
 from .i18n import translate
 from .models import Exam, PracticeProgress
+from .programs import awarded, code_results, configured_spec, enqueue, safe_question
 from .services import (
     answer_provided,
     in_exam_audience,
@@ -33,7 +34,8 @@ def practice(request, pk):
     if ((exam.starts_at and now < exam.starts_at) or (exam.ends_at and now >= exam.ends_at)
             or not in_exam_audience(exam, request.user)):
         raise PermissionDenied()
-    progress = PracticeProgress.objects.filter(exam=exam, user=request.user).first()
+    records = PracticeProgress.objects.select_for_update() if writing else PracticeProgress.objects
+    progress = records.filter(exam=exam, user=request.user).first()
     if not progress:
         progress = PracticeProgress(exam=exam, user=request.user)
     if progress.version != exam.practice_version:
@@ -58,15 +60,26 @@ def practice(request, pk):
         }
         progress.revision = uuid.uuid4()
         progress.save()
+        if question['type'] == 'code':
+            configured_spec(question['solution'])
+            enqueue(progress, question, answer)
 
     results = {}
-    for q in exam.practice:
-        row = progress.answers.get(str(q['id']))
-        if row:
-            results[str(q['id'])] = {**row, 'points':question_points(q, row['answer']),
-                                    **{key:q[key] for key in HIDDEN}}
+    programs = code_results(progress, exam.practice, progress.answers)
+    questions = [safe_question(q) for q in exam.practice]
+    for q in questions:
+        key = str(q['id'])
+        row = progress.answers.get(key)
+        if not row:
+            continue
+        result = {**row, 'points': question_points(q, row['answer']), **{name: q[name] for name in HIDDEN}}
+        if key in programs:
+            result['code'] = programs[key]
+            if programs[key]['status'] == 'done':
+                result['points'] = awarded(q['points'], programs[key]['result'])
+        results[key] = result
     return Response({
         'revision': str(progress.revision),
-        'questions': [{key:value for key, value in q.items() if key not in HIDDEN} for q in exam.practice],
+        'questions': [{key:value for key, value in q.items() if key not in HIDDEN} for q in questions],
         'results': results,
     }, headers=NO_STORE)

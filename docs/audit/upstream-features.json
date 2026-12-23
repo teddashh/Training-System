@@ -900,16 +900,35 @@
       "id": "Y29",
       "repository": "yaksh",
       "feature": "Programming assessments in seven languages",
-      "status": "missing",
+      "status": "implemented",
       "source": [
         {
           "path": "yaksh/settings.py",
           "line": 27
         }
       ],
-      "implementation": [],
-      "verification": [],
-      "assessment": "Python, C, C++, Java, Bash, R and Scilab execution remains archived. No active isolated code evaluator, queue or feedback UI.",
+      "implementation": [
+        "backend/training/judge.py",
+        "backend/training/programs.py",
+        "backend/training/program_views.py",
+        "backend/training/management/commands/grade_programs.py",
+        "frontend/src/programming.ts",
+        "frontend/src/ProgramFields.tsx",
+        "frontend/src/ProgramResult.tsx",
+        "frontend/src/QuestionAnswer.tsx",
+        "frontend/src/QuestionBank.tsx",
+        "frontend/src/Practice.tsx",
+        "compose.grading.yaml",
+        "worker/check_profile.py"
+      ],
+      "verification": [
+        "backend/training/test_programs.py",
+        "backend/training/test_judge.py",
+        "frontend/src/programming.test.ts",
+        "frontend/e2e/programming.spec.ts",
+        "worker/test_check_profile.py"
+      ],
+      "assessment": "Administrators opt in using a separate isolated Judge0-compatible service and explicit IDs for Python, C, C++, Java, Bash, R or Scilab. Local acceptance uses an HTTP simulator and queue consumer. No bundled compilers or host execution. Verify private runner images, language support and network isolation before enabling.",
       "priority": 1,
       "routes": [
         "yaksh:run_code",
@@ -920,7 +939,7 @@
       "id": "Y30",
       "repository": "yaksh",
       "feature": "Standard/assertion, stdin/stdout and hook test cases",
-      "status": "missing",
+      "status": "implemented",
       "source": [
         {
           "path": "yaksh/models.py",
@@ -935,9 +954,28 @@
           "line": 2781
         }
       ],
-      "implementation": [],
-      "verification": [],
-      "assessment": "No executable test cases, fixtures, hidden tests, snippets, time/memory controls or weighted test-case scores in the supported runtime.",
+      "implementation": [
+        "backend/training/judge.py",
+        "backend/training/programs.py",
+        "backend/training/program_views.py",
+        "backend/training/management/commands/grade_programs.py",
+        "frontend/src/programming.ts",
+        "frontend/src/ProgramFields.tsx",
+        "frontend/src/ProgramResult.tsx",
+        "frontend/src/QuestionAnswer.tsx",
+        "frontend/src/QuestionBank.tsx",
+        "frontend/src/Practice.tsx",
+        "compose.grading.yaml",
+        "worker/check_profile.py"
+      ],
+      "verification": [
+        "backend/training/test_programs.py",
+        "backend/training/test_judge.py",
+        "frontend/src/programming.test.ts",
+        "frontend/e2e/programming.spec.ts",
+        "worker/test_check_profile.py"
+      ],
+      "assessment": "Bounded private stdin and expected output, assertions and custom submission harnesses. Only statuses and weights are returned. Arbitrary legacy server-side scripts and executable file uploads are refused.",
       "priority": 1,
       "routes": []
     },
@@ -973,7 +1011,7 @@
       "id": "Y32",
       "repository": "yaksh",
       "feature": "Partial automatic grading and fractional points",
-      "status": "partial",
+      "status": "implemented",
       "source": [
         {
           "path": "yaksh/models.py",
@@ -984,14 +1022,31 @@
         "backend/training/question_rules.py",
         "backend/training/services.py",
         "frontend/src/ChoiceOptions.tsx",
-        "frontend/demo/grading.ts"
+        "frontend/demo/grading.ts",
+        "backend/training/judge.py",
+        "backend/training/programs.py",
+        "backend/training/program_views.py",
+        "backend/training/management/commands/grade_programs.py",
+        "frontend/src/programming.ts",
+        "frontend/src/ProgramFields.tsx",
+        "frontend/src/ProgramResult.tsx",
+        "frontend/src/QuestionAnswer.tsx",
+        "frontend/src/QuestionBank.tsx",
+        "frontend/src/Practice.tsx",
+        "compose.grading.yaml",
+        "worker/check_profile.py"
       ],
       "verification": [
         "backend/training/test_partial_credit.py",
         "frontend/e2e/partial-credit.spec.ts",
-        "frontend/demo/partialCredit.test.ts"
+        "frontend/demo/partialCredit.test.ts",
+        "backend/training/test_programs.py",
+        "backend/training/test_judge.py",
+        "frontend/src/programming.test.ts",
+        "frontend/e2e/programming.spec.ts",
+        "worker/test_check_profile.py"
       ],
-      "assessment": "The bank, editor and random pools accept hundredths of a point. Opt-in multiple-answer scoring subtracts one correct selection per distractor. Frozen papers retain the original rule. Per-test programming credit needs an evaluator.",
+      "assessment": "Weighted program test results earn proportional credit on frozen submissions. The bank, editor and pools accept hundredths of a point. Opt-in multiple-answer grading subtracts one correct selection per distractor.",
       "priority": 1,
       "routes": []
     },
@@ -1232,7 +1287,7 @@
       "id": "Y40",
       "repository": "yaksh",
       "feature": "Student attempt navigation, save, submit and feedback",
-      "status": "partial",
+      "status": "implemented",
       "source": [
         {
           "path": "yaksh/views.py",
@@ -1244,14 +1299,31 @@
         "frontend/src/Attempt.tsx",
         "frontend/src/useAttemptSession.ts",
         "backend/training/practice.py",
-        "frontend/src/Practice.tsx"
+        "frontend/src/Practice.tsx",
+        "backend/training/judge.py",
+        "backend/training/programs.py",
+        "backend/training/program_views.py",
+        "backend/training/management/commands/grade_programs.py",
+        "frontend/src/programming.ts",
+        "frontend/src/ProgramFields.tsx",
+        "frontend/src/ProgramResult.tsx",
+        "frontend/src/QuestionAnswer.tsx",
+        "frontend/src/QuestionBank.tsx",
+        "compose.grading.yaml",
+        "worker/check_profile.py"
       ],
       "verification": [
         "backend/training/test_reliability.py::test_stale_save_and_submission_preserve_newer_answers",
         "backend/training/test_practice.py::test_private_retry_and_resume_dont_touch_the_official_paper_or_budget",
-        "frontend/e2e/practice.spec.ts"
+        "frontend/e2e/practice.spec.ts",
+        "backend/training/test_programs.py",
+        "backend/training/test_judge.py",
+        "frontend/src/programming.test.ts",
+        "frontend/e2e/programming.spec.ts",
+        "worker/test_check_profile.py",
+        "backend/training/test_practice.py"
       ],
-      "assessment": "Learners can check, revise and retry practice answers with revision protection. Executable programming exercises remain unverified.",
+      "assessment": "Practice and real attempts support revision-safe feedback, retry and asynchronous code checks. Practice is independent of the charged attempt and preview history. Job results disappear on answer replacement.",
       "priority": 2,
       "routes": [
         "yaksh:start",
@@ -1594,7 +1666,7 @@
       "id": "Y49",
       "repository": "yaksh",
       "feature": "Legacy REST API compatibility",
-      "status": "partial",
+      "status": "implemented",
       "source": [
         {
           "path": "api/urls.py",
@@ -1602,10 +1674,18 @@
         }
       ],
       "implementation": [
-        "backend/config/urls.py"
+        "backend/config/urls.py",
+        "backend/training/legacy.py",
+        "backend/training/legacy_urls.py",
+        "backend/training/legacy_sittings.py",
+        "backend/training/auth_views.py"
       ],
-      "verification": [],
-      "assessment": "Modern endpoints cover core objects but do not preserve legacy URL/schema contracts or programming validator APIs.",
+      "verification": [
+        "backend/training/test_legacy.py",
+        "backend/training/test_legacy_http.py",
+        "backend/training/test_programs.py"
+      ],
+      "assessment": "Yaksh session login, enrolled course lists, papers, questions, quiz start, validation, polling, submission and program cases are adapters to the native role and sitting model. Uses session cookies and CSRF, explicit titles for deletes and approved declarative grading fields. Does not accept legacy arbitrary evaluator scripts.",
       "priority": 2,
       "routes": [
         "api:QuestionList",
@@ -2158,9 +2238,26 @@
         "backend/training/test_scorm_sequence.py::test_superseded_player_loses_ticket_and_cookie_access_without_changing_the_draw",
         "backend/training/test_scorm_sequence.py::test_control_conflicts_that_could_strand_an_attempt_are_rejected",
         "frontend/src/scormRuntime.test.ts::post-conditions can distinguish",
-        "frontend/e2e/scorm-sequence.spec.ts::rollup reports the assessment outcome"
+        "frontend/e2e/scorm-sequence.spec.ts::rollup reports the assessment outcome",
+        "backend/training/test_scorm_sequence.py::test_retry_condition_checks_known_measure_without_passing_an_unknown_objective",
+        "backend/training/test_scorm_sequence.py::test_bounded_retry_charges_new_attempts_only_and_locks_the_final_exit",
+        "backend/training/test_scorm_sequence.py::test_limited_attempts_freeze_on_termination_and_reject_false_completion",
+        "backend/training/test_scorm_sequence.py::test_limit_requires_deterministic_bounded_flow",
+        "backend/training/test_scorm_sequence.py::test_exit_parent_bubbles_to_rolled_retry_without_erasing_sibling_units",
+        "backend/training/test_scorm_sequence.py::test_cluster_retry_at_normal_boundary_resets_every_child_and_its_attempt_limit",
+        "backend/training/test_scorm_sequence.py::test_retry_all_charges_root_and_preserves_cumulative_time_and_instructor_feedback",
+        "backend/training/test_scorm_sequence.py::test_cluster_exit_rules_precede_child_retry_and_do_not_grant_completion",
+        "backend/training/test_scorm_sequence.py::test_cluster_rules_require_valid_scope_limit_and_achievable_outcome",
+        "backend/training/test_scorm_sequence.py::test_open_preview_stays_incomplete_on_replayed_save_and_relaunch",
+        "backend/training/test_scorm_sequence.py::test_malformed_attempt_metadata_is_rejected_before_changing_state",
+        "backend/training/test_scorm_sequence.py::test_retry_until_limit_condition_is_resolved_per_lesson_attempt",
+        "backend/training/test_scorm_sequence.py::test_bounded_rules_cannot_force_an_unconditional_early_exit",
+        "backend/training/test_scorm_sequence.py::test_one_sco_with_explicit_attempt_rules_does_not_bypass_the_sequence",
+        "backend/training/test_scorm_sequence.py::test_incomplete_explicit_exit_can_retry_but_runtime_timeout_seals_last_attempt",
+        "backend/training/test_scorm_sequence.py::test_explicit_incomplete_exit_without_retry_rule_ends_the_course_attempt",
+        "frontend/e2e/scorm-sequence.spec.ts::bounded retries wait for termination"
       ],
-      "assessment": "Ordered activity packages support scoped choice, prerequisites, mapped primary objectives, per-registration selection and random ordering, and nested completion and objective rollup. Weighted normalized scores, child exclusions and count/percent rules use only selected activities. Supported post-conditions can require a fresh attempt or review the preceding lesson before retry. The server enforces the route and invalidates older player sessions. This subset does not implement arbitrary IMS sequencing, retryAll, exit rules, cluster retries or conformance certification.",
+      "assessment": "The activity tree supports scoped choice, prerequisites, mapped primary objectives, stable registration draws, weighted nested rollup and review-before-retry. One or multiple SCOs can opt into deterministic forward flow with choice disabled and a finite root attemptLimit (1–999). This path resolves known-status and measure conditions, attemptLimitExceeded, exitParent, exitAll, ancestor exit rules, retry of a lesson or cluster, and retryAll. The player shows attempt counts. The server seals transitions, keeps suspended attempts, blocks stale sessions, and resets only the retried subtree while preserving feedback and cumulative time. Scoped retries cannot mix with random selection, previous, or mapped prerequisites. Arbitrary IMS sequencing and conformance certification remain outside this supported subset.",
       "priority": 2,
       "routes": []
     },

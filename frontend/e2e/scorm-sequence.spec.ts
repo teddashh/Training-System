@@ -145,3 +145,80 @@ test('rollup reports the assessment outcome and routes a failed SCO through revi
   await expect(page.getByText('Course completed and progress saved', {exact: true})).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
 });
+
+test('bounded retries wait for termination, honor the final result and close on exitAll', async ({page}) => {
+  test.setTimeout(90000);
+  await login(page);
+  const title = 'Attempt limits ' + Date.now();
+  const course = await post<{id: number}>(page, 'courses/', {title, published: true, blocks: []});
+  const {default: JSZip} = await import('../../vendor/scormly/node_modules/jszip/lib/index.js');
+  const zip = new JSZip();
+  zip.file('imsmanifest.xml', `<manifest>
+    <metadata><schemaversion>2004 4th Edition</schemaversion></metadata>
+    <organizations><organization identifier="course">
+      <item identifier="quiz" identifierref="a"><title>Assessment</title>
+        <sequencing><sequencingRules>
+          <postConditionRule><ruleConditions><ruleCondition operator="not" condition="satisfied"/></ruleConditions>
+          <ruleAction action="retry"/></postConditionRule>
+        </sequencingRules><limitConditions attemptLimit="2"/></sequencing>
+      </item>
+      <item identifier="lab" identifierref="b"><title>Lab</title></item>
+      <sequencing><controlMode choice="false" flow="true" forwardOnly="true"/>
+        <limitConditions attemptLimit="1"/></sequencing>
+    </organization></organizations>
+    <resources>
+      <resource identifier="a" scormtype="sco" href="quiz.html"/>
+      <resource identifier="b" scormtype="sco" href="lab.html"/>
+    </resources></manifest>`);
+  for (const lesson of ['quiz', 'lab']) {
+    zip.file(lesson + '.html', `<!doctype html><body><h1>${lesson}</h1>
+    <button id="fail">Mark failed</button><button id="pass">Pass</button><button id="end">Finish</button>
+    <script>
+      const api = parent.API_1484_11; api.Initialize("");
+      function mark(status) {
+        api.SetValue('cmi.completion_status', 'completed');
+        api.SetValue('cmi.success_status', status);
+        api.Commit('');
+      }
+      document.querySelector('#fail').onclick = () => mark('failed');
+      document.querySelector('#pass').onclick = () => mark('passed');
+      document.querySelector('#end').onclick = () => {
+        api.SetValue('adl.nav.request', 'continue');
+        api.Terminate('');
+      };
+    </script></body>`);
+  }
+  const buffer = await zip.generateAsync({type: 'nodebuffer'});
+  await page.goto('/authoring');
+  const row = await findTraining(page, title);
+  await row.locator('summary').click();
+  await row.getByRole('button', {name: 'Upload SCORM', exact: true}).click();
+  const upload = page.waitForResponse(r => r.url().endsWith('/api/courses/' + course.id + '/upload/'));
+  await page.locator('input[type=file]').setInputFiles({name: 'limited.zip', mimeType: 'application/zip', buffer});
+  expect((await upload).ok()).toBe(true);
+  const path = '/courses?course=' + course.id + '&action=learn';
+  await page.goto(path);
+  const frame = 'iframe[title="SCORM course player"]';
+  const player = page.frameLocator(frame).frameLocator('#sco');
+  const nav = page.getByRole('navigation', {name: 'Lessons'});
+  await player.locator('#fail').click();
+  await expect(nav.getByRole('button', {name: 'Retry'})).toBeEnabled();
+  await expect(nav).toContainText('Attempts 1/2');
+  await player.locator('#end').click();
+  await expect(nav).toContainText('Attempts 2/2');
+  await page.setViewportSize({width: 390, height: 844});
+  await player.locator('#fail').click();
+  await expect(nav).toContainText('Failed');
+  // Commit is a preview. An updated result in this same attempt can still pass.
+  await player.locator('#pass').click();
+  await expect(nav.getByRole('button', {name: 'Next'})).toBeEnabled();
+  await player.locator('#end').click();
+  await expect(player.getByRole('heading')).toHaveText('lab');
+  await player.locator('#pass').click();
+  await expect(nav).toContainText('Passed');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  await player.locator('#end').click();
+  await expect(page.locator(frame)).toHaveCount(0);
+  await page.goto(path);
+  await expect(page.getByText('No attempts remain for this course.', {exact: true})).toBeVisible();
+});

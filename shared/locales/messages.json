@@ -20098,5 +20098,230 @@
     "en": "Built-in demo examples are protected. You can delete your own drafts.",
     "zh-TW": "內建展示範例受保護。你可以刪除自己建立的草稿。",
     "es": "Los ejemplos de la demostración están protegidos. Puedes eliminar tus borradores."
+  },
+  "Check the language, starter code, test cases and execution limits.": {
+    "en": "Check the language, starter code, test cases and execution limits.",
+    "zh-TW": "請檢查程式語言、起始程式碼、測試案例與執行限制。",
+    "es": "Revisa el lenguaje, el código inicial, los casos de prueba y los límites de ejecución."
+  },
+  "Enter a nonempty response of at most 20,000 characters and 64 KiB.": {
+    "en": "Enter a nonempty response of at most 20,000 characters and 64 KiB.",
+    "zh-TW": "作答內容不得空白，最多 20,000 個字元且不超過 64 KiB。",
+    "es": "Escribe una respuesta de hasta 20 000 caracteres y 64 KiB. No puede estar vacía."
+  },
+  "Programming assessment is unavailable for this language.": {
+    "en": "Programming assessment is unavailable for this language.",
+    "zh-TW": "目前無法使用此程式語言進行評測。",
+    "es": "La evaluación de programación no está disponible para este lenguaje."
+  },
+  "Programming": {
+    "en": "Programming",
+    "zh-TW": "程式設計",
+    "es": "Programación"
+  },
+  "Programming requires a grading service": {
+    "en": "Programming requires a grading service",
+    "zh-TW": "程式設計題需啟用評測服務",
+    "es": "La programación requiere un servicio de evaluación"
+  },
+  "Evaluated using hidden tests": {
+    "en": "Evaluated using hidden tests",
+    "zh-TW": "依隱藏測試評分",
+    "es": "Evaluación mediante pruebas ocultas"
+  },
+  "This language requires a configured grading service.": {
+    "en": "This language requires a configured grading service.",
+    "zh-TW": "此程式語言需先設定評測服務。",
+    "es": "Este lenguaje requiere un servicio de evaluación configurado."
+  },
+  "Programming language": {
+    "en": "Programming language",
+    "zh-TW": "程式語言",
+    "es": "Lenguaje de programación"
+  },
+  "Starter code": {
+    "en": "Starter code",
+    "zh-TW": "起始程式碼",
+    "es": "Código inicial"
+  },
+  "Time limit (ms)": {
+    "en": "Time limit (ms)",
+    "zh-TW": "時間上限（毫秒）",
+    "es": "Límite de tiempo (ms)"
+  },
+  "Memory limit (KiB)": {
+    "en": "Memory limit (KiB)",
+    "zh-TW": "記憶體上限（KiB）",
+    "es": "Límite de memoria (KiB)"
+  },
+  "Learners see the starter code and test outcomes. Test inputs, answers and harnesses stay private.": {
+    "en": "Learners see the starter code and test outcomes. Test inputs, answers and harnesses stay private.",
+    "zh-TW": "學員會看到起始程式碼與測試結果。測試輸入、預期輸出與測試程式碼皆不公開。",
+    "es": "Los participantes ven el código inicial y los resultados. Las entradas, respuestas y programas de prueba son privados."
+  },
+  "Hidden test {number}": {
+    "en": "Hidden test {number}",
+    "zh-TW": "隱藏測試 {number}",
+    "es": "Prueba oculta {number}"
+  },
+  "Test method": {
+    "en": "Test method",
+    "zh-TW": "測試方式",
+    "es": "Método de prueba"
+  },
+  "Compare output": {
+    "en": "Compare output",
+    "zh-TW": "比對輸出",
+    "es": "Comparar salida"
+  },
+  "Append assertions": {
+    "en": "Append assertions",
+    "zh-TW": "附加斷言",
+    "es": "Añadir aserciones"
+  },
+  "Custom harness": {
+    "en": "Custom harness",
+    "zh-TW": "自訂測試程式",
+    "es": "Programa de prueba personalizado"
+  },
+  "Weight": {
+    "en": "Weight",
+    "zh-TW": "權重",
+    "es": "Peso"
+  },
+  "Standard input": {
+    "en": "Standard input",
+    "zh-TW": "標準輸入",
+    "es": "Entrada estándar"
+  },
+  "Insert the submission exactly once with this marker.": {
+    "en": "Insert the submission exactly once with this marker.",
+    "zh-TW": "請用此標記插入一次學員的程式碼。",
+    "es": "Usa este marcador una sola vez para insertar la entrega."
+  },
+  "Append assertions that fail the program when the answer is wrong.": {
+    "en": "Append assertions that fail the program when the answer is wrong.",
+    "zh-TW": "請附加斷言，在答案錯誤時讓程式執行失敗。",
+    "es": "Añade aserciones que hagan fallar el programa si la respuesta es incorrecta."
+  },
+  "Test harness": {
+    "en": "Test harness",
+    "zh-TW": "測試程式碼",
+    "es": "Código de prueba"
+  },
+  "Expected output": {
+    "en": "Expected output",
+    "zh-TW": "預期輸出",
+    "es": "Salida esperada"
+  },
+  "Leave blank to check assertions only.": {
+    "en": "Leave blank to check assertions only.",
+    "zh-TW": "留空則僅檢查斷言。",
+    "es": "Deja el campo vacío para comprobar solo las aserciones."
+  },
+  "Remove test": {
+    "en": "Remove test",
+    "zh-TW": "移除測試",
+    "es": "Eliminar prueba"
+  },
+  "Add hidden test": {
+    "en": "Add hidden test",
+    "zh-TW": "新增隱藏測試",
+    "es": "Añadir prueba oculta"
+  },
+  "The grading service could not check this submission.": {
+    "en": "The grading service could not check this submission.",
+    "zh-TW": "評測服務無法檢查這份作答。",
+    "es": "El servicio de evaluación no pudo comprobar esta entrega."
+  },
+  "Checking your program…": {
+    "en": "Checking your program…",
+    "zh-TW": "正在檢查程式…",
+    "es": "Comprobando el programa…"
+  },
+  "Waiting for the grading service…": {
+    "en": "Waiting for the grading service…",
+    "zh-TW": "正在等候評測服務…",
+    "es": "Esperando al servicio de evaluación…"
+  },
+  "Compilation error": {
+    "en": "Compilation error",
+    "zh-TW": "編譯錯誤",
+    "es": "Error de compilación"
+  },
+  "Runtime error": {
+    "en": "Runtime error",
+    "zh-TW": "執行階段錯誤",
+    "es": "Error de ejecución"
+  },
+  "Time limit exceeded": {
+    "en": "Time limit exceeded",
+    "zh-TW": "超過時間上限",
+    "es": "Tiempo límite superado"
+  },
+  "Memory limit exceeded": {
+    "en": "Memory limit exceeded",
+    "zh-TW": "超過記憶體上限",
+    "es": "Límite de memoria superado"
+  },
+  "Output limit exceeded": {
+    "en": "Output limit exceeded",
+    "zh-TW": "超過輸出上限",
+    "es": "Límite de salida superado"
+  },
+  "Test weight earned": {
+    "en": "Test weight earned",
+    "zh-TW": "通過測試的權重總計",
+    "es": "Peso obtenido en las pruebas"
+  },
+  "Refresh test results": {
+    "en": "Refresh test results",
+    "zh-TW": "重新整理測試結果",
+    "es": "Actualizar los resultados de las pruebas"
+  },
+  "Run tests": {
+    "en": "Run tests",
+    "zh-TW": "執行測試",
+    "es": "Ejecutar pruebas"
+  },
+  "Source code": {
+    "en": "Source code",
+    "zh-TW": "原始碼",
+    "es": "Código fuente"
+  },
+  "Keep the source under 64 KiB.": {
+    "en": "Keep the source under 64 KiB.",
+    "zh-TW": "原始碼大小不得超過 64 KiB。",
+    "es": "El código fuente debe ocupar menos de 64 KiB."
+  },
+  "Use starter code": {
+    "en": "Use starter code",
+    "zh-TW": "使用起始程式碼",
+    "es": "Usar código inicial"
+  },
+  "Submitted for program grading": {
+    "en": "Submitted for program grading",
+    "zh-TW": "已送出程式評測",
+    "es": "Entrega enviada para evaluar el programa"
+  },
+  "Your result will update when the grading service finishes.": {
+    "en": "Your result will update when the grading service finishes.",
+    "zh-TW": "評測服務完成後，系統會自動更新結果。",
+    "es": "El resultado se actualizará al finalizar la evaluación."
+  },
+  "This practice question changed. Reopen practice to see the latest result.": {
+    "en": "This practice question changed. Reopen practice to see the latest result.",
+    "zh-TW": "練習題已變更，請重新開啟練習查看最新結果。",
+    "es": "La pregunta cambió. Vuelve a abrir la práctica para ver el resultado actual."
+  },
+  "Program grading": {
+    "en": "Program grading",
+    "zh-TW": "程式評測",
+    "es": "Evaluación de programas"
+  },
+  "No attempts remain for this course.": {
+    "en": "No attempts remain for this course.",
+    "zh-TW": "這門課程已達嘗試次數上限。",
+    "es": "No quedan intentos para este curso."
   }
 }

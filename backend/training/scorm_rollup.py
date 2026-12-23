@@ -26,12 +26,16 @@ def leaf_outcome(progress, passed, completion, success, score, attempted):
     )
 
 
-def _matches(rule, child):
-    facts = {
+def _facts(child):
+    return {
         'completed': child.completed, 'satisfied': child.satisfied,
         'activityProgressKnown': child.completed is not None, 'objectiveStatusKnown': child.satisfied is not None,
         'objectiveMeasureKnown': child.measure is not None, 'attempted': child.attempted,
     }
+
+
+def _matches(rule, child):
+    facts = _facts(child)
     # Negation cannot convert an unknown outcome into a passing condition.
     values = [None if facts[key] is None else facts[key] != negate for key, negate in rule['tests']]
     if rule['combine'] == 'all':
@@ -94,13 +98,14 @@ def rollup(clusters, lessons, snapshots):
         'completion_status': {None: 'unknown', False: 'incomplete', True: 'completed'}[root.completed],
         'success_status': {None: 'unknown', False: 'failed', True: 'passed'}[root.satisfied],
         'score_scaled': float(root.measure) if root.measure is not None else None,
-    }
+    }, results
 
 
-def post_action(rules, outcome):
+def post_action(rules, outcome, *, exhausted=False):
     """Return the first matching action or hold when required evidence is missing."""
     if outcome is None or not outcome.attempted:
         return None
+    facts = {**_facts(outcome), 'always': True, 'attemptLimitExceeded': exhausted}
     for rule in rules:
         values = []
         for name, negate, threshold in rule['tests']:
@@ -112,19 +117,19 @@ def post_action(rules, outcome):
                 else:
                     value = outcome.measure > Decimal(threshold)
             else:
-                value = {'satisfied': outcome.satisfied, 'completed': outcome.completed, 'always': True}[name]
+                value = facts[name]
             values.append(None if value is None else value != negate)
         if (rule['combine'] == 'all' and False in values) or (rule['combine'] == 'any' and True not in values and None not in values):
             continue
         if None in values and not (rule['combine'] == 'any' and True in values):
-            if rule['action'] in ('retry', 'previous'):
+            if rule['action'] not in ('continue', 'exit'):
                 return 'hold'
             continue
         return rule['action']
     return None
 
 
-def can_finish(rules, policy):
+def can_finish(rules, policy, *, limit=None, terminal=False):
     """Check threshold boundaries and each interval for at least one successful exit."""
     tests = [test for rule in rules for test in rule['tests']]
     if len(tests) > 32:
@@ -139,6 +144,8 @@ def can_finish(rules, policy):
     for score in scores:
         statuses = [score >= Decimal(target)] if target is not None else [True, False]
         for passed in statuses:
-            if post_action(rules, Outcome(100, True, passed, score, True)) in (None, 'continue'):
-                return True
+            for exhausted in ((False, True) if limit and limit > 1 else (limit == 1,)):
+                action = post_action(rules, Outcome(100, True, passed, score, True), exhausted=exhausted)
+                if action in (None, 'continue') or terminal and action in ('exitAll', 'exitParent'):
+                    return True
     return False

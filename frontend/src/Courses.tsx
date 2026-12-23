@@ -359,7 +359,8 @@ function CourseEditorForm({
   );
 }
 interface ActivityNavigation {
-  action?: 'previous' | 'retry' | 'continue';
+  action?: 'previous' | 'retry' | 'continue' | 'exitAll';
+  attempt?: { number: number; limit: number };
   rollup?: {
     score_scaled: number | null;
     success_status: 'unknown' | 'passed' | 'failed';
@@ -565,6 +566,7 @@ export function ScormPlayer({
           }>(`scorm/${course.package!.id}/commit/`, "POST", {
             nonce: launch.nonce,
             sequence: message.sequence,
+            terminated: message.terminated === true || Boolean(message.close_request),
             cmi: message.cmi,
           }, 15000);
           if (result.navigation) setNavigation(result.navigation);
@@ -589,10 +591,12 @@ export function ScormPlayer({
           // A SCO can request a transition while setting its final status. Use
           // the navigation returned by that commit, never a stale permissions list.
           const nav = result.navigation;
-          // Only a real Terminate without an explicit SCO request may trigger
-          // the server's post-condition. Background saves never change lessons.
-          const requested = message.navigation_request ??
-            (message.terminated && nav?.action && message.cmi?.['cmi.exit'] !== 'suspend' ? 'continue' : undefined);
+          // In bounded flow a terminal rule can supersede the SCO's request.
+          // A background commit only previews the outcome and never moves the player.
+          const ended = message.terminated && message.cmi?.['cmi.exit'] !== 'suspend';
+          const requested = ended && nav?.attempt
+            ? (nav.next ? 'continue' : 'exitAll')
+            : message.navigation_request ?? (ended && nav?.action ? 'continue' : undefined);
           if (nav && typeof requested === 'string' && !closeRequest.current) {
             const choice = /^\{target=([^}]+)\}choice$/.exec(requested);
             const target = requested === 'continue' ? nav.next : requested === 'previous' ? nav.previous :
@@ -608,6 +612,11 @@ export function ScormPlayer({
             message.close_request === closeRequest.current
           ) {
             clearTimeout(closeTimer.current);
+            if (nav?.attempt && destination.current) {
+              destination.current = nav.next
+                ? { nonce: launch.nonce, activity: nav.next, navigation: 'continue' }
+                : null;
+            }
             finishClose.current();
           }
         } catch (err) {
@@ -651,6 +660,9 @@ export function ScormPlayer({
           onClick={() => changeActivity(navigation.next, 'continue')}>
           {navigation.action === 'retry' ? t("Retry") : navigation.action === 'previous' ? t("Review lesson") : t("Next")}
         </button>
+        {navigation.attempt && <small>
+          {t("Attempts")} {navigation.attempt.number}/{navigation.attempt.limit}
+        </small>}
         {navigation.rollup && <small role="status">
           {[navigation.rollup.completion_status === 'completed' ? t("Completed") :
             navigation.rollup.completion_status === 'incomplete' ? t("Incomplete") : '',

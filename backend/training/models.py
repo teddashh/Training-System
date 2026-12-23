@@ -655,6 +655,7 @@ class Question(models.Model):
             ("multiple", "Multiple choice"),
             ("short", "Short answer"),
             ("essay", "Written response"),
+            ("code", "Programming"),
             ("integer", "Integer answer"),
             ("numeric", "Numeric answer"),
             ("ordering", "Ordering"),
@@ -1436,3 +1437,36 @@ class TrainingCost(models.Model):
         constraints: ClassVar = [
             models.CheckConstraint(condition=models.Q(cents__gt=0), name='positive_training_cost'),
         ]
+
+
+class ProgramJob(models.Model):
+    """A replaceable work item. Attempt sources and hidden tests remain on their frozen owner."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    attempt = models.ForeignKey(Attempt, on_delete=models.CASCADE, null=True)
+    preview = models.ForeignKey(ExamPreview, on_delete=models.CASCADE, null=True)
+    practice = models.ForeignKey(PracticeProgress, on_delete=models.CASCADE, null=True)
+    bank = models.ForeignKey(BankQuestion, on_delete=models.CASCADE, null=True)
+    author = models.ForeignKey(User, on_delete=models.CASCADE, null=True)
+    bank_source = models.TextField(blank=True)
+    question_id = models.PositiveBigIntegerField()
+    signature = models.CharField(max_length=64)
+    status = models.CharField(max_length=10, default='queued')
+    tries = models.PositiveSmallIntegerField(default=0)
+    available_at = models.DateTimeField(default=timezone.now)
+    updated_at = models.DateTimeField(auto_now=True)
+    result = models.JSONField(default=dict)
+
+    class Meta:
+        constraints: ClassVar = [
+            models.UniqueConstraint(fields=[target, 'question_id'], name=f'one_program_per_{target}')
+            for target in ('attempt', 'preview', 'practice')
+        ] + [
+            models.UniqueConstraint(fields=['bank', 'author'], name='one_program_per_author_bank'),
+            models.CheckConstraint(condition=(
+                models.Q(attempt__isnull=False, preview=None, practice=None, bank=None, author=None) |
+                models.Q(attempt=None, preview__isnull=False, practice=None, bank=None, author=None) |
+                models.Q(attempt=None, preview=None, practice__isnull=False, bank=None, author=None) |
+                models.Q(attempt=None, preview=None, practice=None, bank__isnull=False, author__isnull=False)
+            ), name='one_program_source'),
+        ]
+        indexes: ClassVar = [models.Index(fields=['status', 'available_at'], name='program_jobs_due')]

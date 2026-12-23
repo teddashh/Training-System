@@ -67,6 +67,7 @@ from .models import (
     Question,
     User,
 )
+from .programs import safe_question
 from .runtime_settings import (
     from_email,
     mail_enabled,
@@ -1084,7 +1085,7 @@ def review(request, pk):
         return Response(
             {
                 **public_attempt(attempt, for_review=True),
-                "questions": attempt.snapshot,
+                "questions": [safe_question(q) for q in attempt.snapshot],
                 "person": attempt.identity.label,
             }
         )

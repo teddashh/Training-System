@@ -1,3 +1,4 @@
+import {languages, languageNames, publicProgram, programSource} from './programming';
 import { CheckCircle2 } from "lucide-react";
 import { t } from "./i18n";
 import OrderingAnswer from "./OrderingAnswer";
@@ -11,6 +12,26 @@ export default function QuestionAnswer({ q, answer, setAnswer, busy, conflict = 
   conflict?: boolean;
   timedOut?: boolean;
 }) {
+  if (q.type === 'code') {
+    const spec = publicProgram(q);
+    if (!spec || !languages.includes(spec.language))
+      return <p className="notice">{t('This language requires a configured grading service.')}</p>;
+    const source = typeof answer === 'string' ? answer : '';
+    return <div className="text-answer-rules">
+      <strong>{languageNames[spec.language]}</strong>
+      {spec.starter_code && <details>
+        <summary>{t('Starter code')}</summary>
+        <pre className="review-answer">{spec.starter_code}</pre>
+      </details>}
+      {!!spec.starter_code && !source && <button type="button" className="btn" disabled={busy || timedOut || conflict}
+        onClick={()=>setAnswer(spec.starter_code!)}>{t('Use starter code')}</button>}
+      <textarea className="essay-answer" aria-label={t('Source code')} rows={12} spellCheck={false}
+        style={{fontFamily:'monospace',tabSize:4}} autoCapitalize="none" autoCorrect="off" maxLength={20000}
+        readOnly={conflict} disabled={busy || timedOut} value={source}
+        onChange={e=>setAnswer(e.target.value.replaceAll('\0',''))}/>
+      {!!source.trim() && !programSource(source) && <p role="alert">{t('Keep the source under 64 KiB.')}</p>}
+    </div>;
+  }
   return q.type === "single" || q.type === "multiple" ? (
     <div className="answer-options">
       {q.type === "multiple" && q.partial_grading && <p className="field-hint">

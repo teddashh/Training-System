@@ -29,3 +29,16 @@ test("SEB page API only for participating routes and a fresh callback result", a
   assert.equal(await browserProof("guest/exam/", {updateKeys() {throw Error();}}), undefined);
   assert.equal(await browserProof("guest/exam/", {updateKeys() {}}, 5), undefined);
 });
+
+test("SEB includes program requests for the current sitting but never a foreign URL or free query", async () => {
+  const code = 'attempts/abc/code/12/';
+  const key = randomBytes(32).toString("hex");
+  const security = {configKey: key};
+  for (const path of [code, code + '?id=' + crypto.randomUUID()]) {
+    assert.ok((await browserProof(path, security)) === key);
+  }
+  for (const path of [code + '?id=xyz', code + '?id=' + crypto.randomUUID() + '&extra=1',
+    'previews/abc/code/12/', 'attempts/abc/code/0/', 'attempts/abc/code/../', '//' + code]) {
+    assert.equal(await browserProof(path, security), undefined);
+  }
+});

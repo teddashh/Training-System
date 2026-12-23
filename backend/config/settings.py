@@ -1,3 +1,4 @@
+import json
 import os
 import re
 from pathlib import Path
@@ -213,3 +214,28 @@ GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "")
 GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET", "")
 GOOGLE_WORKSPACE_DOMAINS = [d.strip().lower() for d in os.getenv("GOOGLE_WORKSPACE_DOMAINS", "").split(",") if d.strip()]
 GOOGLE_REDIRECT_URI = APP_ORIGIN + APP_BASE_PATH + "/api/auth/google/callback/"
+
+
+def judge_languages(value):
+    def unique_ids(pairs):
+        ids = dict(pairs)
+        if len(ids) != len(pairs):
+            raise ValueError
+        return ids
+    try:
+        ids = json.loads(value, object_pairs_hook=unique_ids)
+    except (ValueError, RecursionError):
+        raise ImproperlyConfigured("JUDGE_LANGUAGE_IDS must be a JSON object with unique language names.") from None
+    if not isinstance(ids, dict) or any(type(item) is not int or item < 1 for item in ids.values()):
+        raise ImproperlyConfigured("JUDGE_LANGUAGE_IDS must map names to positive integer IDs.")
+    return ids
+
+
+JUDGE_URL = os.getenv("JUDGE_URL", "")
+JUDGE_LANGUAGE_IDS = judge_languages(os.getenv("JUDGE_LANGUAGE_IDS") or "{}")
+JUDGE_TOKEN = os.getenv("JUDGE_TOKEN", "")
+if os.getenv("JUDGE_TOKEN_FILE"):
+    try:
+        JUDGE_TOKEN = Path(os.environ["JUDGE_TOKEN_FILE"]).read_text(encoding="utf-8").rstrip("\r\n")
+    except (OSError, UnicodeError):
+        raise ImproperlyConfigured("Could not read JUDGE_TOKEN_FILE.") from None

@@ -14,7 +14,11 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import serializers, viewsets
 from rest_framework.decorators import action, api_view, permission_classes
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.exceptions import (
+    MethodNotAllowed,
+    PermissionDenied,
+    ValidationError,
+)
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
@@ -69,10 +73,20 @@ class QuestionBank(viewsets.ModelViewSet):
             return download(scoped, request.query_params)
         return import_questions(request)
 
-    @action(detail=True, methods=["post"])
+    @action(detail=True, methods=["get", "post"])
+    @transaction.atomic
     def check(self, request, pk=None):
-        row = self.get_object()
+        rows = self.get_queryset()
+        if request.method == 'POST':
+            rows = rows.select_for_update(of=('self',))
+        row = get_object_or_404(rows, pk=pk)
+        self.check_object_permissions(request, row)
         question = self.get_serializer(row).data
+        if row.type == 'code':
+            from .program_views import bank_program
+            return bank_program(request, row, question)
+        if request.method != 'POST':
+            raise MethodNotAllowed(request.method)
         answer = request.data.get("answer") if isinstance(request.data, dict) else None
         validate_answers({str(row.pk): answer}, [question])
         return Response({"points": question_points(question, answer), "maximum": row.points})

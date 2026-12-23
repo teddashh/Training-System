@@ -1721,3 +1721,11 @@ test('native archive transfers never return protected definitions or create draf
   assert.equal((await route('POST', 'courses/restore/').json()).detail, notSaved);
   assert.equal(JSON.stringify(state.data.courses), before);
 });
+
+test('programming requires a configured service and is never scored by demo arithmetic', async () => {
+  const {route} = setup();
+  const q:Question = {type:'code', description:'sample', options:[], solution:[], points:10};
+  assert.equal(questionPoints(q,'0'), null);
+  assert.equal((await route('POST','question-bank/',undefined,q).json()).detail, notSaved);
+  assert.equal((await route('POST','exams/',undefined,{questions:[q]}).json()).detail, notSaved);
+});

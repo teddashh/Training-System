@@ -1,3 +1,4 @@
+import {ProgramResult} from './ProgramResult';
 import { formatDateTime } from "./datetime";
 import { FileButton } from "./ExamFiles";
 import { QuestionContent } from "./QuestionFigure";
@@ -18,6 +19,7 @@ type Evidence = Pick<
   | "answer_files"
   | "answer_revision"
   | "manual_grades"
+  | "code_results"
   | "score"
   | "passed"
 > & {
@@ -149,6 +151,7 @@ export default function AttemptEvidence({
                 {data.answer_files?.[String(q.id)] && (recordId ?
                   <FileButton path={`attempts/${id}/reopenings/${recordId}/questions/${q.id}/answer/`} name={data.answer_files[String(q.id)].name} /> :
                   <p className="review-answer">{data.answer_files[String(q.id)].name}</p>)}
+                {q.type === 'code' && <ProgramResult code={data.code_results?.[String(q.id)]}/>}
                 <p className="review-answer">
                   {answerText(q, data.answers[String(q.id)]) ||
                     (!data.answer_files?.[String(q.id)] && t("(Unanswered)"))}

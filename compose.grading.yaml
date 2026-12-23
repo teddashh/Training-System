@@ -1,0 +1,19 @@
+# Optional overlay. The evaluator runs in a separate isolated environment.
+services:
+  api:
+    environment: &judge-settings
+      JUDGE_URL: ${JUDGE_URL:?Set the isolated HTTPS runner URL}
+      JUDGE_LANGUAGE_IDS: ${JUDGE_LANGUAGE_IDS:?Set the validated language ID map}
+      JUDGE_TOKEN_FILE: /run/secrets/judge
+    secrets: [judge]
+  grader:
+    extends:
+      file: compose.yaml
+      service: scheduler
+    environment: *judge-settings
+    secrets: [judge]
+    command: [python, manage.py, grade_programs, --watch]
+    stop_grace_period: 200s
+secrets:
+  judge:
+    file: ${JUDGE_TOKEN_FILE:?Set a path to the runner credential outside the project}

@@ -101,7 +101,7 @@ def automatic_marks(attempt, values):
     changes = []
     variant = values.get('variant')
     for question in attempt.snapshot:
-        if question['type'] == 'essay' or (variant and question_variant(question) != variant):
+        if question['type'] in ('essay', 'code') or (variant and question_variant(question) != variant):
             continue
         key = str(question['id'])
         before = attempt.manual_grades.get(key, {})

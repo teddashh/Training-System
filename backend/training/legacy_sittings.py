@@ -10,7 +10,7 @@ from rest_framework.decorators import api_view
 from rest_framework.exceptions import MethodNotAllowed, NotFound, PermissionDenied
 from rest_framework.response import Response
 
-from . import views
+from . import judge, views
 from .access import has_results, manages_course
 from .course_sessions import released
 from .legacy import (
@@ -22,6 +22,7 @@ from .legacy import (
     question_data,
 )
 from .models import Attempt, Course, LegacyAnswer, LegacySitting
+from .programs import configured_spec, enqueue
 from .services import (
     answer_provided,
     available_question_count,
@@ -76,7 +77,7 @@ def paper_data(sitting, public):
         'answers': list(sitting.legacyanswer_set.filter(question_id__in=answered).order_by('pk').values_list('pk', flat=True)),
         'question_results': public['question_results'], 'allow_skip': public['allow_skip'],
         'question_count': public['question_count'], 'review_available': public['review_available'],
-        **({'run': public['run']} if 'run' in public else {}),
+        **{key: public[key] for key in ('run', 'programs_pending', 'code_results') if key in public},
     }
 
 
@@ -191,8 +192,16 @@ def validate(request, answerpaper_id, question_id, **kwargs):
     conflict = views.save_attempt_answers(attempt, answers, revision(data), submitting=False)
     if conflict is not None:
         return conflict
+    status = 'saved'
+    if question['type'] == 'code':
+        configured_spec(question['solution'])
+        source = judge.validate_source(answers[str(question_id)])
+        job = enqueue(attempt, question, source)
+        status = job.status
+        # Each code submission has its own poll handle, even on a retry.
+        sitting.legacyanswer_set.filter(question_id=question_id).delete()
     answer, _ = LegacyAnswer.objects.get_or_create(sitting=sitting, question_id=question_id)
-    return Response({'uid': answer.pk, 'status': 'saved', 'success': None, 'answer_revision': attempt.answer_revision,
+    return Response({'uid': answer.pk, 'status': status, 'success': None, 'answer_revision': attempt.answer_revision,
                      'answerpaper': paper_data(sitting, public_attempt(attempt))})
 
 
@@ -209,8 +218,18 @@ def poll(request, uid, **kwargs):
     if key not in attempt.answers:
         raise NotFound()
     result = {'uid': uid, 'status': 'saved', 'success': None}
+    public = public_attempt(attempt)
+    if any(q['type'] == 'code' and q['id'] == answer.question_id for q in attempt.snapshot):
+        job = public['code_results'].get(key)
+        if not job and attempt.status == 'in_progress':
+            raise NotFound()
+        result['status'] = job['status'] if job else 'withheld'
+        if job and job['status'] == 'done':
+            verdict = {**job['result'], 'success': job['result']['passed'], 'error': None}
+            result.update(success=verdict['success'], result=json.dumps(verdict))
+        return Response(result)
     if attempt.status == 'graded':
-        outcome = public_attempt(attempt)['question_results'].get(key)
+        outcome = public['question_results'].get(key)
         if outcome:
             verdict = {'success': outcome == 'correct', 'error': None, 'outcome': outcome}
             result.update(**verdict, status='done', result=json.dumps(verdict))

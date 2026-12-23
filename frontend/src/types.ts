@@ -1,3 +1,5 @@
+import type {Program, PublicProgram, CodeRun} from './programming';
+
 export type Access = {
   courses: 'none' | 'own' | 'all'; exams: 'none' | 'own' | 'all'; results: 'none' | 'own' | 'all';
   assign: boolean; invitations: boolean; system_admin: boolean; people: boolean;
@@ -136,11 +138,13 @@ export type Question = {
     | "multiple"
     | "short"
     | "essay"
+    | "code"
     | "integer"
     | "numeric"
     | "ordering";
   options: string[];
-  solution?: (number | string)[];
+  solution?: (number | string | Program)[];
+  program?: PublicProgram;
   answer_tolerances?: string[];
   answer_matching?: TextMatchingMode[];
   points: number;
@@ -216,6 +220,8 @@ export type Attempt = {
   reopen_count?: number;
   allow_skip: boolean;
   review_available: boolean;
+  programs_pending?: boolean;
+  code_results?: Record<string, CodeRun>;
   question_results?: Record<string, 'correct' | 'incorrect' | 'partial' | 'pending'>;
   question_count: number;
   answer_revision: number;

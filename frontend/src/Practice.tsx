@@ -1,3 +1,5 @@
+import {PollProgram, pendingCode} from './ProgramResult';
+import {programSource, type CodeRun} from './programming';
 import { useEffect, useState } from "react";
 import { api } from "./api";
 import { t, useLocale } from "./i18n";
@@ -9,11 +11,12 @@ import type { Exam, Question } from "./types";
 
 type Answer = string | number | number[];
 type Result = Pick<Question, "solution" | "answer_matching" | "answer_tolerances" | "explanation"> & {
-  answer: Answer; points: number | null; tries: number; seconds: number;
+  code?: CodeRun; answer: Answer; points: number | null; tries: number; seconds: number;
 };
 type Paper = { questions: Question[]; revision: string; results: Record<string, Result> };
 
-function Exercise({ question, result, check, busy }: {
+function Exercise({ question, result, check, busy, read, apply }: {
+  read:()=>Promise<Paper>; apply:(data:Paper)=>void;
   question: Question; result?: Result; check: (answer: Answer, seconds: number) => void; busy: boolean;
 }) {
   const [answer, setAnswer] = useState<Answer | undefined>(result?.answer);
@@ -35,18 +38,25 @@ function Exercise({ question, result, check, busy }: {
     <QuestionContent question={question} heading="h2" />
     <div className="muted">{t("Time on this question")} · {(result?.seconds || 0) + seconds} s</div>
     <QuestionAnswer q={question} answer={answer} busy={busy || !editing} setAnswer={setAnswer} />
-    {editing ? <button type="button" className="btn primary" disabled={busy || !answerProvided(answer)}
+    {editing ? <button type="button" className="btn primary" disabled={busy || (question.type==="code" ? !programSource(answer) : !answerProvided(answer))}
       onClick={() => check(answer!, seconds)}>{t("Check answer")}</button> :
       result && <>
-        <div role="status" className="notice">
+        {result.code ? <>
+          <PollProgram key={result.code.id} code={result.code} read={read} apply={apply}/>
+          <p>{t("Checks")} {result.tries}{result.points !== null && <strong> · {result.points} / {question.points}</strong>}</p>
+          {result.code.status === 'done' && result.explanation && <p className="preserve-lines">{result.explanation}</p>}
+        </> : <div role="status" className="notice">
           <strong>{result.points === null ? t("Self-assessment") : result.points + " / " + question.points}</strong>
           {" · "}{t("Checks")} {result.tries}
           {result.points !== null && <p className="preserve-lines">
             {t("Accepted answers")} · {acceptedAnswerText({ ...question, ...result, points: question.points })}
           </p>}
           {result.explanation && <p className="preserve-lines">{result.explanation}</p>}
-        </div>
-        <button type="button" className="btn" onClick={() => { setAnswer(undefined); setEditing(true); }}>
+        </div>}
+        <button type="button" className="btn" disabled={pendingCode(result.code)} onClick={() => {
+          if (question.type!=='code') setAnswer(undefined);
+          setEditing(true);
+        }}>
           {t("Try again")}
         </button>
       </>}
@@ -92,7 +102,12 @@ export default function Practice({ exam, close }: { exam: Exam; close: () => voi
           </select>
         </label>
         <Exercise key={paper.revision + "-" + index} question={q} result={paper.results[String(q.id)]}
-          check={check} busy={busy} />
+          check={check} busy={busy} apply={setPaper} read={async ()=>{
+            const update = await api<Paper>(path,"GET",undefined,15000);
+            if (update.revision !== paper.revision || update.results[String(q.id)]?.code?.id !== paper.results[String(q.id)]?.code?.id)
+              throw new Error(t("This practice question changed. Reopen practice to see the latest result."));
+            return update;
+          }} />
         <div className="modal-footer">
           <button className="btn" disabled={busy || !index} onClick={() => setIndex(index-1)}>{t("Previous question")}</button>
           {index+1 < paper.questions.length ?

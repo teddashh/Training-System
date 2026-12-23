@@ -38,6 +38,7 @@ import { api } from "./api";
 import type { Exam, Course, Question, User, Attempt } from "./types";
 import { Modal, Badge, ErrorBox, Empty } from "./ui";
 import { BankPicker } from "./QuestionBank";
+import {languages} from './programming';
 import { questionTypes, questionTypeDefaults } from "./questionTypes";
 import StructuredQuestionFields from "./StructuredQuestionFields";
 import TextAnswerFields from "./TextAnswerFields";
@@ -506,8 +507,8 @@ function ExamEditorForm({
                 }}
               >
                 {questionTypes().map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
+                  <option key={value} value={value} disabled={value === 'code' && !languages.length}>
+                    {value === 'code' && !languages.length ? t('Programming requires a grading service') : label}
                   </option>
                 ))}
               </select>

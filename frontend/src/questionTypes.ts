@@ -1,3 +1,4 @@
+import {newProgram} from './programming';
 import { t } from "./i18n";
 import type { Question, TextMatchingMode } from "./types";
 
@@ -21,6 +22,7 @@ export const questionTypes = (): [Question["type"], string][] => [
   ["integer", t("Integer answer")],
   ["numeric", t("Numeric answer")],
   ["ordering", t("Ordering")],
+  ["code", t("Programming")],
 ];
 
 export function questionTypeDefaults(
@@ -35,7 +37,7 @@ export function questionTypeDefaults(
     ...(type !== "essay" ? { grading_guide: "" } : {}),
     options,
     solution:
-      type === "ordering"
+      type === "code" ? [newProgram()] : type === "ordering"
         ? [0, 1]
         : ["short", "integer", "numeric"].includes(type)
           ? [""]
@@ -65,6 +67,7 @@ export function answerText(question: Question, answer: unknown): string {
 }
 
 export function acceptedAnswerText(question: Question): string {
+  if (question.type === 'code') return t('Evaluated using hidden tests');
   if (["single", "multiple", "ordering"].includes(question.type)) {
     return answerText(question, question.solution);
   }

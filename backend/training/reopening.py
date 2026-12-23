@@ -21,6 +21,7 @@ from .models import (
     PreservedAnswerFile,
 )
 from .monitoring import ExtensionInput, MonitorFilters, page_data
+from .programs import safe_question
 from .services import audit, check_invite, finalize_if_expired, submitted_files
 from .timing import public_deadline
 
@@ -37,7 +38,7 @@ def evidence(attempt):
         "person": attempt.identity.label,
         "status": attempt.status,
         "style": attempt.style,
-        "questions": attempt.snapshot,
+        "questions": [safe_question(q) for q in attempt.snapshot],
         "answers": attempt.answers,
         "answer_files": {
             key: {"name": item["name"], "uploaded_at": item["uploaded_at"].isoformat()}

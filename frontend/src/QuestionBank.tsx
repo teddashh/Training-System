@@ -12,6 +12,8 @@ import { api } from "./api";
 import { countLabel, t, useLocale } from "./i18n";
 import type { Question } from "./types";
 import { Badge, Empty, ErrorBox, Modal, Pagination } from "./ui";
+import {languages, programSource, type CodeRun} from './programming';
+import {pendingCode, PollProgram} from './ProgramResult';
 import { questionTypes, questionTypeDefaults } from "./questionTypes";
 import StructuredQuestionFields from "./StructuredQuestionFields";
 import TextAnswerFields from "./TextAnswerFields";
@@ -47,17 +49,20 @@ function useBankPage(open: boolean) {
 }
 
 export type BankPage = ReturnType<typeof useBankPage>;
+type Trial = {points:number | null; maximum:number; code?:CodeRun};
 
 function TryQuestion({ q, close }: { q: BankQuestion; close: () => void }) {
   const [answer, setAnswer] = useState<string | number | number[]>();
-  const [result, setResult] = useState<{ points: number | null; maximum: number }>();
+  const [result, setResult] = useState<Trial>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const endpoint = "question-bank/" + q.id + "/check/";
   async function check() {
     setBusy(true);
+    setResult(undefined);
     setError("");
     try {
-      setResult(await api("question-bank/" + q.id + "/check/", "POST", { answer }));
+      setResult(await api<Trial>(endpoint, "POST", {answer}, 15000));
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -71,7 +76,12 @@ function TryQuestion({ q, close }: { q: BankQuestion; close: () => void }) {
         setAnswer={value => { setAnswer(value); setResult(undefined); setError(""); }} />
       <ErrorBox message={error} />
       <div role="status">
-        {result && <>
+        {result?.code ? <>
+          <PollProgram code={result.code} read={()=>api<Trial>(endpoint+'?id='+encodeURIComponent(result.code!.id),'GET',undefined,15000)}
+            apply={setResult}/>
+          {result.points !== null && <strong>{result.points} / {result.maximum}</strong>}
+          {result.code.status === 'done' && q.explanation && <p className="preserve-lines">{q.explanation}</p>}
+        </> : result && <>
           {result.points === null ? <GradingGuide question={q} /> :
             <p className="preserve-lines">{t("Accepted answers")} · {acceptedAnswerText(q)}</p>}
           <strong>{result.points === null ? t("Requires manual grading") : result.points + " / " + result.maximum}</strong>
@@ -80,7 +90,8 @@ function TryQuestion({ q, close }: { q: BankQuestion; close: () => void }) {
       </div>
       <div className="modal-footer">
         <button className="btn" onClick={close}>{t("Close")}</button>
-        <button className="btn primary" disabled={busy || !answerProvided(answer)} onClick={check}>
+        <button className="btn primary" disabled={busy || pendingCode(result?.code) ||
+          (q.type==='code' ? !programSource(answer) : !answerProvided(answer))} onClick={check}>
           {t("Check answer")}
         </button>
       </div>
@@ -378,8 +389,8 @@ function BankEditor({
               }}
             >
               {questionTypes().map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
+                <option key={value} value={value} disabled={value === 'code' && !languages.length}>
+                  {value === 'code' && !languages.length ? t('Programming requires a grading service') : label}
                 </option>
               ))}
             </select>

@@ -6,7 +6,7 @@ export function validPoints(value: number, max: number) {
 }
 
 export function questionPoints(q: Question, answer: unknown): number | null {
-  if (q.type === 'essay')
+  if (q.type === 'essay' || q.type === 'code')
     return null;
   const solutions = q.solution || [];
   let correct = false;

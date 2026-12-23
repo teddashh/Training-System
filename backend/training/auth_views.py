@@ -16,7 +16,7 @@ from rest_framework.exceptions import PermissionDenied, Throttled, ValidationErr
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
-from . import directory
+from . import directory, judge
 from .access import access_for, can_switch_view
 from .i18n import translate
 from .mail import mail_subject
@@ -114,12 +114,13 @@ def rate_limit(request, identifier=None):
 @api_view(["GET"])
 @permission_classes([AllowAny])
 def session(request):
+    programs = judge.available_languages()
     return Response(
         {
             "user": user_data(request.user) if request.user.is_authenticated else None,
             "languages": allowed_languages(),
             "environment_label": settings.ENVIRONMENT_LABEL,
-            "options": options(),
+            "options": {**options(), **({"programming_languages": programs} if programs else {})},
             "organization": organization(),
             "sign_in": {
                 **{p: sign_in_config()["configured"] and sign_in_config()["provider"] == p for p in ("entra", "google")},

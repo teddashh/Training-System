@@ -1,3 +1,4 @@
+import ProgramFields from './ProgramFields';
 import { t } from "./i18n";
 import type { Question } from "./types";
 
@@ -8,6 +9,7 @@ export default function StructuredQuestionFields({
   question: Question;
   onChange: (patch: Partial<Question>) => void;
 }) {
+  if (question.type === 'code') return <ProgramFields question={question} onChange={onChange}/>;
   if (question.type === "ordering") {
     const items = (question.solution || []).map(
       (index) => question.options[Number(index)],

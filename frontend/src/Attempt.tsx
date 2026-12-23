@@ -1,3 +1,4 @@
+import {AttemptProgram, ProgramResult} from './ProgramResult';
 import ExamSchedule from './ExamSchedule';
 import RetryPolicy from './RetryPolicy';
 import GuestVerification from './GuestVerification';
@@ -382,7 +383,7 @@ export default function Attempt({
         </div>
 
         <h1>
-          {attempt.status === "pending_review"
+          {attempt.programs_pending ? t('Submitted for program grading') : attempt.status === "pending_review"
             ? t("Submitted, awaiting instructor review")
             : attempt.passed
               ? t("Congratulations, you passed")
@@ -399,7 +400,7 @@ export default function Attempt({
           </div>
         )}
         <p className="muted">
-          {attempt.status === "pending_review"
+          {attempt.programs_pending ? t('Your result will update when the grading service finishes.') : attempt.status === "pending_review"
             ? t(
                 "Your final score will appear after the written responses are reviewed.",
               )
@@ -435,6 +436,7 @@ export default function Attempt({
                   <p className="review-answer">
                     {response.trim() || attempt.answer_files?.[String(question.id)]?.name || t("No answer provided")}
                   </p>
+                  {question.type === 'code' && <ProgramResult code={attempt.code_results?.[String(question.id)]}/>}
                   {question.explanation && <div className="instructor-feedback">
                     <strong>{t("Answer explanation")}</strong>
                     <p className="review-answer">{question.explanation}</p>
@@ -442,7 +444,7 @@ export default function Attempt({
                   {grade && (
                     <div className="instructor-feedback">
                       <strong>
-                        {t("Instructor review")}
+                        {t(grade.source === "judge" ? "Program grading" : "Instructor review")}
                         {grade.points !== null &&
                           ` · ${grade.points} / ${question.points} ${t("points")}`}
                       </strong>
@@ -632,6 +634,9 @@ export default function Attempt({
               onBusy={setFileBusy} changed={fileChanged} />}
           <QuestionAnswer q={q} answer={answers[String(q.id)]} setAnswer={setAnswer}
             busy={busy} conflict={conflict} timedOut={timedOut} />
+          {q.type === 'code' && <AttemptProgram key={String(q.id)+'-'+attempt.answer_revision}
+            attempt={attempt} question={q} answer={answers[String(q.id)]} preview={preview}
+            disabled={busy || conflict || timedOut || !['Saved answers loaded','Answers saved automatically'].includes(saveState)}/>}
           <div className="question-paper-footer">
             <button
               className="btn"
