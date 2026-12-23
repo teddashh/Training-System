@@ -6496,7 +6496,7 @@
     {
       "path": "src/lib/projectService.ts",
       "source_sha256": "3023ed2e4be57fbb9c991fdb00d9da42f367a297b7406bb58c4048e662bbd42f",
-      "local_sha256": "cb41783ba99c63b346f486a64cee4deb5831067122a435b2467e262ccb77b590"
+      "local_sha256": "9bed9ded049e4e3e8fed7536bf792fe95aaed9998b832ecaff0c950d6205b244"
     },
     {
       "path": "src/lib/recentProjects.ts",

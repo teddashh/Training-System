@@ -7,7 +7,7 @@ const darkAccent = (() => {
   const hex = /--brand-burgundy:\s*#([0-9a-f]{6})/i.exec(tokens)![1];
   return `rgb(${[0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(", ")})`;
 })();
-import { navigateArea, moreOptions, examAction } from "./navigation";
+import { findTraining, navigateArea, moreOptions, examAction } from "./navigation";
 import { courseAssessmentsWorkflow } from "./course-assessments";
 import { uploadGuestFigure, expectFigureLoaded } from "./figures";
 import { emailWorkflow, notificationCourseLinkWorkflow, notificationExamLinkWorkflow } from "./notifications";
@@ -837,7 +837,7 @@ test("SCORM upload, isolated execution, commit and resume persist end to end", a
   );
   const bytes = await zip.generateAsync({ type: "nodebuffer" });
   await page.goto(url('/authoring'));
-  const management = page.locator('.training-row').filter({ has: page.getByRole('link', { name: title, exact: true }) });
+  const management = await findTraining(page, title);
   for (const label of ['Upload SCORM', 'Replace content']) {
     await management.locator('summary').click();
     await expect(management.getByRole('button', { name: label === 'Upload SCORM' ? 'Replace content' : 'Upload SCORM', exact: true })).toHaveCount(0);

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { findTraining } from './navigation';
 import { login, post } from './exam-helpers';
 
 test('multi-SCO launch, completion, sequential navigation and resume', async ({ page }) => {
@@ -35,7 +36,7 @@ test('multi-SCO launch, completion, sequential navigation and resume', async ({ 
   }
   const buffer = await zip.generateAsync({type: 'nodebuffer'});
   await page.goto('/authoring');
-  const row = page.locator('.training-row').filter({hasText: title});
+  const row = await findTraining(page, title);
   await row.locator('summary').click();
   await row.getByRole('button', {name: 'Upload SCORM', exact: true}).click();
   const uploaded = page.waitForResponse(r => r.url().endsWith('/api/courses/' + course.id + '/upload/'));
@@ -111,7 +112,7 @@ test('rollup reports the assessment outcome and routes a failed SCO through revi
   }
   const buffer = await zip.generateAsync({type: 'nodebuffer'});
   await page.goto('/authoring');
-  const row = page.locator('.training-row').filter({hasText: title});
+  const row = await findTraining(page, title);
   await row.locator('summary').click();
   await row.getByRole('button', {name: 'Upload SCORM', exact: true}).click();
   const upload = page.waitForResponse(r => r.url().endsWith('/api/courses/' + course.id + '/upload/'));

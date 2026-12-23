@@ -20,9 +20,20 @@ export async function trainingMore(page: Page, item: string) {
   await page.locator('.page-heading details.action-menu > summary').filter({hasText: 'More'}).click();
   await page.locator('.page-heading .course-more-panel').getByRole(item === 'Open Studio' ? 'link' : 'button', {name: item, exact: true}).click();
 }
+// Upcoming sessions can fill the first page before any newly created draft.
+export async function findTraining(page: Page, title: string) {
+  await page.locator('.training-row').first().waitFor();
+  const search = page.getByRole('textbox', {name: 'Search courses', exact: true});
+  if (await search.isVisible()) await search.fill(title);
+  const row = page.locator('.training-row').filter({has: page.getByRole('link', {name: title, exact: true})});
+  await expect(row).toHaveCount(1);
+  return row;
+}
+
 /** Opens a training row's menu (everything a row can do besides opening). */
 export async function rowMenu(page: Page, title: string) {
-  await page.locator('.training-row').filter({has: page.getByRole('link', {name: title, exact: true})}).getByLabel(`More actions for ${title}`, {exact: true}).click();
+  const row = await findTraining(page, title);
+  await row.getByLabel(`More actions for ${title}`, {exact: true}).click();
 }
 
 /** Secondary exam actions live in the row disclosure. */

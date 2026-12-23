@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { navigateArea, rowMenu } from './navigation';
+import { findTraining, navigateArea, rowMenu } from './navigation';
 
 const url = (path: string) => (process.env.E2E_SUBPATH || '') + path;
 
@@ -47,6 +47,7 @@ export async function trainingHomeWorkflow(page: Page) {
   await settings.getByRole('button', { name: 'Close', exact: true }).click();
 
   await navigateArea(page, 'Training');
+  await findTraining(page, course.title);
   await row.getByRole('link', { name: course.title, exact: true }).click();
   await expect(page).toHaveURL(new RegExp(home + '$'));
   await expect(page.getByText('No sessions available.', { exact: true })).toBeVisible();
@@ -169,7 +170,8 @@ export async function trainingHomeWorkflow(page: Page) {
   expect(onsite.status()).toBe(201);
   const event = await onsite.json();
   await page.reload();
-  await page.locator('.training-row').getByRole('link', { name: event.title, exact: true }).click();
+  const onsiteRow = await findTraining(page, event.title);
+  await onsiteRow.getByRole('link', { name: event.title, exact: true }).click();
   await expect(page).toHaveURL(new RegExp(url(`/authoring/${event.id}`) + '$'));
   await expect(page.getByText('No sessions available.', { exact: true })).toBeVisible();
   // The server refuses sessions on an unpublished training, so the button waits for publication.

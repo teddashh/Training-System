@@ -1,4 +1,4 @@
-import { navigateArea, trainingMore } from "./navigation";
+import { findTraining, navigateArea, trainingMore } from "./navigation";
 import { csrfHeaders, post } from './exam-helpers';
 import { expect, type Page, type Browser } from '@playwright/test';
 const url = (path: string) => (process.env.E2E_SUBPATH || '') + path;
@@ -62,14 +62,15 @@ export async function contentWorkflow(page: Page, browser: Browser) {
   await search.fill('NO SUCH TRAINING ' + Date.now());
   await expect(page.getByText('No matching courses', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Clear filters', exact: true }).click();
-  await expect(directRow).toBeVisible();
+  await expect(search).toHaveValue('');
+  await expect(page.locator('.training-row').first()).toBeVisible();
   await page.goto(url('/courses'));
   await navigateArea(page, 'My Training');
   await expect(page.getByRole('heading', { name: 'My Training', exact: true })).toBeVisible();
   await navigateArea(page, 'Training');
   await expect(page.getByRole('heading', { name: 'Training', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Library', exact: true })).toHaveCount(0);
-  await expect(directRow).toBeVisible();
+  await findTraining(page, directTitle);
   await directRow.getByLabel(`More actions for ${directTitle}`, { exact: true }).click();
   await expect(directRow.getByRole('button', { name: 'Upload SCORM', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
@@ -90,7 +91,7 @@ export async function contentWorkflow(page: Page, browser: Browser) {
   expect(created.ok()).toBeTruthy();
   const course = await created.json();
   await page.goto(url('/authoring'));
-  const nativeRow = page.locator('.training-row').filter({ hasText: title });
+  const nativeRow = await findTraining(page, title);
   await nativeRow.getByLabel(`More actions for ${title}`, { exact: true }).click();
   await expect(nativeRow.getByRole('button', { name: `Edit ${title} content`, exact: true })).toHaveCount(0);
   await nativeRow.getByRole('button', { name: 'Course settings', exact: true }).click();
@@ -167,7 +168,7 @@ export async function contentWorkflow(page: Page, browser: Browser) {
   await expect(page.getByRole('status').filter({ hasText: 'Training assigned.' })).toBeVisible();
   await expect(page.getByRole('row').filter({ hasText: title })).toBeVisible();
   await page.goto(url('/authoring'));
-  const publishedRow = page.locator('.training-row').filter({ hasText: title });
+  const publishedRow = await findTraining(page, title);
   await publishedRow.getByLabel(`More actions for ${title}`, { exact: true }).click();
   await publishedRow.getByRole('link', { name: `Edit ${title} content`, exact: true }).click();
   await page.setViewportSize({ width: 1440, height: 900 });

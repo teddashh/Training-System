@@ -216,6 +216,8 @@ let inFlight: Promise<void> | null = null
 /** Debounced save (autosave). A newer call replaces the pending one. */
 export function scheduleSave(delayMs: number): void {
   cancelScheduledSave()
+  const store = useCourseStore.getState()
+  if (store.saveState === 'saved') store.setSaveState('idle')
   saveTimer = window.setTimeout(() => {
     saveTimer = undefined
     void saveProject()
@@ -238,21 +240,32 @@ export function hasPendingSave(): boolean {
  * is saved (or there is no project folder).
  */
 export async function flushSave(): Promise<boolean> {
-  if (saveTimer !== undefined) {
-    cancelScheduledSave()
-    await saveProject()
-  } else if (inFlight) {
-    await inFlight
+  // Editing while an earlier write is awaiting permission can enqueue more work.
+  while (hasPendingSave()) {
+    if (saveTimer !== undefined) await saveProject()
+    else await inFlight
   }
   return useCourseStore.getState().saveState !== 'error'
 }
 
 /** Persist the current course, history and comments to the open project's folder. */
 export function saveProject(): Promise<void> {
-  // Chain behind a running write so two saves never interleave on disk.
-  const run = (inFlight ?? Promise.resolve()).then(writeProject)
+  cancelScheduledSave()
+  const store = useCourseStore.getState()
+  const handle = store.directoryHandle
+  if (!handle) return Promise.resolve()
+  store.setSaveState('saving')
+  // A queued manual save covers the pending debounce. Only the last write
+  // can confirm the saved state, and only for the same open directory.
+  const run = (inFlight ?? Promise.resolve()).then(() => {
+    if (useCourseStore.getState().directoryHandle === handle) return writeProject()
+  })
   const tracked = run.finally(() => {
-    if (inFlight === tracked) inFlight = null
+    if (inFlight !== tracked) return
+    inFlight = null
+    const current = useCourseStore.getState()
+    if (current.directoryHandle === handle && current.saveState === 'saving')
+      current.setSaveState(saveTimer === undefined ? 'saved' : 'idle')
   })
   inFlight = tracked
   return tracked
@@ -275,7 +288,6 @@ async function writeProject(): Promise<void> {
       past: past.slice(-PERSISTED_HISTORY),
       future: future.slice(0, PERSISTED_HISTORY),
     })
-    store.setSaveState('saved')
     dismissToast(SAVE_TOAST)
   } catch (err) {
     console.error('[save]', err)
