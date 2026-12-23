@@ -1,10 +1,16 @@
+FROM python:3.13 AS dependencies
+WORKDIR /build
+COPY backend/requirements.txt scripts/pillow_backport.py ./
+RUN python -m venv /opt/training && /opt/training/bin/pip install --no-cache-dir -r requirements.txt && /opt/training/bin/python pillow_backport.py
+
 FROM python:3.13-slim
+COPY --from=dependencies /opt/training /opt/training
+ENV PATH="/opt/training/bin:${PATH}"
 ARG BRAND=default
 ENV BRAND=$BRAND
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
-COPY backend/requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt && useradd --uid 10001 --create-home app
+RUN useradd --uid 10001 --create-home app
 COPY backend/ .
 COPY shared/ ./shared/
 ENV LOCALE_ROOT=/app/shared/locales
