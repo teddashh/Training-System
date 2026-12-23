@@ -533,6 +533,7 @@ test("individual attempt limits, live monitoring and safe time extensions", asyn
   ).toHaveValue("90");
   await editor.locator(".language-picker select").selectOption("en");
   await editor.getByRole("button", { name: "Save exam", exact: true }).click();
+  await expect(editor).toHaveCount(0);
   await page.goto(`/exams?exam=${exam.id}&action=start`);
   const startButton = dialog.getByRole("button", {
     name: "Retake",
@@ -646,6 +647,7 @@ test("individual attempt limits, live monitoring and safe time extensions", asyn
     await editor
       .getByRole("button", { name: "Save exam", exact: true })
       .click();
+    await expect(editor).toHaveCount(0);
     await guest
       .getByRole("button", { name: "Refresh availability", exact: true })
       .click();
