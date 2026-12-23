@@ -32,14 +32,14 @@
       "zh": "工單寫了 120 件，推車上只有 108 件。"
     },
     "lede": {
-      "en": "Find the missing twelve before the truck leaves. Try four short SCORM cases, review each decision and take the course ZIPs back to your own learning platform.",
-      "zh": "貨車就要開了，剩下的十二件在哪裡？試上四門 SCORM 情境課，核對現場資料、做決定，再回看每一題的結果。也可以下載教材，帶回自己的訓練平台。"
+      "en": "Which units can leave the warehouse? Follow a shift lead through three lessons, check the inspection log and use what you learned on a new order in the exam.",
+      "zh": "貨車就要開了，哪些貨能出？跟著領班上三節課，學會核對工單和待驗紀錄。完課後再換一張新工單，試試自己能不能判斷。"
     },
     "primary": {
       "href": "./demo/",
       "label": {
-        "en": "Try the SCORM cases",
-        "zh": "試上 SCORM 情境課"
+        "en": "Start a SCORM course",
+        "zh": "試上 SCORM 職場課"
       }
     },
     "secondary": {
@@ -68,8 +68,8 @@
         "zh": "學員比對出貨數量與檢驗紀錄。"
       },
       "caption": {
-        "en": "The missing twelve · Test a count, then select two matching records.",
-        "zh": "消失的十二件 · 先試算數量，再選出能互相核對的兩筆紀錄。"
+        "en": "The missing twelve · Move the counter to see how many units are on hold.",
+        "zh": "消失的十二件 · 拉動滑桿，看看還有幾件待驗。"
       }
     }
   },
@@ -240,8 +240,8 @@
     },
     "works": [
       {
-        "en": "The gallery loads the player and workspace on demand. In 21 pairs of local Chromium runs after warm-up, the same four cards needed 44.4% less decoded JavaScript on first load (1,012,889 to 563,338 bytes).",
-        "zh": "課程庫在需要時才載入播放器與工作區。本機 Chromium 暖機後交錯測試 21 組，首次顯示相同四張課程卡所需的 JavaScript 解碼大小由 1,012,889 降至 563,338 位元組，減少 44.4%。"
+        "en": "All four courses were tested from lesson one to the submitted exam at 320, 390, 768 and 1280 pixels in Chromium. The four cards initially loaded a median of 577,744 decoded JavaScript bytes in seven fresh local sessions after warm-up.",
+        "zh": "四門課均在 Chromium 以 320、390、768 與 1280 像素寬度，從第一節實測到交卷。本機暖機後開啟 7 個新工作階段，初次顯示四張課程卡的 JavaScript 解碼大小中位數為 577,744 位元組。"
       },
       {
         "en": "In a local SQLite benchmark with 400 versions, median history lookup fell from 46.0 ms to 16.2 ms. All 31 measured pairs returned identical results.",
@@ -418,12 +418,12 @@
     {
       "id": "scorm-practice",
       "heading": {
-        "en": "What happens after a wrong answer?",
-        "zh": "答錯以後會發生什麼事？"
+        "en": "Learn the job before taking the exam",
+        "zh": "先學會工作流程，再參加考試"
       },
       "intro": {
-        "en": "Check a shipment, verify a bank change, edit an AI draft or recover a document revision. A wrong second decision opens a recovery exercise. It does not change your score.",
-        "zh": "核對交班數量、查證收款帳戶、修正 AI 草稿或找回文件版本。第二題判斷失誤，會進入不計分的補救演練。"
+        "en": "Try shift handover, a bank change, an AI draft or document recovery. Each course has three worked examples and a checklist. Guided practice is optional and carries no marks.",
+        "zh": "從跨班交接、變更收款帳戶、查核 AI 草稿或復原文件選一門。每門都有三節現場示範和工作檢核表。可自由選擇是否演練，練習不計分。"
       },
       "spec": {
         "columns": [
@@ -442,36 +442,36 @@
       "steps": [
         {
           "title": {
-            "en": "Check the records",
-            "zh": "核對紀錄"
+            "en": "Study the examples",
+            "zh": "跟著示範做"
           },
           "note": {
-            "en": "Find two clues",
-            "zh": "找出兩項線索"
+            "en": "Three lessons",
+            "zh": "三節現場教學"
           },
           "tone": "neutral",
           "icon": "globe"
         },
         {
           "title": {
-            "en": "Make a decision",
-            "zh": "做出決定"
+            "en": "Complete the course",
+            "zh": "確認完課"
           },
           "note": {
-            "en": "See the impact",
-            "zh": "查看決策後果"
+            "en": "Save and close",
+            "zh": "儲存並關閉"
           },
           "tone": "accent",
           "icon": "doc"
         },
         {
           "title": {
-            "en": "Review the result",
-            "zh": "檢視結果"
+            "en": "Take the exam",
+            "zh": "另行應試"
           },
           "note": {
-            "en": "Pass with 3 of 4",
-            "zh": "四題答對三題及格"
+            "en": "Five questions",
+            "zh": "五題情境判斷"
           },
           "tone": "info",
           "icon": "check"
@@ -479,21 +479,21 @@
       ],
       "ticks": [
         {
-          "en": "Check the batch numbers",
-          "zh": "比對批號"
+          "en": "Ten minutes",
+          "zh": "限時 10 分鐘"
         },
         {
-          "en": "Save and resume a draft",
-          "zh": "儲存作答，隨時續讀"
+          "en": "Pass with 80%",
+          "zh": "80 分及格"
         },
         {
-          "en": "Switch roles to give feedback",
-          "zh": "切換角色，留下講師回饋"
+          "en": "Up to two attempts",
+          "zh": "最多考 2 次"
         }
       ],
       "caption": {
-        "en": "Choose SCORM ZIP on a course card to take one of twelve packages into your own LMS. English, Traditional Chinese and Spanish are available for every case.",
-        "zh": "每門課都有繁體中文、英文與西班牙文版。按課程卡的 SCORM ZIP，從十二份教材中帶回所選語言的套件，匯入自己的學習平台。"
+        "en": "Return to the course card for exam instructions and results. Download any of twelve SCORM packages in English, Traditional Chinese or Spanish. They report completion. Your LMS handles the exam separately.",
+        "zh": "回到課程卡查看應試須知與成績。四門課各有繁中、英文和西班牙文版，共十二份 SCORM 教材可下載。教材回報完課紀錄，考試由學習平台另行指派。"
       }
     },
     {
