@@ -72,3 +72,31 @@ summary { padding: 12px 0; cursor: pointer; font-weight: bold; }
 .guidance { margin: 0 0 18px; padding: 0 16px; border: 1px solid #aac7ce; border-radius: 8px; background: white; }
 .guidance p { white-space: pre-wrap; margin: 0 0 12px; }
 .choice:disabled b { width: 38px; }
+
+.syllabus { list-style: decimal-leading-zero; margin: 0; padding: 16px 20px 18px 54px; color: #456477; }
+.syllabus li { padding: 5px 0 5px 4px; }
+.syllabus [aria-current] { color: #11635c; font-weight: 750; }
+.syllabus li::marker { font: 600 14px ui-monospace, monospace; }
+.teaching { padding: 8px 0; font-size: 17px; line-height: 1.7; }
+.worked { margin: 22px 0; background: white; padding: 18px 22px; border-radius: 0 12px 12px 0; border-left: 4px solid #176b67; }
+h2 { margin: 0; font-size: 18px; }
+.worked h2 { color: #176b67; }
+.takeaway { font-weight: 650; }
+.lesson-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 24px 0; }
+.lesson-actions .primary { margin: 0 0 0 auto; }
+.checklist { padding-left: 28px; font-size: 17px; }
+.checklist li { padding: 12px 8px; border-bottom: 1px solid #d8e3e5; }
+.checklist li::marker { color: #176b67; font-weight: bold; }
+.leave-practice { margin: 12px 0 0 8px; }
+.board small:first-child { display: block; }
+@media (max-width: 680px) {
+  .lesson { display: flex; flex-direction: column; align-items: stretch; gap: 0; }
+  .lesson .syllabus { display: none; }
+  .lesson .teaching { display: contents; font-size: 16px; }
+  .lesson aside { order: 1; margin: 18px 0 0; }
+  .lesson aside .workbench { margin: 0; }
+  .lesson .worked, .lesson .takeaway, .lesson .lesson-actions { order: 2; }
+  .lesson h1 { margin-bottom: 4px; }
+  .lesson-actions button { flex: 1 1 100%; }
+  .leave-practice { width: 100%; margin-left: 0; }
+}

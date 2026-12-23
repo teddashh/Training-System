@@ -1,0 +1,242 @@
+{
+  "demo-handover": {
+    "title": "Shift handover assessment",
+    "questions": [
+      {
+        "prompt": "Order B62 lists 240 assembled units. Of these, 12 are held for inspection and 6 others need rework. All remaining units are released. What quantity belongs on the shipping authorization?",
+        "choices": [
+          "228 units",
+          "234 units",
+          "222 units",
+          "240 units"
+        ],
+        "answer": 2,
+        "explanation": "Subtract both held and rework quantities from the assembled total."
+      },
+      {
+        "prompt": "The board and the release log agree, but the last tote carries a different work order. The truck is waiting. What should you do first?",
+        "choices": [
+          "Set the tote aside and verify its order and release record.",
+          "Relabel it using the order on the board.",
+          "Include it because the lot totals match.",
+          "Load it separately and request a correction after departure."
+        ],
+        "answer": 0,
+        "explanation": "A matching total does not establish which lot the tote belongs to."
+      },
+      {
+        "prompt": "Which entry gives the incoming shift enough information to act on a missed inspection update?",
+        "choices": [
+          "B62 pending. Check with QA before dispatch.",
+          "B62, bin 5. Inspection expected after the break.",
+          "B62, 12 held. QA has the details. Delivery due tonight.",
+          "B62, 12 held in bin 5. At 18:30 the shift lead calls QA if no release is recorded. Keep on hold."
+        ],
+        "answer": 3,
+        "explanation": "The next shift needs the quantity, location, owner, check time and fallback action."
+      },
+      {
+        "prompt": "A batch has 72 accepted and 18 held. A signed note releases six of the held pieces. What should the new balance show?",
+        "choices": [
+          "78 accepted, 18 held",
+          "78 accepted, 12 held",
+          "72 accepted, 12 held",
+          "90 accepted, none held"
+        ],
+        "answer": 1,
+        "explanation": "A transfer between statuses must preserve the total of 90."
+      },
+      {
+        "prompt": "At handover the receiving lead repeats the old dispatch limit after a partial release. How should the outgoing lead close the handover?",
+        "choices": [
+          "Leave the signed release in the folder for later.",
+          "Ask dispatch to adjust the count at loading.",
+          "Reconcile the release together, update the log and confirm the new limit aloud.",
+          "Keep the old figure on the log until the next shift ends."
+        ],
+        "answer": 2,
+        "explanation": "Resolve the mismatch before responsibility changes hands."
+      }
+    ]
+  },
+  "demo-payments": {
+    "title": "Supplier payment controls assessment",
+    "questions": [
+      {
+        "prompt": "A supplier requests a new beneficiary in a familiar email thread. The PO and goods receipt match. Which fact still needs independent verification?",
+        "choices": [
+          "Whether purchasing requested the goods",
+          "Whether the supplier authorized the new beneficiary",
+          "Whether the warehouse received the goods",
+          "Whether the invoice mentions the purchase order"
+        ],
+        "answer": 1,
+        "explanation": "Receiving establishes delivery. The change of beneficiary requires separate confirmation."
+      },
+      {
+        "prompt": "A signed bank letter and a new callback number arrive together. Which contact should you use to verify the request?",
+        "choices": [
+          "The branch number printed on the attachment",
+          "The sender’s new direct line",
+          "The contact on a second email from the same thread",
+          "The approved supplier contact recorded before the request"
+        ],
+        "answer": 3,
+        "explanation": "The verification channel must be independent of the change request."
+      },
+      {
+        "prompt": "The callback confirms the change. Policy requires a second approver, who is away. The payment cutoff is in five minutes. What is the next step?",
+        "choices": [
+          "Hold payment and seek an authorized alternate approver.",
+          "Release a small amount to confirm receipt.",
+          "Pay the original account without checking its status.",
+          "Release the payment and obtain a signature tomorrow."
+        ],
+        "answer": 0,
+        "explanation": "A callback establishes authenticity. Approval is a separate control."
+      },
+      {
+        "prompt": "The vendor denies changing accounts. Two other invoices in the payment batch use the same new destination. What do you do?",
+        "choices": [
+          "Remove only the first invoice.",
+          "Ask the sender to replace all three PDFs.",
+          "Hold all affected items, preserve the request and escalate internally.",
+          "Return the batch to purchasing without documenting the discrepancy."
+        ],
+        "answer": 2,
+        "explanation": "Trace the affected destination across pending payments and retain evidence."
+      },
+      {
+        "prompt": "Which entry lets an independent reviewer reconstruct a callback?",
+        "choices": [
+          "“Confirmed by phone” beside the bank entry",
+          "Approved directory reference, contact role, time, scope and outcome",
+          "A copy of the request and its attachment",
+          "A screenshot showing a call duration"
+        ],
+        "answer": 1,
+        "explanation": "Reviewers need the independent source and what was actually verified."
+      }
+    ]
+  },
+  "demo-ai": {
+    "title": "Customer communication review assessment",
+    "questions": [
+      {
+        "prompt": "Operations expects dispatch on May 8 if testing passes. A draft says “Delivery confirmed May 8.” Which wording can you approve?",
+        "choices": [
+          "We guarantee dispatch on May 8.",
+          "We expect delivery on May 8 if testing passes.",
+          "Testing is complete and dispatch is planned for May 8.",
+          "We expect to dispatch on May 8 if testing passes."
+        ],
+        "answer": 3,
+        "explanation": "Retain the original event, uncertainty and condition."
+      },
+      {
+        "prompt": "Only fictional data is allowed in the writing tool. You need help with the tone of a complaint response. Which input meets this rule?",
+        "choices": [
+          "The email after removing the signature",
+          "An invented complaint using placeholders for names and references",
+          "The transcript with the customer’s name abbreviated",
+          "The ticket number and the original order details"
+        ],
+        "answer": 1,
+        "explanation": "Removing one identifier can leave other identifying details in a genuine record."
+      },
+      {
+        "prompt": "After the draft was prepared, the lab approved the sample. There is still no carrier estimate. Which update is supported?",
+        "choices": [
+          "Confirm sample approval and keep the delivery date pending.",
+          "Confirm arrival using the usual transit time.",
+          "Mark the shipment as dispatched.",
+          "Promise delivery on the customer’s requested date."
+        ],
+        "answer": 0,
+        "explanation": "Approval, departure and delivery are distinct events with separate sources."
+      },
+      {
+        "prompt": "You discover a customer email address in a prompt already sent to a restricted tool. What should happen first?",
+        "choices": [
+          "Replace the address in the next prompt.",
+          "Forward the conversation to the entire sales team.",
+          "Stop using the tool and report through the designated channel with the incident reference.",
+          "Delete the visible chat and mark the matter resolved."
+        ],
+        "answer": 2,
+        "explanation": "Deleting a local view does not establish what happened to submitted data."
+      },
+      {
+        "prompt": "The customer asks for a firm date. The planning log and a salesperson’s note disagree. What is the best next step?",
+        "choices": [
+          "Use the latest timestamp regardless of the author.",
+          "State what is confirmed, request clarification from planning and give a follow-up time.",
+          "Ask the writing tool to select the most likely date.",
+          "Confirm the earlier date to meet the request."
+        ],
+        "answer": 1,
+        "explanation": "A follow-up commitment is within your control while the source owner verifies the date."
+      }
+    ]
+  },
+  "demo-digital-tools": {
+    "title": "Document control assessment",
+    "questions": [
+      {
+        "prompt": "A coordinator is leaving. The signed contract and editable draft are in a personal folder. How should the team preserve continuity?",
+        "choices": [
+          "Email a copy to every reviewer.",
+          "Bookmark the personal folder in a team chat.",
+          "Transfer the controlled files to a team workspace and verify ownership and permissions.",
+          "Rename the draft with the new coordinator’s initials."
+        ],
+        "answer": 2,
+        "explanation": "The team must retain access and version history after the account changes."
+      },
+      {
+        "prompt": "Version 12 lost a warranty clause. Version 13 contains an approved price change. How do you repair the document?",
+        "choices": [
+          "Restore the verified clause into v13, check the price and save a new revision.",
+          "Restore all of v11 and circulate it immediately.",
+          "Publish v13 with a note that the terms will follow.",
+          "Make the older contract a second working master."
+        ],
+        "answer": 0,
+        "explanation": "Recover only the missing content so later approved changes survive."
+      },
+      {
+        "prompt": "A reviewer sends an offline edit after the team has revised the same section. Which process prevents an unnoticed overwrite?",
+        "choices": [
+          "Replace the online copy with the newest email attachment.",
+          "Accept whichever paragraph is longer.",
+          "Ask reviewers to vote on filenames.",
+          "Compare both edits, agree on the wording with the owner and record the merge."
+        ],
+        "answer": 3,
+        "explanation": "Resolve overlapping edits before incorporating them into the shared file."
+      },
+      {
+        "prompt": "The client may only read the approved PDF. Their group already has edit rights to the parent folder. Which action meets the requirement?",
+        "choices": [
+          "Send a read-only link inside the same editable folder.",
+          "Use a restricted delivery location and verify the client’s effective access.",
+          "Change the PDF filename to include “read only”.",
+          "Send the folder link with a request to avoid editing."
+        ],
+        "answer": 1,
+        "explanation": "A link cannot remove access inherited from the folder."
+      },
+      {
+        "prompt": "Which release record supports a later audit of exactly what the client received?",
+        "choices": [
+          "Approved revision, delivered file, recipient, permission and reviewer",
+          "The editable document’s current link alone",
+          "The number of reviewers on the project",
+          "The date the team folder was created"
+        ],
+        "answer": 0,
+        "explanation": "Identify the released artifact and who could see it at delivery time."
+      }
+    ]
+  }
+}

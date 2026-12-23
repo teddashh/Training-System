@@ -2,6 +2,8 @@
 // Answer indices stay stable when the learner switches languages.
 import { library, tr, type Copy } from './library.ts';
 
+import { lessons, type Lesson } from './lessons.ts';
+
 export type Step = {
   mode: 'inspect' | 'decide' | 'order' | 'apply' | 'recover';
   record: Copy;
@@ -17,6 +19,7 @@ export type Case = {
   title: Copy;
   role: Copy;
   summary: Copy;
+  lessons: Lesson[];
   steps: Step[];
   recovery: Step;
   lab: {kind: 'lot'} | {
@@ -31,6 +34,7 @@ export type Case = {
 export const cases: Case[] = [
   {
     ...library['handover'],
+    lessons: lessons['handover'],
     lab: {kind:'lot'},
     recovery: {
       mode: 'recover', key: [1],
@@ -106,6 +110,7 @@ export const cases: Case[] = [
   },
   {
     ...library['payments'],
+    lessons: lessons['payments'],
     lab: {
       kind: 'compare',
       title: tr('Compare payment instructions', '比對匯款資料', 'Comparar instrucciones'),
@@ -185,6 +190,7 @@ export const cases: Case[] = [
   },
   {
     ...library['ai'],
+    lessons: lessons['ai'],
     lab: {
       kind: 'compare',
       title: tr('Check the promise', '逐欄核對承諾', 'Revisar la promesa'),
@@ -264,6 +270,7 @@ export const cases: Case[] = [
   },
   {
     ...library['digital-tools'],
+    lessons: lessons['digital-tools'],
     lab: {
       kind: 'compare',
       title: tr('Version history', '打開版本歷程', 'Historial de versiones'),

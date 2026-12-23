@@ -28,7 +28,7 @@ def build(output, data):
             }
             activity = {'id': 'CASE-' + name, 'title': title, 'lessons': [],
                         'launch_data': 'training:retry-on-completion'}
-            scorm_archive(output / (name + '.zip'), activity, files, passing_score=0.75)
+            scorm_archive(output / (name + '.zip'), activity, files, passing_score=None)
 
 
 if __name__ == '__main__':

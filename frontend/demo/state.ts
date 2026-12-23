@@ -1,4 +1,4 @@
-import { createData, type DemoData } from './data.ts';
+import { addFinals, createData, type DemoData } from './data.ts';
 export const storageKey = 'training-demo-state';
 type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem' | 'removeItem'>;
 export function createState(storage?: Storage, now = Date.now()) {
@@ -27,6 +27,9 @@ export function createState(storage?: Storage, now = Date.now()) {
             if (existing) existing.package = course.package;
           } else saved.courses.push({...course, id: ++next});
         }
+      }
+      if (saved.showcaseVersion !== data.showcaseVersion) {
+        addFinals(saved.courses,saved.exams,data.exams[0]);
         saved.showcaseVersion = data.showcaseVersion;
       }
       data = saved;

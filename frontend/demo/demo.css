@@ -49,3 +49,13 @@ body .app-shell { min-height: calc(100vh - var(--demo-bar-height)); }
   .demo-bar select { margin-right: auto; }
 }
 .demo-message[role="alert"] { background: var(--surface); color: var(--warning); }
+
+.final-exam { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--stroke-subtle); gap: 4px 12px; font-size: 14px; color: var(--text-secondary); }
+.final-exam strong { display: flex; align-items: center; gap: 6px; color: var(--brand-blue); }
+.final-exam span, .final-exam .exam-result { grid-column: 1; }
+.final-exam .exam-start { grid-column: 2; grid-row: 1 / 4; background: var(--brand-blue); color: var(--surface); min-height: 44px; }
+.final-exam .exam-result { font-weight: 650; color: var(--brand-pink); text-decoration: underline; padding: 10px 0; }
+@media (max-width: 490px), (min-width:761px) and (max-width:970px) {
+  .final-exam { grid-template-columns: minmax(0,1fr); }
+  .final-exam .exam-start { grid-column: 1; grid-row: auto; margin-top: 8px; }
+}

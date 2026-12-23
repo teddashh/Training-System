@@ -26,7 +26,7 @@ class ShowcaseArchiveTests(unittest.TestCase):
                     self.assertIsNone(archive.testzip())
                     manifest = ET.fromstring(archive.read('imsmanifest.xml'))
                     self.assertEqual(manifest.findtext('.//{*}title'), title)
-                    self.assertEqual(manifest.findtext('.//{*}minNormalizedMeasure'), '0.75')
+                    self.assertIsNone(manifest.find('.//{*}minNormalizedMeasure'))
                     resources = manifest.findall('.//{*}resource')
                     self.assertEqual(len(resources), 1)
                     self.assertEqual(resources[0].get('href'), 'index.html')

@@ -135,7 +135,7 @@ export function createRouter(state: DemoState, options: {
   const appPath = options.appPath || (path => path), t = options.t || (key => key), now = options.now || Date.now;
   // Translate authored fields only; identifiers, status codes, URLs and answers remain stable.
   const fields = new Set([
-    'title', 'module', 'question', 'choices', 'exam_title', 'description', 'text', 'category', 'department', 'user__department', 'departments', 'name', 'location', 'notes', 'options', 'grading_guide', 'course__title', 'detail'
+    'title', 'module', 'question', 'choices', 'exam_title', 'explanation', 'description', 'text', 'category', 'department', 'user__department', 'departments', 'name', 'location', 'notes', 'options', 'grading_guide', 'course__title', 'detail'
   ]);
   function localize(value: unknown, key = ''): unknown {
     if (key === 'question_pools') return value;
@@ -230,6 +230,7 @@ export function createRouter(state: DemoState, options: {
       return state.data.enrollments.some(e => {
         if (e.user_id !== person || e.status !== 'approved' || e.attendance === 'absent' || !exam.courses.includes(e.course))
           return false;
+        if (exam.completionRequired && !e.completed_at) return false;
         const c = state.data.courses.find(course => course.id === e.course);
         if (!c)
           return false;
@@ -287,6 +288,7 @@ export function createRouter(state: DemoState, options: {
     copy.id = Math.max(...exams.map(e => e.id)) + 1;
     copy.title = ('Copy of ' + source.title).slice(0, 200);
     copy.published = false;
+    if (!course) delete copy.completionRequired;
     copy.courses = course ? [course.id] : [];
     copy.course_links = course ? [{id: course.id, title: course.title, can_remove: true}] : [];
     copy.next_attempt_at = copy.next_round_at = copy.assignment_due_at = copy.last_result = copy.active_attempt_id = null;
@@ -395,6 +397,8 @@ export function createRouter(state: DemoState, options: {
     return json(publicAttempt(attempt));
   }
   function startAttempt(exam: typeof state.data.exams[number], owner: {id: number; display_name: string}, guest = false): Response {
+    if (exam.completionRequired && (guest || !isAvailableToMe(exam,owner.id)))
+      return error('You are not assigned to this exam.',403);
     const attempts = state.data.attempts.filter(a => a.exam_id === exam.id && a.user_id === owner.id);
     let active = attempts.find(a => a.status === 'in_progress');
     if (active && ((active.reopen_count || 0) > 0 || active.style === 'standard')) {
@@ -1698,6 +1702,7 @@ export function createRouter(state: DemoState, options: {
       }
       const measured = Number(field('cmi.progress_measure'));
       const progress = completed ? 100 : Number.isFinite(measured) ? Math.max(0, Math.min(99, Math.round(measured * 100))) : 0;
+      activity.progress = progress;
       // Enrollment retains the highest attainment. The modal describes only the active run.
       row.progress = Math.max(row.progress_known !== false ? row.progress : 0, progress);
       row.progress_known = true;

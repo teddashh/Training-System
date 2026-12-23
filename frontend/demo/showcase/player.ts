@@ -9,7 +9,7 @@ export type Scorm = {
   Terminate(value: string): string;
 };
 type Answer = { picks: number[]; seconds: number };
-type Bookmark = { slug: string; answers: Answer[]; review: boolean; draft?: number[] };
+type Bookmark = { slug: string; page: number; practicing?: boolean; answers: Answer[]; review: boolean; draft?: number[] };
 
 export function correct(step: Step, picks: number[]) {
   return step.key.length === picks.length && step.key.every((n, i) =>
@@ -22,22 +22,22 @@ export function itinerary(course: Case, answers: Answer[]) {
   return [...steps.slice(0, 2), course.recovery, ...steps.slice(2)];
 }
 
-function score(course: Case, steps: Step[], answers: Answer[]) {
-  return answers.filter((a, i) => steps[i].mode !== 'recover' && correct(steps[i], a.picks)).length / course.steps.length;
-}
-
 function validPicks(step: Step, picks: number[]) {
   return Array.isArray(picks) && picks.length <= step.key.length && new Set(picks).size === picks.length &&
     picks.every(n => Number.isInteger(n) && n >= 0 && n < step.options.length);
 }
 
 export function resume(course: Case, raw: string): Bookmark {
-  const fresh = {slug: course.slug, answers: [], review: false};
+  const fresh = {slug: course.slug, page: 0, answers: [], review: false};
   if (!raw) return fresh;
   try {
     const saved: Bookmark = JSON.parse(raw);
     if (saved.slug !== course.slug || !Array.isArray(saved.answers) || saved.answers.length > course.steps.length + 1 ||
         typeof saved.review !== 'boolean' || (saved.review && !saved.answers.length)) return fresh;
+    // Older case-only bookmarks retain practice answers but must start with instruction.
+    saved.page ??= 0;
+    if (!Number.isInteger(saved.page) || saved.page < 0 || saved.page > 3) return fresh;
+    if (saved.practicing !== true) delete saved.practicing;
     const steps = itinerary(course, saved.answers);
     if (saved.answers.length > steps.length) return fresh;
     for (const [i, answer] of saved.answers.entries()) {
@@ -66,29 +66,22 @@ export function save(api: Scorm, course: Case, lang: Locale, state: Bookmark, el
     write(path + 'id', course.slug + '-' + step.mode);
     write(path + 'type', step.mode === 'order' ? 'sequencing' : 'choice');
     const labels = step.options.map((o, n) => letter(n) + ' · ' + o[lang]);
-    write(path + 'weighting', step.mode === 'recover' ? 0 : 1);
+    write(path + 'weighting', 0);
     write(path + 'description', [step.prompt[lang], ...labels].join('  /  '));
     write(path + 'correct_responses.0.pattern', response(step.key));
     write(path + 'learner_response', response(picks));
     write(path + 'result', matched ? 'correct' : 'incorrect');
     write(path + 'latency', 'PT' + seconds.toFixed(2) + 'S');
   });
-  const count = state.answers.length;
-  const done = count === steps.length;
-  const result = score(course, steps, state.answers);
-  write('location', steps[count - Number(state.review)]?.mode || 'summary');
+  const done = state.page === 4;
+  const location = state.page < 3 ? 'lesson-' + (state.page + 1) :
+    done ? 'completed' : state.practicing ? 'practice' : 'checklist';
+  write('location', location);
   write('suspend_data', done ? '' : JSON.stringify(state));
-  write('progress_measure', count / steps.length);
+  write('progress_measure', state.page / 4);
   write('completion_status', done ? 'completed' : 'incomplete');
   write('exit', done ? 'normal' : 'suspend');
   write('session_time', 'PT' + elapsed.toFixed(2) + 'S');
-  if (done) {
-    write('score.min', 0);
-    write('score.max', 100);
-    write('score.raw', Math.round(result * 100));
-    write('score.scaled', result);
-    write('success_status', result >= 0.75 ? 'passed' : 'failed');
-  }
   if (api.Commit('') !== 'true') throw new Error('Commit');
 }
 
@@ -190,9 +183,9 @@ export function play(api: Scorm, course: Case, lang: Locale, image: string) {
     const i = answers.length - Number(state.review);
     const step = steps[i];
     const track = el('div', 'track');
-    steps.forEach((s, n) => track.append(el('span', answers[n] ? correct(s, answers[n].picks) ? 'good' : 'miss' : n === i ? 'now' : '')));
+    for (let n = 0; n < 4; n++) track.append(el('span', n < state.page ? 'good' : n === state.page ? 'now' : ''));
     const header = el('header');
-    header.append(el('strong', '', course.title[lang]), track, el('span', '', label('Pass', '及格', 'Mínimo') + ' 75%'));
+    header.append(el('strong', '', course.title[lang]), track, el('span', '', label('Course progress', '課程進度', 'Progreso') + ' · ' + state.page * 25 + '%'));
     root.replaceChildren(header);
     if (feedback) {
       const guidance = el('details', 'guidance');
@@ -200,24 +193,83 @@ export function play(api: Scorm, course: Case, lang: Locale, image: string) {
       guidance.append(el('summary', '', label('Instructor feedback', '講師回饋', 'Comentarios del instructor')), el('p','',feedback));
       root.append(guidance);
     }
-    if (!step) {
-      const percent = Math.round(score(course, steps, answers) * 100);
+    const move = (page: number, practice = false) => {
+      state.page = page;
+      if (practice) state.practicing = true;
+      else delete state.practicing;
+      reading = performance.now();
+      update();
+    };
+    const present = (node: HTMLElement, heading: HTMLElement) => {
+      root.append(node);
+      heading.tabIndex = -1;
+      heading.focus({preventScroll:true});
+      window.scrollTo(0,0);
+    };
+    const back = () => button(label('Previous lesson','上一節','Lección anterior'), () => move(state.page - 1));
+    const lesson = course.lessons[state.page];
+    if (lesson) {
+      const scene = el('section','scene lesson ' + course.slug);
+      const side = el('aside');
+      const art = el('img');
+      art.src = image;
+      art.alt = '';
+      const index = el('ol','syllabus');
+      course.lessons.forEach((unit, n) => {
+        const line = el('li','',unit.heading[lang]);
+        if (n === state.page) line.setAttribute('aria-current','step');
+        index.append(line);
+      });
+      side.append(art,index,workbench(course.steps[state.page === 2 && course.lab.kind === 'lot' ? 3 : 0]));
+      const body = el('section','teaching');
+      const heading = el('h1','',lesson.heading[lang]);
+      const example = el('section','worked');
+      example.append(el('h2','',label('Worked example','現場示範','Ejemplo resuelto')),el('p','',lesson.example[lang]));
+      const actions = el('div','lesson-actions');
+      if (state.page) actions.append(back());
+      actions.append(button(state.page === 2 ? label('Review the checklist','查看工作檢核表','Ver lista de control') :
+        label('Next lesson','下一節','Siguiente lección'), () => move(state.page + 1), 'primary'));
+      body.append(el('small','',course.role[lang] + '   ·   ' + label('Lesson','教學','Lección') + ' ' + (state.page + 1) + ' / 3'),
+        heading, el('p','',lesson.method[lang]), example, el('p','takeaway',lesson.takeaway[lang]), actions);
+      scene.append(side,body);
+      present(scene,heading);
+      return;
+    }
+    if (state.page === 4) {
+      const summary = el('section','summary completed');
+      const heading = el('h1','',label('Course complete','課程已完成','Curso completado'));
+      summary.append(el('small','',course.title[lang]),heading,el('p','',label(
+        'Save and close this course. Your learning platform records completion here. Any assigned exam is taken separately.',
+        '請按「儲存並關閉」回到學習平台。這裡記錄完課，若有指派課後考試，請回平台另行應試。',
+        'Guarda y cierra el curso. La plataforma registra la finalización. Los exámenes asignados se realizan por separado.')));
+      present(summary,heading);
+      return;
+    }
+    const checklist = label('Job checklist','工作檢核表','Lista de control');
+    if (!state.practicing || !step) {
       const report = el('section', 'summary');
-      const heading = el('h1', '', percent + '% · ' + (percent >= 75 ? label('Passed', '通過', 'Aprobado') : label('Try again', '未通過，請再試一次', 'Vuelve a intentarlo')));
-      report.append(heading, el('p', '', label('Review each decision below. Close the lesson for your activity report or open it again for a new attempt.',
-        '下方可回顧每個決定。關閉課程後可查看作答紀錄，重新開課即可再挑戰。',
-        'Revisa tus decisiones. Cierra la lección para consultar el informe o ábrela de nuevo para repetir.')));
+      const heading = el('h1','',checklist);
+      const list = el('ol','checklist');
+      for (const unit of course.lessons) list.append(el('li','',unit.takeaway[lang]));
+      report.append(el('small','',course.title[lang]),heading,list);
+      const actions = el('div','lesson-actions');
+      actions.append(back());
+      if (step) {
+        report.append(el('p','',label('Try a guided exercise if you want more practice. It carries no marks.',
+          '想多練一次，可以進入情境演練。練習不計分，也不影響完課。','Puedes practicar con un caso guiado sin calificación.')));
+        actions.append(button(answers.length || state.draft?.length ? label('Resume practice','繼續演練','Continuar práctica') :
+          label('Guided practice','情境演練','Práctica guiada'), () => move(3,true),'practice'));
+      }
+      actions.append(button(label('Complete course','確認完課','Completar curso'), () => move(4),'primary'));
+      report.append(actions);
+      if (answers.length) report.append(el('h2','',label('Practice notes','演練紀錄','Notas de práctica')));
       answers.forEach(({picks}, n) => {
         const item = steps[n];
         const row = el('details');
-        row.open = !correct(item, picks);
-        row.append(el('summary', '', (n + 1) + ' · ' + item.prompt[lang]), el('p', '', label('You chose', '你的選擇', 'Tu respuesta') + ' · ' +
-          picks.map(k => item.options[k][lang]).join(item.mode === 'order' ? ' → ' : ' + ')), explain(item, picks));
+        row.append(el('summary', '', (n + 1) + ' · ' + item.prompt[lang]), explain(item, picks));
         report.append(row);
       });
-      root.append(report);
-      heading.tabIndex = -1;
-      heading.focus();
+      present(report,heading);
       return;
     }
     const scene = el('section', 'scene ' + course.slug);
@@ -238,7 +290,7 @@ export function play(api: Scorm, course: Case, lang: Locale, image: string) {
       apply: label('New information', '新情況', 'Datos nuevos'),
     }[step.mode];
     const heading = el('h1', '', step.prompt[lang]);
-    board.append(el('small', '', (i + 1) + ' / ' + steps.length + '   ·   ' + mode), heading);
+    board.append(el('small','',label('Practice · ungraded','演練・不計分','Práctica sin nota')), el('small', '', (i + 1) + ' / ' + steps.length + '   ·   ' + mode), heading);
     scene.append(dossier, board);
     root.append(scene);
     const picks = answers[i]?.picks.slice() || state.draft?.slice() || [];
@@ -285,7 +337,7 @@ export function play(api: Scorm, course: Case, lang: Locale, image: string) {
     if (state.review) {
       const feedback = explain(step, picks);
       const next = button(step.mode === 'decide' && !correct(step, picks) ?
-        label('Handle the fallout', '處理後續狀況', 'Resolver el incidente') : i + 1 === steps.length ? label('See results', '查看成績', 'Ver resultado') :
+        label('Handle the fallout', '處理後續狀況', 'Resolver el incidente') : i + 1 === steps.length ? checklist :
         label('Continue', '繼續', 'Continuar'), () => {
         state.review = false;
         reading = performance.now();
@@ -301,6 +353,7 @@ export function play(api: Scorm, course: Case, lang: Locale, image: string) {
       heading.tabIndex = -1;
       heading.focus({preventScroll: true});
     }
+    if (i + 1 !== steps.length || !state.review) board.append(button(checklist, () => move(3),'leave-practice'));
   }
   function update() {
     try { persist(); } catch { fail(); return; }

@@ -1,3 +1,4 @@
+import finals from './showcase/finals.json' with {type:'json'};
 import { catalogue } from './showcase/library.ts';
 import {sampleClip, sampleLesson, type DemoLesson, type DemoStudy} from './lessons.ts';
 import type { TeachingTeam } from '../src/teaching.ts';
@@ -32,6 +33,30 @@ export type DemoBankQuestion = Question & {
   id: number; category: string; topic: string; language: string; tags: string[];
   archived: boolean; updated_at: string;
 };
+export type DemoExam = Exam & { completionRequired?: boolean };
+
+// Keep authored courses and exam IDs intact when upgrading an existing demo tab.
+export function addFinals(courses: Course[], exams: DemoExam[], template: Exam) {
+  let examId = Math.max(0,...exams.map(e => e.id));
+  let questionId = Math.max(0,...exams.flatMap(e => e.questions?.map(q => q.id || 0) || []));
+  for (const [id, paper] of Object.entries(finals)) {
+    const course = courses.find(c => c.package?.id === id);
+    if (!course) continue;
+    const questions = paper.questions.map((q, position): Question => ({
+      id: ++questionId, position, type: 'single', description:q.prompt, options:[...q.choices],
+      solution:[q.answer], explanation:q.explanation, points:20,
+    }));
+    exams.push({
+      ...template, id:++examId, title:paper.title, style:'standard', completionRequired:true,
+      description:'Select the best action for each situation. Five questions worth 20 points each. Review your responses before submitting. The 10-minute clock continues if you leave.',
+      courses:[course.id], course_links:[{id:course.id,title:course.title,can_remove:true}],
+      audience:'course', questions, question_count:questions.length, starts_at:null, ends_at:null,
+      max_attempts:2, effective_attempt_limit:2, attempts_remaining:2, pass_score:80, duration_minutes:10,
+      shuffle_options:true, shuffle_questions:true, available_to_me:false,
+    });
+  }
+}
+
 export type DemoData = ReturnType<typeof createData>;
 /** Canonical English catalogue keys are localized at the API boundary, including after reload. */
 export function createData(now = Date.now()) {
@@ -73,20 +98,20 @@ export function createData(now = Date.now()) {
   }
   const questions: Question[] = [
     {
-      id: 1, type: 'single', description: 'What should you do if an unexpected email asks for your company password?', options: ['Reply to the email', 'Report it to IT through the approved process', 'Forward it to everyone', 'Click the link to investigate'], solution: [1], points: 20
+      id: 1, type: 'single', description: 'A message asks you to renew access through a link before payroll closes. The sender name matches HR. What is the first action?', options: ['Ask the sender to confirm by replying to the same thread.', 'Report through the approved channel and check the internal HR portal directly.', 'Forward the message to colleagues to see if they received it.', 'Follow the link but stop before entering a password.'], solution: [1], points: 20
     },
     {
-      id: 2, type: 'multiple', description: 'Which actions support secure collaboration? Select all that apply.', options: ['Use approved shared workspaces', 'Grant access only to the people who need it', 'Write passwords in public documents', 'Review access permissions regularly'], solution: [0, 1, 3], points: 20
+      id: 2, type: 'multiple', description: 'An external consultant will review a confidential draft for one week. Which controls should the owner use? Select all that apply.', options: ['Use approved shared workspaces', 'Grant access only to the people who need it', 'Share a link that anyone with the address can forward and open', 'Set a review date to remove access at the end of the engagement'], solution: [0, 1, 3], points: 20
     },
-    { id: 3, type: 'short', description: 'Enter the word safety.', options: [], solution: ['safety'], answer_matching: ['normalized'], points: 10 },
-    { id: 4, type: 'integer', description: 'How many wheels are on a four-wheel vehicle?', options: [], solution: ['4'], points: 10 },
-    { id: 5, type: 'numeric', description: 'Enter one half as a decimal.', options: [], solution: ['0.5'], answer_tolerances: ['0.01'], points: 10 },
-    { id: 6, type: 'ordering', description: 'Put the work steps in order.', options: ['Plan', 'Check', 'Act'], solution: [0, 1, 2], points: 10 },
+    { id: 3, type: 'short', description: 'The access log lists HR-28 for payroll and IT-64 for a suspicious link. Which ticket ID belongs in the phishing incident record?', options: [], solution: ['IT-64'], answer_matching: ['normalized'], points: 10 },
+    { id: 4, type: 'integer', description: 'The dispatch board lists 18 forklifts. Two are awaiting inspection and two others are under repair. How many units must you exclude from the dispatch list?', options: [], solution: ['4'], points: 10 },
+    { id: 5, type: 'numeric', description: 'A forklift was unavailable from 09:40 until 10:10. Record the downtime in decimal hours.', options: [], solution: ['0.5'], answer_tolerances: ['0.01'], points: 10 },
+    { id: 6, type: 'ordering', description: 'The site requires a documented inspection before dispatch. Arrange the release steps in order.', options: ['Identify the equipment by its asset tag', 'Verify the inspection record for that unit', 'Record the release decision on the dispatch board'], solution: [0, 1, 2], points: 10 },
     {
-      id: 7, type: 'essay', description: 'Describe one practical way you would improve team communication.', options: [], solution: [], grading_guide: 'Look for a specific action and a clear benefit for the team.', points: 20
+      id: 7, type: 'essay', description: 'A customer update is due at 15:00. The revised plan is still pending. Write a handover note that names the owner, next check and fallback.', options: [], solution: [], grading_guide: 'Award 5 points each for current status, owner, a check before 15:00 and a fallback that avoids an unsupported promise.', points: 20
     },
   ];
-  const exams: Exam[] = ['Security & collaboration assessment', 'Forklift safety quiz', 'Workplace skills assessment'].map((title, i) => ({
+  const exams: DemoExam[] = ['Security & collaboration assessment', 'Forklift safety quiz', 'Workplace skills assessment'].map((title, i) => ({
     id: i + 1, style: 'internal', title, description: 'Check your understanding and review your results.', courses: [i === 1 ? 7 : i + 1], course_links: [{ id: i === 1 ? 7 : i + 1, title: titles[i === 1 ? 6 : i], can_remove: true }], available_to_me: true, assignment_due_at: null, last_result: null, has_passed: false, duration_minutes: 30, max_attempts: 5, retry_interval_minutes: 0, attempt_reset_minutes: 0, next_round_at: null, round_number: 1, round_attempts_used: 0, round_awaiting_grading: false, allow_skip: true, allow_response_review: true, next_attempt_at: null, server_time: relative(now, 0), pass_score: 70, published: true, starts_at: relative(now, -30), ends_at: relative(now, 90), questions: structuredClone(i === 0 ? questions.slice(0, 3) : i === 1 ? questions.slice(3, 6) : questions), question_count: i === 2 ? 7 : 3, attempts_used: 0, effective_attempt_limit: 5, attempts_remaining: 5, active_attempt_id: null, audience: i === 1 ? 'course' : 'all', allowed_departments: [], allowed_users: [], allowed_groups: [], can_manage: true, can_view_results: true, shuffle_questions: false, shuffle_options: false, questions_per_attempt: null
   }));
   const enrollments: DemoEnrollment[] = users.map<DemoEnrollment>((u, i) => ({
@@ -102,7 +127,7 @@ export function createData(now = Date.now()) {
     const manual_grades: Attempt['manual_grades'] = exam_id === 2 ? (i === 7 ? {} : { '6': { points: i === 8 ? 7 : 4 } }) : { '7': { points: failed ? 0 : 10 } };
     return {
       id: `demo-result-${i + 1}`, style: 'internal', exam_id, user_id: u.id, title: exams[exam_id - 1].title, person: u.display_name, number: 1, status: 'graded', deadline: relative(now, -i - 1), started_at: relative(now, -i - 1), submitted_at: relative(now, -i - 1 + 1 / 48), extra_time_minutes: 0, server_time: relative(now, 0), answers: {
-        '1': failed ? 0 : 1, '2': [0, 1, 3], '3': 'safety', '4': '4', '5': '0.5', '6': [0, 1, 2], '7': 'Agree on shared goals, then document meeting decisions and responsibilities.'
+        '1': failed ? 0 : 1, '2': [0, 1, 3], '3': 'IT-64', '4': '4', '5': '0.5', '6': [0, 1, 2], '7': 'Revised plan pending. Customer support lead will check at 14:45 and send a status update by 15:00 if still unconfirmed.'
       }, questions: structuredClone(exams[exam_id - 1].questions!), score, passed: !failed, pass_score: 70, manual_grades, allow_skip: true, review_available: true, question_count: exams[exam_id - 1].question_count, answer_revision: 1, grading_revision: 1
     };
   });
@@ -121,8 +146,9 @@ export function createData(now = Date.now()) {
       answer_tolerances: [], answer_matching: [], grading_guide: '', figure: null, figure_alt: '', figure_caption: '',
       ...q, id: q.id!, category: 'Core training', archived: false, topic: '', language: 'en', tags: [], updated_at: relative(now, 0),
     }));
+  addFinals(courses,exams,exams[0]);
   return {
-    showcaseVersion: 1,
+    showcaseVersion: 2,
     learning: sampleLearning(),
     learnerViewUser: null as number|null,
     registrationKeys: {7: 'demo-forklift-link'} as Record<number, string>,
@@ -135,7 +161,7 @@ export function createData(now = Date.now()) {
     trainingLinks: [] as (TrainingLink & {course:number})[], guestTrainingLink: '' as string, guestVerified: false, guestEmail: '', guestQuiz: 0, guestGeneral: '', trainingVisitors: [] as string[],
     scormActivity: [] as { id: number; course: number; user: number; started_at: string;
       saved_at: string | null; status: string; feedback: string;
-      nonce: string; sequence: number; suspend: string; score?: string; success?: string;
+      nonce: string; sequence: number; suspend: string; progress?: number; score?: string; success?: string;
       interactions?: {id:string; description:string; response:string; result:string; latency:string}[] }[],
     starters: { TW: {}, US: {} } as Record<'TW' | 'US', Record<string, number>>,
     announcements: [] as Announcement[],

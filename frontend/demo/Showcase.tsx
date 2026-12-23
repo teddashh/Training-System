@@ -1,8 +1,9 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { ArrowRight, Clock3, ListChecks, Play } from 'lucide-react';
+import { ArrowRight, BookOpen, ListChecks, LockKeyhole, Play } from 'lucide-react';
 import { api } from '../src/api';
 import { LanguagePicker, t, useLocale } from '../src/i18n';
 import { appPath } from '../src/paths';
+import { examLearnerState } from '../src/examLearnerState';
 import type { Course } from '../src/types';
 import { ErrorBox, Spinner } from '../src/ui';
 import { catalogue } from './showcase/library';
@@ -11,13 +12,39 @@ import type { DemoState } from './state';
 const ScormPlayer = lazy(() => import('../src/Courses').then(({ScormPlayer}) => ({default: ScormPlayer})));
 const ScormReport = lazy(() => import('../src/ScormReport'));
 
+function workspace(path: string) {
+  return appPath('/?route=' + encodeURIComponent(appPath(path)));
+}
+
+function FinalExam({course, state}: {course:Course; state:DemoState}) {
+  const paper = state.data.exams.find(e => e.completionRequired && e.courses.includes(course.id) && e.published);
+  const exam = course.assessments.find(a => a.id === paper?.id);
+  const status = exam?.available_to_me ? examLearnerState(exam).state : null;
+  const result = exam?.last_result;
+  const canStart = status === 'ready' || status === 'active' || status === 'retake';
+  return <div className="final-exam">
+    <strong>{!status && <LockKeyhole size={16}/>}{t('End-of-course exam')}</strong>
+    {exam && status ? <>
+      <span>{exam.title}</span>
+      {result && <a className="exam-result" href={workspace('/attempt/' + result.id)}>
+        {t('View exam result')}{result.score != null && ' · ' + result.score + ' · ' + (result.passed ? t('Passed') : t('Failed'))}
+      </a>}
+      {canStart && <a className="btn exam-start" href={workspace('/exams?exam=' + exam.id + '&action=start')}>
+        {status === 'active' ? t('Resume') : status === 'retake' ? t('Retake') : t('Review exam rules')} <ArrowRight size={16}/>
+      </a>}
+      {!canStart && !result && <span>{t('Exam unavailable')}</span>}
+    </> : <span>{paper && !course.enrollment?.completed_at ?
+      t('Complete and close the course to unlock the exam.') : t('Exam unavailable')}</span>}
+  </div>;
+}
+
 export default function Showcase({state}: {state: DemoState}) {
   const lang = useLocale();
   const [courses, setCourses] = useState<Course[]>();
   const [playing, setPlaying] = useState<Course>();
   const [error, setError] = useState('');
   const [report, setReport] = useState<{course:Course; mine:boolean}>();
-  const saved = () => { /* State is read again when the player closes. */ };
+  const [revision, refresh] = useState(0);
   useEffect(() => {
     let active = true;
     api<Course[]>('courses/').then(rows => {
@@ -31,19 +58,20 @@ export default function Showcase({state}: {state: DemoState}) {
       if (!target) history.replaceState({}, '', appPath('/'));
     }).catch(err => { if (active) setError(err.message); });
     return () => { active = false; };
-  }, []);
+  }, [revision]);
   function closeCourse() {
     history.replaceState({}, '', appPath('/'));
     setPlaying(undefined);
+    refresh(n => n + 1);
   }
   return <main className="showcase">
     <nav>
       <strong>Training System <span> / SCORM 2004</span></strong>
       <LanguagePicker />
-      <a className="btn" href={appPath('/?route=' + encodeURIComponent(appPath('/my-training')))}>{t('Open workspace')} <ArrowRight size={16}/></a>
+      <a className="btn" href={workspace('/my-training')}>{t('Open workspace')} <ArrowRight size={16}/></a>
     </nav>
-    <h1>{t('Make the call')}</h1>
-    <p>{t('Inspect the evidence, choose a response and see the outcome. Close a lesson to resume it or inspect your SCORM record in this tab.')}</p>
+    <h1>{t('Workplace training')}</h1>
+    <p>{t('Study three lessons, follow the worked examples and save the job checklist. Practice is optional and ungraded.')}</p>
     <ErrorBox message={error} />
     {!courses && !error && <Spinner />}
     <div className="case-grid">
@@ -54,30 +82,31 @@ export default function Showcase({state}: {state: DemoState}) {
         return <article key={item.slug} data-course={item.slug}>
           <img width="1200" height="600" src={appPath('/covers/' + item.cover + '.svg')} alt="" />
           <section>
-            <div className="case-meta"><strong>0{index + 1} / {item.role[lang]}</strong><span><Clock3 size={15}/> {t('4 min')}</span></div>
+            <div className="case-meta"><strong>0{index + 1} / {item.role[lang]}</strong><span><BookOpen size={15}/> {t('3 lessons')}</span></div>
             <h2>{item.title[lang]}</h2>
             <p>{item.summary[lang]}</p>
-            {last && <strong className="case-result">{last.score != null ? last.score + '% · ' +
-              (last.success === 'passed' ? t('Passed') : t('Failed')) : t('In progress') + ' · ' + (last.interactions?.length || 0) + (last.interactions?.[1]?.result === 'incorrect' ? '/5' : '/4')}</strong>}
+            {last && <strong className="case-result">{last.status === 'completed' ? t('Completed') :
+              t('In progress') + ' · ' + (last.progress ?? 0) + '%'}</strong>}
             <div className="case-actions">
               <button className="btn primary" onClick={() => {
                 history.replaceState({}, '', appPath('/?course=' + item.slug));
                 setPlaying(course);
               }}><Play size={16}/>
-                {last?.status === 'completed' ? t('Try again') : last ? t('Resume') : t('Play scenario')}</button>
+                {last?.status === 'completed' ? t('Review this course') : last ? t('Resume') : t('Start course')}</button>
               {last && <button className="btn" onClick={() => setReport({course,mine:true})}><ListChecks size={16}/>{t('My SCORM activity')}</button>}
-              <a className="btn" href={appPath('/courses/' + item.slug + '-' + lang + '.zip')}>SCORM ZIP ↓</a>
+              <a className="btn" href={appPath('/courses/' + item.slug + '-' + lang + '.zip')}>SCORM {t('Course ZIP')} ↓</a>
               {course.can_manage && <button className="text-btn" onClick={() => setReport({course,mine:false})}>{t('Class activity')}</button>}
             </div>
+            <FinalExam course={course} state={state} />
           </section>
         </article>;
       })}
     </div>
     <footer><span>{t('Use the demo bar to switch roles. Reset clears all demo activity.')}</span>
-      {state.data.view === 'admin' && <a href={appPath('/?route=' + encodeURIComponent(appPath('/settings')))}>{t('Browse the Taiwan and US course libraries')}</a>}
+      {state.data.view === 'admin' && <a href={workspace('/settings')}>{t('Browse the Taiwan and US course libraries')}</a>}
     </footer>
     <Suspense fallback={<Spinner />}>
-      {playing && <ScormPlayer course={playing} onSaved={saved} onClose={closeCourse} />}
+      {playing && <ScormPlayer course={playing} onSaved={() => {}} onClose={closeCourse} />}
       {report && <ScormReport {...report} onClose={() => setReport(undefined)} />}
     </Suspense>
   </main>;

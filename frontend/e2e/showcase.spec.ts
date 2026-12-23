@@ -28,22 +28,39 @@ async function answer(frame: FrameLocator, choices: number[], correct = true) {
   await frame.locator('.primary').click();
 }
 
-test('the gallery bookmarks recovery, separates learner results and retains a failed attempt after retry', async ({page}) => {
+async function lessons(frame: FrameLocator) {
+  for (let page = 1; page <= 3; page++) {
+    await expect(frame.locator('.teaching small')).toContainText(page + ' / 3', {timeout:20000});
+    await expect(frame.locator('.worked')).toBeVisible();
+    await expect(frame.locator('.choice')).toHaveCount(0);
+    await frame.locator('.primary').click();
+  }
+  await expect(frame.locator('.checklist li')).toHaveCount(3);
+}
+
+async function complete(frame: FrameLocator) {
+  await frame.locator('.summary .primary').click();
+  await expect(frame.locator('.completed')).toBeVisible();
+  await expect(frame.locator('header')).toContainText('100%');
+}
+
+test('training precedes optional practice, resumes across languages and never grades practice', async ({page}) => {
   test.setTimeout(90000);
   await page.setViewportSize({width: 390, height: 850});
   await page.goto(url + '?lang=zh-TW&course=handover');
   const frame = page.frameLocator('.scorm-frame');
   const close = page.locator('.learning-player .modal-footer .primary');
-  await expect(frame.locator('.primary')).toBeDisabled();
+  await lessons(frame);
+  await frame.locator('.practice').click();
   await answer(frame, [3,1]);
   await answer(frame, [0], false);
-  await expect(frame.locator('small')).toContainText('補救演練');
+  await expect(frame.locator('.board small').last()).toContainText('補救演練');
   await page.locator('.learning-player .language-picker select').selectOption('es');
-  await expect(frame.locator('small')).toContainText('Recuperación');
+  await expect(frame.locator('.board small').last()).toContainText('Recuperación');
   await close.click();
   await expect(close).toHaveCount(0);
   const card = page.locator('[data-course="handover"]');
-  await expect(card.locator('.case-result')).toContainText('2/5');
+  await expect(card.locator('.case-result')).toContainText('75%');
   await page.reload();
   await card.locator('.primary').click();
   await answer(frame, [1]);
@@ -53,12 +70,15 @@ test('the gallery bookmarks recovery, separates learner results and retains a fa
   await expect(frame.locator('.choice b').first()).toHaveText('1×');
   await frame.locator('.primary').click();
   await answer(frame, [1]);
-  await expect(frame.locator('.summary h1')).toContainText('50%');
+  await expect(frame.locator('.summary details')).toHaveCount(5);
+  await complete(frame);
   await close.click();
   await expect(close).toHaveCount(0);
   await card.locator('.primary').click();
+  await lessons(frame);
+  await frame.locator('.practice').click();
   for (const picks of [[1,3],[2],[2,0,1],[1]]) await answer(frame,picks);
-  await expect(frame.locator('.summary h1')).toContainText('100%');
+  await complete(frame);
   await close.click();
   await expect(close).toHaveCount(0);
   await card.locator('button.btn:not(.primary)').click();
@@ -78,7 +98,7 @@ test('the gallery bookmarks recovery, separates learner results and retains a fa
   await expect(card.locator('.primary')).toBeVisible();
   await card.locator('.primary').click();
   await expect(frame.locator('.guidance')).toHaveCount(0);
-  await answer(frame,[1,3]);
+  await frame.locator('.teaching .primary').click();
   await close.click();
   await expect(close).toHaveCount(0);
   await page.locator('.demo-bar select').selectOption('admin');
@@ -93,7 +113,7 @@ test('the gallery bookmarks recovery, separates learner results and retains a fa
   await page.locator('.demo-bar select').selectOption('learner');
   await expect(card.locator('.text-btn')).toHaveCount(0);
   await card.locator('.primary').click();
-  await frame.locator('.guidance summary').click();
+  await expect(frame.locator('.teaching small')).toContainText('2 / 3');
   await expect(frame.locator('.guidance p')).toHaveText('Recheck <A17> before loading');
 });
 
@@ -115,7 +135,8 @@ test('downloaded SCORM 2004 package resumes and reports all four decisions throu
   const frame = page.frameLocator('.scorm-frame').frameLocator('#sco');
   const close = page.locator('.learning-player .modal-footer .primary');
   await page.goto(entry);
-  await frame.locator('.choice').first().waitFor({timeout: 20000});
+  await lessons(frame);
+  await frame.locator('.practice').click();
   await frame.locator('.choice').nth(1).click();
   await close.click();
   await expect(close).toHaveCount(0);
@@ -127,35 +148,36 @@ test('downloaded SCORM 2004 package resumes and reports all four decisions throu
   await expect(close).toHaveCount(0);
   await page.goto(entry);
   await frame.locator('.choice').first().waitFor({timeout: 20000});
-  await expect(frame.locator('small')).toContainText('2 / 4');
+  await expect(frame.locator('.board small').last()).toContainText('2 / 4');
   await answer(frame,[0],false);
   await answer(frame,[1]);
   await answer(frame,[0,1,2],false);
   await answer(frame,[1]);
-  await expect(frame.locator('.summary h1')).toContainText('50%');
+  await expect(frame.locator('.summary details')).toHaveCount(5);
+  await complete(frame);
   await close.click();
   await expect(close).toHaveCount(0);
   const path = 'courses/' + course.id + '/scorm-sessions/';
   const previous = await (await page.request.get('/api/' + path + '?mine=1')).json();
-  expect(previous.items[0]).toMatchObject({status:'completed',success:'failed',score:'50'});
+  expect(previous.items[0]).toMatchObject({status:'completed',score:null});
   const feedback = await page.request.post('/api/' + path, {
     headers: await csrfHeaders(page), data: {session: previous.items[0].id, feedback: 'Reconcile A17'},
   });
   expect(feedback.ok()).toBeTruthy();
   await page.goto(entry);
-  await frame.locator('.choice').first().waitFor({timeout: 20000});
-  await expect(frame.locator('.guidance p')).toHaveText('Reconcile A17');
-  await expect(frame.locator('small')).toContainText('1 / 4');
+  await expect(frame.locator('.guidance p')).toHaveText('Reconcile A17', {timeout:20000});
+  await lessons(frame);
+  await frame.locator('.practice').click();
   for (const picks of [[1,3],[2],[2,0,1],[1]]) await answer(frame, picks);
-  await expect(frame.locator('.summary h1')).toContainText('100%');
+  await complete(frame);
   await close.click();
   await expect(close).toHaveCount(0);
   const report = await page.request.get('/api/' + path + '?mine=1');
   expect(report.ok()).toBeTruthy();
   const {items} = await report.json();
-  expect(items[0]).toMatchObject({status:'completed',success:'passed',score:'100'});
+  expect(items[0]).toMatchObject({status:'completed',score:null});
   expect(items[0].interactions).toHaveLength(4);
-  expect(items[1]).toMatchObject({status:'completed',success:'failed',score:'50'});
+  expect(items[1]).toMatchObject({status:'completed',score:null});
   expect(items[1].interactions).toHaveLength(5);
   expect(items[0].interactions[2]).toMatchObject({type:'sequencing',result:'correct'});
 });
@@ -169,17 +191,57 @@ test('on a phone, each case has usable source records and a reversible decision'
   await expect(slider).toBeVisible();
   await slider.fill('108');
   await expect(frame.locator('.lot-totals')).toContainText('待判 · 12');
-  await expect(frame.locator('.primary')).toBeDisabled();
+  await expect(frame.locator('.worked')).toBeVisible();
   const close = page.locator('.learning-player .modal-footer .primary');
   await close.click();
+  await expect(close).toHaveCount(0);
   for (const [slug,expected] of [['payments','5806'],['ai','保證'],['digital-tools','8,920']]) {
     await page.locator('[data-course="' + slug + '"] .primary').click();
     await frame.locator('.sources button').last().click();
     await expect(frame.locator('.workbench dl')).toContainText(expected);
     await frame.locator('.sources button').first().click();
     await expect(frame.locator('.workbench dl')).not.toContainText(expected);
-    await expect(frame.locator('.primary')).toBeDisabled();
+    await expect(frame.locator('.worked')).toBeVisible();
     expect(await frame.locator('body').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     await close.click();
+    await expect(close).toHaveCount(0);
   }
+});
+
+test('completion unlocks the separate, shuffled exam with a reviewable submitted result', async ({page}) => {
+  test.setTimeout(90000);
+  await page.goto(url+'?lang=en');
+  const card = page.locator('[data-course="handover"]');
+  await page.locator('.demo-bar select').selectOption('learner');
+  await expect(card.locator('.text-btn')).toHaveCount(0);
+  await expect(card.locator('.final-exam')).toBeVisible();
+  await expect(card.locator('.final-exam a')).toHaveCount(0);
+  await card.locator('.case-actions .primary').click();
+  const frame = page.frameLocator('.scorm-frame');
+  await lessons(frame);
+  // The learner may complete without answering any practice questions.
+  await complete(frame);
+  await page.locator('.learning-player .modal-footer .primary').click();
+  await card.locator('.final-exam a').click();
+  const preflight = page.getByRole('dialog');
+  await expect(preflight).toContainText('Shift handover assessment',{timeout:15000});
+  await preflight.locator('.modal-footer .primary').click();
+  const bank: {prompt:string;choices:string[];answer:number}[] =
+    JSON.parse(readFileSync(root+'demo/showcase/finals.json','utf8'))['demo-handover'].questions;
+  const sheet = page.locator('.question-paper');
+  for (let i=0;i<5;i++) {
+    await expect(sheet.getByRole('radio')).toHaveCount(4);
+    const prompt = await sheet.innerText();
+    const current = bank.find(q=>prompt.includes(q.prompt))!;
+    expect(current).toBeDefined();
+    await sheet.getByText(current.choices[current.answer],{exact:true}).click();
+    await expect(sheet).not.toContainText('Correct answer');
+    await sheet.locator('.question-paper-footer .primary').click();
+  }
+  await page.getByRole('dialog').getByRole('button',{name:'Confirm submission',exact:true}).click();
+  await expect(page.locator('.result-score')).toContainText('100');
+  await page.goto(url);
+  await expect(card.locator('.final-exam')).toContainText('100');
+  await card.locator('.final-exam a').click();
+  await expect(page.locator('.result-score')).toContainText('100');
 });

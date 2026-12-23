@@ -194,36 +194,6 @@
     "zh-TW": "實作課程",
     "es": "Sesión práctica"
   },
-  "What should you do if an unexpected email asks for your company password?": {
-    "en": "What should you do if an unexpected email asks for your company password?",
-    "zh-TW": "收到來路不明的電子郵件要求提供公司密碼時，應該怎麼做？",
-    "es": "¿Qué debes hacer si un correo inesperado solicita tu contraseña de la empresa?"
-  },
-  "Reply to the email": {
-    "en": "Reply to the email",
-    "zh-TW": "回覆該郵件",
-    "es": "Responder al correo"
-  },
-  "Report it to IT through the approved process": {
-    "en": "Report it to IT through the approved process",
-    "zh-TW": "透過核准的流程向資訊部門通報",
-    "es": "Informar a TI mediante el proceso autorizado"
-  },
-  "Forward it to everyone": {
-    "en": "Forward it to everyone",
-    "zh-TW": "轉寄給所有人",
-    "es": "Reenviarlo a todo el mundo"
-  },
-  "Click the link to investigate": {
-    "en": "Click the link to investigate",
-    "zh-TW": "點擊連結調查",
-    "es": "Hacer clic en el enlace para investigar"
-  },
-  "Which actions support secure collaboration? Select all that apply.": {
-    "en": "Which actions support secure collaboration? Select all that apply.",
-    "zh-TW": "哪些行為有助於安全協作？請選出所有正確答案。",
-    "es": "¿Qué acciones favorecen la colaboración segura? Selecciona todas las correctas."
-  },
   "Use approved shared workspaces": {
     "en": "Use approved shared workspaces",
     "zh-TW": "使用核准的共用工作空間",
@@ -233,46 +203,6 @@
     "en": "Grant access only to the people who need it",
     "zh-TW": "僅授權給需要存取的人員",
     "es": "Dar acceso solo a quienes lo necesitan"
-  },
-  "Write passwords in public documents": {
-    "en": "Write passwords in public documents",
-    "zh-TW": "將密碼寫在公開文件中",
-    "es": "Escribir contraseñas en documentos públicos"
-  },
-  "Review access permissions regularly": {
-    "en": "Review access permissions regularly",
-    "zh-TW": "定期檢查存取權限",
-    "es": "Revisar los permisos de acceso periódicamente"
-  },
-  "Enter the word safety.": {
-    "en": "Enter the word safety.",
-    "zh-TW": "請輸入英文單字 safety。",
-    "es": "Escribe la palabra inglesa safety."
-  },
-  "How many wheels are on a four-wheel vehicle?": {
-    "en": "How many wheels are on a four-wheel vehicle?",
-    "zh-TW": "四輪車有幾個輪子？",
-    "es": "¿Cuántas ruedas tiene un vehículo de cuatro ruedas?"
-  },
-  "Enter one half as a decimal.": {
-    "en": "Enter one half as a decimal.",
-    "zh-TW": "請以小數輸入二分之一。",
-    "es": "Escribe un medio como número decimal."
-  },
-  "Put the work steps in order.": {
-    "en": "Put the work steps in order.",
-    "zh-TW": "請排列工作步驟的順序。",
-    "es": "Ordena los pasos del trabajo."
-  },
-  "Describe one practical way you would improve team communication.": {
-    "en": "Describe one practical way you would improve team communication.",
-    "zh-TW": "請說明一項改善團隊溝通的實際做法。",
-    "es": "Describe una forma práctica de mejorar la comunicación del equipo."
-  },
-  "Look for a specific action and a clear benefit for the team.": {
-    "en": "Look for a specific action and a clear benefit for the team.",
-    "zh-TW": "確認是否提出具體行動及對團隊的明確效益。",
-    "es": "Busca una acción concreta y un beneficio claro para el equipo."
   },
   "Security & collaboration assessment": {
     "en": "Security & collaboration assessment",
@@ -309,11 +239,6 @@
     "zh-TW": "結束之前",
     "es": "Antes de terminar"
   },
-  "Agree on shared goals, then document meeting decisions and responsibilities.": {
-    "en": "Agree on shared goals, then document meeting decisions and responsibilities.",
-    "zh-TW": "先就共同目標達成共識，再記錄會議決議與責任分工。",
-    "es": "Acuerda objetivos comunes y documenta las decisiones y responsabilidades de la reunión."
-  },
   "Reset": {
     "en": "Reset",
     "zh-TW": "重設",
@@ -334,30 +259,10 @@
     "zh-TW": "進入工作區",
     "es": "Abrir espacio"
   },
-  "Make the call": {
-    "en": "Make the call",
-    "zh-TW": "換你來做決定",
-    "es": "Tú decides"
-  },
-  "Inspect the evidence, choose a response and see the outcome. Close a lesson to resume it or inspect your SCORM record in this tab.": {
-    "en": "Inspect the evidence, choose a response and see the outcome. Close a lesson to resume it or inspect your SCORM record in this tab.",
-    "zh-TW": "從現場紀錄找線索，做決定，看看結果。關閉課程後，在同一分頁可續讀或查看逐題紀錄。",
-    "es": "Examina las pistas, decide y observa el resultado. Cierra la lección para retomarla o consultar tu informe en esta pestaña."
-  },
   "Course unavailable": {
     "en": "Course unavailable",
     "zh-TW": "目前無法開啟這門課",
     "es": "Curso no disponible"
-  },
-  "4 min": {
-    "en": "4 min",
-    "zh-TW": "4 分鐘",
-    "es": "4 min"
-  },
-  "Play scenario": {
-    "en": "Play scenario",
-    "zh-TW": "開始挑戰",
-    "es": "Iniciar caso"
   },
   "Use the demo bar to switch roles. Reset clears all demo activity.": {
     "en": "Use the demo bar to switch roles. Reset clears all demo activity.",
@@ -418,5 +323,770 @@
     "en": "Class activity",
     "zh-TW": "全班播放紀錄",
     "es": "Actividad del grupo"
+  },
+  "Workplace training": {
+    "en": "Workplace training",
+    "zh-TW": "職場實務課程",
+    "es": "Formación en el trabajo"
+  },
+  "Study three lessons, follow the worked examples and save the job checklist. Practice is optional and ungraded.": {
+    "en": "Follow three worked lessons and review the job checklist. Practice is optional and ungraded. Complete and close the course to take a separate exam.",
+    "zh-TW": "先上三節課，跟著示範操作，再看工作檢核表。情境演練不計分。確認完課並關閉教材後，即可另外參加考試。",
+    "es": "Estudia tres lecciones y consulta la lista de control. La práctica es opcional y sin nota. Completa y cierra el curso para acceder al examen independiente."
+  },
+  "3 lessons": {
+    "en": "3 lessons",
+    "zh-TW": "3 節課",
+    "es": "3 lecciones"
+  },
+  "Review this course": {
+    "en": "Review this course",
+    "zh-TW": "重新閱讀",
+    "es": "Repasar curso"
+  },
+  "Order B62 lists 240 assembled units. Of these, 12 are held for inspection and 6 others need rework. All remaining units are released. What quantity belongs on the shipping authorization?": {
+    "en": "Order B62 lists 240 assembled units. Of these, 12 are held for inspection and 6 others need rework. All remaining units are released. What quantity belongs on the shipping authorization?",
+    "zh-TW": "工單 B62 已組裝 240 件，其中 12 件待驗，另有 6 件須重工，其餘均已放行。出貨核准單應填幾件？",
+    "es": "La orden B62 incluye 240 piezas montadas. Hay 12 retenidas y otras 6 para reproceso. El resto está autorizado. ¿Cuántas se pueden enviar?"
+  },
+  "228 units": {
+    "en": "228 units",
+    "zh-TW": "228 件",
+    "es": "228 piezas"
+  },
+  "234 units": {
+    "en": "234 units",
+    "zh-TW": "234 件",
+    "es": "234 piezas"
+  },
+  "222 units": {
+    "en": "222 units",
+    "zh-TW": "222 件",
+    "es": "222 piezas"
+  },
+  "240 units": {
+    "en": "240 units",
+    "zh-TW": "240 件",
+    "es": "240 piezas"
+  },
+  "Subtract both held and rework quantities from the assembled total.": {
+    "en": "Subtract both held and rework quantities from the assembled total.",
+    "zh-TW": "總數要同時扣除待驗與重工件數。",
+    "es": "Descuenta del total tanto las piezas retenidas como las de reproceso."
+  },
+  "The board and the release log agree, but the last tote carries a different work order. The truck is waiting. What should you do first?": {
+    "en": "The board and the release log agree, but the last tote carries a different work order. The truck is waiting. What should you do first?",
+    "zh-TW": "看板與放行單數量相符，但最後一箱的標籤是另一張工單。貨車正在等候，第一步該怎麼做？",
+    "es": "El total coincide con el registro, pero la última caja indica otra orden. El camión espera. ¿Qué haces primero?"
+  },
+  "Set the tote aside and verify its order and release record.": {
+    "en": "Set the tote aside and verify its order and release record.",
+    "zh-TW": "隔離該箱，查核所屬工單及對應的放行單。",
+    "es": "Apartar la caja y comprobar su orden y autorización."
+  },
+  "Relabel it using the order on the board.": {
+    "en": "Relabel it using the order on the board.",
+    "zh-TW": "依看板工單重貼標籤。",
+    "es": "Cambiar la etiqueta según el tablero."
+  },
+  "Include it because the lot totals match.": {
+    "en": "Include it because the lot totals match.",
+    "zh-TW": "整批總數相符，將該箱一起裝車。",
+    "es": "Incluirla porque coincide el total."
+  },
+  "Load it separately and request a correction after departure.": {
+    "en": "Load it separately and request a correction after departure.",
+    "zh-TW": "分開裝車，發車後請生管補正紀錄。",
+    "es": "Cargarla aparte y pedir la corrección tras la salida."
+  },
+  "A matching total does not establish which lot the tote belongs to.": {
+    "en": "A matching total does not establish which lot the tote belongs to.",
+    "zh-TW": "總數相符仍無法證明該箱的批次。",
+    "es": "La coincidencia del total no acredita la procedencia de la caja."
+  },
+  "Which entry gives the incoming shift enough information to act on a missed inspection update?": {
+    "en": "Which entry gives the incoming shift enough information to act on a missed inspection update?",
+    "zh-TW": "如果品管未按時回覆，哪一筆交班紀錄能讓晚班直接採取行動？",
+    "es": "¿Qué anotación permite actuar si calidad no responde a tiempo?"
+  },
+  "B62 pending. Check with QA before dispatch.": {
+    "en": "B62 pending. Check with QA before dispatch.",
+    "zh-TW": "B62 待判，出貨前詢問品管。",
+    "es": "B62 pendiente. Consultar a calidad antes de enviar."
+  },
+  "B62, bin 5. Inspection expected after the break.": {
+    "en": "B62, bin 5. Inspection expected after the break.",
+    "zh-TW": "B62 在 5 號料箱，休息後預計檢驗。",
+    "es": "B62, caja 5. Inspección prevista tras el descanso."
+  },
+  "B62, 12 held. QA has the details. Delivery due tonight.": {
+    "en": "B62, 12 held. QA has the details. Delivery due tonight.",
+    "zh-TW": "B62 待判 12 件，詳情問品管，今晚交貨。",
+    "es": "B62, 12 retenidas. Calidad tiene los datos. Entrega hoy."
+  },
+  "B62, 12 held in bin 5. At 18:30 the shift lead calls QA if no release is recorded. Keep on hold.": {
+    "en": "B62, 12 held in bin 5. At 18:30 the shift lead calls QA if no release is recorded. Keep on hold.",
+    "zh-TW": "B62 待判 12 件在 5 號料箱。18:30 未見放行單由晚班領班聯絡品管，維持隔離。",
+    "es": "B62, 12 retenidas en caja 5. A las 18:30 el jefe llamará a calidad si falta autorización. Mantener retención."
+  },
+  "The next shift needs the quantity, location, owner, check time and fallback action.": {
+    "en": "The next shift needs the quantity, location, owner, check time and fallback action.",
+    "zh-TW": "交接須交代件數、位置、負責人、追蹤時間及逾時動作。",
+    "es": "Se necesitan cantidad, ubicación, responsable, hora y medida de respaldo."
+  },
+  "A batch has 72 accepted and 18 held. A signed note releases six of the held pieces. What should the new balance show?": {
+    "en": "A batch has 72 accepted and 18 held. A signed note releases six of the held pieces. What should the new balance show?",
+    "zh-TW": "某批合格 72 件、待判 18 件。品管簽核放行其中 6 件。更新後兩欄應如何登記？",
+    "es": "Un lote tiene 72 aceptadas y 18 retenidas. Una nota firmada libera seis de las retenidas. ¿Cuál es el nuevo saldo?"
+  },
+  "78 accepted, 18 held": {
+    "en": "78 accepted, 18 held",
+    "zh-TW": "合格 78、待判 18",
+    "es": "78 aceptadas, 18 retenidas"
+  },
+  "78 accepted, 12 held": {
+    "en": "78 accepted, 12 held",
+    "zh-TW": "合格 78、待判 12",
+    "es": "78 aceptadas, 12 retenidas"
+  },
+  "72 accepted, 12 held": {
+    "en": "72 accepted, 12 held",
+    "zh-TW": "合格 72、待判 12",
+    "es": "72 aceptadas, 12 retenidas"
+  },
+  "90 accepted, none held": {
+    "en": "90 accepted, none held",
+    "zh-TW": "合格 90、待判 0",
+    "es": "90 aceptadas, ninguna retenida"
+  },
+  "A transfer between statuses must preserve the total of 90.": {
+    "en": "A transfer between statuses must preserve the total of 90.",
+    "zh-TW": "同一批貨變更狀態，兩欄總數仍要維持 90 件。",
+    "es": "El cambio de estado mantiene el total de 90."
+  },
+  "At handover the receiving lead repeats the old dispatch limit after a partial release. How should the outgoing lead close the handover?": {
+    "en": "At handover the receiving lead repeats the old dispatch limit after a partial release. How should the outgoing lead close the handover?",
+    "zh-TW": "交班時接班領班仍複述部分放行前的出貨上限。交班人應如何結束交接？",
+    "es": "Tras una liberación parcial el responsable entrante repite el límite anterior. ¿Cómo cierras el relevo?"
+  },
+  "Leave the signed release in the folder for later.": {
+    "en": "Leave the signed release in the folder for later.",
+    "zh-TW": "把放行單留在資料夾供稍後查閱。",
+    "es": "Dejar la autorización en la carpeta para más tarde."
+  },
+  "Ask dispatch to adjust the count at loading.": {
+    "en": "Ask dispatch to adjust the count at loading.",
+    "zh-TW": "請出貨組裝車時自行調整。",
+    "es": "Pedir que expedición ajuste la cantidad al cargar."
+  },
+  "Reconcile the release together, update the log and confirm the new limit aloud.": {
+    "en": "Reconcile the release together, update the log and confirm the new limit aloud.",
+    "zh-TW": "一起核對放行單，更新交班紀錄並請接班人再次複述上限。",
+    "es": "Contrastar la autorización juntos, actualizar el registro y confirmar el límite en voz alta."
+  },
+  "Keep the old figure on the log until the next shift ends.": {
+    "en": "Keep the old figure on the log until the next shift ends.",
+    "zh-TW": "先保留原數字，到下一班結束再修正。",
+    "es": "Conservar la cifra anterior hasta el siguiente relevo."
+  },
+  "Resolve the mismatch before responsibility changes hands.": {
+    "en": "Resolve the mismatch before responsibility changes hands.",
+    "zh-TW": "移交責任前要把認知差異釐清。",
+    "es": "Resuelve la discrepancia antes de transferir la responsabilidad."
+  },
+  "Shift handover assessment": {
+    "en": "Shift handover assessment",
+    "zh-TW": "跨班交接實務考試",
+    "es": "Evaluación de relevo de turno"
+  },
+  "A supplier requests a new beneficiary in a familiar email thread. The PO and goods receipt match. Which fact still needs independent verification?": {
+    "en": "A supplier requests a new beneficiary in a familiar email thread. The PO and goods receipt match. Which fact still needs independent verification?",
+    "zh-TW": "往來已久的供應商在原郵件串要求改收款人，採購單與驗收單相符。還須獨立查證什麼？",
+    "es": "Un proveedor solicita otro beneficiario en un hilo habitual. Pedido y recepción coinciden. ¿Qué falta verificar de forma independiente?"
+  },
+  "Whether purchasing requested the goods": {
+    "en": "Whether purchasing requested the goods",
+    "zh-TW": "採購是否下過訂單",
+    "es": "Si compras pidió los bienes"
+  },
+  "Whether the supplier authorized the new beneficiary": {
+    "en": "Whether the supplier authorized the new beneficiary",
+    "zh-TW": "供應商是否授權這次收款人變更",
+    "es": "Si el proveedor autorizó al nuevo beneficiario"
+  },
+  "Whether the warehouse received the goods": {
+    "en": "Whether the warehouse received the goods",
+    "zh-TW": "倉庫是否收到貨",
+    "es": "Si el almacén recibió los bienes"
+  },
+  "Whether the invoice mentions the purchase order": {
+    "en": "Whether the invoice mentions the purchase order",
+    "zh-TW": "發票是否列出採購單號",
+    "es": "Si la factura menciona el pedido"
+  },
+  "Receiving establishes delivery. The change of beneficiary requires separate confirmation.": {
+    "en": "Receiving establishes delivery. The change of beneficiary requires separate confirmation.",
+    "zh-TW": "驗收確認到貨，變更收款人須另行確認。",
+    "es": "La recepción acredita la entrega. El cambio de beneficiario requiere otra confirmación."
+  },
+  "A signed bank letter and a new callback number arrive together. Which contact should you use to verify the request?": {
+    "en": "A signed bank letter and a new callback number arrive together. Which contact should you use to verify the request?",
+    "zh-TW": "銀行證明與新的回撥電話一起寄來，應使用哪個聯絡管道查證？",
+    "es": "Llegan juntos una carta bancaria firmada y un nuevo teléfono. ¿Qué contacto utilizas para verificar?"
+  },
+  "The branch number printed on the attachment": {
+    "en": "The branch number printed on the attachment",
+    "zh-TW": "附件所列的分行電話",
+    "es": "El teléfono de la sucursal del adjunto"
+  },
+  "The sender’s new direct line": {
+    "en": "The sender’s new direct line",
+    "zh-TW": "寄件人的新專線",
+    "es": "La línea nueva del remitente"
+  },
+  "The contact on a second email from the same thread": {
+    "en": "The contact on a second email from the same thread",
+    "zh-TW": "同一郵件串第二封信的聯絡人",
+    "es": "El contacto del segundo mensaje del hilo"
+  },
+  "The approved supplier contact recorded before the request": {
+    "en": "The approved supplier contact recorded before the request",
+    "zh-TW": "異動前就已核准的供應商聯絡資料",
+    "es": "El contacto autorizado registrado antes de la solicitud"
+  },
+  "The verification channel must be independent of the change request.": {
+    "en": "The verification channel must be independent of the change request.",
+    "zh-TW": "查證管道要獨立於本次異動要求。",
+    "es": "El canal debe ser independiente de la solicitud."
+  },
+  "The callback confirms the change. Policy requires a second approver, who is away. The payment cutoff is in five minutes. What is the next step?": {
+    "en": "The callback confirms the change. Policy requires a second approver, who is away. The payment cutoff is in five minutes. What is the next step?",
+    "zh-TW": "回撥查證屬實，依規定仍須第二人覆核，但覆核人不在。距離截止只剩五分鐘，應怎麼做？",
+    "es": "La llamada confirma el cambio. La política exige otra aprobación y el responsable está ausente. Faltan cinco minutos. ¿Cómo procedes?"
+  },
+  "Hold payment and seek an authorized alternate approver.": {
+    "en": "Hold payment and seek an authorized alternate approver.",
+    "zh-TW": "暫停付款，尋找有權代理的覆核人。",
+    "es": "Retener el pago y buscar un suplente autorizado."
+  },
+  "Release a small amount to confirm receipt.": {
+    "en": "Release a small amount to confirm receipt.",
+    "zh-TW": "先匯一筆小額款項確認收款。",
+    "es": "Enviar una cantidad pequeña para confirmar recepción."
+  },
+  "Pay the original account without checking its status.": {
+    "en": "Pay the original account without checking its status.",
+    "zh-TW": "不確認原帳戶狀態，直接匯到原帳戶。",
+    "es": "Pagar a la cuenta anterior sin comprobar su estado."
+  },
+  "Release the payment and obtain a signature tomorrow.": {
+    "en": "Release the payment and obtain a signature tomorrow.",
+    "zh-TW": "先放行，明天再補簽。",
+    "es": "Pagar y recabar la firma mañana."
+  },
+  "A callback establishes authenticity. Approval is a separate control.": {
+    "en": "A callback establishes authenticity. Approval is a separate control.",
+    "zh-TW": "回撥確認真實性，覆核是另一道必要程序。",
+    "es": "La llamada valida la autenticidad. La aprobación es un control distinto."
+  },
+  "The vendor denies changing accounts. Two other invoices in the payment batch use the same new destination. What do you do?": {
+    "en": "The vendor denies changing accounts. Two other invoices in the payment batch use the same new destination. What do you do?",
+    "zh-TW": "供應商否認變更帳戶，同批另有兩筆發票也使用新帳戶，該怎麼處理？",
+    "es": "El proveedor niega el cambio. Otras dos facturas del lote usan la misma cuenta nueva. ¿Qué haces?"
+  },
+  "Remove only the first invoice.": {
+    "en": "Remove only the first invoice.",
+    "zh-TW": "只移除第一筆發票。",
+    "es": "Retirar solo la primera factura."
+  },
+  "Ask the sender to replace all three PDFs.": {
+    "en": "Ask the sender to replace all three PDFs.",
+    "zh-TW": "請寄件人重寄三份附件。",
+    "es": "Pedir tres PDF nuevos al remitente."
+  },
+  "Hold all affected items, preserve the request and escalate internally.": {
+    "en": "Hold all affected items, preserve the request and escalate internally.",
+    "zh-TW": "暫停所有受影響款項，保留原始要求並向內部通報。",
+    "es": "Retener todos los pagos afectados, conservar la solicitud y avisar internamente."
+  },
+  "Return the batch to purchasing without documenting the discrepancy.": {
+    "en": "Return the batch to purchasing without documenting the discrepancy.",
+    "zh-TW": "整批退採購，不另記錄異常。",
+    "es": "Devolver el lote a compras sin registrar la discrepancia."
+  },
+  "Trace the affected destination across pending payments and retain evidence.": {
+    "en": "Trace the affected destination across pending payments and retain evidence.",
+    "zh-TW": "依異常收款帳戶追查未付款項並保留證據。",
+    "es": "Rastrea la cuenta en los pagos pendientes y conserva las pruebas."
+  },
+  "Which entry lets an independent reviewer reconstruct a callback?": {
+    "en": "Which entry lets an independent reviewer reconstruct a callback?",
+    "zh-TW": "哪一項紀錄足以讓覆核人還原查證過程？",
+    "es": "¿Qué registro permite reconstruir la llamada?"
+  },
+  "“Confirmed by phone” beside the bank entry": {
+    "en": "“Confirmed by phone” beside the bank entry",
+    "zh-TW": "在銀行欄註記「電話確認」",
+    "es": "«Confirmado por teléfono» junto a la cuenta"
+  },
+  "Approved directory reference, contact role, time, scope and outcome": {
+    "en": "Approved directory reference, contact role, time, scope and outcome",
+    "zh-TW": "核准通訊錄來源、聯絡人職務、時間、查證範圍和結果",
+    "es": "Referencia del directorio aprobado, cargo, hora, alcance y resultado"
+  },
+  "A copy of the request and its attachment": {
+    "en": "A copy of the request and its attachment",
+    "zh-TW": "異動申請及附件副本",
+    "es": "Copia de la solicitud y del adjunto"
+  },
+  "A screenshot showing a call duration": {
+    "en": "A screenshot showing a call duration",
+    "zh-TW": "顯示通話秒數的截圖",
+    "es": "Captura de la duración de la llamada"
+  },
+  "Reviewers need the independent source and what was actually verified.": {
+    "en": "Reviewers need the independent source and what was actually verified.",
+    "zh-TW": "覆核人需要確認聯絡資料來源及實際查證內容。",
+    "es": "Se necesitan el origen independiente y los datos verificados."
+  },
+  "Supplier payment controls assessment": {
+    "en": "Supplier payment controls assessment",
+    "zh-TW": "供應商付款查核考試",
+    "es": "Evaluación de controles de pago"
+  },
+  "Operations expects dispatch on May 8 if testing passes. A draft says “Delivery confirmed May 8.” Which wording can you approve?": {
+    "en": "Operations expects dispatch on May 8 if testing passes. A draft says “Delivery confirmed May 8.” Which wording can you approve?",
+    "zh-TW": "營運紀錄寫「若測試通過，預計 5 月 8 日出貨」。草稿寫「確認 5 月 8 日到貨」。哪一版可以核准？",
+    "es": "Operaciones prevé el envío el 8 de mayo si se superan las pruebas. El borrador confirma la entrega ese día. ¿Qué versión apruebas?"
+  },
+  "We guarantee dispatch on May 8.": {
+    "en": "We guarantee dispatch on May 8.",
+    "zh-TW": "保證 5 月 8 日出貨。",
+    "es": "Garantizamos el envío el 8 de mayo."
+  },
+  "We expect delivery on May 8 if testing passes.": {
+    "en": "We expect delivery on May 8 if testing passes.",
+    "zh-TW": "若測試通過，預計 5 月 8 日到貨。",
+    "es": "Prevemos la entrega el 8 de mayo si se superan las pruebas."
+  },
+  "Testing is complete and dispatch is planned for May 8.": {
+    "en": "Testing is complete and dispatch is planned for May 8.",
+    "zh-TW": "測試已完成，預定 5 月 8 日出貨。",
+    "es": "Las pruebas terminaron y el envío está previsto para el 8 de mayo."
+  },
+  "We expect to dispatch on May 8 if testing passes.": {
+    "en": "We expect to dispatch on May 8 if testing passes.",
+    "zh-TW": "若測試通過，預計 5 月 8 日出貨。",
+    "es": "Prevemos el envío el 8 de mayo si se superan las pruebas."
+  },
+  "Retain the original event, uncertainty and condition.": {
+    "en": "Retain the original event, uncertainty and condition.",
+    "zh-TW": "原紀錄中的動作、確定程度和條件都必須保留。",
+    "es": "Conserva el evento, la incertidumbre y la condición originales."
+  },
+  "Only fictional data is allowed in the writing tool. You need help with the tone of a complaint response. Which input meets this rule?": {
+    "en": "Only fictional data is allowed in the writing tool. You need help with the tone of a complaint response. Which input meets this rule?",
+    "zh-TW": "寫作工具只允許虛構資料。若想請工具調整客訴回覆的語氣，應使用哪種輸入？",
+    "es": "La herramienta solo admite datos ficticios. Quieres mejorar el tono de una respuesta a una reclamación. ¿Qué entrada cumple?"
+  },
+  "The email after removing the signature": {
+    "en": "The email after removing the signature",
+    "zh-TW": "移除簽名檔的原信",
+    "es": "El correo sin la firma"
+  },
+  "An invented complaint using placeholders for names and references": {
+    "en": "An invented complaint using placeholders for names and references",
+    "zh-TW": "虛構的客訴內容，姓名與案件編號使用代稱",
+    "es": "Una reclamación inventada con marcadores de nombre y referencia"
+  },
+  "The transcript with the customer’s name abbreviated": {
+    "en": "The transcript with the customer’s name abbreviated",
+    "zh-TW": "客戶姓名改為縮寫的通話逐字稿",
+    "es": "La transcripción con iniciales del cliente"
+  },
+  "The ticket number and the original order details": {
+    "en": "The ticket number and the original order details",
+    "zh-TW": "工單號碼和訂單原始明細",
+    "es": "El número de incidencia y los detalles reales"
+  },
+  "Removing one identifier can leave other identifying details in a genuine record.": {
+    "en": "Removing one identifier can leave other identifying details in a genuine record.",
+    "zh-TW": "刪掉一個欄位，其他資料仍可能辨識出客戶。",
+    "es": "Suprimir un identificador puede dejar otros datos reconocibles."
+  },
+  "After the draft was prepared, the lab approved the sample. There is still no carrier estimate. Which update is supported?": {
+    "en": "After the draft was prepared, the lab approved the sample. There is still no carrier estimate. Which update is supported?",
+    "zh-TW": "回覆草稿完成後，實驗室核准樣品，承運商仍未提供時程。哪些資訊可以更新？",
+    "es": "Tras preparar el borrador el laboratorio aprueba la muestra. Aún no hay previsión del transportista. ¿Qué puedes actualizar?"
+  },
+  "Confirm sample approval and keep the delivery date pending.": {
+    "en": "Confirm sample approval and keep the delivery date pending.",
+    "zh-TW": "確認樣品已核准，到貨日仍待確認。",
+    "es": "Confirmar la aprobación y dejar pendiente la entrega."
+  },
+  "Confirm arrival using the usual transit time.": {
+    "en": "Confirm arrival using the usual transit time.",
+    "zh-TW": "依往常運輸時間確認到貨日。",
+    "es": "Confirmar la llegada según el tránsito habitual."
+  },
+  "Mark the shipment as dispatched.": {
+    "en": "Mark the shipment as dispatched.",
+    "zh-TW": "將貨物標記為已出貨。",
+    "es": "Marcar el pedido como enviado."
+  },
+  "Promise delivery on the customer’s requested date.": {
+    "en": "Promise delivery on the customer’s requested date.",
+    "zh-TW": "承諾依客戶指定日期送達。",
+    "es": "Prometer la entrega en la fecha solicitada."
+  },
+  "Approval, departure and delivery are distinct events with separate sources.": {
+    "en": "Approval, departure and delivery are distinct events with separate sources.",
+    "zh-TW": "核准、出貨與到貨是三個事件，各有不同的證明。",
+    "es": "Aprobación, salida y entrega requieren fuentes distintas."
+  },
+  "You discover a customer email address in a prompt already sent to a restricted tool. What should happen first?": {
+    "en": "You discover a customer email address in a prompt already sent to a restricted tool. What should happen first?",
+    "zh-TW": "發現已送出的提示詞中含有客戶電子郵件地址，違反工具使用限制。應先採取哪個行動？",
+    "es": "Detectas un correo de cliente en una solicitud ya enviada en contra de las reglas de uso. ¿Cómo actúas primero?"
+  },
+  "Replace the address in the next prompt.": {
+    "en": "Replace the address in the next prompt.",
+    "zh-TW": "下一次輸入時再替換地址。",
+    "es": "Sustituir la dirección en la siguiente solicitud."
+  },
+  "Forward the conversation to the entire sales team.": {
+    "en": "Forward the conversation to the entire sales team.",
+    "zh-TW": "將整段對話轉寄給全體業務同仁。",
+    "es": "Reenviar el diálogo a todo el equipo comercial."
+  },
+  "Stop using the tool and report through the designated channel with the incident reference.": {
+    "en": "Stop using the tool and report through the designated channel with the incident reference.",
+    "zh-TW": "停止操作，保留事件編號，透過指定管道通報。",
+    "es": "Detener el uso y notificar por el canal indicado con la referencia."
+  },
+  "Delete the visible chat and mark the matter resolved.": {
+    "en": "Delete the visible chat and mark the matter resolved.",
+    "zh-TW": "刪除可見的對話並自行結案。",
+    "es": "Borrar el chat visible y cerrar la incidencia."
+  },
+  "Deleting a local view does not establish what happened to submitted data.": {
+    "en": "Deleting a local view does not establish what happened to submitted data.",
+    "zh-TW": "畫面上刪掉紀錄，仍無法確定已提交資料的去向。",
+    "es": "Borrar la vista local no aclara qué ocurrió con los datos enviados."
+  },
+  "The customer asks for a firm date. The planning log and a salesperson’s note disagree. What is the best next step?": {
+    "en": "The customer asks for a firm date. The planning log and a salesperson’s note disagree. What is the best next step?",
+    "zh-TW": "客戶要求確切日期，但生管紀錄和業務備註不一致。應怎麼回覆？",
+    "es": "El cliente exige una fecha firme. Planificación y ventas discrepan. ¿Cuál es el mejor paso?"
+  },
+  "Use the latest timestamp regardless of the author.": {
+    "en": "Use the latest timestamp regardless of the author.",
+    "zh-TW": "以時間戳記最新的一筆為準，不看來源。",
+    "es": "Usar la entrada más reciente sin comprobar el autor."
+  },
+  "State what is confirmed, request clarification from planning and give a follow-up time.": {
+    "en": "State what is confirmed, request clarification from planning and give a follow-up time.",
+    "zh-TW": "說明已確認事項，向生管查證，並告知下次回覆時間。",
+    "es": "Comunicar lo confirmado, consultar a planificación y fijar la próxima actualización."
+  },
+  "Ask the writing tool to select the most likely date.": {
+    "en": "Ask the writing tool to select the most likely date.",
+    "zh-TW": "請寫作工具挑出最可能的日期。",
+    "es": "Pedir a la herramienta la fecha más probable."
+  },
+  "Confirm the earlier date to meet the request.": {
+    "en": "Confirm the earlier date to meet the request.",
+    "zh-TW": "依較早的日期向客戶承諾。",
+    "es": "Confirmar la fecha más temprana para satisfacer la solicitud."
+  },
+  "A follow-up commitment is within your control while the source owner verifies the date.": {
+    "en": "A follow-up commitment is within your control while the source owner verifies the date.",
+    "zh-TW": "可以承諾下一次聯絡的時間，交期則須等權責單位確認。",
+    "es": "Puedes comprometerte a responder mientras el responsable verifica la fecha."
+  },
+  "Customer communication review assessment": {
+    "en": "Customer communication review assessment",
+    "zh-TW": "AI 客戶回信審核考試",
+    "es": "Evaluación de revisión de comunicaciones"
+  },
+  "A coordinator is leaving. The signed contract and editable draft are in a personal folder. How should the team preserve continuity?": {
+    "en": "A coordinator is leaving. The signed contract and editable draft are in a personal folder. How should the team preserve continuity?",
+    "zh-TW": "協調人即將離職，已簽約文件與可編輯草稿都在個人資料夾。團隊應如何移交？",
+    "es": "La persona coordinadora se marcha. Contrato y borrador están en una carpeta personal. ¿Cómo garantizas la continuidad?"
+  },
+  "Email a copy to every reviewer.": {
+    "en": "Email a copy to every reviewer.",
+    "zh-TW": "寄一份副本給每位審稿人。",
+    "es": "Enviar copias a cada revisor."
+  },
+  "Bookmark the personal folder in a team chat.": {
+    "en": "Bookmark the personal folder in a team chat.",
+    "zh-TW": "把個人資料夾連結置頂在群組。",
+    "es": "Fijar el enlace personal en el chat."
+  },
+  "Transfer the controlled files to a team workspace and verify ownership and permissions.": {
+    "en": "Transfer the controlled files to a team workspace and verify ownership and permissions.",
+    "zh-TW": "移至團隊管理的工作區，驗證擁有者與存取權限。",
+    "es": "Transferir los archivos al espacio del equipo y comprobar titularidad y permisos."
+  },
+  "Rename the draft with the new coordinator’s initials.": {
+    "en": "Rename the draft with the new coordinator’s initials.",
+    "zh-TW": "把新任協調人的縮寫加到檔名。",
+    "es": "Añadir las iniciales del sucesor al nombre."
+  },
+  "The team must retain access and version history after the account changes.": {
+    "en": "The team must retain access and version history after the account changes.",
+    "zh-TW": "人員異動後，團隊仍須保有存取權與版本歷程。",
+    "es": "El equipo necesita acceso e historial tras el cambio de cuenta."
+  },
+  "Version 12 lost a warranty clause. Version 13 contains an approved price change. How do you repair the document?": {
+    "en": "Version 12 lost a warranty clause. Version 13 contains an approved price change. How do you repair the document?",
+    "zh-TW": "第 12 版遺失保固條款，第 13 版有已核准的新報價。應如何修復？",
+    "es": "La versión 12 perdió una cláusula de garantía. La 13 contiene un precio aprobado. ¿Cómo corriges el documento?"
+  },
+  "Restore the verified clause into v13, check the price and save a new revision.": {
+    "en": "Restore the verified clause into v13, check the price and save a new revision.",
+    "zh-TW": "在第 13 版補入已核對的條款，確認報價後另存新版。",
+    "es": "Incorporar la cláusula verificada en la 13, comprobar el precio y guardar una revisión."
+  },
+  "Restore all of v11 and circulate it immediately.": {
+    "en": "Restore all of v11 and circulate it immediately.",
+    "zh-TW": "整份還原第 11 版並立刻發送。",
+    "es": "Restaurar la 11 completa y distribuirla de inmediato."
+  },
+  "Publish v13 with a note that the terms will follow.": {
+    "en": "Publish v13 with a note that the terms will follow.",
+    "zh-TW": "先發第 13 版，再另行提供條款。",
+    "es": "Publicar la 13 y enviar las condiciones después."
+  },
+  "Make the older contract a second working master.": {
+    "en": "Make the older contract a second working master.",
+    "zh-TW": "把舊合約也列為編輯主檔。",
+    "es": "Mantener el contrato anterior como segundo original."
+  },
+  "Recover only the missing content so later approved changes survive.": {
+    "en": "Recover only the missing content so later approved changes survive.",
+    "zh-TW": "只復原缺漏內容，保留後續已核准的異動。",
+    "es": "Recupera solo lo que falta para conservar los cambios aprobados."
+  },
+  "A reviewer sends an offline edit after the team has revised the same section. Which process prevents an unnoticed overwrite?": {
+    "en": "A reviewer sends an offline edit after the team has revised the same section. Which process prevents an unnoticed overwrite?",
+    "zh-TW": "同一段落已由團隊更新，審稿人此時寄來離線修訂。哪種處理方式能避免不知情的覆寫？",
+    "es": "Llega una edición sin conexión de una sección ya revisada por el equipo. ¿Cómo evitas sobrescribirla?"
+  },
+  "Replace the online copy with the newest email attachment.": {
+    "en": "Replace the online copy with the newest email attachment.",
+    "zh-TW": "用最新郵件附件取代線上檔。",
+    "es": "Sustituir el archivo en línea por el último adjunto."
+  },
+  "Accept whichever paragraph is longer.": {
+    "en": "Accept whichever paragraph is longer.",
+    "zh-TW": "採用字數較多的段落。",
+    "es": "Conservar el párrafo más largo."
+  },
+  "Ask reviewers to vote on filenames.": {
+    "en": "Ask reviewers to vote on filenames.",
+    "zh-TW": "請審稿人投票決定採用哪個檔名。",
+    "es": "Votar por el nombre de archivo preferido."
+  },
+  "Compare both edits, agree on the wording with the owner and record the merge.": {
+    "en": "Compare both edits, agree on the wording with the owner and record the merge.",
+    "zh-TW": "比對兩份修改，和負責人確認文字並記錄合併結果。",
+    "es": "Comparar ediciones, acordar el texto con el responsable y registrar la integración."
+  },
+  "Resolve overlapping edits before incorporating them into the shared file.": {
+    "en": "Resolve overlapping edits before incorporating them into the shared file.",
+    "zh-TW": "合併到共用檔前，須先處理修改範圍重疊的部分。",
+    "es": "Resuelve los cambios superpuestos antes de integrarlos."
+  },
+  "The client may only read the approved PDF. Their group already has edit rights to the parent folder. Which action meets the requirement?": {
+    "en": "The client may only read the approved PDF. Their group already has edit rights to the parent folder. Which action meets the requirement?",
+    "zh-TW": "客戶只能讀取核准 PDF，但客戶群組原本就有上層資料夾的編輯權。應如何處理？",
+    "es": "El cliente solo puede leer el PDF aprobado, pero su grupo puede editar la carpeta superior. ¿Qué medida cumple?"
+  },
+  "Send a read-only link inside the same editable folder.": {
+    "en": "Send a read-only link inside the same editable folder.",
+    "zh-TW": "在原資料夾內寄送唯讀連結。",
+    "es": "Enviar un enlace de lectura dentro de la misma carpeta."
+  },
+  "Use a restricted delivery location and verify the client’s effective access.": {
+    "en": "Use a restricted delivery location and verify the client’s effective access.",
+    "zh-TW": "改用受限交付區，實測客戶實際擁有的權限。",
+    "es": "Usar un espacio de entrega restringido y comprobar el acceso efectivo."
+  },
+  "Change the PDF filename to include “read only”.": {
+    "en": "Change the PDF filename to include “read only”.",
+    "zh-TW": "在 PDF 檔名標註「唯讀」。",
+    "es": "Añadir «solo lectura» al nombre del PDF."
+  },
+  "Send the folder link with a request to avoid editing.": {
+    "en": "Send the folder link with a request to avoid editing.",
+    "zh-TW": "寄出資料夾連結，請客戶不要修改。",
+    "es": "Enviar la carpeta y pedir que no editen."
+  },
+  "A link cannot remove access inherited from the folder.": {
+    "en": "A link cannot remove access inherited from the folder.",
+    "zh-TW": "連結設定不會自動移除從上層資料夾繼承的權限。",
+    "es": "El enlace no elimina permisos heredados."
+  },
+  "Which release record supports a later audit of exactly what the client received?": {
+    "en": "Which release record supports a later audit of exactly what the client received?",
+    "zh-TW": "哪一筆交付紀錄可供日後稽核客戶實際收到的文件？",
+    "es": "¿Qué registro permite auditar lo que recibió el cliente?"
+  },
+  "Approved revision, delivered file, recipient, permission and reviewer": {
+    "en": "Approved revision, delivered file, recipient, permission and reviewer",
+    "zh-TW": "核准版本、交付檔、收件人、權限和覆核人",
+    "es": "Revisión aprobada, archivo, destinatario, permisos y revisor"
+  },
+  "The editable document’s current link alone": {
+    "en": "The editable document’s current link alone",
+    "zh-TW": "只有現行可編輯文件連結",
+    "es": "Solo el enlace al documento editable actual"
+  },
+  "The number of reviewers on the project": {
+    "en": "The number of reviewers on the project",
+    "zh-TW": "專案審稿人數",
+    "es": "El número de revisores"
+  },
+  "The date the team folder was created": {
+    "en": "The date the team folder was created",
+    "zh-TW": "團隊資料夾建立日期",
+    "es": "La fecha de creación de la carpeta"
+  },
+  "Identify the released artifact and who could see it at delivery time.": {
+    "en": "Identify the released artifact and who could see it at delivery time.",
+    "zh-TW": "保存交付當時的檔案版本和實際可見範圍。",
+    "es": "Identifica el archivo distribuido y quién podía verlo en ese momento."
+  },
+  "Document control assessment": {
+    "en": "Document control assessment",
+    "zh-TW": "協作文件版本管制考試",
+    "es": "Evaluación de control documental"
+  },
+  "Select the best action for each situation. Five questions worth 20 points each. Review your responses before submitting. The 10-minute clock continues if you leave.": {
+    "en": "Select the best action for each situation. Five questions worth 20 points each. Review your responses before submitting. The 10-minute clock continues if you leave.",
+    "zh-TW": "請依情境選出最適當的處置。共五題，每題 20 分。交卷前可回頭檢查。限時 10 分鐘，離開畫面仍會繼續計時。",
+    "es": "Elige la mejor actuación para cada caso. Cinco preguntas de 20 puntos. Revisa las respuestas antes de entregar. Los 10 minutos siguen contando aunque salgas."
+  },
+  "A message asks you to renew access through a link before payroll closes. The sender name matches HR. What is the first action?": {
+    "en": "A message asks you to renew access through a link before payroll closes. The sender name matches HR. What is the first action?",
+    "zh-TW": "收到一封署名人資部的信，要求在薪資結算前點連結更新權限。第一步應如何處理？",
+    "es": "Un mensaje con el nombre de RR. HH. pide renovar el acceso mediante un enlace antes del cierre de nómina. ¿Qué haces primero?"
+  },
+  "Ask the sender to confirm by replying to the same thread.": {
+    "en": "Ask the sender to confirm by replying to the same thread.",
+    "zh-TW": "回覆原信請寄件人確認。",
+    "es": "Responder al mismo hilo pidiendo confirmación."
+  },
+  "Report through the approved channel and check the internal HR portal directly.": {
+    "en": "Report through the approved channel and check the internal HR portal directly.",
+    "zh-TW": "依指定管道通報，另從內部人資入口查證。",
+    "es": "Notificar por el canal autorizado y consultar directamente el portal interno."
+  },
+  "Forward the message to colleagues to see if they received it.": {
+    "en": "Forward the message to colleagues to see if they received it.",
+    "zh-TW": "轉寄同事確認是否也收到。",
+    "es": "Reenviar a compañeros para comprobar si lo recibieron."
+  },
+  "Follow the link but stop before entering a password.": {
+    "en": "Follow the link but stop before entering a password.",
+    "zh-TW": "開啟信中連結，看到密碼欄再停下。",
+    "es": "Abrir el enlace sin introducir la contraseña."
+  },
+  "An external consultant will review a confidential draft for one week. Which controls should the owner use? Select all that apply.": {
+    "en": "An external consultant will review a confidential draft for one week. Which controls should the owner use? Select all that apply.",
+    "zh-TW": "外部顧問需要審閱機密草稿一週。文件負責人應採用哪些管控措施？請複選。",
+    "es": "Un consultor externo revisará un borrador confidencial durante una semana. ¿Qué controles debe aplicar el responsable? Selecciona todos los válidos."
+  },
+  "Share a link that anyone with the address can forward and open": {
+    "en": "Share a link that anyone with the address can forward and open",
+    "zh-TW": "使用任何取得連結的人都能開啟的網址",
+    "es": "Compartir un enlace que cualquiera pueda abrir y reenviar"
+  },
+  "Set a review date to remove access at the end of the engagement": {
+    "en": "Set a review date to remove access at the end of the engagement",
+    "zh-TW": "約定到期檢查日，結案後移除權限",
+    "es": "Programar la retirada del acceso al terminar el encargo"
+  },
+  "The access log lists HR-28 for payroll and IT-64 for a suspicious link. Which ticket ID belongs in the phishing incident record?": {
+    "en": "The access log lists HR-28 for payroll and IT-64 for a suspicious link. Which ticket ID belongs in the phishing incident record?",
+    "zh-TW": "紀錄中 HR-28 是薪資查詢，IT-64 是可疑連結通報。請填入釣魚郵件事件應關聯的工單編號。",
+    "es": "El registro incluye HR-28 para nómina e IT-64 para un enlace sospechoso. Escribe el código que corresponde al incidente de suplantación."
+  },
+  "The dispatch board lists 18 forklifts. Two are awaiting inspection and two others are under repair. How many units must you exclude from the dispatch list?": {
+    "en": "The dispatch board lists 18 forklifts. Two are awaiting inspection and two others are under repair. How many units must you exclude from the dispatch list?",
+    "zh-TW": "調度看板列有 18 輛堆高機，2 輛待檢，另有 2 輛維修中。應從可調度清單排除幾輛？",
+    "es": "Hay 18 carretillas, dos pendientes de inspección y otras dos en reparación. ¿Cuántas debes excluir de la lista de asignación?"
+  },
+  "A forklift was unavailable from 09:40 until 10:10. Record the downtime in decimal hours.": {
+    "en": "A forklift was unavailable from 09:40 until 10:10. Record the downtime in decimal hours.",
+    "zh-TW": "一輛堆高機從 09:40 到 10:10 暫停使用。請以小時為單位填寫停用時間，使用小數。",
+    "es": "Una carretilla estuvo fuera de servicio de 09:40 a 10:10. Registra el tiempo en horas decimales."
+  },
+  "The site requires a documented inspection before dispatch. Arrange the release steps in order.": {
+    "en": "The site requires a documented inspection before dispatch. Arrange the release steps in order.",
+    "zh-TW": "廠內規定調度前須完成檢查並留下紀錄，請依序排列放行程序。",
+    "es": "El centro exige una inspección documentada antes de asignar una carretilla. Ordena los pasos."
+  },
+  "Identify the equipment by its asset tag": {
+    "en": "Identify the equipment by its asset tag",
+    "zh-TW": "核對設備資產編號",
+    "es": "Identificar el equipo por la placa"
+  },
+  "Verify the inspection record for that unit": {
+    "en": "Verify the inspection record for that unit",
+    "zh-TW": "查核該設備的檢查紀錄",
+    "es": "Verificar el registro de inspección correspondiente"
+  },
+  "Record the release decision on the dispatch board": {
+    "en": "Record the release decision on the dispatch board",
+    "zh-TW": "在調度看板登記放行決定",
+    "es": "Registrar la decisión en el tablero"
+  },
+  "A customer update is due at 15:00. The revised plan is still pending. Write a handover note that names the owner, next check and fallback.": {
+    "en": "A customer update is due at 15:00. The revised plan is still pending. Write a handover note that names the owner, next check and fallback.",
+    "zh-TW": "客戶要求 15:00 前更新進度，但修訂計畫尚待確認。請撰寫交班紀錄，列出負責人、追蹤時間與逾時處理。",
+    "es": "Debes informar al cliente a las 15:00 y el plan sigue pendiente. Redacta el relevo con responsable, hora de consulta y alternativa."
+  },
+  "Award 5 points each for current status, owner, a check before 15:00 and a fallback that avoids an unsupported promise.": {
+    "en": "Award 5 points each for current status, owner, a check before 15:00 and a fallback that avoids an unsupported promise.",
+    "zh-TW": "現況、負責人、15:00 前的追蹤時間，以及不做無據承諾的逾時處理各 5 分。",
+    "es": "Otorga 5 puntos por estado, responsable, control antes de las 15:00 y alternativa sin promesas no confirmadas."
+  },
+  "Revised plan pending. Customer support lead will check at 14:45 and send a status update by 15:00 if still unconfirmed.": {
+    "en": "Revised plan pending. Customer support lead will check at 14:45 and send a status update by 15:00 if still unconfirmed.",
+    "zh-TW": "修訂計畫尚待確認。客服主管會在 14:45 查詢，若仍未確認，將於 15:00 前回覆目前進度。",
+    "es": "Plan revisado pendiente. Atención al cliente lo comprobará a las 14:45 e informará antes de las 15:00 si sigue pendiente."
+  },
+  "End-of-course exam": {
+    "en": "End-of-course exam",
+    "zh-TW": "課後考試",
+    "es": "Examen final"
+  },
+  "Complete and close the course to unlock the exam.": {
+    "en": "Complete and close the course to unlock the exam.",
+    "zh-TW": "確認完課並關閉教材後開放考試。",
+    "es": "Completa y cierra el curso para habilitar el examen."
+  },
+  "Exam unavailable": {
+    "en": "Exam unavailable",
+    "zh-TW": "考試尚未開放",
+    "es": "Examen no disponible"
+  },
+  "View exam result": {
+    "en": "View exam result",
+    "zh-TW": "查看考試結果",
+    "es": "Ver resultado del examen"
+  },
+  "Review exam rules": {
+    "en": "Review exam rules",
+    "zh-TW": "查看應試須知",
+    "es": "Ver instrucciones"
+  },
+  "Course ZIP": {
+    "en": "Course ZIP",
+    "zh-TW": "教材 ZIP",
+    "es": "ZIP del curso"
   }
 }

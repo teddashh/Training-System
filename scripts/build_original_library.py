@@ -121,10 +121,14 @@ def manifest(course, files, *, passing_score=0.80):
     data = course.get('launch_data')
     launch = f'<adlcp:dataFromLMS>{html.escape(data)}</adlcp:dataFromLMS>' if data else ''
     objectives = ''.join('<imsss:objective objectiveID="QUIZ_'+b['id']+'" />' for l in course['lessons'] for b in l['blocks'] if b['type'] == 'quiz')
+    grading = '' if passing_score is None else (
+        '<imsss:objectives><imsss:primaryObjective objectiveID="PRIMARYOBJ" satisfiedByMeasure="true">'
+        f'<imsss:minNormalizedMeasure>{passing_score:.2f}</imsss:minNormalizedMeasure>'
+        f'</imsss:primaryObjective>{objectives}</imsss:objectives>')
     return f'''<?xml version="1.0" encoding="UTF-8"?>
 <manifest identifier="{course['id']}" version="1" xmlns="http://www.imsglobal.org/xsd/imscp_v1p1" xmlns:adlcp="http://www.adlnet.org/xsd/adlcp_v1p3" xmlns:imsss="http://www.imsglobal.org/xsd/imsss" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.imsglobal.org/xsd/imscp_v1p1 imscp_v1p1.xsd http://www.adlnet.org/xsd/adlcp_v1p3 adlcp_v1p3.xsd http://www.imsglobal.org/xsd/imsss imsss_v1p0.xsd">
 <metadata><schema>ADL SCORM</schema><schemaversion>2004 4th Edition</schemaversion></metadata>
-<organizations default="ORG"><organization identifier="ORG"><title>{title}</title><item identifier="ITEM" identifierref="SCO"><title>{title}</title>{launch}<imsss:sequencing><imsss:objectives><imsss:primaryObjective objectiveID="PRIMARYOBJ" satisfiedByMeasure="true"><imsss:minNormalizedMeasure>{passing_score:.2f}</imsss:minNormalizedMeasure></imsss:primaryObjective>{objectives}</imsss:objectives><imsss:deliveryControls completionSetByContent="true" objectiveSetByContent="true"/></imsss:sequencing></item></organization></organizations>
+<organizations default="ORG"><organization identifier="ORG"><title>{title}</title><item identifier="ITEM" identifierref="SCO"><title>{title}</title>{launch}<imsss:sequencing>{grading}<imsss:deliveryControls completionSetByContent="true" objectiveSetByContent="true"/></imsss:sequencing></item></organization></organizations>
 <resources><resource identifier="SCO" type="webcontent" adlcp:scormType="sco" href="index.html">{''.join('<file href="'+html.escape(name, quote=True)+'"/>' for name in sorted(files))}</resource></resources></manifest>'''
 
 

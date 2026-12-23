@@ -43,7 +43,7 @@ test('fixtures keep local session and deadline times at every load hour, includi
     const load = new Date(2026, month, 1, hour, 59, 59, 999);
     load.setDate(load.getDate() + offset);
     const now = load.getTime(), data = createData(now);
-    assert.equal(data.users.length, 12); assert.equal(data.courses.length, 11); assert.equal(data.exams.length, 3);
+    assert.equal(data.users.length, 12); assert.equal(data.courses.length, 11); assert.equal(data.exams.length, 7);
     const expected = [[71, 7, 9, 0, 11, 0], [72, 14, 13, 30, 15, 30], [73, -7, 9, 0, 11, 0], [31, 3, 10, 0, 11, 0], [32, 10, 14, 0, 15, 0]];
     for (const [id, days, startHour, startMinute, endHour, endMinute] of expected) {
       const session = data.courses.flatMap(c => c.sessions).find(s => s.id === id)!;
@@ -61,9 +61,9 @@ test('fixtures keep local session and deadline times at every load hour, includi
     assert.ok(data.users.every(u => u.email.endsWith('@example.com')));
   }
 });
-test('exam fixtures default to internal; create and edit keep the style after restoring demo state', async () => {
+test('only linked course finals default to standard mode, create and edit keep the style after restoring demo state', async () => {
   const {state, call, storage, now} = setup();
-  assert.ok(state.data.exams.every(exam => exam.style === 'internal'));
+  assert.ok(state.data.exams.every(exam => exam.style === (exam.completionRequired ? 'standard' : 'internal')));
   assert.ok(state.data.attempts.every(attempt => attempt.style === 'internal'));
   assert.equal((await call<Exam>('exams/1/')).style, 'internal');
   await call('guest/exchange/', 'POST', {token: 'demo-exam-link'});
@@ -287,7 +287,7 @@ test('demo participant review filters every response field and preserves staff i
   const attempt = state.data.attempts.find(row => row.id === started.id)!;
   attempt.questions[0].description = 'ZQ-CORRECT-ONLY-7731';
   attempt.questions[0].options[1] = 'ZQ-CORRECT-OPTION-7731';
-  const answers = {'1': 1, '2': [0], '3': 'wrong', '4': '4', '5': '0.5', '6': ['Plan', 'Check', 'Act'].map(step => attempt.questions[5].options.indexOf(step)), '7': 'Pending written response'};
+  const answers = {'1': 1, '2': [0], '3': 'wrong', '4': '4', '5': '0.5', '6': ['Identify the equipment by its asset tag', 'Verify the inspection record for that unit', 'Record the release decision on the dispatch board'].map(step => attempt.questions[5].options.indexOf(step)), '7': 'Pending written response'};
   attempt.manual_grades = {'1': {points: 20, feedback: 'ZQ-HIDDEN-FEEDBACK-7731'}, '2': {points: 10, feedback: 'Choose all applicable actions.'}};
   const result = await call<Attempt>(`attempts/${attempt.id}/`, 'POST', {answers});
   assert.equal(result.review_available, true);
@@ -341,7 +341,7 @@ test('demo perfect objective submission returns an available empty review', asyn
   const {state, call} = setup();
   state.switchView('learner');
   const attempt = await call<Attempt>('exams/1/start/', 'POST');
-  const result = await call<Attempt>(`attempts/${attempt.id}/`, 'POST', {answers: {'1': 1, '2': [0, 1, 3], '3': 'safety'}});
+  const result = await call<Attempt>(`attempts/${attempt.id}/`, 'POST', {answers: {'1': 1, '2': [0, 1, 3], '3': 'IT-64'}});
   assert.equal(result.score, 100);
   assert.equal(result.review_available, true);
   assert.deepEqual([result.questions, result.answers, result.question_results, result.manual_grades], [[], {}, {}, {}]);
@@ -350,7 +350,7 @@ test('demo perfect objective submission returns an available empty review', asyn
 test('exam objective types score from solutions; essay submissions await review', async () => {
   const { state, call, now } = setup(); state.switchView('learner');
   const all = state.data.exams[2].questions!;
-  const correct: Record<string, unknown> = { '1': 1, '2': [3, 0, 1], '3': ' Safety ', '4': '4', '5': '0.505', '6': [0, 1, 2] };
+  const correct: Record<string, unknown> = { '1': 1, '2': [3, 0, 1], '3': ' it-64 ', '4': '4', '5': '0.505', '6': [0, 1, 2] };
   for (const q of all.filter(q => q.type !== 'essay')) {
     assert.equal(questionPoints(q, correct[String(q.id)]), q.points, q.type);
     assert.equal(questionPoints(q, undefined), 0, `missing ${q.type}`);
@@ -371,7 +371,7 @@ test('exam objective types score from solutions; essay submissions await review'
   assert.equal(result.score, 100); assert.equal(result.passed, true); assert.equal(result.status, 'graded');
   assert.equal((await call<Exam>('exams/1/')).last_result?.id, result.id);
   const essay = await call<Attempt>('exams/3/start/', 'POST');
-  correct['6'] = ['Plan', 'Check', 'Act'].map(step => essay.questions[5].options.indexOf(step));
+  correct['6'] = ['Identify the equipment by its asset tag', 'Verify the inspection record for that unit', 'Record the release decision on the dispatch board'].map(step => essay.questions[5].options.indexOf(step));
   const pending = await call<Attempt>(`attempts/${essay.id}/`, 'POST', { answers: { ...correct, '7': 'A team meeting.' } });
   assert.equal(pending.status, 'pending_review'); assert.equal(pending.score, 80); assert.equal(pending.passed, null);
   const pendingView = await call<Exam>('exams/3/');
@@ -610,7 +610,7 @@ test('exams/link-options returns courses by default, quizzes when ?quizzes=1, an
   assert.equal(courses.length, 11);
   assert.deepEqual(courses[0], { id: 1, title: 'Information security & data privacy', published: true });
   const quizzes = await call<(Exam & { gated: boolean })[]>('exams/link-options/?quizzes=1');
-  assert.equal(quizzes.length, 3);
+  assert.equal(quizzes.length, 7);
   assert.equal(quizzes[1].title, 'Forklift safety quiz');
   assert.equal(quizzes[1].gated, true);
   const exam1 = await call<Exam>('exams/1/');
@@ -1205,7 +1205,7 @@ test('sampled attempts preserve authored order and count only assigned questions
   assert.notDeepEqual(first.options,authored[1].options);
   const selected=[3,0,1].map(i=>first.options.indexOf(authored[1].options[i]));
   assert.equal(first.solution,undefined);
-  const graded=await call<Attempt>('attempts/'+attempt.id+'/','POST',{answers:{'2':selected,'3':'safety'}});
+  const graded=await call<Attempt>('attempts/'+attempt.id+'/','POST',{answers:{'2':selected,'3':'IT-64'}});
   assert.equal(graded.score,100);
   const report=await call<{questions:{responses:number;full_credit:number}[]}>('exams/1/insights/');
   assert.deepEqual(report.questions.map(row=>[row.responses,row.full_credit]),[[0,0],[1,1],[1,1]]);
@@ -1859,5 +1859,44 @@ test('SCORM copies use the original case with independent registrations, includi
       assert.equal(state.launchContext(id,(await launch()).nonce)?.['cmi.suspend_data'],'draft');
     }
     assert.ok(!state.data.scormActivity.some(a => a.course === original.id));
+  }
+});
+
+test('each SCORM course releases a separate final only to the learner who completed it', async () => {
+  const {state,call,route} = setup();
+  state.switchView('learner');
+  for (const course of state.data.courses.filter(c => c.package)) {
+    const paper = state.data.exams.find(e => e.courses.includes(course.id))!;
+    assert.ok(paper);
+    assert.equal(paper.pass_score,80);
+    assert.equal(paper.question_count,5);
+    assert.equal(paper.max_attempts,2);
+    assert.equal(paper.style,'standard');
+    const exam = 'exams/' + paper.id + '/';
+    const start = exam + 'start/';
+    assert.equal(route('POST',start).status,403);
+    const path = 'scorm/' + course.package!.id + '/';
+    const {nonce} = await call<{nonce:string}>(path+'launch/','POST');
+    await call(path+'commit/','POST',{nonce,sequence:1,cmi:{'cmi.progress_measure':'0.75'}});
+    assert.equal(route('POST',start).status,403);
+    await call(path+'commit/','POST',{nonce,sequence:2,cmi:{'cmi.completion_status':'completed'}});
+    assert.equal((await call<Exam>(exam)).available_to_me,true);
+    assert.equal((await call<Exam>(exam)).questions,undefined);
+    const first = await call<Attempt>(start,'POST');
+    assert.equal((await call<Attempt>(start,'POST')).id,first.id);
+    assert.ok(first.questions.every(q => !q.solution && !q.explanation));
+    const answers = Object.fromEntries(first.questions.map((q,i) => {
+      const original = paper.questions!.find(item => item.id === q.id)!;
+      const answer = q.options.indexOf(original.options[Number(original.solution![0])]);
+      return [q.id, i === 0 ? (answer + 1) % q.options.length : answer];
+    }));
+    await call('attempts/' + first.id + '/','POST',{answers});
+    const summary = await call<Exam>(exam);
+    assert.equal(summary.last_result?.score,80);
+    assert.equal(summary.has_passed,true);
+    assert.equal(summary.attempts_remaining,1);
+    state.switchView('admin');
+    assert.equal(route('POST',start).status,403);
+    state.switchView('learner');
   }
 });
