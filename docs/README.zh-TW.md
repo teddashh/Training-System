@@ -6,7 +6,19 @@
 
 [English](../README.md) · [Español](README.es.md)
 
-![訓練首頁](screenshots/dashboard-zh-TW.png)
+## 試上一堂 SCORM 2004 情境課
+
+工單寫了 120 件，推車上只有 108 件。打開**消失的十二件**，拉動滑桿，核對批號和待驗紀錄，再決定下一班能出哪些貨。其他三門課讓你比對匯款通知、查核 AI 草稿的交期承諾，或從文件歷程找回遺漏的段落。
+
+[消失的十二件](https://teddashh.github.io/Training-System/demo/?lang=zh-TW&course=handover) · [四點前的匯款指示](https://teddashh.github.io/Training-System/demo/?lang=zh-TW&course=payments) · [AI 把預計寫成保證？](https://teddashh.github.io/Training-System/demo/?lang=zh-TW&course=ai) · [四份檔案，哪份才算數？](https://teddashh.github.io/Training-System/demo/?lang=zh-TW&course=digital-tools)
+
+![交班領班用試算工具核對推車數量與工單，決定哪些貨可以出。](screenshots/handover-zh-TW.png)
+
+每門課有四道計分題，答對三題就及格。第二題判斷失誤時會觸發一段不計分的補救演練，讓你處理這個決定的後果。即使只選了一半，按「儲存並關閉」也能接著作答。
+
+切換為學員，做完一題後儲存。換成管理員，在「全班播放紀錄」展開該次作答並留下回饋。切回學員重新開課，就能讀到講師的建議。按課程卡上的「SCORM ZIP」可下載目前語言的教材。自行架設時，建立課程、上傳 SCORM，確認內容後再發布。重考會保留前一次報表。
+
+課程庫等到開課或進入工作區才載入相應程式。本機 Chromium 暖機後交錯量測 21 組，首次顯示相同四張課程卡的 JavaScript 解碼大小中位數由 1,012,889 降至 563,338 位元組，減少 44.4%。
 
 ## 可以做什麼
 

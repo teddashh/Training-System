@@ -6,7 +6,19 @@ Self-hosted training, course authoring and assessment for an organization.
 
 [繁體中文](docs/README.zh-TW.md) · [Español](docs/README.es.md)
 
-![Training dashboard](docs/screenshots/dashboard.png)
+## Try a SCORM 2004 case
+
+The work order says 120. The cart holds 108. In **The missing twelve**, move the counter, check the batch numbers and decide what the next shift can release. The other three cases let you compare payment instructions, fact-check an AI draft and recover a missing revision.
+
+[The missing twelve](https://teddashh.github.io/Training-System/demo/?lang=en&course=handover) · [The 4 p.m. wire](https://teddashh.github.io/Training-System/demo/?lang=en&course=payments) · [Did we promise delivery?](https://teddashh.github.io/Training-System/demo/?lang=en&course=ai) · [Four copies, one deadline](https://teddashh.github.io/Training-System/demo/?lang=en&course=digital-tools)
+
+![A shift lead checks the cart against the work order before releasing a shipment.](docs/screenshots/handover-en.png)
+
+Each case scores four decisions. Three correct answers earn a pass. A wrong second decision opens an extra exercise that shows the consequences without changing the score. Close and reopen a case to resume, even with an answer half selected.
+
+Switch to **Learner**, play a case and save it. As **Administrator**, open **Class activity**, expand the attempt and leave feedback. Switch back to see it in the lesson. Use **SCORM ZIP** on a card to download that language. In a self-hosted workspace, create a course, choose **Upload SCORM** and publish after review. A retake keeps the earlier report.
+
+The gallery loads the player and workspace on demand. In 21 alternating pairs of local Chromium runs after warm-up, median decoded JavaScript on first opening the same four cards fell from 1,012,889 to 563,338 bytes (44.4%).
 
 ## What you can do
 

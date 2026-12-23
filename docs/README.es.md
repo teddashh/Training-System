@@ -6,7 +6,19 @@ Sistema de formación, creación de cursos y evaluación alojado por una organiz
 
 [English](../README.md) · [繁體中文](README.zh-TW.md)
 
-![Panel de formación](screenshots/dashboard-es.png)
+## Prueba un caso SCORM 2004
+
+La orden indica 120 piezas. En el carro hay 108. En **Las doce piezas que faltan**, ajusta el contador, compara los lotes y decide qué puede enviar el siguiente turno. Los otros casos te invitan a comprobar una transferencia, verificar una promesa de entrega redactada por IA y recuperar una sección perdida de un documento.
+
+[Las doce piezas que faltan](https://teddashh.github.io/Training-System/demo/?lang=es&course=handover) · [La transferencia de las cuatro](https://teddashh.github.io/Training-System/demo/?lang=es&course=payments) · [¿Prometimos la entrega?](https://teddashh.github.io/Training-System/demo/?lang=es&course=ai) · [Cuatro copias y un plazo](https://teddashh.github.io/Training-System/demo/?lang=es&course=digital-tools)
+
+![Una responsable de turno compara el contenido del carro con la orden de trabajo antes del envío.](screenshots/handover-es.png)
+
+Cada caso evalúa cuatro decisiones. Con tres aciertos apruebas. Si fallas la segunda, se abre una actividad de recuperación sin puntuación. Puedes guardar y cerrar el caso incluso si todavía no has terminado de elegir las respuestas.
+
+Elige la vista de participante, responde y guarda. Como administrador, abre **Actividad del grupo**, despliega el intento y escribe un comentario. Al volver al caso como participante, verás el mensaje. Pulsa **SCORM ZIP** para descargar el paquete en el idioma actual. En tu propia instalación, crea un curso, sube el paquete y revisa el contenido antes de publicarlo. Al repetir el caso se conserva el informe anterior.
+
+La galería carga el reproductor y el espacio de trabajo bajo demanda. En 21 pares de mediciones alternas en Chromium local tras el calentamiento, la mediana del tamaño del JavaScript decodificado para mostrar las mismas cuatro fichas pasó de 1.012.889 a 563.338 bytes (44,4 % menos).
 
 ## Qué puedes hacer
 

@@ -28,18 +28,18 @@
       "zh": "組織訓練系統"
     },
     "headline": {
-      "en": "Start with a course your team can use.",
-      "zh": "從工作現場的問題開始上課。"
+      "en": "The work order says 120. You count 108.",
+      "zh": "工單寫了 120 件，推車上只有 108 件。"
     },
     "lede": {
-      "en": "Choose a Taiwan or US course, adapt the lessons and publish a linked exam. Run sessions, track attendance and review results in one workspace.",
-      "zh": "從台灣的工單交接到美國的匯款查核，選一門課，依公司流程調整教材與考題。接著安排梯次、記錄出席，並查看成績。"
+      "en": "Find the missing twelve before the truck leaves. Try four short SCORM cases, review each decision and take the course ZIPs back to your own learning platform.",
+      "zh": "貨車就要開了，剩下的十二件在哪裡？試上四門 SCORM 情境課，核對現場資料、做決定，再回看每一題的結果。也可以下載教材，帶回自己的訓練平台。"
     },
     "primary": {
-      "href": "./demo/?route=%2FTraining-System%2Fdemo%2Fsettings",
+      "href": "./demo/",
       "label": {
-        "en": "Explore courses in the demo",
-        "zh": "在示範版選課"
+        "en": "Try the SCORM cases",
+        "zh": "試上 SCORM 情境課"
       }
     },
     "secondary": {
@@ -62,14 +62,14 @@
     ],
     "visual": {
       "type": "image",
-      "src": "docs/screenshots/dashboard.png",
+      "src": "docs/screenshots/handover-en.png",
       "alt": {
-        "en": "Training dashboard with synthetic data",
-        "zh": "使用合成資料的訓練首頁"
+        "en": "A learner reconciles a shipment against the inspection log.",
+        "zh": "學員比對出貨數量與檢驗紀錄。"
       },
       "caption": {
-        "en": "Personal next steps and training progress.",
-        "zh": "個人待辦與訓練進度。"
+        "en": "The missing twelve · Test a count, then select two matching records.",
+        "zh": "消失的十二件 · 先試算數量，再選出能互相核對的兩筆紀錄。"
       }
     }
   },
@@ -240,6 +240,10 @@
     },
     "works": [
       {
+        "en": "The gallery loads the player and workspace on demand. In 21 pairs of local Chromium runs after warm-up, the same four cards needed 44.4% less decoded JavaScript on first load (1,012,889 to 563,338 bytes).",
+        "zh": "課程庫在需要時才載入播放器與工作區。本機 Chromium 暖機後交錯測試 21 組，首次顯示相同四張課程卡所需的 JavaScript 解碼大小由 1,012,889 降至 563,338 位元組，減少 44.4%。"
+      },
+      {
         "en": "In a local SQLite benchmark with 400 versions, median history lookup fell from 46.0 ms to 16.2 ms. All 31 measured pairs returned identical results.",
         "zh": "本機 SQLite 測試讀取 400 筆版本紀錄，耗時中位數從 46.0 毫秒降到 16.2 毫秒。31 組交錯量測的輸出都一致。"
       },
@@ -331,6 +335,13 @@
       }
     },
     {
+      "href": "https://teddashh.github.io/Training-System/demo/?route=%2FTraining-System%2Fdemo%2Fsettings",
+      "label": {
+        "en": "Taiwan and US catalogues",
+        "zh": "台灣與美國課程庫"
+      }
+    },
+    {
       "href": "https://github.com/teddashh/Training-System",
       "label": {
         "en": "Repository",
@@ -404,6 +415,87 @@
     }
   ],
   "flows": [
+    {
+      "id": "scorm-practice",
+      "heading": {
+        "en": "What happens after a wrong answer?",
+        "zh": "答錯以後會發生什麼事？"
+      },
+      "intro": {
+        "en": "Check a shipment, verify a bank change, edit an AI draft or recover a document revision. A wrong second decision opens a recovery exercise. It does not change your score.",
+        "zh": "核對交班數量、查證收款帳戶、修正 AI 草稿或找回文件版本。第二題判斷失誤，會進入不計分的補救演練。"
+      },
+      "spec": {
+        "columns": [
+          [
+            0
+          ],
+          [
+            1
+          ],
+          [
+            2
+          ]
+        ],
+        "core": 1
+      },
+      "steps": [
+        {
+          "title": {
+            "en": "Check the records",
+            "zh": "核對紀錄"
+          },
+          "note": {
+            "en": "Find two clues",
+            "zh": "找出兩項線索"
+          },
+          "tone": "neutral",
+          "icon": "globe"
+        },
+        {
+          "title": {
+            "en": "Make a decision",
+            "zh": "做出決定"
+          },
+          "note": {
+            "en": "See the impact",
+            "zh": "查看決策後果"
+          },
+          "tone": "accent",
+          "icon": "doc"
+        },
+        {
+          "title": {
+            "en": "Review the result",
+            "zh": "檢視結果"
+          },
+          "note": {
+            "en": "Pass with 3 of 4",
+            "zh": "四題答對三題及格"
+          },
+          "tone": "info",
+          "icon": "check"
+        }
+      ],
+      "ticks": [
+        {
+          "en": "Check the batch numbers",
+          "zh": "比對批號"
+        },
+        {
+          "en": "Save and resume a draft",
+          "zh": "儲存作答，隨時續讀"
+        },
+        {
+          "en": "Switch roles to give feedback",
+          "zh": "切換角色，留下講師回饋"
+        }
+      ],
+      "caption": {
+        "en": "Choose SCORM ZIP on a course card to take one of twelve packages into your own LMS. English, Traditional Chinese and Spanish are available for every case.",
+        "zh": "每門課都有繁體中文、英文與西班牙文版。按課程卡的 SCORM ZIP，從十二份教材中帶回所選語言的套件，匯入自己的學習平台。"
+      }
+    },
     {
       "id": "regional-training",
       "heading": {
