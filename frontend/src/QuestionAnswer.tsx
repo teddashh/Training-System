@@ -13,6 +13,9 @@ export default function QuestionAnswer({ q, answer, setAnswer, busy, conflict = 
 }) {
   return q.type === "single" || q.type === "multiple" ? (
     <div className="answer-options">
+      {q.type === "multiple" && q.partial_grading && <p className="field-hint">
+        {t("Each correct choice earns an equal share. Each wrong choice cancels one correct choice. The minimum score is zero.")}
+      </p>}
       {q.options.map((option, i) => {
         const current = answer,
           checked = Array.isArray(current)

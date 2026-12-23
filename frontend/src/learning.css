@@ -1,0 +1,26 @@
+.learning-body, .learning-stack, .learning-chooser {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:16px;
+  min-width:0;
+  overflow-wrap:anywhere;
+}
+.learning-body :is(.tabs,.toolbar) { flex-wrap:wrap; gap:8px; }
+.learning-body :is(input, select, textarea, button, .toolbar > *) { min-width:0; max-width:100%; }
+.learning-body :is(.btn, .text-btn) { white-space:normal; overflow-wrap:anywhere; }
+.learning-body textarea { width:100%; min-height:66px; resize:vertical; }
+.learning-list { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; }
+.panel.learning-list { padding:18px; }
+.learning-list .toolbar { justify-content:space-between; }
+.learning-body summary { cursor:pointer; font-weight:600; color:var(--brand-blue); }
+.learning-chooser { gap:8px; }
+.learning-chooser details[open] summary { margin-bottom:12px; }
+.learning-line, .cohort-row { padding:12px 0; border-top:1px solid var(--stroke-subtle); }
+.cohort-row { display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; }
+.cohort-row>* { min-width:0; }
+.learning-body p { white-space:pre-line; }
+@media (max-width:600px) {
+  .learning-body .form-grid { grid-template-columns:minmax(0,1fr); }
+  .learning-body.modal-form { padding:16px; }
+  .learning-body .tabs { width:100%; }
+}

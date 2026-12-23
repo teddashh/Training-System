@@ -113,11 +113,8 @@ def convert_question(data):
         raise ValueError(
             f"Unsupported Yaksh type: {kind}. Supported types: mcq, mcc, string, integer, float, arrange."
         )
-    points = float(data.get("points", 1))
-    if not points.is_integer():
-        raise ValueError(
-            "Fractional Yaksh points require an explicit grading migration."
-        )
+    if data.get('partial_grading'):
+        raise ValueError("Use the bank format to preserve partial credit.")
     cases = data.get("testcase", [])
     if (
         not isinstance(cases, list)
@@ -130,7 +127,7 @@ def convert_question(data):
             strip_tags(data.get("description") or data.get("summary", ""))
         ),
         "type": kinds[kind],
-        "points": int(points),
+        "points": data.get("points", 1),
         "options": [],
         "solution": [],
     }
@@ -270,7 +267,7 @@ def prepare_questions(data, filename, owner, *, preview):
 
 def _yaksh(question):
     kind = {'single': 'mcq', 'multiple': 'mcc', 'short': 'string', 'integer': 'integer', 'numeric': 'float'}.get(question['type'])
-    if not kind or question.get('figure') or 'normalized' in question.get('answer_matching', []):
+    if not kind or question.get('partial_grading') or question.get('figure') or 'normalized' in question.get('answer_matching', []):
         raise ValidationError(translate(NEEDS_BANK))
     answers = question['solution']
     if ((kind == 'string' and len(question.get('answer_matching', [])) != len(answers))

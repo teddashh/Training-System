@@ -32,7 +32,7 @@ export function moveDate(date: Date, view: CalendarView, step: number) {
   return new Date(year, month, day + step * (view === 'week' ? 7 : 1));
 }
 
-export function calendarPeriod(events: CalendarEvent[], date: Date, view: CalendarView, weekStart = 0, dayOf?: (instant:number)=>Date) {
+export function calendarPeriod<T extends Pick<CalendarEvent, 'start' | 'end'>>(events: T[], date: Date, view: CalendarView, weekStart = 0, dayOf?: (instant:number)=>Date) {
   const offset = view === 'month' ? date.getDate() - 1 : view === 'week' ? (date.getDay() - weekStart + 7) % 7 : 0;
   const first = moveDate(date, 'day', -offset);
   const until = moveDate(first, view, 1);

@@ -588,11 +588,13 @@ class Question(models.Model):
     figure_caption = models.CharField(max_length=300, blank=True, default="", db_default="")
     explanation = models.TextField(blank=True, default="", db_default="", max_length=5000)
     grading_guide = models.TextField(blank=True, default="", db_default="")
-    points = models.PositiveIntegerField(default=10)
+    points = models.FloatField(default=10)
+    partial_grading = models.BooleanField(default=False, db_default=False)
     position = models.PositiveIntegerField(default=0)
 
     class Meta:
         ordering: ClassVar[list[str]] = ["position", "id"]
+        constraints: ClassVar = [models.CheckConstraint(condition=models.Q(points__gte=0), name="question_points_nonnegative")]
 
 
 class BankQuestion(models.Model):
@@ -617,10 +619,14 @@ class BankQuestion(models.Model):
     figure_caption = models.CharField(max_length=300, blank=True, default="", db_default="")
     explanation = models.TextField(blank=True, default="", db_default="", max_length=5000)
     grading_guide = models.TextField(blank=True, default="", db_default="")
-    points = models.PositiveIntegerField(default=10)
+    points = models.FloatField(default=10)
+    partial_grading = models.BooleanField(default=False, db_default=False)
     archived = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints: ClassVar = [models.CheckConstraint(condition=models.Q(points__gte=0), name="bank_points_nonnegative")]
 
 
 class LearningAssignment(models.Model):
@@ -1218,3 +1224,48 @@ class PassedResultFolder(models.Model):
 @receiver(pre_delete, sender=TrainingLink)
 def revoke_deleted_training_link(sender, instance, using, **kwargs):
     Invitation.objects.using(using).filter(training_link=instance, revoked=False).update(revoked=True)
+
+
+class TrainingLevel(models.Model):
+    name = models.CharField(max_length=100)
+    position = models.PositiveIntegerField(unique=True)
+    revision = models.PositiveIntegerField(default=1)
+
+    class Meta:
+        ordering: ClassVar = ['position']
+        constraints: ClassVar = [
+            models.UniqueConstraint(Lower('name'), name='unique_training_level_name'),
+            models.CheckConstraint(condition=models.Q(position__gte=1), name='positive_training_position'),
+        ]
+
+
+class TrainingCohort(models.Model):
+    name = models.CharField(max_length=100)
+    level = models.ForeignKey(TrainingLevel, on_delete=models.PROTECT)
+    supervisor = models.ForeignKey(User, null=True, on_delete=models.PROTECT, related_name='led_cohorts')
+    members = models.ManyToManyField(User, related_name='training_cohorts', blank=True)
+    capacity = models.PositiveIntegerField()
+    revision = models.PositiveIntegerField(default=1)
+
+    class Meta:
+        ordering: ClassVar = ['name', 'pk']
+        constraints: ClassVar = [
+            models.UniqueConstraint(Lower('name'), name='unique_training_cohort_name'),
+            models.CheckConstraint(condition=models.Q(capacity__range=(1, 10000)), name='valid_cohort_capacity'),
+        ]
+
+
+class LearningProfile(models.Model):
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='learning_profile')
+    level = models.ForeignKey(TrainingLevel, null=True, on_delete=models.PROTECT)
+    supervisor = models.ForeignKey(User, null=True, on_delete=models.PROTECT, related_name='direct_reports')
+    bio = models.CharField(max_length=1000, blank=True)
+    goals = models.CharField(max_length=1000, blank=True)
+    expertise = models.CharField(max_length=500, blank=True)
+    office_hours = models.CharField(max_length=300, blank=True)
+    revision = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        constraints: ClassVar = [
+            models.CheckConstraint(condition=~models.Q(user=models.F('supervisor')), name='no_self_supervision'),
+        ]

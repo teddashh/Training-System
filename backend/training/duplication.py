@@ -24,7 +24,7 @@ COURSE_FIELDS = ['description', 'category', 'cover', 'duration_minutes', 'venue'
                  'enrollment_opens_at', 'enrollment_closes_at', 'prerequisite_id', 'require_exam_pass',
                  'hidden', 'release_at', 'reminders', 'content_timing', 'blocks']
 EXAM_FIELDS = ['description', 'style', 'duration_minutes', 'max_attempts', 'retry_interval_minutes', 'attempt_reset_minutes', 'allow_skip', 'allow_response_review', 'practice', 'practice_version', 'pass_score', 'shuffle_questions', 'shuffle_options', 'questions_per_attempt', 'question_pools', 'starts_at', 'ends_at', 'audience', 'allowed_departments']
-QUESTION_FIELDS = ['pool', 'description', 'type', 'options', 'solution', 'answer_tolerances', 'answer_matching', 'figure_id', 'figure_alt', 'figure_caption', 'grading_guide', 'explanation', 'points', 'position']
+QUESTION_FIELDS = ['pool', 'description', 'type', 'options', 'solution', 'answer_tolerances', 'answer_matching', 'figure_id', 'figure_alt', 'figure_caption', 'grading_guide', 'explanation', 'points', 'partial_grading', 'position']
 MATERIAL_FIELDS = ['title', 'position', 'access', 'timing', 'filename', 'size', 'url']
 PACKAGE_FIELDS = ['version', 'launch_path', 'title', 'has_source', 'manifest']
 

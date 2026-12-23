@@ -31,6 +31,7 @@ export function questionTypeDefaults(
     : [];
   return {
     type,
+    partial_grading: false,
     ...(type !== "essay" ? { grading_guide: "" } : {}),
     options,
     solution:

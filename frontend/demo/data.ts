@@ -1,4 +1,5 @@
 import type { TeachingTeam } from '../src/teaching.ts';
+import {sampleLearning} from './learning.ts';
 import type { Access, Attempt, GradingPolicy, Course, CourseSession, Exam, GeneralInvitation, Material, TrainingLink, Question, User } from '../src/types.ts';
 import type { EnrollmentRow } from '../src/simpleTraining.ts';
 import { optionDefaults } from '../src/options.ts';
@@ -108,6 +109,7 @@ export function createData(now = Date.now()) {
       ...q, id: q.id!, category: 'Core training', archived: false, topic: '', language: 'en', tags: [], updated_at: relative(now, 0),
     }));
   return {
+    learning: sampleLearning(),
     learnerViewUser: null as number|null,
     registrationKeys: {7: 'demo-forklift-link'} as Record<number, string>,
     materials: [2,6].map((index): Material & {course:number}=>({id: index+1,course:courses[index].id,title:'Materials',position:0,filename:'material.pdf',size:600,kind:'file',access:'download',timing:'always',state:'open',available:true,url:'',download_url:'',view_url:''})),

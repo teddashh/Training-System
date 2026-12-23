@@ -19,7 +19,7 @@ from .models import (
     LearningAssignment,
     User,
 )
-from .question_rules import numeric_matches, text_matches
+from .question_rules import choice_credit, numeric_matches, text_matches, valid_points
 from .runtime_settings import option
 from .timing import NO_TIME_LIMIT, public_deadline
 
@@ -395,9 +395,9 @@ def pool_members(rules, names, sample):
         if (not isinstance(name, str) or not 1 <= len(name) <= 60 or name != name.strip()
                 or not name.isprintable() or name.casefold() in seen):
             raise ValidationError(translate('Give each pool a different name, up to 60 characters.'))
-        if (type(rule['points']) is not int or not 1 <= rule['points'] <= 1000 or
+        if (not valid_points(rule['points'], 1000) or
                 type(rule['count']) is not int or not 1 <= rule['count'] <= 200):
-            raise ValidationError(translate('Use a positive whole number for the draw count and 1 to 1000 points per question.'))
+            raise ValidationError(translate('Use a positive whole draw count and 0.01 to 1000 points per question, with at most two decimal places.'))
         members[name] = []
         seen.add(name.casefold())
     for index, name in enumerate(names):
@@ -417,6 +417,10 @@ def question_snapshot(exam):
     questions, names = [], []
     for question in exam.questions.select_related("figure").defer("figure__data"):
         row = {field: getattr(question, field) for field in fields}
+        if question.partial_grading:
+            row["partial_grading"] = True
+        if question.points == int(question.points):
+            row["points"] = int(question.points)
         if question.explanation:
             row["explanation"] = question.explanation
         figure = question.figure
@@ -484,10 +488,12 @@ def question_points(question, answer, manual_grade=None):
             if answer is not None
             else []
         )
-        if {str(value) for value in submitted} == {
-            str(value) for value in question["solution"]
-        }:
+        selected = {str(value) for value in submitted}
+        correct = {str(value) for value in question["solution"]}
+        if selected == correct:
             return question["points"]
+        if question["type"] == "multiple" and question.get("partial_grading"):
+            return choice_credit(question, selected, correct)
     elif question["type"] == "short":
         return question["points"] if text_matches(question, answer) else 0
     return 0

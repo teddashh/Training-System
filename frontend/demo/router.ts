@@ -1,9 +1,10 @@
+import {learningRequest} from './learning.ts';
 import taiwan from '../../shared/curriculum/TW.json' with { type: 'json' };
 import usa from '../../shared/curriculum/US.json' with { type: 'json' };
 import {trainingLinkOptions,quizLinkOptions,timingOptions,materialIsVideo} from '../src/materialSettings.ts';
 import { courseSections, gradeCsv, gradeRow, normalizePolicy } from './courseGrades.ts';
 import { availableQuestions, markPreview, recordAnswers } from './paperAnswers.ts';
-import { questionPoints, scoreAttempt } from './grading.ts';
+import { questionPoints, scoreAttempt, validPoints } from './grading.ts';
 import { applyRegrade, prepareRegrade, selectPapers, variants, type DemoRegrade } from './regrading.ts';
 export { questionPoints, scoreAttempt } from './grading.ts';
 import { planPaper } from './questionPools.ts';
@@ -23,6 +24,8 @@ export const notAvailable = 'Not available in this demo.';
 // This is the router's actual dispatch table, also checked against frontend call sites.
 const reads = [
   'courses/inbox/', 'courses/:id/discussion/', 'courses/:id/announcements/',
+  'learning/structure/', 'learning/team/', 'learning/records/:id/', 'learning/profiles/:id/',
+  'learning/levels/:id/', 'learning/cohorts/:id/',
   'exams/:id/marks/regrades/', 'exams/:id/marks/regrades/:record/',
   'courses/:id/scorm-sessions/',
   'courses/teaching/', 'courses/:id/teaching-options/', 'courses/:id/teaching-team/', 'courses/:id/grades/',
@@ -43,6 +46,7 @@ const reads = [
 ];
 const writes = [
   'courses/inbox/', 'courses/:id/discussion/', 'courses/:id/announcements/',
+  'learning/levels/', 'learning/levels/:id/', 'learning/cohorts/', 'learning/cohorts/:id/', 'learning/profiles/:id/',
   'exams/:id/marks/regrades/', 'exams/:id/marks/regrades/:record/',
   'courses/:id/grades/',
   'courses/:id/teaching-team/', 'courses/', 'users/import/',
@@ -126,7 +130,7 @@ export function createRouter(state: DemoState, options: {
     if (Array.isArray(value))
       return value.map(v => localize(v, key));
     if (value && typeof value === 'object')
-      return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, localize(v, k)]));
+      return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, k === 'name' && 'job_title' in value ? v : localize(v, k)]));
     return value;
   }
   const json = (value: unknown, status = 200) => new Response(status === 204 ? null : JSON.stringify(localize(value)), { status, headers: { 'Content-Type': 'application/json' } });
@@ -204,12 +208,12 @@ export function createRouter(state: DemoState, options: {
     const sessionEnd = ends.sort((a, b) => Date.parse(a) - Date.parse(b))[0];
     return exam.starts_at && Date.parse(exam.starts_at) > Date.parse(sessionEnd) ? exam.starts_at : sessionEnd;
   }
-  function isAvailableToMe(exam: typeof state.data.exams[number]): boolean {
+  function isAvailableToMe(exam: typeof state.data.exams[number], person=state.data.userId): boolean {
     if (!exam.published)
       return false;
     if (exam.audience === 'course') {
       return state.data.enrollments.some(e => {
-        if (e.user_id !== state.data.userId || e.status !== 'approved' || e.attendance === 'absent' || !exam.courses.includes(e.course))
+        if (e.user_id !== person || e.status !== 'approved' || e.attendance === 'absent' || !exam.courses.includes(e.course))
           return false;
         const c = state.data.courses.find(course => course.id === e.course);
         if (!c)
@@ -479,6 +483,10 @@ export function createRouter(state: DemoState, options: {
     }
     const d = state.data, parts = path.split('/'), id = Number(parts[1]), key = route.pattern;
     const user = current() || (guestSession && parts[0] === 'attempts' ? d.users[2] : undefined);
+    if (parts[0] === 'learning') {
+      if (!user || user.is_active===false) return error('Sign in to continue.',403);
+      return learningRequest({data:d,viewer:user,released,available:isAvailableToMe,json,changed,error},method,path,query,body);
+    }
     if (key === 'auth/session/' && method === 'GET')
       return json({ user: user || null, entra_enabled: false, demo_mode: true, languages: ['en', 'zh-TW', 'es'], sign_in: { entra: false, google: false, password: true }, email_enabled: false, options: d.options });
     if (key === 'auth/login/' && method === 'POST') {
@@ -1335,7 +1343,7 @@ export function createRouter(state: DemoState, options: {
           }
         });
       if (key === 'exams/:id/insights/' && method === 'GET') {
-        const stats = new Map<number, {responses:number; answered:number; total:number; graded:number; full:number}>();
+        const stats = new Map<number, {responses:number; answered:number; total:number; graded:number; full:number; fractional?:boolean}>();
         for (const attempt of attempts) {
           for (const frozen of attempt.questions) {
             if (frozen.id === undefined) continue;
@@ -1348,16 +1356,17 @@ export function createRouter(state: DemoState, options: {
             if (points === null) continue;
             row.graded++;
             row.total += points;
+            if (frozen.partial_grading || !Number.isInteger(frozen.points)) row.fractional = true;
             if (points === frozen.points) row.full++;
           }
         }
         return json({
           exam: { id, title: exam.title }, summary: summary(attempts), distribution: bands(attempts), departments: d.departments.map(department => { const values = attempts.filter(a => d.users.find(u => u.id === a.user_id)?.department === department); const s = summary(values); return { department, attempts: values.length, graded: s.graded, passed: s.passed, average: s.average_score }; }), questions: (exam.questions || []).map(q => {
-            const {responses,answered,total,graded,full} = stats.get(q.id!) ||
+            const {responses,answered,total,graded,full,fractional} = stats.get(q.id!) ||
               {responses:0, answered:0, total:0, graded:0, full:0};
             return {
               ...q, question_id: q.id, variant: 'demo-question-' + q.id, responses, answered, full_credit: full,
-              average_points: graded ? Math.round(total / graded) : 0,
+              average_points: !graded ? 0 : fractional ? Math.round(total / graded * 100) / 100 : Math.round(total / graded),
               full_credit_rate: graded ? Math.round(full / graded * 100) : 0,
               answer_rate: responses ? Math.round(answered / responses * 100) : 0,
           }; })
@@ -1452,7 +1461,7 @@ export function createRouter(state: DemoState, options: {
       } as typeof d.questionBank[number];
       if (!row.description?.trim() || !Array.isArray(row.options) || !Array.isArray(row.solution) ||
           !['', 'en', 'zh-TW', 'es'].includes(row.language) || row.topic.length > 100 ||
-          !Number.isInteger(row.points) || row.points < 1 || row.points > 10000)
+          !validPoints(row.points, 10000) || (row.partial_grading && row.type !== 'multiple'))
         return error('Invalid question.');
       if (existing) Object.assign(existing, row);
       else d.questionBank.unshift(row);

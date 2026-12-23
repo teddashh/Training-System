@@ -170,6 +170,7 @@ export function BankPicker({
                       answer_tolerances: [...(q.answer_tolerances || [])],
                       answer_matching: [...(q.answer_matching || [])],
                       points: q.points,
+                      partial_grading: q.partial_grading,
                       grading_guide: q.grading_guide,
                       explanation: q.explanation,
                       figure: q.figure,
@@ -386,7 +387,8 @@ function BankEditor({
             <input
               required
               type="number"
-              min={1}
+              min={0.01}
+              step={0.01}
               max={10000}
               value={draft.points}
               onChange={(e) => patch({ points: Number(e.target.value) })}

@@ -42,6 +42,7 @@ import PasswordDialog from './PasswordDialog';
 import MyProfile from './MyProfile';
 import { setDisplayTimeZone } from './datetime';
 
+const LearningRecord = lazy(() => import('./LearningRecord'));
 const Courses = lazy(() => import("./Courses"));
 const Exams = lazy(() => import("./Exams"));
 const Invitations = lazy(() => import("./Management").then(module => ({ default: module.Invitations })));
@@ -83,6 +84,7 @@ function Application({ session, environmentLabel, setEnvironmentLabel }: {
     [help, setHelp] = useState(false),
     [profile, setProfile] = useState(false),
     [account, setAccount] = useState(false),
+    [record, setRecord] = useState(false),
     [switching, setSwitching] = useState(false),
     [password, setPassword] = useState(false),
     [loading, setLoading] = useState(false);
@@ -92,7 +94,7 @@ function Application({ session, environmentLabel, setEnvironmentLabel }: {
   const [registrationBusy, setRegistrationBusy] = useState(false);
   const setUser = useCallback((next: User | null) => {
     setDisplayTimeZone(next?.time_zone);
-    if (!next) setAccount(false);
+    if (!next) {setAccount(false);setRecord(false);}
     updateUser(next);
   }, []);
   const currentUrl = useRef(window.location.href);
@@ -360,6 +362,11 @@ function Application({ session, environmentLabel, setEnvironmentLabel }: {
                 setProfile(false);
                 setAccount(true);
               }}>{t('My profile')}</button>
+              <button onClick={() => {
+                profileButton.current?.focus();
+                setProfile(false);
+                setRecord(true);
+              }}>{t('Training record')}</button>
               {user.can_switch_view && !user.learner_view && <button disabled={switching} onClick={switchView}>
                 {t('Switch to learner view')}
               </button>}
@@ -444,6 +451,7 @@ function Application({ session, environmentLabel, setEnvironmentLabel }: {
           {current && <AreaTabs area={current} go={go}/>}
           {password && <PasswordDialog onClose={() => setPassword(false)} />}
           <LazyPageBoundary key={path}>
+            {record && <LearningRecord user={user} onClose={()=>setRecord(false)}/>}
             <ErrorBox message={error} />
             {loading && !courses.length && !exams.length ? (
               <Spinner />

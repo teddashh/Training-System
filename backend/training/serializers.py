@@ -27,7 +27,12 @@ from .models import (
     QuestionFigure,
     User,
 )
-from .question_rules import NUMBER_ERROR, TEXT_MATCHING_MODES, parse_number
+from .question_rules import (
+    NUMBER_ERROR,
+    TEXT_MATCHING_MODES,
+    parse_number,
+    valid_points,
+)
 from .runtime_settings import option
 
 
@@ -371,7 +376,22 @@ class FigureQuestionListSerializer(serializers.ListSerializer):
         return super().to_representation(data)
 
 
+class PointValue(serializers.FloatField):
+    """Keep whole numbers in their historical JSON shape, including bank exports."""
+    def to_internal_value(self, data):
+        if isinstance(data, bool):
+            self.fail("invalid")
+        value = super().to_internal_value(data)
+        if not valid_points(value, 2147483647):
+            raise serializers.ValidationError(translate("Enter positive points with at most two decimal places."))
+        return self.to_representation(value)
+
+    def to_representation(self, value):
+        return int(value) if value == int(value) else value
+
+
 class QuestionSerializer(serializers.ModelSerializer):
+    points = PointValue(required=False)
     figure = QuestionFigureField()
     grading_guide = serializers.CharField(required=False, allow_blank=True, max_length=5000)
 
@@ -392,6 +412,7 @@ class QuestionSerializer(serializers.ModelSerializer):
             "grading_guide",
             "explanation",
             "points",
+            "partial_grading",
             "pool",
             "position",
         ]
@@ -405,6 +426,11 @@ class QuestionSerializer(serializers.ModelSerializer):
             data["figure_alt"] = ""
             data["figure_caption"] = ""
         kind = data.get("type", getattr(self.instance, "type", "single"))
+        if kind != "multiple":
+            if data.get("partial_grading"):
+                raise serializers.ValidationError(translate("Partial credit requires a multiple-answer question."))
+            if getattr(self.instance, "partial_grading", False):
+                data["partial_grading"] = False
         if kind != "essay":
             data["grading_guide"] = ""
         options = data.get("options", getattr(self.instance, "options", []))
@@ -543,6 +569,7 @@ class BankQuestionSerializer(QuestionSerializer):
             "grading_guide",
             "explanation",
             "points",
+            "partial_grading",
             "category",
             "topic",
             "language",
@@ -636,7 +663,7 @@ class ExamSerializer(serializers.ModelSerializer):
             for row in BankQuestionSerializer(rows, many=True).data:
                 previous[row["id"]] = {key: row[key] for key in (
                     "id", "description", "type", "options", "points", "figure", "figure_alt", "figure_caption",
-                    "solution", "answer_matching", "answer_tolerances", "explanation",
+                    "solution", "answer_matching", "answer_tolerances", "explanation", "partial_grading",
                 )}
         if set(ids) - previous.keys():
             raise serializers.ValidationError(translate("Choose active questions from your bank."))

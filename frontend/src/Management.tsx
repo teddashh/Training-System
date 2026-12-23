@@ -1,3 +1,5 @@
+import LearningRecord from './LearningRecord';
+import TrainingCohorts from './TrainingCohorts';
 import { ReviewModal } from "./ReviewModal";
 import { invitationExam } from './invitationExam';
 import OrganizationSettings from "./OrganizationSettings";
@@ -870,10 +872,12 @@ export function People({ currentUser }: { currentUser: User }) {
   return <><div className="tabs people-views" aria-label={t('People views')}>
     <button className={view === 'people' ? 'active' : ''} onClick={() => setView('people')}>{t('People')}</button>
     <button className={view === 'groups' ? 'active' : ''} onClick={() => setView('groups')}>{t('Groups')}</button>
-  </div>{view === 'people' ? <PeopleTable currentUser={currentUser} /> : <GroupsView />}</>;
+    {currentUser.access.system_admin && <button className={view === 'cohorts' ? 'active' : ''} onClick={() => setView('cohorts')}>{t('Training cohorts')}</button>}
+  </div>{view === 'people' ? <PeopleTable currentUser={currentUser} /> : view==='cohorts' ? <TrainingCohorts/> : <GroupsView />}</>;
 }
 function PeopleTable({ currentUser }: { currentUser: User }) {
   useLocale();
+  const [trainingPerson, setTrainingPerson] = useState<User>();
   const [editingPerson, setEditingPerson] = useState<User | null>(null),
     [importing, setImporting] = useState(false),
     [search, setSearch] = useState(""),
@@ -1049,6 +1053,7 @@ function PeopleTable({ currentUser }: { currentUser: User }) {
                       >
                         {t("Edit person")}
                       </button>
+                      {currentUser.access.system_admin && <button className="text-btn" onClick={()=>setTrainingPerson(u)}>{t('Training record')}</button>}
                       <button className="text-btn" disabled={u.id === currentUser.id} onClick={() => { setError(""); setConfirming(u); }}>
                         {u.is_active ? t("Disable") : t("Enable")}
                       </button>
@@ -1070,6 +1075,7 @@ function PeopleTable({ currentUser }: { currentUser: User }) {
           <div className="modal-footer"><button className="btn" disabled={busy} onClick={() => setConfirming(null)}>{t("Cancel")}</button><button className="btn primary" disabled={busy} onClick={() => toggle(confirming)}>{confirming.is_active ? t("Disable account") : t("Enable account")}</button></div>
         </div>
       </Modal>}
+      {trainingPerson && <LearningRecord admin user={trainingPerson} onClose={()=>setTrainingPerson(undefined)}/>}
       {editingPerson && (
         <PersonEditor
           user={editingPerson}

@@ -1,5 +1,7 @@
 import type { Exam, Question, QuestionPool } from '../src/types.ts';
 
+import { validPoints } from './grading.ts';
+
 function shuffle(indices: number[]) {
   for (let i = indices.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -26,14 +28,16 @@ export function planPaper(exam: Exam) {
     const {name, count, points} = rule;
     if (!name || name.trim() !== name || [...name].length > 60 || /[\p{C}\p{Zl}\p{Zp}]/u.test(name) || names.has(name.toLowerCase()))
       return 'Give each pool a different name, up to 60 characters.';
-    if (!Number.isInteger(count) || count < 1 || count > 200 || !Number.isInteger(points) || points < 1 || points > 1000)
-      return 'Use a positive whole number for the draw count and 1 to 1000 points per question.';
+    if (!Number.isInteger(count) || count < 1 || count > 200 || !validPoints(points, 1000))
+      return 'Use a positive whole draw count and 0.01 to 1000 points per question, with at most two decimal places.';
     names.add(name.toLowerCase());
     groups.set(name, {...rule, indices:[]});
   }
   const fixed: number[] = [];
   for (const [index, question] of bank.entries()) {
     if (!question || typeof question !== 'object' || !Array.isArray(question.options)) return 'Invalid question pool settings.';
+    if (!validPoints(question.points, 2147483647) || (question.partial_grading && question.type !== 'multiple'))
+      return 'Invalid question.';
     if (question.pool === undefined || question.pool === '') fixed.push(index);
     else {
       const group = groups.get(question.pool);

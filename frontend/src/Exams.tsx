@@ -447,7 +447,7 @@ function ExamEditorForm({
                   setPools(pools.map(item => item === pool ? {...item, name:e.target.value} : item))}/></label>
                 <label>{t('Draw count')}<input required type="number" min={1} max={200} value={pool.count} onChange={e =>
                   setPools(pools.map(item => item === pool ? {...item, count:Number(e.target.value)} : item))}/></label>
-                <label>{t('Points per selected question')}<input required type="number" min={1} max={1000} value={pool.points} onChange={e =>
+                <label>{t('Points per selected question')}<input required type="number" min={0.01} step={0.01} max={1000} value={pool.points} onChange={e =>
                   setPools(pools.map(item => item === pool ? {...item, points:Number(e.target.value)} : item))}/></label>
               </div>
             </section>)}
@@ -514,7 +514,8 @@ function ExamEditorForm({
                 {t("Points") + " "}
                 <input
                   type="number"
-                  min={1}
+                  min={0.01}
+                  step={0.01}
                   max={1000}
                   disabled={!!q.pool}
                   value={(q.pool && poolByKey.get(q.pool)?.points) || q.points}

@@ -1611,3 +1611,58 @@ test('teaching team changes survive a reload and delegated tasks stay course-sco
   assert.deepEqual(await call('courses/teaching/'), []);
   assert.equal(route('GET', attendance).status, 403);
 });
+
+test('training levels and cohort supervision stay separate from groups and follow membership changes', async () => {
+  const {state,route,call,storage,now} = setup();
+  const groups = structuredClone(state.data.groups);
+  const level = route('POST','learning/levels/',undefined,{name:'Core',position:1});
+  assert.equal(level.status,201);
+  const tier = await level.json();
+  assert.equal(route('POST','learning/levels/',undefined,{name:'core',position:2}).status,400);
+  const cohort = {name:'East',capacity:1,members:[4],level:tier.id,supervisor:3};
+  assert.equal(route('POST','learning/cohorts/',undefined,{...cohort,members:[4,5]}).status,400);
+  assert.equal(route('POST','learning/cohorts/',undefined,{...cohort,members:[3]}).status,400);
+  const data = await route('POST','learning/cohorts/',undefined,cohort).json();
+  const item = 'learning/cohorts/'+data.id+'/';
+  assert.equal(data.members[0].id,4);
+  assert.equal(route('DELETE','learning/levels/'+tier.id+'/',undefined,{revision:1}).status,409);
+  assert.equal(route('PUT',item,undefined,{...cohort,revision:0}).status,409);
+  assert.equal((await call<{cohorts:{size:number}[]}>('learning/structure/')).cohorts[0].size,1);
+  const own = await call<{calendar:{kind:string}[]}>('learning/records/1/');
+  assert.ok(own.calendar.some(row=>row.kind==='teaching'));
+  state.switchView('learner');
+  const loaded = createState(storage,now);
+  assert.equal(createRouter(loaded)('GET','learning/records/4/').status,200);
+  const profile = 'learning/profiles/4/';
+  assert.equal(route('GET',item).status,403);
+  assert.equal(route('GET','learning/structure/').status,403);
+  assert.equal(route('PATCH',profile,undefined,{revision:0,goals:'Forbidden'}).status,403);
+  assert.equal(route('PATCH','learning/profiles/3/',undefined,{revision:0,supervisor:1}).status,403);
+  await call('learning/profiles/3/','PATCH',{revision:0,goals:'Practice'});
+  assert.equal(route('GET','learning/records/5/').status,404);
+  assert.equal((await call('learning/team/')).total,1);
+  const record = await call<{courses:unknown[]; exams:unknown[]; calendar:unknown[]}>('learning/records/4/');
+  assert.ok(record.courses.length && record.exams.length && record.calendar.length);
+  assert.doesNotMatch(JSON.stringify(record),/answers|meeting_url|solution/);
+  state.switchView('admin');
+  await call(item,'PUT',{...cohort,revision:1,members:[]});
+  state.switchView('learner');
+  assert.equal(route('GET','learning/records/4/').status,404);
+  state.switchView('admin');
+  await call(profile,'PATCH',{revision:0,supervisor:3});
+  await call(item,'DELETE',{revision:2});
+  state.switchView('learner');
+  assert.equal(route('GET','learning/records/4/').status,200);
+  assert.deepEqual(state.data.groups,groups);
+});
+
+test('the personal calendar loses delegated sessions when the assignment is removed', async () => {
+  const {state,call} = setup();
+  state.switchView('teacher');
+  const calendar = async () => (await call<{calendar:{kind:string;title:string}[]}>('learning/records/2/')).calendar
+    .filter(item => item.kind === 'teaching' && item.title === state.data.courses[6].title);
+  state.data.teams[7] = {revision:1, subjects:[], members:[{user:2, name:'Staff', role:'assistant', subjects:[], active:true}]};
+  assert.equal((await calendar()).length, state.data.courses[6].sessions.filter(s => !s.cancelled).length);
+  state.data.teams[7].members = [];
+  assert.deepEqual(await calendar(),[]);
+});

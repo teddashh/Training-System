@@ -901,16 +901,25 @@
       "id": "Y32",
       "repository": "yaksh",
       "feature": "Partial automatic grading and fractional points",
-      "status": "missing",
+      "status": "partial",
       "source": [
         {
           "path": "yaksh/models.py",
           "line": 1399
         }
       ],
-      "implementation": [],
-      "verification": [],
-      "assessment": "Exam points are integer and automatic choice grading is all-or-nothing. Manual essay partial marks do not replace per-test/choice partial grading.",
+      "implementation": [
+        "backend/training/question_rules.py",
+        "backend/training/services.py",
+        "frontend/src/ChoiceOptions.tsx",
+        "frontend/demo/grading.ts"
+      ],
+      "verification": [
+        "backend/training/test_partial_credit.py",
+        "frontend/e2e/partial-credit.spec.ts",
+        "frontend/demo/partialCredit.test.ts"
+      ],
+      "assessment": "The bank, editor and random pools accept hundredths of a point. Opt-in multiple-answer scoring subtracts one correct selection per distractor. Frozen papers retain the original rule. Per-test programming credit needs an evaluator.",
       "priority": 1,
       "routes": []
     },
@@ -3546,7 +3555,7 @@
       "id": "D06",
       "repository": "dashboard",
       "feature": "Teacher/person directory and profile editing",
-      "status": "partial",
+      "status": "implemented",
       "source": [
         {
           "path": "src/app/dashboard/list/teachers/page.tsx",
@@ -3559,12 +3568,18 @@
       ],
       "implementation": [
         "frontend/src/Management.tsx",
-        "backend/training/operations.py"
+        "backend/training/operations.py",
+        "backend/training/learning.py",
+        "frontend/src/LearningRecord.tsx",
+        "frontend/demo/learning.ts"
       ],
       "verification": [
-        "backend/training/test_operations.py::test_people_import_preview_rolls_back_and_apply_is_atomic"
+        "backend/training/test_operations.py::test_people_import_preview_rolls_back_and_apply_is_atomic",
+        "backend/training/test_learning.py::test_personal_fields_cannot_assign_privileges_or_supervisors",
+        "frontend/e2e/learning.spec.ts",
+        "frontend/demo/demo.test.ts"
       ],
-      "assessment": "Company people CRUD and roles implemented; rich individual instructor profiles and teaching schedules are absent.",
+      "assessment": "Trainers can publish a professional introduction, expertise and office hours to current participants. Personal goals and supervisor relationships are private.",
       "priority": 2,
       "routes": []
     },
@@ -3572,7 +3587,7 @@
       "id": "D07",
       "repository": "dashboard",
       "feature": "Student directory and self/parent details",
-      "status": "partial",
+      "status": "implemented",
       "source": [
         {
           "path": "src/app/dashboard/list/students/page.tsx",
@@ -3580,10 +3595,17 @@
         }
       ],
       "implementation": [
-        "frontend/src/Management.tsx"
+        "frontend/src/Management.tsx",
+        "backend/training/learning.py",
+        "frontend/src/LearningRecord.tsx",
+        "frontend/demo/learning.ts"
       ],
-      "verification": [],
-      "assessment": "Learner accounts exist; per-person training transcript/profile pages and supervisor relationship are incomplete.",
+      "verification": [
+        "backend/training/test_learning.py::test_records_preserve_current_visibility_without_granting_reports_or_meeting_links",
+        "frontend/e2e/learning.spec.ts",
+        "frontend/demo/demo.test.ts"
+      ],
+      "assessment": "Current accounts can view their own learning profile, graded exams, progress, course scores, deadlines and upcoming sessions.",
       "priority": 2,
       "routes": []
     },
@@ -3591,16 +3613,24 @@
       "id": "D08",
       "repository": "dashboard",
       "feature": "Parent dashboard and linked learners",
-      "status": "missing",
+      "status": "implemented",
       "source": [
         {
           "path": "src/app/dashboard/parent/page.tsx",
           "line": 1
         }
       ],
-      "implementation": [],
-      "verification": [],
-      "assessment": "For company use this maps to supervisors/direct reports; that relationship and scoped dashboard do not exist yet.",
+      "implementation": [
+        "backend/training/learning.py",
+        "frontend/src/LearningRecord.tsx",
+        "frontend/demo/learning.ts"
+      ],
+      "verification": [
+        "backend/training/test_learning.py::test_direct_and_cohort_access_is_nontransitive_and_revocation_is_live",
+        "frontend/e2e/learning.spec.ts",
+        "frontend/demo/demo.test.ts"
+      ],
+      "assessment": "Supervisors can search current direct reports and their current cohort members. Read access ends with the relationship. No answer or session links are granted.",
       "priority": 1,
       "routes": []
     },
@@ -3608,7 +3638,7 @@
       "id": "D09",
       "repository": "dashboard",
       "feature": "Classes/cohorts, capacity and supervisors",
-      "status": "missing",
+      "status": "implemented",
       "source": [
         {
           "path": "src/app/dashboard/list/classes/page.tsx",
@@ -3619,9 +3649,17 @@
           "line": 1
         }
       ],
-      "implementation": [],
-      "verification": [],
-      "assessment": "Departments and assignment targets do not model named cohorts with capacity, memberships and supervisors.",
+      "implementation": [
+        "backend/training/learning.py",
+        "frontend/src/TrainingCohorts.tsx",
+        "frontend/demo/learning.ts"
+      ],
+      "verification": [
+        "backend/training/test_learning.py::test_cohort_capacity_revision_and_level_lifecycle",
+        "frontend/e2e/learning.spec.ts",
+        "frontend/demo/demo.test.ts"
+      ],
+      "assessment": "Administrators can assign named cohorts, seats, supervisors and training levels. Capacity and revision checks run during each write.",
       "priority": 1,
       "routes": []
     },
@@ -3661,16 +3699,24 @@
       "id": "D11",
       "repository": "dashboard",
       "feature": "Grade levels",
-      "status": "missing",
+      "status": "implemented",
       "source": [
         {
           "path": "prisma/schema.prisma",
           "line": 108
         }
       ],
-      "implementation": [],
-      "verification": [],
-      "assessment": "Corporate equivalent is a training level/path; no level/class membership model.",
+      "implementation": [
+        "backend/training/learning.py",
+        "frontend/src/TrainingCohorts.tsx",
+        "frontend/demo/learning.ts"
+      ],
+      "verification": [
+        "backend/training/test_learning.py::test_cohort_capacity_revision_and_level_lifecycle",
+        "frontend/e2e/learning.spec.ts",
+        "frontend/demo/demo.test.ts"
+      ],
+      "assessment": "Administrators maintain named training levels on personal profiles and cohorts. The platform does not infer a level from job titles.",
       "priority": 1,
       "routes": []
     },
@@ -3891,7 +3937,7 @@
       "id": "D20",
       "repository": "dashboard",
       "feature": "Teacher/student/parent schedules by current relationship",
-      "status": "missing",
+      "status": "implemented",
       "source": [
         {
           "path": "src/app/dashboard/teacher/page.tsx",
@@ -3906,9 +3952,17 @@
           "line": 1
         }
       ],
-      "implementation": [],
-      "verification": [],
-      "assessment": "Current role filtering covers owned/assigned training and scheduled sessions exist; relationship-scoped schedule views await cohorts and supervisors.",
+      "implementation": [
+        "backend/training/learning.py",
+        "frontend/src/CalendarControls.tsx",
+        "frontend/demo/learning.ts"
+      ],
+      "verification": [
+        "backend/training/test_learning.py::test_calendar_follows_current_teaching_assignment_and_role",
+        "frontend/e2e/learning.spec.ts",
+        "frontend/demo/demo.test.ts"
+      ],
+      "assessment": "Personal and supervised schedules reuse day, week and month views. Teaching entries include current owners and delegated staff, and disappear on cancellation or revocation.",
       "priority": 1,
       "routes": []
     }

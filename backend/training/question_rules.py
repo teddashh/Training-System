@@ -9,6 +9,20 @@ NUMBER_ERROR = "Use a finite number with a decimal point, up to 100 significant 
 TEXT_MATCHING_MODES = ("normalized", "lower", "exact")
 
 
+def valid_points(value, maximum):
+    return type(value) in (int, float) and 0.01 <= value <= maximum and round(value, 2) == value
+
+
+def choice_credit(question, submitted, correct):
+    """One wrong selection cancels one correct selection. Never round up to full credit."""
+    net = len(submitted & correct) - len(submitted - correct)
+    if net <= 0:
+        return 0
+    cents = round(question['points'] * 100)
+    earned = (2 * cents * net + len(correct)) // (2 * len(correct))
+    return min(cents - 1, earned) / 100
+
+
 def text_matching_modes(question):
     # Missing/empty rules retain the behavior of pre-migration questions and
     # frozen attempts. Explicit malformed rules must never silently downgrade.

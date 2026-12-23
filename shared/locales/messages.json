@@ -19068,5 +19068,275 @@
     "en": "{count} unread",
     "zh-TW": "{count} 則未讀",
     "es": "{count} sin leer"
+  },
+  "Allow partial credit": {
+    "en": "Allow partial credit",
+    "zh-TW": "允許部分給分",
+    "es": "Permitir puntuación parcial"
+  },
+  "Each correct choice earns an equal share. Each wrong choice cancels one correct choice. The minimum score is zero.": {
+    "en": "Each correct choice earns an equal share. Each wrong choice cancels one correct choice. The minimum score is zero.",
+    "zh-TW": "每個正確選項的配分相同。每多選一個錯誤選項，抵銷一個正確選項，最低為零分。",
+    "es": "Cada acierto vale lo mismo. Cada opción incorrecta anula un acierto. La puntuación mínima es cero."
+  },
+  "Partial credit requires a multiple-answer question.": {
+    "en": "Partial credit requires a multiple-answer question.",
+    "zh-TW": "只有複選題可以部分給分。",
+    "es": "Solo las preguntas de respuesta múltiple permiten puntuación parcial."
+  },
+  "Enter positive points with at most two decimal places.": {
+    "en": "Enter positive points with at most two decimal places.",
+    "zh-TW": "請輸入大於零的分數，最多兩位小數。",
+    "es": "Introduce una puntuación positiva con un máximo de dos decimales."
+  },
+  "Use a positive whole draw count and 0.01 to 1000 points per question, with at most two decimal places.": {
+    "en": "Use a positive whole draw count and 0.01 to 1000 points per question, with at most two decimal places.",
+    "zh-TW": "抽題數須為正整數，每題配分介於 0.01 至 1000 分，最多兩位小數。",
+    "es": "Indica un número entero positivo de preguntas y entre 0,01 y 1000 puntos por pregunta, con un máximo de dos decimales."
+  },
+  "This record changed. Close it and reopen it before saving.": {
+    "en": "This record changed. Close it and reopen it before saving.",
+    "zh-TW": "資料已更新，請先關閉再重新開啟後儲存。",
+    "es": "El registro cambió. Ciérrelo y vuelva a abrirlo antes de guardar."
+  },
+  "Increase capacity or remove people before saving.": {
+    "en": "Increase capacity or remove people before saving.",
+    "zh-TW": "請先增加名額或移除部分學員，再儲存。",
+    "es": "Aumente el cupo o quite participantes antes de guardar."
+  },
+  "Choose distinct active members and a separate supervisor.": {
+    "en": "Choose distinct active members and a separate supervisor.",
+    "zh-TW": "請選擇不同且已啟用的學員，主管不可同時為該班學員。",
+    "es": "Elija miembros activos distintos y un supervisor que no sea miembro."
+  },
+  "Reassign everyone and all cohorts before deleting this level.": {
+    "en": "Reassign everyone and all cohorts before deleting this level.",
+    "zh-TW": "刪除級別前，請先為所有人員與班別改派級別。",
+    "es": "Reasigne a todas las personas y cohortes antes de eliminar este nivel."
+  },
+  "Use a unique name and level number.": {
+    "en": "Use a unique name and level number.",
+    "zh-TW": "名稱與級別序號不得重複。",
+    "es": "Use un nombre y un número de nivel únicos."
+  },
+  "A supervisor can see current members’ learning goals, results and schedules.": {
+    "en": "A supervisor can see current members’ learning goals, results and schedules.",
+    "zh-TW": "主管可查看目前所轄學員的學習目標、成績與行事曆。",
+    "es": "El supervisor puede ver los objetivos, resultados y horarios de las personas que supervisa actualmente."
+  },
+  "Add a level before creating a cohort.": {
+    "en": "Add a level before creating a cohort.",
+    "zh-TW": "請先新增訓練級別，再建立班別。",
+    "es": "Agregue un nivel antes de crear una cohorte."
+  },
+  "Add cohort": {
+    "en": "Add cohort",
+    "zh-TW": "新增班別",
+    "es": "Agregar cohorte"
+  },
+  "Add level": {
+    "en": "Add level",
+    "zh-TW": "新增級別",
+    "es": "Agregar nivel"
+  },
+  "All dates": {
+    "en": "All dates",
+    "zh-TW": "所有日期",
+    "es": "Todas las fechas"
+  },
+  "Areas of expertise": {
+    "en": "Areas of expertise",
+    "zh-TW": "專長領域",
+    "es": "Áreas de especialización"
+  },
+  "Assignment due": {
+    "en": "Assignment due",
+    "zh-TW": "指派期限",
+    "es": "Vencimiento de la asignación"
+  },
+  "Choose members": {
+    "en": "Choose members",
+    "zh-TW": "選擇班級學員",
+    "es": "Elegir miembros"
+  },
+  "Choose supervisor": {
+    "en": "Choose supervisor",
+    "zh-TW": "選擇主管",
+    "es": "Elegir supervisor"
+  },
+  "Cohort name": {
+    "en": "Cohort name",
+    "zh-TW": "班別名稱",
+    "es": "Nombre de la cohorte"
+  },
+  "Confirm deletion": {
+    "en": "Confirm deletion",
+    "zh-TW": "確認刪除",
+    "es": "Confirmar eliminación"
+  },
+  "Delete this cohort and end supervision through its membership?": {
+    "en": "Delete this cohort and end supervision through its membership?",
+    "zh-TW": "刪除此班別並解除透過此班別建立的主管關係嗎？",
+    "es": "¿Eliminar esta cohorte y finalizar las relaciones de supervisión vinculadas a ella?"
+  },
+  "Delete this training level?": {
+    "en": "Delete this training level?",
+    "zh-TW": "要刪除此訓練級別嗎？",
+    "es": "¿Eliminar este nivel de formación?"
+  },
+  "Edit cohort": {
+    "en": "Edit cohort",
+    "zh-TW": "編輯班別",
+    "es": "Editar cohorte"
+  },
+  "Edit level": {
+    "en": "Edit level",
+    "zh-TW": "編輯級別",
+    "es": "Editar nivel"
+  },
+  "Learners in your courses can read your background, expertise and office hours. Your learning goals stay private to you, your supervisors and administrators.": {
+    "en": "Learners in your courses can read your background, expertise and office hours. Your learning goals stay private to you, your supervisors and administrators.",
+    "zh-TW": "修課學員可查看授課講師的經歷、專長與諮詢時間。學習目標僅供本人、目前的主管及系統管理員查看。",
+    "es": "Los participantes pueden ver sus antecedentes, especialidades y horario de atención. Solo usted, sus supervisores y los administradores pueden ver sus objetivos."
+  },
+  "Learning goals": {
+    "en": "Learning goals",
+    "zh-TW": "學習目標",
+    "es": "Objetivos de aprendizaje"
+  },
+  "Level name": {
+    "en": "Level name",
+    "zh-TW": "級別名稱",
+    "es": "Nombre del nivel"
+  },
+  "Level number": {
+    "en": "Level number",
+    "zh-TW": "級別序號",
+    "es": "Número de nivel"
+  },
+  "My record": {
+    "en": "My record",
+    "zh-TW": "個人紀錄",
+    "es": "Mi expediente"
+  },
+  "My team": {
+    "en": "My team",
+    "zh-TW": "我的團隊",
+    "es": "Mi equipo"
+  },
+  "No completed exams.": {
+    "en": "No completed exams.",
+    "zh-TW": "尚無已評分的考試。",
+    "es": "No hay exámenes calificados."
+  },
+  "No current enrollments.": {
+    "en": "No current enrollments.",
+    "zh-TW": "目前沒有已報名的課程。",
+    "es": "No hay inscripciones vigentes."
+  },
+  "No learners match your current supervision.": {
+    "en": "No learners match your current supervision.",
+    "zh-TW": "目前找不到符合條件的所轄學員。",
+    "es": "No hay participantes que coincidan con su supervisión actual."
+  },
+  "No sessions or deadlines.": {
+    "en": "No sessions or deadlines.",
+    "zh-TW": "目前沒有場次或到期期限。",
+    "es": "No hay sesiones ni vencimientos."
+  },
+  "Office hours": {
+    "en": "Office hours",
+    "zh-TW": "諮詢時間",
+    "es": "Horario de atención"
+  },
+  "Professional background": {
+    "en": "Professional background",
+    "zh-TW": "專業經歷",
+    "es": "Trayectoria profesional"
+  },
+  "Remove {name}": {
+    "en": "Remove {name}",
+    "zh-TW": "移除 {name}",
+    "es": "Quitar a {name}"
+  },
+  "Save cohort": {
+    "en": "Save cohort",
+    "zh-TW": "儲存班別",
+    "es": "Guardar cohorte"
+  },
+  "Save level": {
+    "en": "Save level",
+    "zh-TW": "儲存級別",
+    "es": "Guardar nivel"
+  },
+  "Save training profile": {
+    "en": "Save training profile",
+    "zh-TW": "儲存訓練檔案",
+    "es": "Guardar perfil de formación"
+  },
+  "Schedule": {
+    "en": "Schedule",
+    "zh-TW": "行事曆",
+    "es": "Calendario"
+  },
+  "Seats used": {
+    "en": "Seats used",
+    "zh-TW": "已用名額",
+    "es": "Plazas ocupadas"
+  },
+  "Supervisor": {
+    "en": "Supervisor",
+    "zh-TW": "主管",
+    "es": "Supervisor"
+  },
+  "Teaching": {
+    "en": "Teaching",
+    "zh-TW": "講師授課",
+    "es": "Docencia"
+  },
+  "This month": {
+    "en": "This month",
+    "zh-TW": "本月",
+    "es": "Este mes"
+  },
+  "Training cohorts": {
+    "en": "Training cohorts",
+    "zh-TW": "訓練班別",
+    "es": "Cohortes de formación"
+  },
+  "Training level": {
+    "en": "Training level",
+    "zh-TW": "訓練級別",
+    "es": "Nivel de formación"
+  },
+  "Training levels": {
+    "en": "Training levels",
+    "zh-TW": "訓練級別",
+    "es": "Niveles de formación"
+  },
+  "Training profile": {
+    "en": "Training profile",
+    "zh-TW": "訓練檔案",
+    "es": "Perfil de formación"
+  },
+  "Training record": {
+    "en": "Training record",
+    "zh-TW": "訓練紀錄",
+    "es": "Expediente de formación"
+  },
+  "Training transcript": {
+    "en": "Training transcript",
+    "zh-TW": "學習成績單",
+    "es": "Historial de calificaciones"
+  },
+  "{count} calendar item": {
+    "en": "{count} calendar item",
+    "zh-TW": "{count} 筆行程",
+    "es": "{count} evento"
+  },
+  "{count} calendar items": {
+    "en": "{count} calendar items",
+    "zh-TW": "{count} 筆行程",
+    "es": "{count} eventos"
   }
 }

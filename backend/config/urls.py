@@ -10,6 +10,7 @@ from training import (
     groups,
     guest_materials,
     invitations,
+    learning,
     marks_import,
     material_uploads,
     materials,
@@ -50,6 +51,14 @@ from training import (
 )
 
 urlpatterns = [
+    path('api/learning/structure/', learning.structure),
+    path('api/learning/levels/', learning.structure_item, {'kind': 'level'}),
+    path('api/learning/levels/<int:pk>/', learning.structure_item, {'kind': 'level'}),
+    path('api/learning/cohorts/', learning.structure_item, {'kind': 'cohort'}),
+    path('api/learning/cohorts/<int:pk>/', learning.structure_item, {'kind': 'cohort'}),
+    path('api/learning/profiles/<int:pk>/', learning.learning_profile),
+    path('api/learning/team/', learning.team),
+    path('api/learning/records/<int:pk>/', learning.records),
     path('api/results-folder/', results_folder_views.detail),
     path('api/results-folder/test/', results_folder_views.test),
     path('api/results-folder/rules/', results_folder_views.rules),

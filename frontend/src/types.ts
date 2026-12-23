@@ -119,6 +119,7 @@ export type Figure = { key: string; width: number; height: number; alt?: string;
 export type QuestionPool = {name:string; count:number; points:number};
 export type Question = {
   pool?: string;
+  partial_grading?: boolean;
   grading_guide?: string;
   explanation?: string;
   figure?: Figure | null;

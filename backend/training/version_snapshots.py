@@ -48,6 +48,11 @@ def exam_snapshot_v1(exam):
     for question in exam.questions.select_related('figure').defer('figure__data').order_by('position', 'id'):
         item = fields(question, 'description type options solution answer_tolerances answer_matching '
                       'figure_alt figure_caption grading_guide points')
+        # Keep the exact JSON and digest of legacy integer-weighted definitions.
+        if item['points'] == int(item['points']):
+            item['points'] = int(item['points'])
+        if getattr(question, 'partial_grading', False):
+            item['partial_grading'] = True
         # Historical models used by the version baseline predate explanations.
         if getattr(question, 'explanation', ''):
             item['explanation'] = question.explanation
