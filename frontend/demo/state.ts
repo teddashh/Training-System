@@ -8,6 +8,8 @@ export function createState(storage?: Storage, now = Date.now()) {
     if (saved?.version === data.version && Array.isArray(saved.users) && Array.isArray(saved.attempts) && Array.isArray(saved.generalInvitations) && Array.isArray(saved.earlyQuizzes)
       && new Date(saved.createdAt).toDateString() === new Date(now).toDateString()) {
       if (!Array.isArray(saved.questionBank)) saved.questionBank = data.questionBank;
+      saved.lessons ??= {};
+      saved.lessonStudies ??= {};
       saved.teams ??= {};
       const scheduler = saved.users.find(u => u.id === 2 && u.role === 'training_scheduler');
       if (scheduler) scheduler.access = data.users[1].access;

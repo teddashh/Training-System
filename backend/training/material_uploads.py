@@ -16,7 +16,7 @@ from rest_framework.decorators import api_view
 from rest_framework.exceptions import APIException, PermissionDenied, ValidationError
 from rest_framework.response import Response
 
-from .access import manages_course
+from .access import manages_course, supports_materials
 from .i18n import translate
 from .models import Course
 from .runtime_settings import option
@@ -110,7 +110,7 @@ def manager_course(request, course_id):
     course = get_object_or_404(Course, pk=course_id)
     if not manages_course(request.user, course):
         raise PermissionDenied()
-    if course.delivery_mode != 'scheduled':
+    if not supports_materials(course):
         raise ValidationError(translate('Materials require scheduled sessions.'))
     return course
 

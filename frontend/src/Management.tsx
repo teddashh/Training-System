@@ -1,5 +1,6 @@
 import LearningRecord from './LearningRecord';
 import TrainingCohorts from './TrainingCohorts';
+import { FileButton } from "./ExamFiles";
 import { ReviewModal } from "./ReviewModal";
 import { invitationExam } from './invitationExam';
 import OrganizationSettings from "./OrganizationSettings";
@@ -614,6 +615,8 @@ export function Results({
           <h1>{t("Results")}</h1>
 
         </div>
+        {exam && exams.some(item => String(item.id) === exam && item.can_view_results) &&
+          <FileButton path={"exams/" + exam + "/submissions/"} name={t("Download submissions ZIP")} />}
         {user.access.results !== "none" && <a className="btn" href={appPath("/api/results/export/?" + parameters)}>
           <Download size={17} />
           {t("Export results CSV") + " "}

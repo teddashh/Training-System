@@ -14,6 +14,7 @@ from .access import (
     manages_course,
     manages_exam,
     role_access,
+    scope_q,
     sees_results,
 )
 from .enrollments import can_learn, enrollment_data, user_enrollment
@@ -24,6 +25,7 @@ from .models import (
     Exam,
     Invitation,
     Question,
+    QuestionAttachment,
     QuestionFigure,
     User,
 )
@@ -280,13 +282,14 @@ class CourseSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError(translate('On-site courses require scheduled sessions.'))
             if (data.get('blocks', self.instance.blocks if self.instance else [])
                     or (self.instance and (self.instance.packages.exists()
-                        or (self.instance.venue != venue and self.instance.blocks)))):
+                        or self.instance.lessons.exists() or (self.instance.venue != venue and self.instance.blocks)))):
                 raise serializers.ValidationError(translate('On-site courses cannot contain online lesson content. Create a separate course.'))
             if self.instance and self.instance.sessions.filter(location='').exists():
                 raise serializers.ValidationError(translate('Location is required for on-site sessions.'))
         if self.instance and venue != self.instance.venue and self.instance.enrollments.exists():
             raise serializers.ValidationError(translate('Create a separate course to change venue after enrollment.'))
-        if self.instance and mode != 'scheduled' and (self.instance.sessions.exists() or self.instance.materials.exists()):
+        if (self.instance and mode != 'scheduled' and (self.instance.sessions.exists()
+                or self.instance.delivery_mode == 'scheduled' and self.instance.materials.exists())):
             raise serializers.ValidationError(translate('Courses with sessions or materials must remain scheduled.'))
         if (self.instance and data.get('delivery_mode', self.instance.delivery_mode) != self.instance.delivery_mode
                 and self.instance.enrollments.filter(status__in=('approved', 'pending')).exists()):
@@ -409,6 +412,8 @@ class QuestionSerializer(serializers.ModelSerializer):
             "figure",
             "figure_alt",
             "figure_caption",
+            "attachments",
+            "allow_file_upload",
             "grading_guide",
             "explanation",
             "points",
@@ -416,6 +421,25 @@ class QuestionSerializer(serializers.ModelSerializer):
             "pool",
             "position",
         ]
+
+    def validate_attachments(self, values):
+        if values == []:
+            return []
+        invalid = serializers.ValidationError(translate("Choose up to 10 distinct attachments from your own files."))
+        user = getattr(self.context.get("request"), "user", None) or self.context.get("attachment_owner")
+        if not user or not isinstance(values, list) or len(values) > 10:
+            raise invalid
+        try:
+            keys = [uuid.UUID(item["key"]) for item in values]
+        except (TypeError, ValueError, AttributeError, KeyError):
+            raise invalid from None
+        files = QuestionAttachment.objects.filter(scope_q(user, 'exams')).defer('data').in_bulk(keys)
+        if len(files) != len(keys):
+            raise invalid
+        canonical = [files[key].metadata() for key in keys]
+        if canonical != values or len({item["name"].casefold() for item in values}) != len(values):
+            raise invalid
+        return canonical
 
     def validate(self, data):
         figure = data.get("figure", getattr(self.instance, "figure", None))
@@ -433,6 +457,7 @@ class QuestionSerializer(serializers.ModelSerializer):
                 data["partial_grading"] = False
         if kind != "essay":
             data["grading_guide"] = ""
+            data["allow_file_upload"] = False
         options = data.get("options", getattr(self.instance, "options", []))
         solution = data.get("solution", getattr(self.instance, "solution", []))
         tolerances = data.get(
@@ -566,6 +591,8 @@ class BankQuestionSerializer(QuestionSerializer):
             "figure",
             "figure_alt",
             "figure_caption",
+            "attachments",
+            "allow_file_upload",
             "grading_guide",
             "explanation",
             "points",

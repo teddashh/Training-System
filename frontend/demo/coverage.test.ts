@@ -25,6 +25,21 @@ function values(node: ts.Node | undefined, seen = new Set<ts.Node>()): string[] 
     if (declaration && ts.isParameter(declaration) && declaration.initializer) return values(declaration.initializer, seen);
     // Shared directory hook receives its path from callers and PeoplePicker's public prop.
     if (node.text === 'path' && node.getSourceFile().fileName.endsWith('/useDirectoryPage.ts')) return directoryPaths();
+    if (node.text === 'path' && node.getSourceFile().fileName.endsWith('/ExamFiles.tsx')) {
+      const paths: string[] = [];
+      function collect(item: ts.Node) {
+        if (ts.isJsxSelfClosingElement(item) && item.tagName.getText() === 'FileButton') {
+          for (const prop of item.attributes.properties) {
+            if (ts.isJsxAttribute(prop) && prop.name.getText() === 'path' && prop.initializer)
+              paths.push(...values(ts.isJsxExpression(prop.initializer) ? prop.initializer.expression : prop.initializer, seen));
+          }
+        }
+        ts.forEachChild(item,collect);
+      }
+      for (const file of files) collect(program.getSourceFile(file)!);
+      assert.ok(paths.length >= 6);
+      return paths;
+    }
   }
   const type = checker.getTypeAtLocation(node);
   if (type.isUnion() && type.types.every(t => t.isStringLiteral())) return type.types.map(t => (t as ts.StringLiteralType).value);

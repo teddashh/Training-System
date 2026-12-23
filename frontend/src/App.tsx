@@ -27,6 +27,7 @@ import {
   GraduationCap,
 } from "lucide-react";
 import { api } from "./api";
+import { PhoneAnswer } from "./ExamFiles";
 import { appPath, routePath } from "./paths";
 import type { Course, Exam, User } from "./types";
 import Login from "./Login";
@@ -122,7 +123,7 @@ function Application({ session, environmentLabel, setEnvironmentLabel }: {
         }
       } else {
         // Email verification on the public page completes locally.
-        if (path === "/register" || path === "/join" || path === "/invite") return;
+        if (path === "/upload-answer" || path === "/register" || path === "/join" || path === "/invite") return;
         const raw = sessionStorage.getItem("training-registration");
         sessionStorage.removeItem("training-registration");
         const target = parseRegistrationReturn(raw);
@@ -250,6 +251,7 @@ function Application({ session, environmentLabel, setEnvironmentLabel }: {
       </div>
     );
   if (registrationBusy || (user && path === "/")) return <Spinner />;
+  if (path === "/upload-answer") return <PhoneAnswer />;
   if (path === "/register") return <Registration user={user} entra={entra} onLogin={setUser} />;
   if (path === "/join") return <GuestTrainingPage go={go} onLeave={() => {
     setUser(null); setCourses([]); setExams([]); setCoursesReady(false); setProfile(false);

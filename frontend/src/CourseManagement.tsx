@@ -1,3 +1,4 @@
+import { CourseLessons } from './CourseLessons';
 import { TeachingTeamButton } from './TeachingTeam';
 import CourseCommunity from "./CourseCommunity";
 import ScormReport from './ScormReport';
@@ -60,6 +61,7 @@ export default function CourseManagement({ course, onOpen, onSettings, onEnrollm
       <ErrorBox message={error} />
     </div>
     <ActionMenu title={course.title}>
+      <CourseLessons course={course} />
       {course.can_manage && <TeachingTeamButton course={course} />}
       {course.can_manage && course.published && !scheduled &&
         <button type="button" onClick={() => setCommunity(true)}>{t("Course community")}</button>}

@@ -16,6 +16,7 @@ export default defineConfig(async () => {
     envDir: fileURLToPath(new URL('./demo/', import.meta.url)),
     publicDir: fileURLToPath(new URL('./public/', import.meta.url)),
     base,
+    define: { 'import.meta.env.STATIC_DEMO': 'true' },
     resolve: { alias: brandAlias },
     plugins: [brandHtml, catalogue(true), react(), pdfjsAssets(), {
       name: 'demo-redirect',

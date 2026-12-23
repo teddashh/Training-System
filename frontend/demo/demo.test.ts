@@ -474,7 +474,7 @@ test('all advertised read routes respond; API authored text is translated at res
     const preview = await createRouter(state)('POST','exams/1/marks/regrades/',undefined,
       {scope:'exam',action:'rescore',reason:'Review'}).json();
     for (const entry of routes.filter(r => r.read)) {
-      const path = entry.pattern.replace('regrades/:record/', 'regrades/' + preview.id + '/').replace(':material','7').replace(':enrollment', '3').replace(':session', '73').replace(':id', entry.pattern.startsWith('attempts') || entry.pattern.startsWith('results/') ? 'demo-result-1' : entry.pattern.startsWith('courses') ? '7' : '1');
+      const path = entry.pattern.replace('courses/:id/lessons/', 'courses/6/lessons/').replace(':lesson', '1').replace('regrades/:record/', 'regrades/' + preview.id + '/').replace(':material','7').replace(':enrollment', '3').replace(':session', '73').replace(':id', entry.pattern.startsWith('attempts') || entry.pattern.startsWith('results/') ? 'demo-result-1' : entry.pattern.startsWith('courses') ? '7' : '1');
       const protectedGuest=path==='guest/training/'||path.startsWith('guest/materials/');
       const query = path === 'settings/curriculum/' ? new URLSearchParams('country=US') : undefined;
       const response = route('GET', path, query, undefined, new Headers({'X-Material-Viewer':'1'}));
@@ -1665,4 +1665,47 @@ test('the personal calendar loses delegated sessions when the assignment is remo
   assert.equal((await calendar()).length, state.data.courses[6].sessions.filter(s => !s.cancelled).length);
   state.data.teams[7].members = [];
   assert.deepEqual(await calendar(),[]);
+});
+
+test('native course lessons in demo keep checkpoint solutions private and record playback per learner', async () => {
+  const {call, state, route, storage} = setup();
+  const path = 'courses/6/lessons/';
+  const outline = await call<import('../src/nativeLessons.ts').LessonOutline>(path);
+  const lesson = outline.lessons[0], unit = path + lesson.id + '/';
+  assert.equal(lesson.markers[0].answer, 0);
+  assert.equal(route('POST', path, undefined, {...lesson, revision: 100}).status, 409);
+  assert.equal(route('POST', path, undefined, {...lesson, exam: 1}).status, 400);
+  state.switchView('learner');
+  assert.equal(route('GET', path).status, 403);
+  await call('courses/6/enroll/', 'POST');
+  const reader = await call<typeof outline>(path);
+  assert.equal(reader.lessons[0].markers[0].answer, undefined);
+  const event = {revision: lesson.revision, kind:'answer', at:2, option:0, attempt:1};
+  assert.equal(route('POST', path, undefined, lesson).status, 403);
+  await call(unit+'activity/', 'POST', event);
+  const watch = {kind:'watch', revision:lesson.revision, session:crypto.randomUUID(), sequence:1,
+    duration_ms:8000, watched_ms:7800, position_ms:8000};
+  await call(unit+'activity/', 'POST', watch);
+  await call(unit+'activity/', 'POST', watch);
+  const result = await call(unit+'activity/', 'POST', {kind:'complete', revision:lesson.revision});
+  assert.equal(result.completed, true);
+  assert.equal(route('GET', unit+'statistics/').status, 403);
+  state.switchView('admin');
+  const report = await call<{results: {sessions: number; watched_ms:number}[]}>(unit+'statistics/');
+  assert.equal(report.results[0].sessions, 1);
+  assert.equal(report.results[0].watched_ms, 7800);
+  assert.deepEqual(createState(storage,state.data.createdAt).data.lessonStudies, state.data.lessonStudies);
+  const copy = route('POST', 'courses/6/duplicate/');
+  assert.equal(copy.status, 201);
+  const copied = await call<typeof outline>('courses/'+(await copy.json()).id+'/lessons/');
+  assert.notEqual(copied.lessons[0].id, lesson.id);
+  assert.notEqual(copied.lessons[0].video, lesson.video);
+});
+
+test('demo allows only the built-in chapter template through the download guard', async () => {
+  const {chapterTemplate} = await import('../src/nativeLessons.ts');
+  const blocked = (href:string) => blockedLink({href,hasAttribute:()=>true}, 'https://example.test/demo/', '/demo/api/', '/demo/studio/');
+  assert.equal(blocked(chapterTemplate),false);
+  assert.equal(blocked(chapterTemplate+'extra'),true);
+  assert.equal(blocked('data:application/json,[]'),true);
 });

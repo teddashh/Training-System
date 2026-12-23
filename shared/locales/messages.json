@@ -19338,5 +19338,435 @@
     "en": "{count} calendar items",
     "zh-TW": "{count} 筆行程",
     "es": "{count} eventos"
+  },
+  "The lesson changed. Reload before saving.": {
+    "en": "The lesson changed. Reload before saving.",
+    "zh-TW": "課堂內容已變更，請重新載入後再儲存。",
+    "es": "La lección cambió. Vuelve a cargarla antes de guardar."
+  },
+  "Use distinct choices and select one correct answer.": {
+    "en": "Use distinct choices and select one correct answer.",
+    "zh-TW": "各選項不得重複，請選擇一個正確答案。",
+    "es": "Usa opciones distintas y elige una respuesta correcta."
+  },
+  "Choose sections, materials and assessments from this course.": {
+    "en": "Choose sections, materials and assessments from this course.",
+    "zh-TW": "請選擇本課程的章節、教材與測驗。",
+    "es": "Elige secciones, materiales y evaluaciones de este curso."
+  },
+  "Select a video and use one chapter per timestamp.": {
+    "en": "Select a video and use one chapter per timestamp.",
+    "zh-TW": "請選擇影片，每個時間點只能設定一個章節。",
+    "es": "Elige un video y usa un capítulo por marca de tiempo."
+  },
+  "Add content before publishing a lesson.": {
+    "en": "Add content before publishing a lesson.",
+    "zh-TW": "請先加入內容再發布課堂。",
+    "es": "Añade contenido antes de publicar la lección."
+  },
+  "Include every lesson exactly once.": {
+    "en": "Include every lesson exactly once.",
+    "zh-TW": "每個課堂都必須列入，且不得重複。",
+    "es": "Incluye cada lección una sola vez."
+  },
+  "This lesson has learner activity. Unpublish it instead.": {
+    "en": "This lesson has learner activity. Unpublish it instead.",
+    "zh-TW": "此課堂已有學習紀錄，請取消發布以保留紀錄。",
+    "es": "Esta lección tiene actividad. Retira la publicación para conservar los registros."
+  },
+  "A course can have up to 100 lessons.": {
+    "en": "A course can have up to 100 lessons.",
+    "zh-TW": "每門課程最多可建立 100 個課堂。",
+    "es": "Un curso admite hasta 100 lecciones."
+  },
+  "Invalid playback position.": {
+    "en": "Invalid playback position.",
+    "zh-TW": "影片播放位置無效。",
+    "es": "La posición de reproducción no es válida."
+  },
+  "Choose an answer from this checkpoint.": {
+    "en": "Choose an answer from this checkpoint.",
+    "zh-TW": "請從此檢核題的選項中選擇答案。",
+    "es": "Elige una respuesta de esta pregunta de control."
+  },
+  "Finish the video and answer each checkpoint correctly.": {
+    "en": "Finish the video and answer each checkpoint correctly.",
+    "zh-TW": "請看完影片並正確回答所有檢核題。",
+    "es": "Termina el video y responde correctamente a todas las preguntas de control."
+  },
+  "Remove this material from its lessons before deleting it.": {
+    "en": "Remove this material from its lessons before deleting it.",
+    "zh-TW": "請先從使用這份教材的課堂中移除教材，再刪除檔案。",
+    "es": "Desvincula el material de sus lecciones antes de eliminarlo."
+  },
+  "Create a separate course for SCORM when native lessons already exist.": {
+    "en": "Create a separate course for SCORM when native lessons already exist.",
+    "zh-TW": "此課程已有原生課堂，請另建課程上傳 SCORM 套件。",
+    "es": "Crea un curso separado para SCORM si ya hay lecciones nativas."
+  },
+  "Video walkthrough": {
+    "en": "Video walkthrough",
+    "zh-TW": "操作示範影片",
+    "es": "Video de demostración"
+  },
+  "First step": {
+    "en": "First step",
+    "zh-TW": "第一步",
+    "es": "Primer paso"
+  },
+  "Which step comes first?": {
+    "en": "Which step comes first?",
+    "zh-TW": "第一步應該做什麼？",
+    "es": "¿Cuál es el primer paso?"
+  },
+  "Check the situation": {
+    "en": "Check the situation",
+    "zh-TW": "確認現場狀況",
+    "es": "Comprobar la situación"
+  },
+  "Skip the check": {
+    "en": "Skip the check",
+    "zh-TW": "略過檢查",
+    "es": "Omitir la comprobación"
+  },
+  "Course lessons": {
+    "en": "Course lessons",
+    "zh-TW": "課程單元",
+    "es": "Lecciones del curso"
+  },
+  "Lesson materials": {
+    "en": "Lesson materials",
+    "zh-TW": "課堂教材",
+    "es": "Materiales de la lección"
+  },
+  "Save a draft lesson first to upload files and video.": {
+    "en": "Save a draft lesson first to upload files and video.",
+    "zh-TW": "請先儲存課堂草稿，再上傳教材與影片。",
+    "es": "Guarda primero un borrador para subir archivos y videos."
+  },
+  "Edit lesson": {
+    "en": "Edit lesson",
+    "zh-TW": "編輯課堂",
+    "es": "Editar lección"
+  },
+  "Move lesson up": {
+    "en": "Move lesson up",
+    "zh-TW": "將課堂上移",
+    "es": "Subir lección"
+  },
+  "Move lesson down": {
+    "en": "Move lesson down",
+    "zh-TW": "將課堂下移",
+    "es": "Bajar lección"
+  },
+  "Lesson activity": {
+    "en": "Lesson activity",
+    "zh-TW": "學習紀錄",
+    "es": "Actividad de la lección"
+  },
+  "Delete lesson “{title}”?": {
+    "en": "Delete lesson “{title}”?",
+    "zh-TW": "要刪除「{title}」這個課堂嗎？",
+    "es": "¿Eliminar la lección «{title}»?"
+  },
+  "Module name": {
+    "en": "Module name",
+    "zh-TW": "單元名稱",
+    "es": "Nombre del módulo"
+  },
+  "Lesson text": {
+    "en": "Lesson text",
+    "zh-TW": "課堂內容",
+    "es": "Contenido de la lección"
+  },
+  "Course section": {
+    "en": "Course section",
+    "zh-TW": "課程章節",
+    "es": "Sección del curso"
+  },
+  "Linked assessment": {
+    "en": "Linked assessment",
+    "zh-TW": "連結測驗",
+    "es": "Evaluación vinculada"
+  },
+  "Lesson video": {
+    "en": "Lesson video",
+    "zh-TW": "課堂影片",
+    "es": "Video de la lección"
+  },
+  "Video chapters": {
+    "en": "Video chapters",
+    "zh-TW": "影片章節",
+    "es": "Capítulos del video"
+  },
+  "Download sample chapters": {
+    "en": "Download sample chapters",
+    "zh-TW": "下載章節範例",
+    "es": "Descargar capítulos de ejemplo"
+  },
+  "Import chapters": {
+    "en": "Import chapters",
+    "zh-TW": "匯入章節",
+    "es": "Importar capítulos"
+  },
+  "Start time (seconds)": {
+    "en": "Start time (seconds)",
+    "zh-TW": "開始時間（秒）",
+    "es": "Inicio (segundos)"
+  },
+  "Checkpoint question": {
+    "en": "Checkpoint question",
+    "zh-TW": "檢核題目",
+    "es": "Pregunta de control"
+  },
+  "Choice {number}": {
+    "en": "Choice {number}",
+    "zh-TW": "選項 {number}",
+    "es": "Opción {number}"
+  },
+  "Correct choice": {
+    "en": "Correct choice",
+    "zh-TW": "正確選項",
+    "es": "Opción correcta"
+  },
+  "Add choice": {
+    "en": "Add choice",
+    "zh-TW": "新增選項",
+    "es": "Añadir opción"
+  },
+  "Remove last choice": {
+    "en": "Remove last choice",
+    "zh-TW": "移除最後一個選項",
+    "es": "Quitar última opción"
+  },
+  "Delete chapter": {
+    "en": "Delete chapter",
+    "zh-TW": "刪除章節",
+    "es": "Eliminar capítulo"
+  },
+  "Add chapter": {
+    "en": "Add chapter",
+    "zh-TW": "新增章節",
+    "es": "Añadir capítulo"
+  },
+  "Use distinct chapter times before the end of the video.": {
+    "en": "Use distinct chapter times before the end of the video.",
+    "zh-TW": "每個章節的開始時間須不同，且必須早於影片結束時間。",
+    "es": "Elige tiempos de capítulo distintos y anteriores al final del video."
+  },
+  "Publish lesson": {
+    "en": "Publish lesson",
+    "zh-TW": "發布課堂",
+    "es": "Publicar lección"
+  },
+  "Save lesson": {
+    "en": "Save lesson",
+    "zh-TW": "儲存課堂",
+    "es": "Guardar lección"
+  },
+  "Replace the current chapters?": {
+    "en": "Replace the current chapters?",
+    "zh-TW": "要取代現有的影片章節嗎？",
+    "es": "¿Reemplazar los capítulos actuales?"
+  },
+  "Use a chapter JSON file like the sample, up to 500 KB.": {
+    "en": "Use a chapter JSON file like the sample, up to 500 KB.",
+    "zh-TW": "請依範例格式上傳不超過 500 KB 的章節 JSON 檔。",
+    "es": "Usa un archivo JSON de capítulos como el de ejemplo, de hasta 500 KB."
+  },
+  "Playback time comes from the learner’s player. Each visit counts separately.": {
+    "en": "Playback time comes from the learner’s player. Each visit counts separately.",
+    "zh-TW": "播放時間由學員的播放器回報，每次觀看分開計算。",
+    "es": "El tiempo de reproducción procede del reproductor del alumno. Cada visita cuenta por separado."
+  },
+  "Download CSV": {
+    "en": "Download CSV",
+    "zh-TW": "下載 CSV",
+    "es": "Descargar CSV"
+  },
+  "No lesson activity yet.": {
+    "en": "No lesson activity yet.",
+    "zh-TW": "尚無學習紀錄。",
+    "es": "Todavía no hay actividad en esta lección."
+  },
+  "Lesson completed": {
+    "en": "Lesson completed",
+    "zh-TW": "課堂已完成",
+    "es": "Lección completada"
+  },
+  "Visits {count} · Playback {seconds} s": {
+    "en": "Visits {count} · Playback {seconds} s",
+    "zh-TW": "觀看 {count} 次 · 播放 {seconds} 秒",
+    "es": "Visitas {count} · Reproducción {seconds} s"
+  },
+  "Not yet correct": {
+    "en": "Not yet correct",
+    "zh-TW": "尚未答對",
+    "es": "Sin acierto"
+  },
+  "Watch history": {
+    "en": "Watch history",
+    "zh-TW": "觀看紀錄",
+    "es": "Historial de reproducción"
+  },
+  "Played {seconds} s · Position {position} / {duration} s": {
+    "en": "Played {seconds} s · Position {position} / {duration} s",
+    "zh-TW": "播放 {seconds} 秒 · 進度 {position} / {duration} 秒",
+    "es": "Reproducción {seconds} s · Posición {position} / {duration} s"
+  },
+  "Previous lesson": {
+    "en": "Previous lesson",
+    "zh-TW": "上一堂",
+    "es": "Lección anterior"
+  },
+  "Retry playback save": {
+    "en": "Retry playback save",
+    "zh-TW": "重新儲存播放紀錄",
+    "es": "Reintentar guardar la reproducción"
+  },
+  "Preview only. No learning activity is recorded.": {
+    "en": "Preview only. No learning activity is recorded.",
+    "zh-TW": "目前為預覽模式，不會記錄學習進度。",
+    "es": "Estás en la vista previa. No se registra actividad."
+  },
+  "Complete lesson": {
+    "en": "Complete lesson",
+    "zh-TW": "完成課堂",
+    "es": "Completar lección"
+  },
+  "Press play to continue.": {
+    "en": "Press play to continue.",
+    "zh-TW": "請按播放鍵繼續。",
+    "es": "Pulsa reproducir para continuar."
+  },
+  "A new upload replaces your current file.": {
+    "en": "A new upload replaces your current file.",
+    "zh-TW": "新上傳的檔案會取代目前的檔案。",
+    "es": "El archivo nuevo sustituirá al actual."
+  },
+  "Accept a file as an answer": {
+    "en": "Accept a file as an answer",
+    "zh-TW": "允許以檔案作答",
+    "es": "Aceptar un archivo como respuesta"
+  },
+  "Cancel code": {
+    "en": "Cancel code",
+    "zh-TW": "取消上傳碼",
+    "es": "Cancelar código"
+  },
+  "Choose ZIP to include question attachments.": {
+    "en": "Choose ZIP to include question attachments.",
+    "zh-TW": "請選擇 ZIP 格式，才能一併匯出考題附件。",
+    "es": "Elige ZIP para incluir los archivos adjuntos de las preguntas."
+  },
+  "Choose a PDF, UTF-8 TXT or CSV, PNG, JPEG or WebP file up to 5 MiB.": {
+    "en": "Choose a PDF, UTF-8 TXT or CSV, PNG, JPEG or WebP file up to 5 MiB.",
+    "zh-TW": "請選擇 5 MiB 以內的 PDF、UTF-8 編碼的 TXT 或 CSV、PNG、JPEG 或 WebP 檔案。",
+    "es": "Elige un PDF, TXT o CSV en UTF-8, PNG, JPEG o WebP de hasta 5 MiB."
+  },
+  "Choose up to 10 distinct attachments from your own files.": {
+    "en": "Choose up to 10 distinct attachments from your own files.",
+    "zh-TW": "請從自己的檔案中選擇最多 10 個名稱不重複的附件。",
+    "es": "Elige hasta 10 archivos propios con nombres distintos."
+  },
+  "Download submissions ZIP": {
+    "en": "Download submissions ZIP",
+    "zh-TW": "下載作業 ZIP 檔",
+    "es": "Descargar entregas en ZIP"
+  },
+  "File answers are available during a real exam.": {
+    "en": "File answers are available during a real exam.",
+    "zh-TW": "正式應試時才能上傳作答檔案。",
+    "es": "Podrás adjuntar respuestas durante el examen real."
+  },
+  "File received. Return to the exam.": {
+    "en": "File received. Return to the exam.",
+    "zh-TW": "檔案已收到，請回到考試頁面。",
+    "es": "Archivo recibido. Vuelve al examen."
+  },
+  "Flat ZIPs expand automatically. Up to 10 files per question.": {
+    "en": "Flat ZIPs expand automatically. Up to 10 files per question.",
+    "zh-TW": "系統會自動解壓縮不含資料夾的 ZIP 檔。每題最多 10 個檔案。",
+    "es": "Los ZIP sin carpetas se descomprimen automáticamente. Hasta 10 archivos por pregunta."
+  },
+  "Hidden fixture": {
+    "en": "Hidden fixture",
+    "zh-TW": "隱藏測試資料",
+    "es": "Datos de prueba ocultos"
+  },
+  "Hide the next upload from learners": {
+    "en": "Hide the next upload from learners",
+    "zh-TW": "不向學員顯示下次上傳的檔案",
+    "es": "Ocultar a los participantes la próxima carga"
+  },
+  "Learner attachment": {
+    "en": "Learner attachment",
+    "zh-TW": "學員可見附件",
+    "es": "Adjunto para participantes"
+  },
+  "No submitted files for this exam.": {
+    "en": "No submitted files for this exam.",
+    "zh-TW": "這份考試還沒有已繳交的作業檔案。",
+    "es": "Aún no hay archivos entregados para este examen."
+  },
+  "Open phone upload": {
+    "en": "Open phone upload",
+    "zh-TW": "開啟手機上傳頁面",
+    "es": "Abrir la página de carga móvil"
+  },
+  "PDF, UTF-8 TXT or CSV, PNG, JPEG or WebP. Up to 5 MiB.": {
+    "en": "PDF, UTF-8 TXT or CSV, PNG, JPEG or WebP. Up to 5 MiB.",
+    "zh-TW": "支援 PDF、UTF-8 編碼的 TXT 或 CSV、PNG、JPEG 或 WebP，檔案上限為 5 MiB。",
+    "es": "PDF, TXT o CSV en UTF-8, PNG, JPEG o WebP. Hasta 5 MiB."
+  },
+  "Scan the code in your exam to upload a file.": {
+    "en": "Scan the code in your exam to upload a file.",
+    "zh-TW": "請掃描考試畫面上的行動條碼以上傳檔案。",
+    "es": "Escanea el código del examen para subir un archivo."
+  },
+  "Scan with your phone. Keep this code private. Expires at {time}.": {
+    "en": "Scan with your phone. Keep this code private. Expires at {time}.",
+    "zh-TW": "請用手機掃描，勿將條碼轉傳他人。有效至 {time}。",
+    "es": "Escanea con tu teléfono. No compartas el código. Caduca a las {time}."
+  },
+  "Send file": {
+    "en": "Send file",
+    "zh-TW": "傳送檔案",
+    "es": "Enviar archivo"
+  },
+  "Single-use upload code": {
+    "en": "Single-use upload code",
+    "zh-TW": "單次上傳專用行動條碼",
+    "es": "Código de carga de un solo uso"
+  },
+  "This code expired or was cancelled. Create a new code.": {
+    "en": "This code expired or was cancelled. Create a new code.",
+    "zh-TW": "上傳碼已失效或已取消，請重新產生。",
+    "es": "El código caducó o se canceló. Genera otro."
+  },
+  "Upload answer file": {
+    "en": "Upload answer file",
+    "zh-TW": "上傳作答檔案",
+    "es": "Subir archivo de respuesta"
+  },
+  "Upload from phone": {
+    "en": "Upload from phone",
+    "zh-TW": "用手機上傳",
+    "es": "Subir desde el teléfono"
+  },
+  "Upload question attachment": {
+    "en": "Upload question attachment",
+    "zh-TW": "上傳考題附件",
+    "es": "Subir un adjunto de la pregunta"
+  },
+  "Use a flat ZIP of 1–10 supported files, at most 5 MiB combined.": {
+    "en": "Use a flat ZIP of 1–10 supported files, at most 5 MiB combined.",
+    "zh-TW": "請上傳不含資料夾的 ZIP 檔，內含 1 至 10 個支援的檔案，解壓縮後合計上限為 5 MiB。",
+    "es": "Usa un ZIP sin carpetas con 1 a 10 archivos admitidos que en total no superen los 5 MiB."
+  },
+  "Private attachments and phone uploads require a training server.": {
+    "en": "Private attachments and phone uploads require a training server.",
+    "zh-TW": "私人附件和手機上傳需連接訓練伺服器。",
+    "es": "Los archivos privados y las cargas desde el móvil requieren un servidor de formación."
   }
 }

@@ -1,4 +1,5 @@
 import { formatDateTime } from "./datetime";
+import { FileButton } from "./ExamFiles";
 import { QuestionContent } from "./QuestionFigure";
 import { useEffect, useState } from "react";
 import { api } from "./api";
@@ -14,6 +15,7 @@ type Evidence = Pick<
   | "status"
   | "questions"
   | "answers"
+  | "answer_files"
   | "answer_revision"
   | "manual_grades"
   | "score"
@@ -144,9 +146,12 @@ export default function AttemptEvidence({
                   {t("Question")} {index + 1} · {q.points} {t("points")}
                 </Badge>
                 <QuestionContent question={q} />
+                {data.answer_files?.[String(q.id)] && (recordId ?
+                  <FileButton path={`attempts/${id}/reopenings/${recordId}/questions/${q.id}/answer/`} name={data.answer_files[String(q.id)].name} /> :
+                  <p className="review-answer">{data.answer_files[String(q.id)].name}</p>)}
                 <p className="review-answer">
                   {answerText(q, data.answers[String(q.id)]) ||
-                    t("(Unanswered)")}
+                    (!data.answer_files?.[String(q.id)] && t("(Unanswered)"))}
                 </p>
                 {q.type !== "essay" && (
                   <div>

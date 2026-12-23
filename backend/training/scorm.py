@@ -265,6 +265,8 @@ def upload_package(request, course_id):
                                if settings.SCORM_TRUSTED_SAME_ORIGIN else None)
     if course.venue == 'onsite':
         raise ValidationError(translate('On-site courses cannot contain online lesson content. Create a separate course.'))
+    if course.lessons.exists():
+        raise ValidationError(translate('Create a separate course for SCORM when native lessons already exist.'))
     upload = request.FILES.get("file")
     if not upload or upload.size > MAX_BYTES:
         raise ValidationError(translate("Provide a SCORM ZIP smaller than 100 MB."))

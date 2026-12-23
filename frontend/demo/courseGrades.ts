@@ -1,7 +1,7 @@
 import type { Course, GradingPolicy } from '../src/types.ts';
 import type { DemoEnrollment } from './data.ts';
 
-export function courseSections(course: Pick<Course, 'blocks' | 'package' | 'venue' | 'current_version'>, dates: Record<string, string> = {}) {
+export function courseSections(course: Pick<Course, 'blocks' | 'package' | 'venue' | 'current_version'>, dates: Partial<Record<string, string>> = {}) {
   if (course.package || course.venue === 'onsite') return [];
   const starts = course.blocks.flatMap((b, i) => i === 0 || b.type === 'heading' ? [i] : []);
   return starts.map((start, i) => {
@@ -51,11 +51,15 @@ export function gradeCsv(id: number, rows: ReturnType<typeof gradeRow>[], policy
   const ids = policy?.exams.map(item => item.id) || [];
   const values = rows.map(row => [...columns.map(key => row[key]), JSON.stringify(row.modules), ...ids.map(key => row.scores[key])]);
   const records = [[...columns, 'modules', ...ids.map(pk => 'exam_' + pk)], ...values];
+  return reportCsv('course-' + id + '-grades.csv', records);
+}
+
+export function reportCsv(filename:string, records:unknown[][]) {
   const csv = records.map(row => row.map(value => {
     const text = String(value ?? '');
     const safe = /^[\p{Cc}\p{Cf}]|^[\s\p{Cc}\p{Cf}]*[=+@-]/u.test(text) ? "'" + text : text;
     return '"' + safe.replaceAll('"', '""') + '"';
   }).join(',')).join('\r\n');
   return new Response('\uFEFF' + csv + '\r\n', {headers:{'Content-Type':'text/csv; charset=utf-8',
-    'Content-Disposition':'attachment; filename="course-' + id + '-grades.csv"'}});
+    'Content-Disposition':'attachment; filename="' + filename + '"'}});
 }

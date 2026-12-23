@@ -72,6 +72,7 @@ export type GradingPolicy = {
 };
 export type CourseSection = {title:string; completed:boolean; completed_at:string|null};
 export type Course = {
+  has_lessons?: boolean;
   modules?: (CourseSection & {id:string; end:number})[];
   can_duplicate?: boolean;
   record_id?: string;
@@ -117,7 +118,10 @@ export type Course = {
 };
 export type Figure = { key: string; width: number; height: number; alt?: string; caption?: string };
 export type QuestionPool = {name:string; count:number; points:number};
+export type Attachment = {key: string; name: string; hidden: boolean; size: number};
 export type Question = {
+  attachments?: Attachment[];
+  allow_file_upload?: boolean;
   pool?: string;
   partial_grading?: boolean;
   grading_guide?: string;
@@ -203,6 +207,7 @@ export type Exam = {
 };
 export type LeftAttempt = {id: string; exam_id: number; title: string; status: "in_progress"; left: true; code?: "run_expired"};
 export type Attempt = {
+  answer_files?: Record<string, {name: string; uploaded_at: string}>;
   style?: ExamStyle;
   run?: string;
   left?: false;

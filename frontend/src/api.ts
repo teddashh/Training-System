@@ -27,10 +27,10 @@ export function apiErrorMessage(body: unknown): string {
 }
 
 /** Download an authenticated, localized attachment using the server's file name. */
-export async function downloadFile(path: string, fallback: string) {
+export async function downloadFile(path: string, fallback: string, headers?: Record<string,string>) {
   const response = await request(appPath('/api/' + path), {
     credentials: 'same-origin',
-    headers: { 'Accept-Language': getLocale() === 'zh-TW' ? 'zh-hant' : getLocale() },
+    headers: { ...headers, 'Accept-Language': getLocale() === 'zh-TW' ? 'zh-hant' : getLocale() },
   });
   if (!response.ok) {
     const body = await readBody(response, unreachable);

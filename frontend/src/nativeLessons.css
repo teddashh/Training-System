@@ -1,0 +1,23 @@
+.native-editor, .lesson-reader { overflow-wrap: anywhere; }
+.native-lesson, .lesson-question, .lesson-report, .lesson-reader {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 14px;
+  padding: 16px 0;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--stroke-subtle);
+}
+.lesson-question { padding: 16px; border: 1px solid var(--stroke-subtle); border-radius: 10px; }
+.lesson-question legend { padding: 0 6px; font-weight: 600; max-width: 100%; }
+.lesson-actions, .lesson-reader nav { display: flex; flex-wrap: wrap; gap: 8px; }
+.lesson-reader .btn, .native-editor .btn { max-width: 100%; white-space: normal; height: auto; min-height: 38px; }
+.lesson-reader [aria-current="step"] { border-color: var(--brand-blue); color: var(--brand-blue); }
+.native-lesson video { width: 100%; max-height: 48vh; background: #000; border-radius: 8px; }
+.native-lesson .checkbox-label { display: flex; align-items: center; gap: 8px; }
+.native-lesson .checkbox-label input { width: auto; flex: none; }
+.native-lesson .lesson-body { white-space: pre-wrap; }
+.native-editor summary { font-weight: 600; cursor: pointer; }
+.native-editor details, .native-editor fieldset, .native-editor select, .native-editor input { max-width: 100%; min-width: 0; }
+.lesson-error { position: sticky; top: 76px; background: var(--surface); z-index: 2; }

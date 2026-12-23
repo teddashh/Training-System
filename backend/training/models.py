@@ -338,6 +338,60 @@ class AnnouncementReceipt(models.Model):
         ]
 
 
+class CourseLesson(models.Model):
+    course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name='lessons')
+    position = models.PositiveIntegerField()
+    revision = models.PositiveIntegerField(default=1)
+    edition = models.PositiveIntegerField(default=1)
+    module = models.CharField(max_length=100)
+    title = models.CharField(max_length=200)
+    body = models.TextField(max_length=20000, blank=True)
+    published = models.BooleanField(default=False)
+    section = models.CharField(max_length=24, blank=True)
+    exam = models.ForeignKey('Exam', null=True, on_delete=models.SET_NULL)
+    video = models.ForeignKey(CourseMaterial, null=True, on_delete=models.RESTRICT, related_name='video_lessons')
+    resources = models.ManyToManyField(CourseMaterial, related_name='resource_lessons', blank=True)
+    markers = models.JSONField(default=list, blank=True)
+
+    class Meta:
+        ordering: ClassVar = ['position', 'id']
+
+    @property
+    def completion_key(self):
+        return f'lesson-{self.pk}-{self.edition}'
+
+
+class LessonStudy(models.Model):
+    lesson = models.ForeignKey(CourseLesson, related_name='studies', on_delete=models.CASCADE)
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    edition = models.PositiveIntegerField()
+    answers = models.JSONField(default=dict, blank=True)
+    position_ms = models.PositiveIntegerField(default=0)
+    finished_video = models.BooleanField(default=False)
+    completed_at = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints: ClassVar = [
+            models.UniqueConstraint(fields=['lesson', 'edition', 'user'], name='unique_lesson_study'),
+        ]
+
+
+class LessonWatch(models.Model):
+    study = models.ForeignKey(LessonStudy, related_name='watches', on_delete=models.CASCADE)
+    session = models.UUIDField()
+    sequence = models.PositiveIntegerField()
+    duration_ms = models.PositiveIntegerField()
+    position_ms = models.PositiveIntegerField()
+    watched_ms = models.PositiveIntegerField()
+    started_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints: ClassVar = [
+            models.UniqueConstraint(fields=['study', 'session'], name='unique_lesson_watch'),
+        ]
+
+
 class ScormSession(models.Model):
     """One launch, updated only by a commit from that launch."""
     activity = models.CharField(max_length=200, default='', db_default='', blank=True)
@@ -561,6 +615,20 @@ class QuestionFigure(models.Model):
         raise ValueError("Question figures cannot be deleted.")
 
 
+class QuestionAttachment(models.Model):
+    """Append-only source. A question carries frozen metadata, never the bytes."""
+    key = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    owner = models.ForeignKey(User, on_delete=models.PROTECT)
+    name = models.CharField(max_length=120)
+    size = models.PositiveIntegerField()
+    data = models.BinaryField()
+    hidden = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def metadata(self):
+        return {"key": str(self.key), "name": self.name, "size": self.size, "hidden": self.hidden}
+
+
 class Question(models.Model):
     pool = models.CharField(max_length=60, blank=True, default='', db_default='')
     # Based on Yaksh Question's description / points / type / solution model.
@@ -585,6 +653,8 @@ class Question(models.Model):
     answer_matching = models.JSONField(default=list, blank=True)
     figure = models.ForeignKey(QuestionFigure, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     figure_alt = models.CharField(max_length=2000, blank=True, default="", db_default="")
+    attachments = models.JSONField(default=list, blank=True, db_default=[])
+    allow_file_upload = models.BooleanField(default=False, db_default=False)
     figure_caption = models.CharField(max_length=300, blank=True, default="", db_default="")
     explanation = models.TextField(blank=True, default="", db_default="", max_length=5000)
     grading_guide = models.TextField(blank=True, default="", db_default="")
@@ -616,6 +686,8 @@ class BankQuestion(models.Model):
     answer_matching = models.JSONField(default=list, blank=True)
     figure = models.ForeignKey(QuestionFigure, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     figure_alt = models.CharField(max_length=2000, blank=True, default="", db_default="")
+    attachments = models.JSONField(default=list, blank=True, db_default=[])
+    allow_file_upload = models.BooleanField(default=False, db_default=False)
     figure_caption = models.CharField(max_length=300, blank=True, default="", db_default="")
     explanation = models.TextField(blank=True, default="", db_default="", max_length=5000)
     grading_guide = models.TextField(blank=True, default="", db_default="")
@@ -854,6 +926,24 @@ class Attempt(models.Model):
                 condition=models.Q(extra_time_minutes__lte=1440),
                 name="bounded_attempt_extra_time",
             ),
+        ]
+
+
+class AnswerFile(models.Model):
+    """One replaceable submission per frozen question, optionally awaiting a phone upload."""
+    attempt = models.ForeignKey(Attempt, related_name='answer_files', on_delete=models.CASCADE)
+    question_id = models.PositiveBigIntegerField()
+    name = models.CharField(max_length=120, blank=True)
+    data = models.BinaryField(default=bytes)
+    uploaded_at = models.DateTimeField(null=True)
+    token_hash = models.CharField(max_length=64, null=True, unique=True)
+    expires_at = models.DateTimeField(null=True)
+    run = models.CharField(max_length=32, blank=True)
+    reopen_count = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        constraints: ClassVar = [
+            models.UniqueConstraint(fields=['attempt', 'question_id'], name='one_answer_file_per_question'),
         ]
 
 
@@ -1268,4 +1358,17 @@ class LearningProfile(models.Model):
     class Meta:
         constraints: ClassVar = [
             models.CheckConstraint(condition=~models.Q(user=models.F('supervisor')), name='no_self_supervision'),
+        ]
+
+
+class PreservedAnswerFile(models.Model):
+    """Read-only evidence from the submission withdrawn by a reopening."""
+    reopening = models.ForeignKey(AttemptReopening, on_delete=models.CASCADE)
+    question_id = models.PositiveBigIntegerField()
+    name = models.CharField(max_length=120)
+    data = models.BinaryField()
+
+    class Meta:
+        constraints: ClassVar = [
+            models.UniqueConstraint(fields=['reopening', 'question_id'], name='one_preserved_file_per_question'),
         ]

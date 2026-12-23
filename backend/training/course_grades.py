@@ -76,7 +76,12 @@ def module_summary(modules, row):
     return [{**item, 'completed': item['id'] in dates, 'completed_at': dates.get(item['id'])} for item in modules]
 
 
-def complete_modules(course, user, data):
+def lesson_sections(course):
+    return [{'id': row.completion_key, 'title': row.title}
+            for row in course.lessons.filter(published=True).only('id', 'edition', 'title')]
+
+
+def complete_modules(course, user, data, *, lesson=None):
     """Caller holds the course lock and checks access and lesson timing."""
     modules = native_modules(course.blocks)
     selected = 'module' in data
@@ -84,12 +89,15 @@ def complete_modules(course, user, data):
         raise ValidationError(translate('This section changed. Open the course again.'))
     now = timezone.now()
     row, _ = Enrollment.objects.get_or_create(course=course, user=user)
+    if lesson:
+        row.completed_modules.setdefault(lesson.completion_key, now.isoformat())
     for item in modules:
-        if not selected or item['id'] == data['module']:
+        if (item['id'] == lesson.section if lesson else not selected or item['id'] == data['module']):
             row.completed_modules.setdefault(item['id'], now.isoformat())
     result = module_summary(modules, row)
     if not row.completed_at:
-        row.progress = sum(item['completed'] for item in result) * 100 // len(modules)
+        combined = result + module_summary(lesson_sections(course), row)
+        row.progress = sum(item['completed'] for item in combined) * 100 // len(combined)
         row.progress_known = True
         if row.progress == 100:
             row.completed_at = now
@@ -124,7 +132,7 @@ def grade(policy, progress, scores):
 def progress_rows(course, rows, policy, reveal_sections):
     people = [row.user_id for row in rows]
     package = course.packages.order_by('-created_at', '-pk').only('pk', 'manifest').first()
-    sections = native_modules(course.blocks) if reveal_sections and not package and course.venue == 'online' else []
+    sections = native_modules(course.blocks) + lesson_sections(course) if reveal_sections and not package and course.venue == 'online' else []
     objectives = {}
     if package and reveal_sections:
         states = ScormState.objects.filter(package=package, user_id__in=people)

@@ -1,0 +1,87 @@
+import {test, expect} from '@playwright/test';
+import {fileURLToPath} from 'node:url';
+import {login, post} from './exam-helpers';
+import type {Course} from '../src/types';
+
+const base = process.env.E2E_SUBPATH || '';
+const clip = fileURLToPath(new URL('./fixtures/synthetic-video.mp4', import.meta.url));
+
+test('a learner resumes a timed check, completes a lesson and appears in the instructor report', async ({page, browser}) => {
+  test.setTimeout(180_000);
+  await login(page);
+  const stamp = Date.now();
+  const title = 'Equipment workshop ' + stamp;
+  const course = await post<Course>(page, 'courses/', {title, published:true, blocks:[{type:'heading',text:'Preparation'}]});
+  const email = 'lesson-' + stamp + '@example.test', password = crypto.randomUUID() + 'Q5!';
+  await post(page, 'users/', {username:'lesson-' + stamp, display_name:'Alex ' + stamp, email, password, role:'learner'});
+  await page.goto(base + '/authoring');
+  const row = page.locator('.training-row').filter({hasText:title});
+  await row.locator('summary').click({timeout:20_000});
+  await row.getByRole('button',{name:'Course lessons'}).click({timeout:12_000});
+  const editor = page.getByRole('dialog',{name:'Course lessons'});
+  await editor.getByRole('button',{name:'Add lesson'}).click();
+  await editor.getByLabel('Module name').fill('Setup');
+  await editor.getByLabel('Lesson title').fill('Inspection');
+  await editor.getByLabel('Lesson text').fill('Review the controls.');
+  await editor.getByRole('button',{name:'Save lesson'}).click();
+  await editor.locator('summary').filter({hasText:'Lesson materials'}).click();
+  const upload = editor.locator('.materials-section');
+  await upload.getByRole('textbox',{name:'Title',exact:true}).fill('Walkthrough');
+  await upload.locator('input[type=file]').setInputFiles(clip);
+  await upload.getByRole('button',{name:'Add material',exact:true}).click();
+  await expect(upload.locator('.material-row')).toContainText('Walkthrough',{timeout:20_000});
+  await editor.locator('summary').filter({hasText:'Lesson materials'}).click();
+  await editor.getByRole('button',{name:'Edit lesson'}).click();
+  await editor.getByRole('combobox',{name:'Course section'}).selectOption({label:'Preparation'});
+  await editor.getByRole('combobox',{name:'Lesson video'}).selectOption({label:'Walkthrough'});
+  await editor.getByRole('button',{name:'Add chapter'}).click();
+  await editor.getByLabel('Start time (seconds)').fill('2');
+  await editor.getByLabel('Chapter title').fill('Before starting');
+  await editor.getByLabel('Checkpoint question').fill('Which lever?');
+  await editor.getByLabel('Choice 1').fill('Red');
+  await editor.getByLabel('Choice 2').fill('Blue');
+  await editor.getByRole('combobox',{name:'Correct choice'}).selectOption({value:'1'});
+  await editor.getByLabel('Publish lesson').check();
+  for (const width of [390,1440]) {
+    await page.setViewportSize({width,height:844});
+    expect(await editor.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+  }
+  await editor.getByRole('button',{name:'Save lesson'}).click();
+  await expect(editor.getByRole('button',{name:'Edit lesson'})).toBeVisible();
+  const learner = await browser.newPage({baseURL:new URL(page.url()).origin, viewport:{width:390,height:844}});
+  try {
+    await login(learner,email,password);
+    await learner.goto(base+'/courses?course='+course.id);
+    const unit = learner.locator('.lesson-reader');
+    await expect(unit).toContainText('Review the controls.',{timeout:20_000});
+    const video = unit.locator('video');
+    await video.evaluate(async (v:HTMLVideoElement)=>{v.muted=true;await v.play();});
+    const check = unit.getByRole('group',{name:'Which lever?'});
+    await expect(check).toBeVisible({timeout:12_000});
+    expect(await video.evaluate((v:HTMLVideoElement)=>v.paused)).toBe(true);
+    await check.getByLabel('Red').check();
+    await check.getByRole('button',{name:'Check answer'}).click();
+    await expect(check).toContainText('Try again');
+    await learner.reload();
+    await expect(unit).toContainText('Before starting',{timeout:20_000});
+    await expect(check).toBeVisible({timeout:12_000});
+    await check.getByLabel('Blue').check();
+    await check.getByRole('button',{name:'Check answer'}).click();
+    await expect(check).toHaveCount(0,{timeout:12_000});
+    await video.evaluate(async(v:HTMLVideoElement)=>{v.muted=true;v.playbackRate=2;await v.play();});
+    const done = unit.getByRole('button',{name:'Complete lesson',exact:true});
+    await expect(done).toBeEnabled({timeout:20_000});
+    await done.click();
+    await expect(unit).toContainText('Lesson completed');
+    expect(await unit.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+    await editor.getByRole('button',{name:'Lesson activity'}).click();
+    const report = editor.locator('.lesson-report');
+    await expect(report).toContainText('Alex '+stamp);
+    await expect(report).toContainText('Before starting');
+    await report.getByRole('button',{name:'Watch history'}).click();
+    await expect(report.locator('.watch-entry')).toHaveCount(2);
+    const download = page.waitForEvent('download');
+    await report.getByRole('link',{name:'Download CSV'}).click();
+    expect((await download).suggestedFilename()).toMatch(/^lesson-\d+-activity\.csv$/);
+  } finally { await learner.close(); }
+});

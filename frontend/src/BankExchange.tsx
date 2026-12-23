@@ -117,6 +117,8 @@ function FileDialog({ page, close, saved }: {
               <small className="cell-note">{[questionTypes().find(([kind]) => kind === q.type)?.[1],
                 countLabel(q.points, "{count} point", "{count} points"), q.archived && t("Archived"),
                 q.category, q.topic, q.language, ...(q.tags || [])].filter(Boolean).join(" · ")}</small>
+              {q.allow_file_upload && <p>{t("Accept a file as an answer")}</p>}
+              {q.attachments?.map(item => <p key={item.key}>{item.name} · {item.hidden ? t("Hidden fixture") : t("Learner attachment")}</p>)}
               {q.thumbnail && <figure><img src={q.thumbnail} alt={q.figure_alt} /><figcaption>{q.figure_caption}</figcaption></figure>}
               {q.options?.length > 0 && <p>{q.options.join(" · ")}</p>}
               <small>{q.type === "essay" ? t("Grading guide") : t("Accepted answers")}</small>

@@ -10,7 +10,7 @@ import type {Course, Material, MaterialTiming} from './types';
 
 import {accessOptions, timingOptions, organizerSelects, materialUploadTypes} from './materialSettings';
 import MaterialList, {MaterialTitle} from './MaterialList';
-export default function CourseMaterials({course,edit=false}:{course:Course;edit?:boolean}) {
+export default function CourseMaterials({course,edit=false,onItems}:{course:Course;edit?:boolean;onItems?:(items:Material[])=>void}) {
   useLocale();
   const [items,setItems]=useState<Material[]>([]),[error,setError]=useState(''),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true);
   const [title,setTitle]=useState(''),[url,setUrl]=useState(''),[file,setFile]=useState<File|null>(null),[kind,setKind]=useState('file'),[fileKey,setFileKey]=useState(0);
@@ -27,7 +27,7 @@ export default function CourseMaterials({course,edit=false}:{course:Course;edit?
   },[uploader]);
   const generation=useRef(0);
   const [drafts,setDrafts]=useState<Record<number,string>>({});
-  async function refresh(){const request=++generation.current;const rows=await api<Material[]>(base);if(request===generation.current){setItems(rows);setLoading(false);}}
+  async function refresh(){const request=++generation.current;const rows=await api<Material[]>(base);if(request===generation.current){setItems(rows);onItems?.(rows);setLoading(false);}}
   useEffect(()=>{let active=true;setLoading(true);setDrafts({});void refresh().catch(e=>{if(active){setError(e.message);setLoading(false);}});return()=>{active=false;generation.current++;};},[base]);
   async function run(action:()=>Promise<unknown>){setBusy(true);setError('');try{await action();await refresh();}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
   async function add(){

@@ -1,0 +1,18 @@
+.exam-files {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  margin: 12px 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  grid-template-columns: minmax(0, 1fr);
+}
+.exam-files p { margin: 0; }
+.exam-files input[type=file] { display: block; width: 100%; min-width: 0; min-height: 44px; margin-top: 6px; }
+.file-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.exam-files .btn, .review-question .btn { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.exam-files .btn, .exam-files .text-btn { min-height: 44px; justify-self: start; }
+.phone-qr { max-width: 100%; image-rendering: pixelated; }
+.phone-answer { width: min(92%, 30rem); margin: 5vh auto; }

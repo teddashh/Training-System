@@ -173,6 +173,8 @@ export function BankPicker({
                       partial_grading: q.partial_grading,
                       grading_guide: q.grading_guide,
                       explanation: q.explanation,
+                      attachments: q.attachments,
+                      allow_file_upload: q.allow_file_upload,
                       figure: q.figure,
                       figure_alt: q.figure_alt,
                       figure_caption: q.figure_caption,

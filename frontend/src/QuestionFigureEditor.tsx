@@ -3,6 +3,7 @@ import { api } from "./api";
 import { t, useLocale } from "./i18n";
 import type { Question, Figure } from "./types";
 import { ErrorBox } from "./ui";
+import { AttachmentEditor } from "./ExamFiles";
 import QuestionFigure from "./QuestionFigure";
 
 export default function QuestionFigureEditor({ question, onChange, onBusyChange }: {
@@ -31,7 +32,8 @@ export default function QuestionFigureEditor({ question, onChange, onBusyChange 
       if (picker.current) picker.current.value = "";
     }
   }
-  return <section className="figure-editor" aria-label={t("Figure")}>
+  return <><AttachmentEditor question={question} onChange={onChange} onBusyChange={onBusyChange} />
+  <section className="figure-editor" aria-label={t("Figure")}>
     <h4>{t("Figure")}</h4>
     <label>{t("Upload figure")}
       <input ref={picker} type="file" accept="image/png,image/jpeg,image/webp" disabled={busy}
@@ -55,5 +57,5 @@ export default function QuestionFigureEditor({ question, onChange, onBusyChange 
         onChange({ figure: null, figure_alt: "", figure_caption: "" }); setError("");
       }}>{t("Remove figure")}</button>
     </>}
-  </section>;
+  </section></>;
 }

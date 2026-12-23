@@ -56,6 +56,10 @@ def exam_snapshot_v1(exam):
         # Historical models used by the version baseline predate explanations.
         if getattr(question, 'explanation', ''):
             item['explanation'] = question.explanation
+        if getattr(question, 'allow_file_upload', False):
+            item['allow_file_upload'] = True
+        if getattr(question, 'attachments', None):
+            item['attachments'] = question.attachments
         if getattr(question, 'pool', ''):
             item['pool'] = question.pool
         item['figure'] = fields(question.figure, 'sha256 content_type width height size') if question.figure else None

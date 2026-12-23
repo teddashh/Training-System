@@ -227,6 +227,21 @@ class Courses(viewsets.ModelViewSet):
         lock_policy_edit(request)
         return super().create(request, *args, **kwargs)
 
+    @action(detail=True, methods=['get', 'post'])
+    def lessons(self, request, pk=None):
+        from .lessons import lessons
+        return lessons(request, pk)
+
+    @action(detail=True, methods=['post'], url_path=r'lessons/(?P<lesson_id>\d+)/activity')
+    def lesson_activity(self, request, pk=None, lesson_id=None):
+        from .lesson_activity import activity
+        return activity(request, pk, lesson_id)
+
+    @action(detail=True, methods=['get'], url_path=r'lessons/(?P<lesson_id>\d+)/statistics')
+    def lesson_statistics(self, request, pk=None, lesson_id=None):
+        from .lesson_activity import statistics
+        return statistics(request, pk, lesson_id)
+
     @action(detail=False, methods=['get'])
     def teaching(self, request):
         from .teaching import assignments
@@ -393,7 +408,10 @@ class Courses(viewsets.ModelViewSet):
         check_learning_access(request.user, course)
         from .material_timing import lessons_state
         data = self.get_serializer(course).data
-        if lessons_state(course, request.user) == 'open' and course.blocks and not course.packages.exists():
+        if lessons_state(course, request.user) == 'open' and not course.packages.exists():
+            data['has_lessons'] = course.lessons.filter(published=True).exists()
+            if not data['has_lessons'] and not course.blocks:
+                return Response(data)
             from .attendance import record_content_access
             from .course_grades import module_summary, native_modules
             from .enrollments import user_enrollment

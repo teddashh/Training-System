@@ -21,9 +21,10 @@ from rest_framework.response import Response
 
 from .access import has_exams
 from .bank_yaml import MAX_TEXT, dump_questions, load_questions
+from .exam_files import MAX_FILES, validated_file
 from .figures import MAX_INPUT, process_figure
 from .i18n import current_locale, translate
-from .models import AuditEvent, BankQuestion, QuestionFigure, User
+from .models import AuditEvent, BankQuestion, QuestionAttachment, QuestionFigure, User
 from .serializers import BankQuestionSerializer, QuestionSerializer
 from .services import audit
 
@@ -79,8 +80,10 @@ def _unpack(data, filename):
                     if entry.file_size > MAX_TEXT:
                         raise ValidationError(translate(TOO_LARGE))
                     yaml = archive.read(entry)
-                elif (len(path.parts) == 2 and path.parts[0] in ('figures', 'additional_files')
-                      and suffix in ('.png', '.jpg', '.jpeg', '.webp')):
+                elif (len(path.parts) == 2 and (
+                    (path.parts[0] in ('figures', 'additional_files') and suffix in ('.png', '.jpg', '.jpeg', '.webp'))
+                    or (path.parts[0] == 'attachments' and re.fullmatch(r'[1-9][0-9]?', path.name))
+                )):
                     if entry.file_size > MAX_INPUT or len(images) >= MAX_IMAGES:
                         raise ValidationError(translate(TOO_LARGE))
                     images[name] = archive.read(entry)
@@ -224,13 +227,14 @@ def _thumbnail(figure):
 def prepare_questions(data, filename, owner, *, preview):
     rows, images = _unpack(data, filename)
     figures, thumbnails, prepared = {}, {}, []
+    attachments = {}
     pixels = 0
     for index, record in enumerate(rows, 1):
         try:
             item = _question(record)
             path = item.pop('figure', None)
             if path is not None:
-                if not isinstance(path, str) or path not in images:
+                if not isinstance(path, str) or path not in images or path.startswith('attachments/'):
                     raise ValidationError(translate(INVALID_IMAGE))
                 if path not in figures:
                     raw = images[path]
@@ -244,7 +248,24 @@ def prepare_questions(data, filename, owner, *, preview):
                     if preview:
                         thumbnails[path] = _thumbnail(figure)
                 item['figure'] = figures[path].key
-            serializer = BankQuestionSerializer(data=item)
+            if entries := item.get('attachments'):
+                if not isinstance(entries, list) or len(entries) > MAX_FILES:
+                    raise ValueError
+                item['attachments'] = []
+                for entry in entries:
+                    ref = entry['path']
+                    if (not ref.startswith('attachments/') or ref not in images
+                            or type(entry['hidden']) is not bool or not isinstance(entry['name'], str)):
+                        raise ValueError
+                    if ref not in attachments:
+                        name, content = validated_file(entry['name'], images[ref])
+                        attachments[ref] = QuestionAttachment.objects.create(
+                            name=name, size=len(content), data=content, owner=owner, hidden=entry['hidden']).metadata()
+                    metadata = attachments[ref]
+                    if entry != {'name': metadata['name'], 'hidden': metadata['hidden'], 'path': ref}:
+                        raise ValueError
+                    item['attachments'].append(metadata)
+            serializer = BankQuestionSerializer(data=item, context={'attachment_owner': owner})
             serializer.is_valid(raise_exception=True)
             values = serializer.validated_data
             if preview:
@@ -256,7 +277,7 @@ def prepare_questions(data, filename, owner, *, preview):
         except (ValueError, OverflowError, TypeError, KeyError, AttributeError, ValidationError) as exc:
             reason = _first_message(exc.detail) if isinstance(exc, ValidationError) else translate(INVALID_ITEM)
             raise ValidationError(translate('Question {number} — {reason}', number=index, reason=reason)) from exc
-    if images.keys() != figures.keys():
+    if images.keys() != figures.keys() | attachments.keys():
         raise ValidationError(translate(INVALID_IMAGE))
     if preview:
         # The image pipeline uses the same immutable model for validation.
@@ -267,7 +288,8 @@ def prepare_questions(data, filename, owner, *, preview):
 
 def _yaksh(question):
     kind = {'single': 'mcq', 'multiple': 'mcc', 'short': 'string', 'integer': 'integer', 'numeric': 'float'}.get(question['type'])
-    if not kind or question.get('partial_grading') or question.get('figure') or 'normalized' in question.get('answer_matching', []):
+    if (not kind or question.get('figure') or question.get('attachments') or question.get('partial_grading')
+            or 'normalized' in question.get('answer_matching', [])):
         raise ValidationError(translate(NEEDS_BANK))
     answers = question['solution']
     if ((kind == 'string' and len(question.get('answer_matching', [])) != len(answers))
@@ -322,11 +344,24 @@ def _selected(queryset, ids, kind):
     selected = queryset.filter(pk__in=keys).in_bulk()
     if set(selected) != set(keys):
         raise Http404
-    rows, paths = [], {}
+    rows, paths, files = [], {}, {}
     pixels = total_bytes = 0
     for key in keys:
         row = selected[key]
         item = {field: getattr(row, field) for field in sorted(FIELDS - {'figure'})}
+        if row.attachments:
+            if kind != 'zip':
+                raise ValidationError(translate('Choose ZIP to include question attachments.'))
+            item['attachments'] = []
+            for attachment in row.attachments:
+                key_id = uuid.UUID(attachment['key'])
+                if key_id not in files:
+                    total_bytes += attachment['size']
+                    if total_bytes > MAX_UPLOAD or len(files) + len(paths) >= MAX_IMAGES:
+                        raise ValidationError(translate(TOO_LARGE))
+                    files[key_id] = f'attachments/{len(files) + 1}'
+                item['attachments'].append({'name': attachment['name'], 'hidden': attachment['hidden'],
+                                            'path': files[key_id]})
         if row.figure_id:
             if kind != 'zip':
                 raise ValidationError(translate(NEEDS_ZIP))
@@ -335,7 +370,7 @@ def _selected(queryset, ids, kind):
             if row.figure_id not in paths:
                 pixels += row.figure.width * row.figure.height
                 total_bytes += row.figure.size
-                if (pixels > MAX_PIXELS or len(paths) >= MAX_IMAGES or row.figure.size > MAX_INPUT
+                if (pixels > MAX_PIXELS or len(paths) + len(files) >= MAX_IMAGES or row.figure.size > MAX_INPUT
                         or total_bytes > MAX_UPLOAD):
                     raise ValidationError(translate(TOO_LARGE))
                 paths[row.figure_id] = name
@@ -344,6 +379,9 @@ def _selected(queryset, ids, kind):
     # Load the immutable blobs only after all rows have passed scope and size checks.
     blobs = QuestionFigure.objects.filter(pk__in=paths).values_list('pk', 'data')
     images = {paths[pk]: bytes(blob) for pk, blob in blobs}
+    if files:
+        blobs = QuestionAttachment.objects.filter(pk__in=files).values_list('pk', 'data')
+        images.update({files[pk]: bytes(blob) for pk, blob in blobs})
     return rows, images
 
 

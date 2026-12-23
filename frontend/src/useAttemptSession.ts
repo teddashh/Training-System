@@ -11,6 +11,7 @@ import type { Attempt } from "./types";
 
 type Answers = Attempt["answers"];
 type Actions = {
+  fileChanged: () => void;
   change: (key: string, value: Answers[string]) => void;
   submit: () => Promise<void>;
   retry: () => void;
@@ -383,6 +384,13 @@ export function useAttemptSession(id: string, preview = false) {
       else void save();
     }
     actions.current = {
+      fileChanged() {
+        if (!current || current.status !== "in_progress" || blocked || submitting || loading) return;
+        // Keep unsaved text. A fresh snapshot queues our ordinary writer even during a prior save.
+        latest = { ...latest };
+        dirty = true;
+        schedule();
+      },
       change(key, value) {
         if (
           !current ||
@@ -470,6 +478,7 @@ export function useAttemptSession(id: string, preview = false) {
     saveState,
     busy,
     conflict,
+    fileChanged: () => actions.current?.fileChanged(),
     change: (key: string, value: Answers[string]) =>
       actions.current?.change(key, value),
     submit: () => actions.current?.submit(),

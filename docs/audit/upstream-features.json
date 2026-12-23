@@ -316,7 +316,7 @@
       "id": "Y11",
       "repository": "yaksh",
       "feature": "Modules, units and ordered course structure",
-      "status": "partial",
+      "status": "implemented",
       "source": [
         {
           "path": "yaksh/models.py",
@@ -325,10 +325,17 @@
       ],
       "implementation": [
         "vendor/scormly/src/store/courseStore.ts",
-        "backend/training/models.py"
+        "backend/training/models.py",
+        "backend/training/lessons.py",
+        "backend/training/course_grades.py",
+        "frontend/src/CourseLessons.tsx",
+        "frontend/src/LessonReader.tsx"
       ],
-      "verification": [],
-      "assessment": "Scormly provides ordered lessons inside a package. Native LMS modules mixing lessons, exams and exercises are absent.",
+      "verification": [
+        "backend/training/test_lessons.py::test_publish_reorder_edit_and_preserve_privacy",
+        "backend/training/test_lessons.py::test_duplicate_remaps_resources_without_activity_and_scorm_cannot_mask_lessons"
+      ],
+      "assessment": "Ordered native lessons, named module groups in display order, links to current sections and linked assessments, previous or next, checkpoint exercises and enrollment progress. Native online courses only. No change to package or onsite completion rules.",
       "priority": 1,
       "routes": [
         "yaksh:course_detail",
@@ -371,7 +378,7 @@
       "id": "Y13",
       "repository": "yaksh",
       "feature": "Lessons, video and downloadable resources",
-      "status": "partial",
+      "status": "implemented",
       "source": [
         {
           "path": "yaksh/documentation/moderator_docs/creating_lessons_modules.rst",
@@ -380,10 +387,18 @@
       ],
       "implementation": [
         "frontend/src/Courses.tsx",
-        "vendor/scormly/src/blocks/registry.ts"
+        "vendor/scormly/src/blocks/registry.ts",
+        "backend/training/models.py",
+        "backend/training/materials.py",
+        "backend/training/access.py",
+        "frontend/src/CourseMaterials.tsx",
+        "frontend/src/VideoMaterialViewer.tsx"
       ],
-      "verification": [],
-      "assessment": "Block content and Scormly media/attachments exist; standalone LMS lessons with individual files and status are not modeled.",
+      "verification": [
+        "backend/training/test_lessons.py::test_self_paced_files_require_a_published_lesson_and_approved_enrollment",
+        "frontend/e2e/native-lessons.spec.ts"
+      ],
+      "assessment": "Standalone draft/published lessons, text, links, existing downloadable and view-only files, chapter video, real synthetic VP9 MP4, self-paced release checks and attachment guards, learner completion.",
       "priority": 2,
       "routes": [
         "yaksh:show_lesson",
@@ -394,16 +409,25 @@
       "id": "Y14",
       "repository": "yaksh",
       "feature": "Video chapter markers and embedded question checkpoints",
-      "status": "missing",
+      "status": "implemented",
       "source": [
         {
           "path": "yaksh/views.py",
           "line": 3736
         }
       ],
-      "implementation": [],
-      "verification": [],
-      "assessment": "Scormly video watch gating is not a timestamped chapter/quiz editor or its lesson statistics.",
+      "implementation": [
+        "backend/training/lesson_activity.py",
+        "frontend/src/CourseLessons.tsx",
+        "frontend/src/LessonReader.tsx",
+        "frontend/demo/lessons.ts"
+      ],
+      "verification": [
+        "backend/training/test_lessons.py::test_watch_checkpoint_resume_and_lesson_completion_update_native_progress",
+        "frontend/e2e/native-lessons.spec.ts",
+        "frontend/demo/demo.test.ts"
+      ],
+      "assessment": "Chapter editor, sample JSON import, sorted timestamps, embedded one-answer checks with retry, server grading, timeline stop, reopen, no answer key exposure, timed material checks.",
       "priority": 1,
       "routes": [
         "yaksh:add_marker",
@@ -420,16 +444,25 @@
       "id": "Y15",
       "repository": "yaksh",
       "feature": "Video watch-session tracking and instructor analytics",
-      "status": "missing",
+      "status": "implemented",
       "source": [
         {
           "path": "stats/models.py",
           "line": 27
         }
       ],
-      "implementation": [],
-      "verification": [],
-      "assessment": "LMS saves overall SCORM state, not video watch logs or per-marker learner reports.",
+      "implementation": [
+        "backend/training/lesson_activity.py",
+        "backend/training/models.py",
+        "frontend/src/CourseLessons.tsx",
+        "frontend/src/LessonReader.tsx"
+      ],
+      "verification": [
+        "backend/training/test_lessons.py::test_video_timing_hides_chapters_and_protects_every_event",
+        "backend/training/test_lessons.py::test_watch_checkpoint_resume_and_lesson_completion_update_native_progress",
+        "frontend/e2e/native-lessons.spec.ts"
+      ],
+      "assessment": "Browser-reported watch ranges by session, sequenced updates, resumable study state, current-edition activity for approved participants, owner with results scope only, per-checkpoint attempts and correctness, per-session history, CSV. Playback telemetry not identity proof.",
       "priority": 2,
       "routes": [
         "stats:add_tracker",
@@ -800,16 +833,28 @@
       "id": "Y27",
       "repository": "yaksh",
       "feature": "Assignment/file answers and grader downloads",
-      "status": "missing",
+      "status": "implemented",
       "source": [
         {
           "path": "yaksh/models.py",
           "line": 2681
         }
       ],
-      "implementation": [],
-      "verification": [],
-      "assessment": "No exam response upload, private response storage, reviewer download or assignment ZIP export.",
+      "implementation": [
+        "backend/training/exam_files.py",
+        "backend/training/services.py",
+        "backend/training/reopening.py",
+        "frontend/src/ExamFiles.tsx",
+        "frontend/src/Attempt.tsx",
+        "frontend/src/ReviewModal.tsx",
+        "frontend/src/Management.tsx",
+        "frontend/src/AttemptEvidence.tsx"
+      ],
+      "verification": [
+        "backend/training/test_exam_submissions.py",
+        "frontend/e2e/exam-submissions.spec.ts"
+      ],
+      "assessment": "Essay questions opt into one replaceable file and optional text. File-only answers can unlock the next question. Anonymous invite sessions use normal admission. The attempt lock covers submit, delete, deadline, restart and reopen. Only result reviewers can download submitted files or export the whole exam ZIP with submissions.json. Reopening freezes a separate copy of the previous bytes.",
       "priority": 1,
       "routes": [
         "yaksh:download_assignment_file"
@@ -819,16 +864,23 @@
       "id": "Y28",
       "repository": "yaksh",
       "feature": "Phone/QR upload handoff",
-      "status": "missing",
+      "status": "implemented",
       "source": [
         {
           "path": "yaksh/models.py",
           "line": 3332
         }
       ],
-      "implementation": [],
-      "verification": [],
-      "assessment": "No expiring QR-bound phone upload workflow.",
+      "implementation": [
+        "backend/training/exam_files.py",
+        "frontend/src/ExamFiles.tsx",
+        "frontend/src/App.tsx"
+      ],
+      "verification": [
+        "backend/training/test_exam_submissions.py",
+        "frontend/e2e/exam-submissions.spec.ts"
+      ],
+      "assessment": "Local ReportLab image, URL fragment, one-use hashed token, revocable and replaced on reissue or direct upload. Limited by both five minutes and the sitting deadline. No cloud QR calls. Active owner or current invitation checked at redemption. Server account data never delivered to phone.",
       "priority": 2,
       "routes": [
         "yaksh:generate_qrcode",
@@ -884,16 +936,27 @@
       "id": "Y31",
       "repository": "yaksh",
       "feature": "Question attachments, hidden fixtures and ZIP expansion",
-      "status": "missing",
+      "status": "implemented",
       "source": [
         {
           "path": "yaksh/models.py",
           "line": 1702
         }
       ],
-      "implementation": [],
-      "verification": [],
-      "assessment": "SCORM ZIP ingestion is unrelated to assessment fixtures and learner attachments.",
+      "implementation": [
+        "backend/training/serializers.py",
+        "backend/training/exam_files.py",
+        "backend/training/bank_exchange.py",
+        "backend/training/version_snapshots.py",
+        "frontend/src/ExamFiles.tsx",
+        "frontend/src/QuestionBank.tsx",
+        "frontend/src/BankExchange.tsx"
+      ],
+      "verification": [
+        "backend/training/test_exam_submissions.py",
+        "frontend/e2e/exam-submissions.spec.ts"
+      ],
+      "assessment": "Immutable metadata for author attachments and hidden fixtures. Candidates see only public files from unlocked questions in their own frozen paper. Flat ZIPs unpack at most 10 files totaling 5 MiB. Text CSV/TXT UTF-8, PDF signature and end marker, re-encoded PNG/JPEG/WebP only. Data stored privately with no execution. Native bank ZIP carries attachment data and visibility without sharing database keys. No automatic evaluator.",
       "priority": 1,
       "routes": []
     },

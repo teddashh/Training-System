@@ -348,6 +348,7 @@ def restart_sitting(active, exam, invitation, now, *, snapshot=None):
     from .invitation_rules import invitation_rules
     rules = invitation_rules(invitation) if invitation else exam
     discarded = len(active.answers)
+    active.answer_files.all().delete()
     from .versioning import capture_exam_version
     active.exam_version = capture_exam_version(exam)
     active.invitation = invitation
@@ -421,6 +422,10 @@ def question_snapshot(exam):
             row["partial_grading"] = True
         if question.points == int(question.points):
             row["points"] = int(question.points)
+        if question.allow_file_upload and question.type == "essay":
+            row["allow_file_upload"] = True
+        if attachments := [item for item in question.attachments if not item["hidden"]]:
+            row["attachments"] = attachments
         if question.explanation:
             row["explanation"] = question.explanation
         figure = question.figure
@@ -651,15 +656,30 @@ def available_question_count(attempt):
     )
 
 
+def submitted_files(attempt, questions):
+    ids = [q['id'] for q in questions if q.get('allow_file_upload') and q['type'] == 'essay']
+    if not isinstance(attempt, Attempt) or not ids:
+        return {}
+    rows = attempt.answer_files.filter(question_id__in=ids, uploaded_at__isnull=False)
+    return {str(qid): {'name': name, 'uploaded_at': saved_at}
+            for qid, name, saved_at in rows.values_list('question_id', 'name', 'uploaded_at')}
+
+
 def record_answers(attempt, answers, *, submitting=False):
     """Caller holds the attempt lock. Validate before changing any saved state."""
     available = available_question_count(attempt)
     answers = validate_answers(answers, attempt.snapshot[:available])
+    files = submitted_files(attempt, attempt.snapshot[:available]) if not attempt.allow_skip else {}
+
+    def answered(question):
+        key = str(question["id"])
+        return key in files or answer_provided(answers.get(key))
+
     if (
         submitting
         and not attempt.allow_skip
         and any(
-            not answer_provided(answers.get(str(question["id"])))
+            not answered(question)
             for question in attempt.snapshot
         )
     ):
@@ -674,7 +694,7 @@ def record_answers(attempt, answers, *, submitting=False):
     attempt.answers = answers
     attempt.answer_revision += 1
     if not attempt.allow_skip and all(
-        answer_provided(answers.get(str(question["id"])))
+        answered(question)
         for question in attempt.snapshot[:available]
     ):
         attempt.unlocked_question_count = min(available + 1, len(attempt.snapshot))
@@ -736,6 +756,9 @@ def public_attempt(attempt, *, for_review=False):
         "question_results": question_results,
         "question_count": len(attempt.snapshot),
         "answers": answers,
+        **({"answer_files": submitted_files(attempt, questions), "reopen_count": attempt.reopen_count}
+           if visible and isinstance(attempt, Attempt) and any(q.get("allow_file_upload") for q in questions)
+           else {}),
         "answer_revision": attempt.answer_revision,
         "grading_revision": getattr(attempt, "grading_revision", 0),
         "questions": [

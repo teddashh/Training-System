@@ -102,9 +102,19 @@ def may_edit_teaching_plan(user, course, subject_id):
     ).exists()
 
 
+def supports_materials(course):
+    return course.delivery_mode == 'scheduled' or course.lessons.exists() or course.materials.exists()
+
+
 def views_materials(user, course):
     from .course_sessions import released
-    return bool(user.is_authenticated and user.is_active and course.delivery_mode == 'scheduled' and (
+    from .material_timing import lessons_state
+    if course.delivery_mode != 'scheduled':
+        return bool(user.is_authenticated and user.is_active and (
+            manages_course(user, course) and supports_materials(course) or
+            released(course) and course.lessons.exists() and lessons_state(course, user) == 'open'
+            and not course.packages.exists() and course.enrollments.filter(user=user, status='approved').exists()))
+    return bool(user.is_authenticated and user.is_active and (
         manages_course(user, course) or (
             released(course) and course.enrollments.filter(user=user, status='approved').exists())))
 

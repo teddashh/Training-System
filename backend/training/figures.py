@@ -28,7 +28,7 @@ INVALID = "Choose a valid, non-animated PNG, JPEG or WebP image."
 LIMIT = "Figures must be at most 5 MiB, 4096 pixels per side and 16 megapixels."
 
 
-def process_figure(data, *, created_by=None):
+def clean_image(data):
     if len(data) > MAX_INPUT:
         raise ValidationError(translate(LIMIT))
     try:
@@ -62,7 +62,11 @@ def process_figure(data, *, created_by=None):
         raise ValidationError(translate(LIMIT)) from None
     except (UnidentifiedImageError, OSError, ValueError, SyntaxError, EOFError):
         raise ValidationError(translate(INVALID)) from None
-    stored = output.getvalue()
+    return output.getvalue(), image_format, width, height
+
+
+def process_figure(data, *, created_by=None):
+    stored, image_format, width, height = clean_image(data)
     figure, _ = QuestionFigure.objects.get_or_create(
         sha256=hashlib.sha256(stored).hexdigest(),
         defaults={"data": stored, "content_type": FORMATS[image_format],

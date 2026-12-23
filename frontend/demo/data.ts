@@ -1,3 +1,4 @@
+import {sampleClip, sampleLesson, type DemoLesson, type DemoStudy} from './lessons.ts';
 import type { TeachingTeam } from '../src/teaching.ts';
 import {sampleLearning} from './learning.ts';
 import type { Access, Attempt, GradingPolicy, Course, CourseSession, Exam, GeneralInvitation, Material, TrainingLink, Question, User } from '../src/types.ts';
@@ -112,7 +113,12 @@ export function createData(now = Date.now()) {
     learning: sampleLearning(),
     learnerViewUser: null as number|null,
     registrationKeys: {7: 'demo-forklift-link'} as Record<number, string>,
-    materials: [2,6].map((index): Material & {course:number}=>({id: index+1,course:courses[index].id,title:'Materials',position:0,filename:'material.pdf',size:600,kind:'file',access:'download',timing:'always',state:'open',available:true,url:'',download_url:'',view_url:''})),
+    lessons: {6:[structuredClone(sampleLesson)]} as Record<number, DemoLesson[]>,
+    lessonStudies: {} as Record<string, Record<number, DemoStudy>>,
+    materials: [2,6].map((index): Material & {course:number}=>({id: index+1,course:courses[index].id,title:'Materials',position:0,filename:'material.pdf',size:600,kind:'file',access:'download',timing:'always',state:'open',available:true,url:'',download_url:'',view_url:''})).concat([{
+      id:8, course:6, title:'Video walkthrough', position:0, filename:'walkthrough.mp4', size:45400, kind:'file',
+      access:'view', timing:'always', state:'open', available:true, url:'', download_url:'', stream_url:sampleClip,
+    }]),
     trainingLinks: [] as (TrainingLink & {course:number})[], guestTrainingLink: '' as string, guestVerified: false, guestEmail: '', guestQuiz: 0, guestGeneral: '', trainingVisitors: [] as string[],
     scormActivity: [] as { id: number; course: number; user: number; started_at: string;
       saved_at: string | null; status: string; feedback: string }[],

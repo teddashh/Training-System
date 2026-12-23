@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { gradePayload } from "./reportLogic";
 import { GradingGuide } from "./GradingGuide";
+import { FileButton } from "./ExamFiles";
 import { QuestionContent } from "./QuestionFigure";
 import { answerText, acceptedAnswerText } from "./questionTypes";
 import { t, useLocale } from "./i18n";
@@ -94,9 +95,11 @@ export function ReviewModal({
                   <QuestionContent question={q} />
                   <GradingGuide question={q} />
                   {q.explanation && <p className="preserve-lines">{t("Answer explanation")} · {q.explanation}</p>}
+                  {attempt.answer_files?.[String(q.id)] && <FileButton path={"results/" + id + "/questions/" + q.id + "/answer/"}
+                    name={attempt.answer_files[String(q.id)].name} />}
                   <p className="review-answer">
                     {answerText(q, attempt.answers[String(q.id)]) ||
-                      t("(Unanswered)")}
+                      (!attempt.answer_files?.[String(q.id)] && t("(Unanswered)"))}
                   </p>
                 </div>
                 {q.type === "essay" ? (

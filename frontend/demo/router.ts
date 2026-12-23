@@ -1,4 +1,5 @@
 import {learningRequest} from './learning.ts';
+import {lessonId,lessonRequest,lessonSections,sampleClip,updateProgress} from './lessons.ts';
 import taiwan from '../../shared/curriculum/TW.json' with { type: 'json' };
 import usa from '../../shared/curriculum/US.json' with { type: 'json' };
 import {trainingLinkOptions,quizLinkOptions,timingOptions,materialIsVideo} from '../src/materialSettings.ts';
@@ -27,6 +28,7 @@ const reads = [
   'learning/structure/', 'learning/team/', 'learning/records/:id/', 'learning/profiles/:id/',
   'learning/levels/:id/', 'learning/cohorts/:id/',
   'exams/:id/marks/regrades/', 'exams/:id/marks/regrades/:record/',
+  'courses/:id/lessons/', 'courses/:id/lessons/:lesson/statistics/',
   'courses/:id/scorm-sessions/',
   'courses/teaching/', 'courses/:id/teaching-options/', 'courses/:id/teaching-team/', 'courses/:id/grades/',
   'settings/curriculum/',
@@ -49,6 +51,7 @@ const writes = [
   'learning/levels/', 'learning/levels/:id/', 'learning/cohorts/', 'learning/cohorts/:id/', 'learning/profiles/:id/',
   'exams/:id/marks/regrades/', 'exams/:id/marks/regrades/:record/',
   'courses/:id/grades/',
+  'courses/:id/lessons/', 'courses/:id/lessons/:lesson/activity/',
   'courses/:id/teaching-team/', 'courses/', 'users/import/',
   'courses/:id/scorm-sessions/',
   'settings/curriculum/',
@@ -65,6 +68,10 @@ const writes = [
 ];
 const postReads = ['registration/lookup/', 'trainings/check-people/', 'courses/:id/content/', 'courses/:id/registration-link/', 'attempts/:id/heartbeat/', 'scorm/:id/launch/', 'guest/exchange/', 'assignments/group-preview/'];
 const unavailable = [
+  'question-attachments/', 'question-attachments/:key/', 'exams/:id/submissions/',
+  'answer-upload/', 'attempts/:id/questions/:qid/attachments/:key/',
+  'attempts/:id/questions/:qid/phone/', 'attempts/:id/questions/:qid/answer/',
+  'attempts/:id/reopenings/:record/questions/:qid/answer/', 'results/:id/questions/:qid/answer/',
   'auth/register/',
   'question-bank/exchange/',
   'results-folder/', 'results-folder/test/', 'results-folder/rules/',
@@ -120,7 +127,7 @@ export function createRouter(state: DemoState, options: {
   const appPath = options.appPath || (path => path), t = options.t || (key => key), now = options.now || Date.now;
   // Translate authored fields only; identifiers, status codes, URLs and answers remain stable.
   const fields = new Set([
-    'title', 'exam_title', 'description', 'text', 'category', 'department', 'user__department', 'departments', 'name', 'location', 'notes', 'options', 'grading_guide', 'course__title', 'detail'
+    'title', 'module', 'question', 'choices', 'exam_title', 'description', 'text', 'category', 'department', 'user__department', 'departments', 'name', 'location', 'notes', 'options', 'grading_guide', 'course__title', 'detail'
   ]);
   function localize(value: unknown, key = ''): unknown {
     if (key === 'question_pools') return value;
@@ -424,7 +431,8 @@ export function createRouter(state: DemoState, options: {
   }
   function materialRows(course: Course, guest=false, override: LinkMaterials='set') {
     if(!guest&&!manager()&&!state.data.enrollments.some(e=>e.course===course.id&&e.user_id===state.data.userId&&e.status==='approved'))return [];
-    return state.data.materials.filter(m=>m.course===course.id).sort((a,b)=>a.position-b.position).map(m=>{
+    return state.data.materials.filter(m=>m.course===course.id && (manager() || course.delivery_mode==='scheduled' ||
+      state.data.lessons[course.id]?.some(l=>l.published && (l.video===m.id || l.resources.includes(m.id))))).sort((a,b)=>a.position-b.position).map(m=>{
       const status=!guest&&manager()?'open':materialState(course,override==='set'?m.timing:override,guest?-3:state.data.userId);
       const base=guest?`/api/guest/materials/${m.id}/`:`/api/courses/${course.id}/materials/${m.id}/`;
       return {...m,state:status,available:status==='open',training:guest?course.title:undefined,
@@ -847,7 +855,7 @@ export function createRouter(state: DemoState, options: {
           counts: {present: attended, absent, no_record: registered - attended - absent}, can_mark
         });
       }
-      if (!manager() && !['courses/:id/grades/', 'courses/:id/', 'courses/:id/content/', 'courses/:id/enroll/', 'courses/:id/complete/',
+      if (!manager() && !key.startsWith('courses/:id/lessons/') && !['courses/:id/grades/', 'courses/:id/', 'courses/:id/content/', 'courses/:id/enroll/', 'courses/:id/complete/',
           'courses/:id/cancel-registration/', 'courses/:id/materials/', 'courses/:id/sessions/', 'courses/:id/scorm-sessions/'].includes(key))
         return error('Permission denied.', 403);
       if (!course || (!visible(course) && !invited(course)))
@@ -856,7 +864,7 @@ export function createRouter(state: DemoState, options: {
       if (key === 'courses/:id/duplicate/') {
         if (!d.options.duplicate) return error('Permission denied.', 403);
         const materials = d.materials.filter(m => m.course === id);
-        if (materials.some(m => materialIsVideo(m) && !videos.has(m.id))) return error('The content files could not be copied.');
+        if (materials.some(m => materialIsVideo(m) && m.stream_url!==sampleClip && !videos.has(m.id))) return error('The content files could not be copied.');
         const copy = structuredClone(course);
         copy.id = Math.max(...d.courses.map(c => c.id)) + 1;
         copy.title = ('Copy of ' + course.title).slice(0, 200);
@@ -869,6 +877,7 @@ export function createRouter(state: DemoState, options: {
         delete copy.current_version;
         copy.created_at = relative(now(), 0);
         if (copy.package) copy.package.id = crypto.randomUUID();
+        const materialIds=new Map<number,number>();
         let nextMaterial = Math.max(0, ...d.materials.map(m => m.id));
         for (const item of materials) {
           const newItem = {...structuredClone(item), course: copy.id, id: ++nextMaterial};
@@ -877,6 +886,7 @@ export function createRouter(state: DemoState, options: {
             newItem.stream_url = URL.createObjectURL(video);
             videos.set(newItem.id, video);
           }
+          materialIds.set(item.id,newItem.id);
           d.materials.push(newItem);
         }
         d.courses.push(copy);
@@ -887,6 +897,10 @@ export function createRouter(state: DemoState, options: {
           if (early(id, source.id)) d.earlyQuizzes.push(copy.id + ':' + exam.id);
           return {id: exam.id, title: exam.title};
         });
+        let nextLesson = lessonId(d);
+        d.lessons[copy.id] = (d.lessons[id]||[]).map(row=>({...structuredClone(row),
+          id:nextLesson++, revision:1, edition:1, video:materialIds.get(row.video||0)??null,
+          resources:row.resources.flatMap(mid=>materialIds.get(mid)??[]), exam:ids.get(row.exam||0)??null}));
         const policy = d.gradePolicies?.[id]?.policy;
         if (policy && policy.exams.every(item => ids.has(item.id))) {
           const exams = policy.exams.map(item => ({...item, id:ids.get(item.id)!}));
@@ -895,6 +909,10 @@ export function createRouter(state: DemoState, options: {
         return changed({...courseView(copy), copied_exams}, 201);
       }
       const rows = ownRows(id), view = courseView(course);
+      if (key.startsWith('courses/:id/lessons/')) return lessonRequest({
+        data:d,view,method,materials:materialRows(course),body,query,lessonId:Number(parts[3]),
+        report:key.endsWith('/statistics/'),now:relative(now(),0),json,changed,error,paginate,
+      });
       if (key === 'courses/:id/scorm-sessions/' && (method === 'GET' || method === 'POST')) {
         const mine = method === 'GET' && query.get('mine') === '1';
         if (mine ? !view.can_learn : !manager() || user.access.results !== 'all')
@@ -952,7 +970,7 @@ export function createRouter(state: DemoState, options: {
             const completed = d.attempts.filter(a => a.user_id === row.user_id && a.exam_id === item.id && a.status === 'graded' && a.score != null);
             if (completed.length) scores[item.id] = Math.max(...completed.map(a => a.score!));
           }
-          const modules = !mine || view.lessons_state === 'open' ? courseSections(course, d.sectionDates?.[row.id]) : [];
+          const modules = !mine || view.lessons_state === 'open' ? [...courseSections(course, d.sectionDates?.[row.id]), ...lessonSections(d,course,row.user_id)] : [];
           return gradeRow(enrollmentView(row), stale ? null : policy, modules, scores);
         });
         if (download) return gradeCsv(id, results, stale ? null : policy);
@@ -962,7 +980,7 @@ export function createRouter(state: DemoState, options: {
       if (key === 'courses/:id/content/' && method === 'POST') {
         if (!view.can_learn) return error('Course enrollment approval is required.', 403);
         const dates = view.enrollment && d.sectionDates?.[view.enrollment.id];
-        return json({...view, modules:courseSections(view, dates || {})});
+        return json({...view, has_lessons:!!d.lessons[id]?.some(l=>l.published), modules:courseSections(view, dates || {})});
       }
       if (key === 'courses/:id/complete/' && method === 'POST') {
         if (!view.can_learn)
@@ -977,11 +995,7 @@ export function createRouter(state: DemoState, options: {
         const dates = d.sectionDates[row.id] ??= {};
         for (const m of modules) if (!('module' in body) || m.id === body.module) dates[m.id] ??= relative(now(), 0);
         const evidence = courseSections(course, dates);
-        if (!row.completed_at) {
-          row.progress = Math.floor(100 * evidence.filter(m => m.completed).length / evidence.length);
-          row.progress_known = true;
-          if (row.progress === 100) row.completed_at = relative(now(), 0);
-        }
+        updateProgress(d,course,row,relative(now(),0));
         return changed({progress: row.progress, ...('module' in body && {modules:evidence})});
       }
       if (key === 'courses/:id/enroll/' && method === 'POST') {
@@ -1021,6 +1035,8 @@ export function createRouter(state: DemoState, options: {
         if(!manager())return error('Permission denied.',403);
         if(method==='POST'&&Array.isArray(body.order)){body.order.forEach((mid,index)=>{const row=d.materials.find(m=>m.id===mid&&m.course===id);if(row)row.position=index;});return changed(materialRows(course));}
         const row=d.materials.find(m=>m.id===Number(parts[3])&&m.course===id);
+        if(method==='DELETE'&&row&&d.lessons[id]?.some(l=>l.video===row.id || l.resources.includes(row.id)))
+          return error('Remove this material from its lessons before deleting it.');
         if(method==='DELETE'&&row){if(row.stream_url)URL.revokeObjectURL(row.stream_url);videos.delete(row.id);d.materials=d.materials.filter(m=>m!==row);return changed(null,204);}
         if(method==='PATCH'&&row){if(body.access==='view'&&!materialIsVideo(row)&&!/\.pdf$/i.test(row.filename))return json({access:['View only needs a PDF or MP4 file.']},400);Object.assign(row,body);return changed(row);}
         if(method==='POST'){

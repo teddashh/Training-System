@@ -1,3 +1,4 @@
+import { LessonReader } from './LessonReader';
 import { MyTeachingAssignments } from './TeachingTeam';
 import { browserTimeZone, localDateTimeToIso } from './datetime';
 import ScormReport from './ScormReport';
@@ -1082,6 +1083,11 @@ export default function Courses({
               <FileText size={16} />
               {viewing.category} · {countLabel(viewing.duration_minutes, "{count} minute", "{count} minutes")}
             </div>
+            {viewing.has_lessons && <LessonReader course={viewing} onComplete={(progress,section)=>{
+              setViewing(current=>current && current.id===viewing.id ? {...current,progress,modules:current.modules?.map(m=>
+                m.id===section?{...m,completed:true}:m)} : current);
+              onSaved();
+            }}/>}
             {lessonsMessage(viewing.lessons_state) ? <p className="muted">{t(lessonsMessage(viewing.lessons_state))}</p> : viewing.blocks.length ? (
               viewing.blocks.map((b, i) => {
                 const section = sections.get(i);
@@ -1096,7 +1102,7 @@ export default function Courses({
                 </Fragment>;
               })
             ) : (
-              <Empty
+              !viewing.has_lessons && <Empty
                 title={t("Content is being prepared")}
 
               />

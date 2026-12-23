@@ -13,9 +13,15 @@ from rest_framework.response import Response
 
 from .access import require_results
 from .i18n import translate
-from .models import Attempt, AttemptReopening, AttemptTimeExtension, Exam
+from .models import (
+    Attempt,
+    AttemptReopening,
+    AttemptTimeExtension,
+    Exam,
+    PreservedAnswerFile,
+)
 from .monitoring import ExtensionInput, MonitorFilters, page_data
-from .services import audit, check_invite, finalize_if_expired
+from .services import audit, check_invite, finalize_if_expired, submitted_files
 from .timing import public_deadline
 
 
@@ -33,6 +39,10 @@ def evidence(attempt):
         "style": attempt.style,
         "questions": attempt.snapshot,
         "answers": attempt.answers,
+        "answer_files": {
+            key: {"name": item["name"], "uploaded_at": item["uploaded_at"].isoformat()}
+            for key, item in submitted_files(attempt, attempt.snapshot).items()
+        },
         "answer_revision": attempt.answer_revision,
         "grading_revision": attempt.grading_revision,
         "manual_grades": attempt.manual_grades,
@@ -204,6 +214,10 @@ def reopenings(request, pk):
                     previous_submission=evidence(attempt),
                     new_deadline=deadline,
                 )
+                if record.previous_submission["answer_files"]:
+                    for slot in attempt.answer_files.filter(uploaded_at__isnull=False).iterator(chunk_size=1):
+                        PreservedAnswerFile.objects.create(
+                            reopening=record, question_id=slot.question_id, name=slot.name, data=slot.data)
         except IntegrityError:
             return Response({"detail": conflict}, status=409)
         for unused in others:

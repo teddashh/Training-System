@@ -7,6 +7,7 @@ from urllib.parse import quote, urlsplit
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Q
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
@@ -14,7 +15,7 @@ from rest_framework.decorators import api_view
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
-from .access import manages_course, views_materials
+from .access import manages_course, supports_materials, views_materials
 from .i18n import translate
 from .material_timing import effective, phase, state
 from .models import MATERIAL_ACCESS, MATERIAL_TIMING, Course, CourseMaterial
@@ -118,9 +119,15 @@ def material_data(row, *, manager=True, privileged=None, current_phase='before',
     return data
 
 
+def lesson_materials(course):
+    return course.materials.filter(
+        Q(video_lessons__in=course.lessons.filter(published=True))
+        | Q(resource_lessons__in=course.lessons.filter(published=True))).distinct()
+
+
 def material_rows(course, *, user=None, identity=None, override='set', guest=False):
-    rows = list(course.materials.all())
     manager = not guest and manages_course(user, course)
+    rows = list(course.materials.all() if manager or course.delivery_mode == 'scheduled' else lesson_materials(course))
     timings = [effective(row.timing, override) for row in rows]
     # PDF and video access also depend on the manager's own quiz, even when timing is always.
     current = phase(course, identity, user=user,
@@ -146,12 +153,14 @@ def materials(request, course_id, material_id=None):
         return Response(data, headers={'Cache-Control': 'private, no-store'})
     if not manages_course(request.user, course):
         raise PermissionDenied()
-    if course.delivery_mode != 'scheduled':
+    if not supports_materials(course):
         raise ValidationError(translate('Materials require scheduled sessions.'))
     if (material_id and request.method == 'POST') or (not material_id and request.method in ('PATCH', 'DELETE')):
         raise ValidationError(translate('Choose a valid material.'))
     row = get_object_or_404(CourseMaterial, pk=material_id, course=course) if material_id else None
     if request.method == 'DELETE':
+        if row.video_lessons.exists() or row.resource_lessons.exists():
+            raise ValidationError(translate('Remove this material from its lessons before deleting it.'))
         key, pk = row.file_key, row.pk
         row.delete()
         if key:
@@ -274,6 +283,9 @@ def file_response(request, row, *, viewer=False, check_only=False, stream=False,
 def account_file(request, course_id, material_id, *, viewer=False, check_only=False, stream=False):
     row = get_object_or_404(CourseMaterial.objects.select_related('course'), pk=material_id, course_id=course_id)
     if not views_materials(request.user, row.course):
+        raise PermissionDenied()
+    if (row.course.delivery_mode != 'scheduled' and not manages_course(request.user, row.course)
+            and not lesson_materials(row.course).filter(pk=row.pk).exists()):
         raise PermissionDenied()
     return file_response(request, row, user=request.user, viewer=viewer, check_only=check_only, stream=stream)
 

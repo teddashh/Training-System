@@ -1,3 +1,4 @@
+import { chapterTemplate } from '../src/nativeLessons.ts';
 import { createRouter, notAvailable } from './router.ts';
 import type { DemoState } from './state.ts';
 import { fileNameFrom } from '../src/fileName.ts';
@@ -20,6 +21,7 @@ export function demoFetch(original: typeof fetch, route: ReturnType<typeof creat
   };
 }
 export function blockedLink(link: Pick<HTMLAnchorElement, 'href' | 'hasAttribute'>, location: string, apiPrefix: string, studioPrefix: string) {
+  if (link.href === chapterTemplate) return false;
   const url = new URL(link.href, location);
   return link.hasAttribute('download') || url.origin === new URL(location).origin && (url.pathname.startsWith(apiPrefix) || url.pathname.startsWith(studioPrefix));
 }
@@ -43,7 +45,7 @@ export function installApi(state: DemoState, { appPath, t }: { appPath: (path: s
     if(link){const target=new URL(link.href,window.location.href);
       if(target.origin===window.location.origin&&target.pathname.startsWith(prefix)&&
           (/\/materials\/\d+\/download\/$/.test(target.pathname) ||
-           (/\/courses\/\d+\/grades\/$/.test(target.pathname) && target.searchParams.get('csv') === '1'))){
+           (/\/courses\/\d+\/(?:grades|lessons\/\d+\/statistics)\/$/.test(target.pathname) && target.searchParams.get('csv') === '1'))){
         event.preventDefault();event.stopImmediatePropagation();void downloadAttachment(link.href);return;
       }
     }

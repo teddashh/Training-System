@@ -12,6 +12,7 @@ from .i18n import translate
 from .models import (
     Course,
     CourseAssessment,
+    CourseLesson,
     CourseMaterial,
     Exam,
     Question,
@@ -24,7 +25,7 @@ COURSE_FIELDS = ['description', 'category', 'cover', 'duration_minutes', 'venue'
                  'enrollment_opens_at', 'enrollment_closes_at', 'prerequisite_id', 'require_exam_pass',
                  'hidden', 'release_at', 'reminders', 'content_timing', 'blocks']
 EXAM_FIELDS = ['description', 'style', 'duration_minutes', 'max_attempts', 'retry_interval_minutes', 'attempt_reset_minutes', 'allow_skip', 'allow_response_review', 'practice', 'practice_version', 'pass_score', 'shuffle_questions', 'shuffle_options', 'questions_per_attempt', 'question_pools', 'starts_at', 'ends_at', 'audience', 'allowed_departments']
-QUESTION_FIELDS = ['pool', 'description', 'type', 'options', 'solution', 'answer_tolerances', 'answer_matching', 'figure_id', 'figure_alt', 'figure_caption', 'grading_guide', 'explanation', 'points', 'partial_grading', 'position']
+QUESTION_FIELDS = ['attachments', 'allow_file_upload', 'pool', 'description', 'type', 'options', 'solution', 'answer_tolerances', 'answer_matching', 'figure_id', 'figure_alt', 'figure_caption', 'grading_guide', 'explanation', 'points', 'partial_grading', 'position']
 MATERIAL_FIELDS = ['title', 'position', 'access', 'timing', 'filename', 'size', 'url']
 PACKAGE_FIELDS = ['version', 'launch_path', 'title', 'has_source', 'manifest']
 
@@ -91,13 +92,15 @@ def duplicate_course(source, exams, actor, paths):
     # A copy starts with no delegated access, private plans or teaching revision history.
     course = Course.objects.create(owner=actor, title=title(source), published=False, **values(source, COURSE_FIELDS))
     root = Path(settings.MEDIA_ROOT)
+    material_ids = {}
     for material in source.materials.order_by('position', 'id'):
         key = ''
         if material.file_key:
             key = uuid.uuid4().hex + Path(material.file_key).suffix
             copy_file(root / 'materials' / material.file_key, root / 'materials' / key, paths)
-        CourseMaterial.objects.create(course=course, created_by=actor, file_key=key,
-                                      **values(material, MATERIAL_FIELDS))
+        copied_material = CourseMaterial.objects.create(course=course, created_by=actor, file_key=key,
+                                                         **values(material, MATERIAL_FIELDS))
+        material_ids[material.pk] = copied_material.pk
     for package in source.packages.order_by('created_at', 'id'):
         new = ScormPackage(course=course, **values(package, PACKAGE_FIELDS))
         destination = root / 'packages' / str(new.pk)
@@ -120,6 +123,11 @@ def duplicate_course(source, exams, actor, paths):
         finish_exam(original, exam, actor)
         exam_ids[original.pk] = exam.pk
         copied.append({'id': exam.pk, 'title': exam.title})
+    for original in source.lessons.prefetch_related('resources'):
+        lesson = CourseLesson.objects.create(
+            course=course, video_id=material_ids.get(original.video_id), exam_id=exam_ids.get(original.exam_id),
+            **values(original, ['position', 'module', 'title', 'body', 'published', 'section', 'markers']))
+        lesson.resources.set([material_ids[r.pk] for r in original.resources.all() if r.pk in material_ids])
     if source.grade_policy and all(item['id'] in exam_ids for item in source.grade_policy['exams']):
         course.grade_policy = {**source.grade_policy, 'visible': False, 'exams': [
             {**item, 'id': exam_ids[item['id']]} for item in source.grade_policy['exams']]}

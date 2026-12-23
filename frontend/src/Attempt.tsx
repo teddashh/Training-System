@@ -8,6 +8,7 @@ import { setAttemptRun, clearAttemptRun, runEndedEvent } from "./attemptRun";
 import { inactivityMessage } from "./attemptExit";
 import { quizInactivity } from "./quizInactivity";
 import { examDuration } from "./examDuration";
+import { AnswerUpload } from "./ExamFiles";
 import { QuestionContent } from "./QuestionFigure";
 import { formatDateTime } from "./datetime";
 import Brand from "./Brand";
@@ -234,6 +235,7 @@ export default function Attempt({
     left,
     restart,
     answers,
+    fileChanged,
     remaining,
     error,
     saveState,
@@ -245,6 +247,7 @@ export default function Attempt({
     reload,
     awakeNow,
   } = useAttemptSession(id, preview);
+  const [fileBusy, setFileBusy] = useState(false);
   const [index, setIndex] = useState(0),
     [confirm, setConfirm] = useState(false),
     [reviewing, setReviewing] = useState(false);
@@ -426,7 +429,7 @@ export default function Attempt({
                     {t({correct: 'Correct', incorrect: 'Incorrect', partial: 'Partially correct', pending: 'Awaiting grading'}[result])}
                   </Badge>}
                   <p className="review-answer">
-                    {response.trim() || t("No answer provided")}
+                    {response.trim() || attempt.answer_files?.[String(question.id)]?.name || t("No answer provided")}
                   </p>
                   {question.explanation && <div className="instructor-feedback">
                     <strong>{t("Answer explanation")}</strong>
@@ -472,7 +475,7 @@ export default function Attempt({
   const q = attempt.questions[index],
     total = attempt.question_count,
     answered = attempt.questions.filter((question) =>
-      answerProvided(answers[String(question.id)]),
+      !!attempt.answer_files?.[String(question.id)] || answerProvided(answers[String(question.id)]),
     ).length,
     incompleteRequired = !attempt.allow_skip && answered < total,
     timedOut = attempt.deadline !== null && remaining === 0,
@@ -580,11 +583,11 @@ export default function Attempt({
                 key={i}
                 className={
                   (i === index ? "current " : "") +
-                  (answerProvided(answers[String(attempt.questions[i]?.id)])
+                  (attempt.answer_files?.[String(attempt.questions[i]?.id)] || answerProvided(answers[String(attempt.questions[i]?.id)])
                     ? "answered"
                     : "")
                 }
-                disabled={i >= attempt.questions.length}
+                disabled={fileBusy || i >= attempt.questions.length}
                 aria-describedby={
                   !attempt.allow_skip ? "sequential-rules" : undefined
                 }
@@ -620,13 +623,16 @@ export default function Attempt({
             </Badge>
           </div>
           <QuestionContent question={q} heading="h2" />
+          {(!!q.attachments?.length || q.allow_file_upload) &&
+            <AnswerUpload key={q.id} attempt={attempt} question={q} disabled={busy || conflict || timedOut}
+              onBusy={setFileBusy} changed={fileChanged} />}
           <QuestionAnswer q={q} answer={answers[String(q.id)]} setAnswer={setAnswer}
             busy={busy} conflict={conflict} timedOut={timedOut} />
           <div className="question-paper-footer">
             <button
               className="btn"
               onClick={() => setIndex(index - 1)}
-              disabled={index === 0}
+              disabled={fileBusy || index === 0}
             >
               <ArrowLeft size={16} />
               {t("Previous question") + " "}
@@ -636,7 +642,7 @@ export default function Attempt({
                 className="btn primary"
                 onClick={() => setIndex(index + 1)}
                 disabled={
-                  index + 1 >= attempt.questions.length || busy || conflict
+                  fileBusy || index + 1 >= attempt.questions.length || busy || conflict
                 }
               >
                 {t("Next question") + " "}
@@ -646,7 +652,7 @@ export default function Attempt({
               <button
                 className="btn primary"
                 onClick={() => setConfirm(true)}
-                disabled={busy || conflict || incompleteRequired}
+                disabled={fileBusy || busy || conflict || incompleteRequired}
               >
                 <Send size={16} />
                 {t("Finish and submit") + " "}
@@ -658,7 +664,7 @@ export default function Attempt({
       <button
         className="btn submit-fixed"
         onClick={() => setConfirm(true)}
-        disabled={busy || conflict || incompleteRequired}
+        disabled={fileBusy || busy || conflict || incompleteRequired}
       >
         <FileCheck2 size={17} />
         {t("Submit") + " "}
@@ -699,7 +705,7 @@ export default function Attempt({
               <button
                 className="btn primary"
                 onClick={submit}
-                disabled={busy || conflict || incompleteRequired}
+                disabled={fileBusy || busy || conflict || incompleteRequired}
               >
                 {busy ? t("Submitting\u2026") : t("Confirm submission")}
               </button>
