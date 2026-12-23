@@ -17,8 +17,23 @@ Save before choosing **Send test email to me**. The test uses your own account a
 A **Super administrator** opens **Settings → Settings → Browse courses**. Traditional Chinese starts with Taiwan. English and Spanish start with the United States. Changing the country clears the selection and loads the other catalogue. You can use both packs in one workspace. This does not translate existing lessons or change sign-in, branding or the enabled languages.
 
 1. Expand a title. Read the three lessons, the source link and the five questions with answers and explanations. Compare escalation contacts, approval steps and examples with your own procedures.
-2. Select individual courses or **Select all available**, then **Add drafts**. Each import creates a 15-minute native course and links a 10-minute course exam. Questions are worth 20 points each, options shuffle, and four correct answers meet the 80% pass mark.
+2. Select individual courses or **Select all available**, then **Add drafts**. Each import creates a 15-minute native course and links a 10-minute standard exam that opens on course completion. Learners have up to two attempts. The platform shuffles questions and choices. Four correct answers earn 80 points and a pass.
 3. Edit the drafts in **Trainings** and **Exams**. Preview the learner experience, then publish each item separately. Importing does not assign learners, schedule sessions or send mail. The [separate starter library](course-library-sources.md) still uses its existing build and import tools.
+
+For a self-paced course, including an uploaded SCORM package, open **Course settings → Course assessment**. Create or attach a draft exam with the **Linked course participants only** audience. Select **Open this exam after course completion** before publication. The change saves immediately. Check the audience before publishing.
+
+To set this on an existing link, use the course manager’s session and CSRF header. Substitute the actual course and exam IDs.
+
+```http
+PATCH /api/courses/42/assessments/
+Content-Type: application/json
+
+{"exam": 17, "release": "after_completion"}
+```
+
+The course grants access once that learner’s approved enrollment records completion. A progress estimate alone cannot unlock the exam. Set `release` to `immediate` to allow participation upon approval. Existing links keep their settings on upgrade. The scheduled `after_session` option remains separate.
+
+Check other grants when completion must be mandatory. A direct assignment, invitation, broader audience or another linked course can grant independent access. For a strict sequence use a dedicated exam and omit those grants. Verify with a learner account before enrollment opens.
 
 The administrator API uses the current session. Prefix these paths with the installation mount, for example `/training`. Include the normal same-origin CSRF header on writes. Keep the preview response private because it contains the answer key.
 
@@ -145,7 +160,7 @@ Use **Duplicate** in an exam’s action menu to create an independent draft owne
 
 Use **Course assessment** in course settings or **Linked courses** in the exam editor to attach an exam. One exam can serve several courses. Linking does not grant permission to edit the other item. Exam publication stays separate.
 
-Approved learners in a released course can take its published linked exam, except invitation-only exams still require an invitation or assignment. Course-only audience restricts access to course-derived admission. Other audience grants remain independent. Restarting an unsubmitted internal sitting, including conversion to standard, checks current admission again. A running standard sitting retains the old resumption rule after a course grant changes.
+By default, approval in a released course grants access to its published exam. With [release after completion](#regional-courses-and-exams) the learner must also complete the course. Invitation-only exams still require an invitation or assignment. Course-only audience restricts access to course-derived admission. Other audience grants remain independent. Restarting an unsubmitted internal sitting, including conversion to standard, checks current admission again. A running standard sitting retains the old resumption rule after a course grant changes.
 
 Choose **After the session** for a scheduled course to gate that course-derived access until the person's session ends. A person marked absent has no after-session grant through that enrollment. Unmarked participants retain access. A published exam with a broader audience can still admit someone through that other audience.
 

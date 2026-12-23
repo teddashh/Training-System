@@ -20,7 +20,9 @@ Choose **Complete course** and **Save and close**. On the same card, select **Re
 
 As **Administrator**, use **Class activity** to leave feedback on a learner’s session. Check the exam result separately. **SCORM Course ZIP** downloads the lessons and optional practice in your chosen language. The package reports completion without a grade. If you upload it to another LMS, assign the exam there separately.
 
-In local Chromium, the median initial JavaScript size for the four cards was 577,744 decoded bytes across seven fresh sessions after warm-up. The player and workspace load on demand.
+In **Course settings → Course assessment**, choose **Open this exam after course completion** for a self-paced course with a linked participant exam. New Taiwan and US drafts start with this setting. Existing links keep their previous timing. A separate assignment, invitation or another course can still grant access. [Configure exam release](docs/OPERATIONS.md#regional-courses-and-exams).
+
+In local Chromium, the median initial JavaScript size for the four cards was 578,404 decoded bytes across seven fresh sessions after warm-up. The player and workspace load on demand.
 
 ## What you can do
 

@@ -20,7 +20,9 @@ Pulsa **Completar curso**, guarda y cierra el material. En la misma ficha, pulsa
 
 Como administrador, abre **Actividad del grupo** para dejar comentarios. La plataforma registra la nota del examen por separado. **SCORM ZIP del curso** descarga las lecciones y la práctica en el idioma elegido. El paquete registra la finalización sin nota. Si lo subes a otra plataforma, asigna el examen allí por separado.
 
-El reproductor y el espacio de trabajo se cargan bajo demanda. La mediana del tamaño de JavaScript decodificado al mostrar las cuatro fichas fue de 577.744 bytes en siete sesiones nuevas de Chromium local tras el calentamiento.
+En **Configuración del curso → Evaluación del curso**, marca **Abrir el examen al completar el curso** para un curso a tu ritmo con un examen para participantes vinculados. Los nuevos borradores de Taiwán y EE. UU. ya tienen esta opción activa. Se conservan los ajustes anteriores. Otra asignación, invitación o curso puede dar acceso por separado. [Configurar el acceso](OPERATIONS.md#regional-courses-and-exams).
+
+El reproductor y el espacio de trabajo se cargan bajo demanda. La mediana del tamaño de JavaScript decodificado al mostrar las cuatro fichas fue de 578.404 bytes en siete sesiones nuevas de Chromium local tras el calentamiento.
 
 ## Qué puedes hacer
 

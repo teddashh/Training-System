@@ -240,8 +240,8 @@
     },
     "works": [
       {
-        "en": "All four courses were tested from lesson one to the submitted exam at 320, 390, 768 and 1280 pixels in Chromium. The four cards initially loaded a median of 577,744 decoded JavaScript bytes in seven fresh local sessions after warm-up.",
-        "zh": "四門課均在 Chromium 以 320、390、768 與 1280 像素寬度，從第一節實測到交卷。本機暖機後開啟 7 個新工作階段，初次顯示四張課程卡的 JavaScript 解碼大小中位數為 577,744 位元組。"
+        "en": "All four courses were tested from lesson one to the submitted exam at 320, 390, 768 and 1280 pixels in Chromium. The four cards initially loaded a median of 578,404 decoded JavaScript bytes in seven fresh local sessions after warm-up.",
+        "zh": "四門課均在 Chromium 以 320、390、768 與 1280 像素寬度，從第一節實測到交卷。本機暖機後開啟 7 個新工作階段，初次顯示四張課程卡的 JavaScript 解碼大小中位數為 578,404 位元組。"
       },
       {
         "en": "In a local SQLite benchmark with 400 versions, median history lookup fell from 46.0 ms to 16.2 ms. All 31 measured pairs returned identical results.",
@@ -573,8 +573,8 @@
         }
       ],
       "caption": {
-        "en": "Each course has three lessons and a five-question exam. A repeat import keeps your edits. Learners receive no assignments during import.",
-        "zh": "每門課包含 3 節教材及 5 道考題。重複匯入會保留編輯內容，匯入時不會指派學員。"
+        "en": "Each new regional draft pairs three lessons with five exam questions. In Course settings, “Open this exam after course completion” controls access through that course. Reimporting preserves your edits.",
+        "zh": "每筆地區課程草稿含三節教材及五道考題。「課程設定 → 課後測驗」預設勾選「完課後開放考試」。此設定只控制該課程的應試資格，重複匯入會保留編輯內容。"
       }
     },
     {
