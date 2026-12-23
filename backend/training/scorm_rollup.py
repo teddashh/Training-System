@@ -76,19 +76,45 @@ def _status(rules, children, field, negative):
     return False if negative in matches else True if field in matches else None
 
 
-def rollup(clusters, lessons, snapshots, *, attempts=None):
+def _prior_result(group, key, result, history, capture):
+    """Use prior child summaries only for their parent, never for current SCO access."""
+    prior = history.get(key, {}) if history else {}
+    kept = {}
+    if group.get('prior_progress'):
+        if not result.attempted and 'progress' in prior:
+            result = replace(result, progress=prior['progress'], completed=prior['completed'])
+        if result.attempted or 'progress' in prior:
+            kept.update(progress=result.progress, completed=result.completed)
+    if group.get('prior_objective'):
+        if result.satisfied is None and 'satisfied' in prior:
+            result = replace(result, satisfied=prior['satisfied'])
+        if result.measure is None and 'measure' in prior:
+            result = replace(result, measure=Decimal(prior['measure']))
+        if result.measure is not None:
+            kept['measure'] = str(result.measure)
+        if result.satisfied is not None:
+            kept['satisfied'] = result.satisfied
+    if kept and capture is not None:
+        capture[key] = kept
+    return result
+
+
+def rollup(clusters, lessons, snapshots, *, attempts=None, history=None, capture=None):
     policies = {node['id']: node.get('rollup', {}) for node in [*clusters, *lessons]}
     unknown = Outcome(0, None, None, None, False)
     results = {item['id']: snapshots.get(item['id'], unknown) for item in lessons}
     limits = {node['id']: node['limit'] for node in [*clusters, *lessons] if 'limit' in node} if attempts is not None else {}
     for group in reversed(clusters):
         members = []
+        retain = group.get('prior_progress') or group.get('prior_objective')
         for key in group['members']:
             result = results.get(key)
             if result is None:
                 continue
             if key in limits and result.attempted and attempts.get(key, 1) >= limits[key]:
                 result = replace(result, limit_exceeded=True)
+            if retain:
+                result = _prior_result(group, key, result, history, capture)
             members.append((result, policies[key]))
         if not members:
             continue

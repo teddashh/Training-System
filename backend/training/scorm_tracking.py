@@ -96,23 +96,29 @@ def time_budget(package, learner, *, activity='', policy=None):
     if not maximum:
         return None, 0
     previous = ScormSession.objects.filter(
-        package=package, user=learner, activity=activity, saved_at__isnull=False,
-    ).order_by('-saved_at', '-pk').first()
+        package=package, user=learner, activity=activity,
+    ).order_by('-pk').first()
     used = 0
     if not previous:
         return maximum * 10, 0
-    if '_abandoned' in previous.results:
+    # A reload can arrive before Initialize, or between two background
+    # commits. Only an explicit suspend pauses a still-open lesson clock.
+    running = previous.saved_at is None or previous.results.get('_running', False)
+    reason = previous.results.get('cmi.exit' if modern else 'cmi.core.exit')
+    if '_ended' in previous.results:
         carry = '_attempts' not in previous.results
+        running = False
     else:
-        carry = previous.results.get('cmi.exit' if modern else 'cmi.core.exit') == 'suspend'
+        carry = running or reason == 'suspend' or '_attempts' in previous.results
     if carry:
         # Each score snapshot replaces the current launch; never sum retries.
-        elapsed = int((previous.saved_at - previous.started_at).total_seconds() * 100)
+        end = timezone.now() if running else previous.saved_at
+        elapsed = int((end - previous.started_at).total_seconds() * 100)
         used = previous.results.get('_before_cs', 0) + max(elapsed, previous.centiseconds)
     return max(0, maximum - used) * 10, used
 
 
-def save_session(session, incoming, sequence, policy, *, delivery=None):
+def save_session(session, incoming, sequence, policy, *, delivery=None, terminated=True):
     """Each commit replaces this launch's duration, never adds a retried payload."""
     cmi = _saved(incoming)
     _evaluate(cmi, policy)
@@ -129,9 +135,11 @@ def save_session(session, incoming, sequence, policy, *, delivery=None):
         if field in cmi:
             session.centiseconds = duration(cmi[field], modern)
     results = {k: v for k, v in cmi.items() if k.startswith(_RESULTS) or k in ('cmi.exit', 'cmi.core.exit')}
-    for field in ('_before_cs', '_attempts'):
+    for field in ('_before_cs', '_attempts', '_history'):
         if field in session.results:
             results[field] = session.results[field]
+    if not terminated and ('cmi.max_time_allowed' in policy or 'cmi.student_data.max_time_allowed' in policy):
+        results['_running'] = True
     session.results = results
     session.saved_at = timezone.now()
     session.sequence = sequence

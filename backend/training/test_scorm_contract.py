@@ -1,11 +1,13 @@
 import io
 import json
 import zipfile
+from datetime import timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.parse import parse_qs, urlsplit
 
 from django.test import TestCase, override_settings
+from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 from rest_framework.test import APIClient
 
@@ -264,6 +266,31 @@ class RuntimeTests(TestCase):
         for value in ('NaN', '0.6e0', '1.01', '-1'):
             with self.subTest(value=value), self.assertRaises(ValidationError):
                 inspect_package(bundle(MANIFEST.replace('0.6', value), PATH))
+
+    def test_relaunch_before_initial_save_and_after_autosave_preserves_elapsed_time(self):
+        package = ScormPackage.objects.create(
+            course=self.course, version='2004', launch_path='index.html',
+            manifest={'launch': {'cmi.max_time_allowed': 'PT2M'}},
+        )
+        self.launch(package)
+        ScormSession.objects.update(started_at=timezone.now() - timedelta(seconds=20))
+        second = self.launch(package)
+        self.assertLessEqual(second['time_limit_ms'], 100000)
+        self.assertGreater(second['time_limit_ms'], 98000)
+        response = self.client.post(f'/api/scorm/{package.pk}/commit/', {
+            'nonce': second['nonce'], 'terminated': False, 'cmi': {'cmi.session_time': 'PT10S'},
+        }, format='json')
+        self.assertEqual(response.status_code, 200)
+        third = self.launch(package)
+        self.assertEqual(third['time_limit_ms'], second['time_limit_ms'] - 10000)
+        # A dropped frame is still using time even after its last autosave.
+        self.client.post(f'/api/scorm/{package.pk}/commit/', {
+            'nonce': third['nonce'], 'terminated': False, 'cmi': {},
+        }, format='json')
+        current = ScormSession.objects.latest('pk')
+        current.started_at = timezone.now() - timedelta(minutes=2)
+        current.save(update_fields=['started_at'])
+        self.assertEqual(self.launch(package)['time_limit_ms'], 0)
 
     def test_time_budget_per_attempt_carries_across_suspends_only(self):
         package = ScormPackage.objects.create(

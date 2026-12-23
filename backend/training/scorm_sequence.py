@@ -97,7 +97,7 @@ def resolve_sequences(root, organization):
                 invalid_sequence()
             for key in controls.attrib:
                 enabled = _flag(controls, key, True)
-                if key in current and not enabled:
+                if key in current and not enabled and child(item, 'item') is None:
                     invalid_sequence()
         objectives = child(sequence, 'objectives')
         if objectives is not None:
@@ -143,13 +143,14 @@ def _barriers(sequence, identifier, writers):
                 for channel in ('SatisfiedStatus', 'NormalizedMeasure'):
                     key = target, channel
                     if _flag(link, 'write' + channel, False):
-                        if tag(objective) != 'primaryobjective' or key in writers or key in publishes:
+                        if tag(objective) != 'primaryobjective' or key in publishes:
                             invalid_sequence()
                         publishes.add(key)
                     if _flag(link, 'read' + channel, True) and local and key in writers:
                         if (local, channel) in reads:
                             invalid_sequence()
-                        reads[local, channel] = writers[key]
+                        sources = writers[key]
+                        reads[local, channel] = sources[0] if len(sources) == 1 else sources.copy()
 
     gates = {'requires_pass': []}
     rules = child(sequence, 'sequencingrules')
@@ -160,18 +161,24 @@ def _barriers(sequence, identifier, writers):
         conditions = child(rule, 'ruleconditions')
         if (tag(rule) != 'preconditionrule' or rule.attrib or len(rule) != 2 or action is None
                 or len(action) or set(action.attrib) != {'action'}
-                or action.get('action') not in ('disabled', 'hiddenFromChoice', 'skip')
+                or action.get('action') not in ('disabled', 'hiddenFromChoice', 'skip', 'stopForwardTraversal')
                 or conditions is None or not 1 <= len(conditions) <= 16 or len(rules) > 32
                 or set(conditions.attrib) - {'conditionCombination'}
                 or conditions.get('conditionCombination', 'all') not in ('all', 'any')):
             invalid_sequence()
+        stop = action.get('action') == 'stopForwardTraversal'
         skip = action.get('action') == 'skip'
         tests = []
         for condition in conditions:
             name = condition.get('condition')
             operator = condition.get('operator', 'noOp')
             channel = 'SatisfiedStatus' if name in ('satisfied', 'objectiveStatusKnown') else 'NormalizedMeasure'
-            source = reads.get((condition.get('referencedObjective'), channel))
+            reference = condition.get('referencedObjective')
+            primary = child(objectives, 'primaryobjective')
+            if stop and (reference is None or primary is not None and reference == primary.get('objectiveID')):
+                source = identifier
+            else:
+                source = reads.get((reference, channel))
             if (not source or tag(condition) != 'rulecondition' or len(condition)
                     or set(condition.attrib) - {'referencedObjective', 'operator', 'condition', 'measureThreshold'}
                     or operator not in ('noOp', 'not')):
@@ -179,12 +186,15 @@ def _barriers(sequence, identifier, writers):
             threshold = None
             if name in ('objectiveMeasureLessThan', 'objectiveMeasureGreaterThan'):
                 threshold = _fraction(condition.get('measureThreshold', ''), signed=True)
-            elif 'measureThreshold' in condition.attrib or name not in (
-                    'satisfied', 'objectiveStatusKnown', 'objectiveMeasureKnown'):
+            elif 'measureThreshold' in condition.attrib or (
+                name not in ('satisfied', 'objectiveStatusKnown', 'objectiveMeasureKnown')
+                and not (stop and source == identifier and name in ('completed', 'activityProgressKnown', 'attempted'))
+            ):
                 invalid_sequence()
             tests.append([source, name, operator == 'not', threshold])
         # Retain the compact, monotonic barrier format for simple status gates.
-        if any(name != 'satisfied' or negate == skip for _, name, negate, _ in tests):
+        if stop or any(isinstance(source, list) or name != 'satisfied' or negate == skip
+                       for source, name, negate, _ in tests):
             gates.setdefault('mapped', []).append({
                 'action': action.get('action'), 'combine': conditions.get('conditionCombination', 'all'),
                 'tests': tests,
@@ -201,7 +211,8 @@ def _barriers(sequence, identifier, writers):
             gates.setdefault('hide_until_any' if hidden else 'requires_any', []).append(sources)
         else:
             gates.setdefault('hide_until_pass' if hidden else 'requires_pass', []).extend(sources)
-    writers.update(dict.fromkeys(publishes, identifier))
+    for key in publishes:
+        writers.setdefault(key, []).append(identifier)
     return gates
 
 
@@ -210,6 +221,21 @@ def _routing(lessons, progress, passed, snapshots):
     blocked, held, hidden, skipped = set(), set(), set(), set()
     order = {item['id']: index for index, item in enumerate(lessons)}
     unknown = Outcome(0, None, None, None, False)
+    recency = None
+
+    def evidence(source, name):
+        nonlocal recency
+        if isinstance(source, str):
+            return snapshots.get(source, unknown)
+        # A reader may observe only publications of its requested channel.
+        # The state query orders shared writers by update time and stable PK.
+        if recency is None:
+            recency = {key: index for index, key in enumerate(snapshots)}
+        field = 'satisfied' if name in ('satisfied', 'objectiveStatusKnown') else 'measure'
+        known = (key for key in source if key in snapshots and getattr(snapshots[key], field) is not None)
+        latest = max(known, key=recency.__getitem__, default=None)
+        return snapshots.get(latest, unknown)
+
     for i, item in enumerate(lessons):
         key = item['id']
         for dep in item['requires_completion']:
@@ -231,7 +257,7 @@ def _routing(lessons, progress, passed, snapshots):
             if passed.issuperset(keys) if mode == 'all' else not passed.isdisjoint(keys):
                 skipped.add(i)
         for rule in item.get('mapped', ()):
-            values = [condition_value(snapshots.get(source, unknown), *test)
+            values = [condition_value(evidence(source, test[0]), *test)
                       for source, *test in rule['tests']]
             matched = combine_conditions(rule['combine'], values)
             if matched is False:
@@ -244,8 +270,14 @@ def _routing(lessons, progress, passed, snapshots):
             if rule['action'] == 'hiddenFromChoice':
                 hidden.add(key)
                 continue
-            blocked.add(key)
-            writers = [test[0] for test, value in zip(rule['tests'], values, strict=True) if value is not False]
+            if rule['action'] == 'stopForwardTraversal':
+                # The checkpoint itself remains launchable, including when
+                # there is no score yet. It only blocks later candidates.
+                blocked.update(later['id'] for later in lessons[i + 1:])
+            else:
+                blocked.add(key)
+            writers = [source[-1] if isinstance(source, list) else source
+                       for (source, *_), value in zip(rule['tests'], values, strict=True) if value is not False]
             # A single false condition can clear an ALL barrier. Wait until
             # the last possible writer so the learner can reach alternatives.
             if rule['combine'] == 'any':
@@ -333,7 +365,7 @@ def _check_boundaries(organization, clusters, lessons):
                 or not _flag(controls, 'forwardOnly', False)):
             invalid_sequence()
     for node in [*clusters, *lessons]:
-        if not bounded and ('limit' in node or 'exit' in node):
+        if not bounded and any(key in node for key in ('limit', 'exit', 'prior_progress', 'prior_objective')):
             invalid_sequence()
         if 'members' in node and 'post' in node:
             policy = {'cmi.scaled_passing_score': node.get('rollup', {}).get('threshold')}
@@ -604,6 +636,10 @@ def ordered_items(organization):
                 invalid_sequence()
             path = trail + [title] if node is not organization else trail
             group = {'id': identifier, 'members': [entry.get('identifier') for entry in children]}
+            if not _flag(controls, 'useCurrentAttemptObjectiveInfo', True):
+                group['prior_objective'] = True
+            if not _flag(controls, 'useCurrentAttemptProgressInfo', True):
+                group['prior_progress'] = True
             rules = child(sequence, 'sequencingrules')
             if rules is not None:
                 if (not len(rules) or rules.attrib or any(
@@ -664,6 +700,7 @@ def ordered_items(organization):
     optional = {item['id'] for _, item in leaves if item.get('skip_if') or item.get('untracked')
                 or any(rule['action'] == 'skip' for rule in item.get('mapped', ()))}
     unstable = variable | optional
+    remaining_links = 8192
     for _, item in leaves:
         if item['id'] in optional:
             policy = item.get('rollup', {})
@@ -671,8 +708,18 @@ def ordered_items(organization):
                     or item.get('post') or item['id'] in variable
                     or any(unstable.intersection(keys) for _, keys in item.get('skip_if', ()))):
                 invalid_sequence()
-        if any(test[0] in unstable for rule in item.get('mapped', ()) for test in rule['tests']):
+        if item['id'] in unstable and any(rule['action'] == 'stopForwardTraversal'
+                                          for rule in item.get('mapped', ())):
             invalid_sequence()
+        for rule in item.get('mapped', ()):
+            for source, *_ in rule['tests']:
+                if isinstance(source, list):
+                    item['shared_writers'] = True
+                    remaining_links -= len(source)
+                    if remaining_links < 0 or not unstable.isdisjoint(source):
+                        invalid_sequence()
+                elif source in unstable:
+                    invalid_sequence()
         alternatives = item.get('requires_any', []) + item.get('hide_until_any', [])
         if (unstable.intersection(item['requires_completion'] + item['requires_pass'] + item.get('hide_until_pass', []))
                 or any(unstable.intersection(group) for group in alternatives)):
@@ -752,7 +799,7 @@ def _enter(package, user, run, target=None):
     return navigation(package, user, target, run=run)
 
 
-def navigation(package, user, current=None, *, run=None, terminating=False):
+def navigation(package, user, current=None, *, run=None, terminating=False, capture=None):
     """Build the same permission set for the API, player and post-save responses."""
     lessons = package.manifest['activities']
     clusters = package.manifest.get('clusters', [])
@@ -763,6 +810,8 @@ def navigation(package, user, current=None, *, run=None, terminating=False):
         clusters = _selected_clusters(clusters, run.activity_ids, entries)
         lessons = [entries[key] for key in run.activity_ids]
     states = ScormState.objects.filter(package=package, user=user)
+    if any(item.get('shared_writers') for item in lessons):
+        states = states.order_by('updated_at', 'pk')
     fields = ['activity', 'progress', 'satisfied']
     if clusters:
         if 'limit' in clusters[0]:
@@ -784,7 +833,7 @@ def navigation(package, user, current=None, *, run=None, terminating=False):
     blocked, held, hidden, skipped = _routing(lessons, progress, passed, snapshots)
     if clusters and 'limit' in clusters[0]:
         return _linear_navigation(clusters, lessons, snapshots, run.session, current, terminating,
-                                  held=held, hidden=hidden, skipped=skipped)
+                                  held=held, hidden=hidden, skipped=skipped, capture=capture)
     unlocked = [item['id'] not in blocked for item in lessons]
     cleared = [item.get('untracked') or (item['id'] not in held and progress.get(item['id']) == 100)
                for item in lessons]
@@ -885,13 +934,15 @@ def linear_launch(package, request, previous, run):
     session = run.session
     data = request.data
     move = None
+    history = dict(session.results.get('_history', {})) if session else {}
+    metadata = {'_attempts': session.results.get('_attempts') if session else {}}
     if session:
         if session.user_id != request.user.pk or session.package_id != package.pk:
             raise PermissionDenied(translate('Invalid player session.'))
         if '_ended' in session.results:
             # Derive the move from the sealed state. Neither the caller nor a
             # second copy of the target in session metadata decides the route.
-            move = navigation(package, request.user, session.activity, run=run)
+            move = navigation(package, request.user, session.activity, run=run, capture=history)
             if not move.get('action'):
                 raise PermissionDenied(translate('Invalid player session.'))
     if ('activity' in data or 'navigation' in data) and (
@@ -900,12 +951,14 @@ def linear_launch(package, request, previous, run):
             or previous.get('session') != session.pk or previous.get('nonce') != data.get('nonce')):
         raise PermissionDenied(translate('Invalid player session.'))
     if not session:
-        return run.activity_ids[0], {}
-    attempts = session.results.get('_attempts')
+        return run.activity_ids[0], metadata
+    if history:
+        metadata['_history'] = history
+    attempts = metadata['_attempts']
     if not move:
-        return session.activity, attempts
+        return session.activity, metadata
     if move['action'] == 'continue':
-        return move['next'], attempts
+        return move['next'], metadata
     scope_id = root['id'] if move['action'] == 'exitAll' else move['retry_scope']
     scope = next((node for node in [*groups, *activities] if node['id'] == scope_id), None)
     if not scope or 'limit' not in scope:
@@ -935,10 +988,11 @@ def linear_launch(package, request, previous, run):
     )
     counts = {key: value for key, value in attempts.items() if key not in reset}
     counts[scope_id] = count + 1
-    return target, counts
+    metadata['_attempts'] = counts
+    return target, metadata
 
 
-def _linear_navigation(clusters, lessons, snapshots, session, current, terminating, *, held, hidden, skipped):
+def _linear_navigation(clusters, lessons, snapshots, session, current, terminating, *, held, hidden, skipped, capture):
     """Preview the next move. Only a terminating commit freezes and authorizes it."""
     attempts = session.results.get('_attempts') if session else None
     limits = {node['id']: node['limit'] for node in [*clusters, *lessons] if 'limit' in node}
@@ -949,7 +1003,9 @@ def _linear_navigation(clusters, lessons, snapshots, session, current, terminati
     index = next((i for i, item in enumerate(lessons) if item['id'] == current), None)
     if index is None:
         raise PermissionDenied(translate('Invalid player session.'))
-    progress, outcome, statuses = rollup(clusters, lessons, snapshots, attempts=attempts)
+    progress, outcome, statuses = rollup(
+        clusters, lessons, snapshots, attempts=attempts, history=session.results.get('_history'), capture=capture,
+    )
     scope = lessons[index]
     if 'limit' not in scope:
         scope = next(group for group in reversed(clusters)

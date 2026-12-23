@@ -190,6 +190,11 @@ def _manifest(root, files):
             if resource is None:
                 invalid_sequence()
             settings_for_item = _launch_settings(node, modern)
+            stops = [{**rule, 'tests': [test[1:] for test in rule['tests']]}
+                     for rule in details.get('mapped', ()) if rule['action'] == 'stopForwardTraversal'
+                     and all(test[0] == details['id'] for test in rule['tests'])]
+            if stops and not can_finish(stops, settings_for_item):
+                invalid_sequence()
             if details.get('post') and not can_finish(
                     details['post'], settings_for_item, limit=details.get('limit'), terminal=node is leaves[-1][0]):
                 invalid_sequence()
@@ -386,7 +391,7 @@ def launch(request, package_id):
     run = player_run(package, request.user, launch=True)
     results = {}
     if run and 'limit' in package.manifest['clusters'][0]:
-        activity, results['_attempts'] = linear_launch(package, request, launches.get(str(package.id)), run)
+        activity, results = linear_launch(package, request, launches.get(str(package.id)), run)
     elif package.manifest.get('activities'):
         previous = launches.get(str(package.id))
         nav = select_activity(package, request, previous if isinstance(previous, dict) else None, run)
@@ -537,7 +542,7 @@ def commit(request, package_id):
         session.save(update_fields=['sequence'])
         cmi = {}
     else:
-        cmi = save_session(session, cmi, sequence, activity['launch'],
+        cmi = save_session(session, cmi, sequence, activity['launch'], terminated=terminated,
                            delivery=activity.get('delivery') if request.data.get('terminated') is True else None)
     complete = (
         cmi.get("cmi.core.lesson_status") in ("passed", "completed")

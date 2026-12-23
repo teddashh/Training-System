@@ -789,6 +789,36 @@ class SequenceTests(TestCase):
         self.assertTrue(saved.data['completed'])
         self.assertEqual(ScormState.objects.get().cmi, COMPLETE)
 
+    def test_stop_forward_traversal_keeps_the_gate_reachable_and_blocks_later_choices(self):
+        self.upload(sequence_xml(second=stop_rule()), *ROUTE_FILES)
+        first = self.start()
+        self.assertEqual([item['available'] for item in first['items']], [True, True, False])
+        self.denied('end', 'jump')
+        self.save(COMPLETE)
+        self.start(nonce=self.nonce, activity='quiz', navigation='continue')
+        failed = self.save({**COMPLETE, 'cmi.success_status': 'failed'})['navigation']
+        self.assertIsNone(failed['next'])
+        self.assertEqual(failed['previous'], 'intro')
+        self.denied('end', 'choice')
+        self.assertEqual(self.start()['current'], 'quiz')
+        self.assertEqual(self.save({**COMPLETE, 'cmi.success_status': 'passed'})['navigation']['next'], 'end')
+        self.assertEqual(self.start(nonce=self.nonce, activity='end', navigation='jump')['current'], 'end')
+
+    def test_stop_forward_traversal_blocks_bounded_exit_until_evidence_is_available(self):
+        self.upload(linear_xml(first=stop_rule()), *ROUTE_FILES)
+        self.start()
+        self.assertIsNone(self.save(COMPLETE)['navigation']['next'])
+        self.denied('quiz', 'continue')
+        self.assertEqual(self.start()['current'], 'intro')
+        self.assertEqual(self.save({**COMPLETE, 'cmi.success_status': 'passed'})['navigation']['next'], 'quiz')
+
+    def test_unreachable_forward_gate_is_rejected_before_an_attempt(self):
+        for rule in [stop_rule().replace('satisfied', 'always'),
+                     stop_rule().replace('satisfied', 'objectiveMeasureLessThan').replace(
+                         'operator="not"', 'operator="not" measureThreshold="-1"')]:
+            with self.subTest(rule=rule), self.assertRaises(ValidationError):
+                inspect_package(bundle(sequence_xml(first=rule), *ROUTE_FILES))
+
     def test_mixed_objective_any_requires_both_sources_to_be_ready(self):
         self.upload(mixed_xml('any'), *ROUTE_FILES)
         self.start()
@@ -825,6 +855,29 @@ class SequenceTests(TestCase):
         self.assertEqual(self.save({**COMPLETE, 'cmi.score.scaled': '.8'})['navigation']['next'], 'quiz')
         self.assertEqual(self.save({**COMPLETE, 'cmi.score.scaled': '.81'})['navigation']['next'], 'end')
         self.assertEqual(self.start(nonce=self.nonce, activity='quiz', navigation='choice')['current'], 'quiz')
+
+    def test_shared_score_uses_last_available_publication_for_this_registration(self):
+        xml = multiple_writers_xml().replace('forwardOnly="true"', 'forwardOnly="false"')
+        self.upload(xml, *ROUTE_FILES)
+        ScormState.objects.create(package=self.package, user=self.owner, activity='quiz',
+                                  cmi={'cmi.score.scaled': '1'}, progress=100)
+        self.assertFalse(self.start()['items'][2]['available'])
+        self.save({**COMPLETE, 'cmi.score.scaled': '.9'})
+        self.start(nonce=self.nonce, activity='quiz')
+        self.assertTrue(self.save(COMPLETE)['navigation']['items'][2]['available'])
+        self.save({**COMPLETE, 'cmi.score.scaled': '.5'})
+        self.denied('end', 'jump')
+        self.start(nonce=self.nonce, activity='intro')
+        self.assertTrue(self.save({**COMPLETE, 'cmi.score.scaled': '.8'})['navigation']['items'][2]['available'])
+        self.assertEqual(self.start(nonce=self.nonce, activity='end', navigation='jump')['current'], 'end')
+
+    def test_shared_score_forward_path_stops_only_at_the_last_available_writer(self):
+        self.upload(multiple_writers_xml(bounded=True), *ROUTE_FILES)
+        self.start()
+        self.assertEqual(self.save({**COMPLETE, 'cmi.score.scaled': '.6'})['navigation']['next'], 'quiz')
+        self.assertEqual(self.start()['current'], 'quiz')
+        self.assertIsNone(self.save(COMPLETE)['navigation']['next'])
+        self.assertEqual(self.save({**COMPLETE, 'cmi.score.scaled': '.75'})['navigation']['next'], 'end')
 
     def test_global_measure_requires_real_score_and_unlocks_at_exact_threshold(self):
         self.upload(measured_xml(), *ROUTE_FILES)
@@ -1158,6 +1211,46 @@ class SequenceTests(TestCase):
             self.assertEqual(self.config['cmi']['cmi.comments_from_lms.0.comment'], 'Try again')
             self.assertTrue(self.save({**COMPLETE, 'cmi.success_status': 'passed'})['completed'])
 
+    def test_historical_objectives_keep_scores_but_never_copy_bookmarks_or_unlock_lessons(self):
+        xml = linear_xml(second=post_rule('retryAll'), limit=2).replace(
+            'forwardOnly="true"', 'forwardOnly="true" useCurrentAttemptObjectiveInfo="false"')
+        self.upload(xml, *ROUTE_FILES)
+        self.start()
+        self.save({**COMPLETE, 'cmi.score.scaled': '.8', 'cmi.location': 'old', 'cmi.success_status': 'passed'})
+        self.start()
+        self.save({**COMPLETE, 'cmi.score.scaled': '.4', 'cmi.success_status': 'failed'})
+        fresh = self.start()
+        self.assertEqual(fresh['current'], 'intro')
+        self.assertEqual(fresh['rollup']['score_scaled'], .6)
+        self.assertEqual(fresh['rollup']['success_status'], 'failed')
+        self.assertEqual(fresh['progress'], 0)
+        self.assertIsNone(fresh['next'])
+        self.assertNotIn('cmi.location', self.config['cmi'])
+        self.assertNotIn('cmi.score.scaled', self.config['cmi'])
+        self.assertNotIn('old', json.dumps(ScormSession.objects.latest('pk').results))
+        self.assertEqual(self.start()['rollup']['score_scaled'], .6)
+        self.save({**COMPLETE, 'cmi.score.scaled': '1', 'cmi.success_status': 'passed'})
+        self.assertEqual(self.start()['rollup']['score_scaled'], .7)
+        passed = self.save({**COMPLETE, 'cmi.score.scaled': '.8', 'cmi.success_status': 'passed'})
+        self.assertEqual(passed['navigation']['rollup']['score_scaled'], .9)
+
+    def test_historical_progress_does_not_keep_scores_or_grant_retry_credit(self):
+        xml = linear_xml(second=post_rule('retryAll'), limit=2).replace(
+            'forwardOnly="true"', 'forwardOnly="true" useCurrentAttemptProgressInfo="false"')
+        self.upload(xml, *ROUTE_FILES)
+        self.start()
+        self.save({**COMPLETE, 'cmi.score.scaled': '.8'})
+        self.start()
+        self.save({**COMPLETE, 'cmi.success_status': 'failed'})
+        fresh = self.start()
+        self.assertEqual(fresh['progress'], 66)
+        self.assertIsNone(fresh['rollup']['score_scaled'])
+        self.assertEqual(fresh['rollup']['success_status'], 'unknown')
+        self.assertFalse(fresh['items'][0]['completed'])
+        self.denied('quiz', 'continue')
+        self.assertFalse(self.save({'cmi.completion_status': 'incomplete'})['completed'])
+        self.assertEqual(self.start()['progress'], 33)
+
     def test_retry_all_charges_root_and_preserves_cumulative_time_and_instructor_feedback(self):
         self.upload(linear_xml(second=post_rule('retryAll'), limit=2), *ROUTE_FILES)
         passed = {**COMPLETE, 'cmi.success_status': 'passed'}
@@ -1411,10 +1504,22 @@ def sequence_xml(controls='', *, first='', second='', third=''):
     </resources></manifest>"""
 
 
+def stop_rule():
+    return """<sequencing><sequencingRules><preConditionRule>
+        <ruleConditions><ruleCondition condition="satisfied" operator="not"/></ruleConditions>
+        <ruleAction action="stopForwardTraversal"/></preConditionRule></sequencingRules></sequencing>"""
+
+
 def mixed_xml(mode):
     return alternative_xml(mode, bounded=True).replace('writeSatisfiedStatus', 'writeNormalizedMeasure', 1).replace(
         'referencedObjective="x" operator="not" condition="satisfied"',
         'referencedObjective="x" condition="objectiveMeasureLessThan" measureThreshold=".75"')
+
+
+def multiple_writers_xml(*, bounded=False):
+    xml = measured_xml(bounded=bounded)
+    writer = xml.split('identifierref="r1">', 1)[1].split('</item>', 1)[0]
+    return xml.replace('identifierref="r2">', 'identifierref="r2">' + writer)
 
 
 def measured_xml(*, bounded=False):
