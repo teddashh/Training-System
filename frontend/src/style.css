@@ -3967,9 +3967,9 @@ form > label {
   .people-directory .cell-person small { overflow-wrap: normal; }
   .people-directory .cell-person small:first-of-type { overflow-wrap: anywhere; }
   .people-directory .people-row-actions .text-btn { white-space: nowrap; }
-  /* Measured: the table then needs 940 px with DejaVu Sans and long synthetic data (869 px on live data with Arial
-     metrics), so it is a table from 950 px; narrower panels show cards. */
-  @container people-directory (max-width: 949px) {
+  /* The selection checkbox and long directory fields need 970px in Chromium.
+     Keep room for font differences before switching from cards to a full table. */
+  @container people-directory (max-width: 999px) {
     .people-directory .table-scroll { overflow: visible; }
     .people-directory table,
     .people-directory tbody { display: block; width: 100%; }

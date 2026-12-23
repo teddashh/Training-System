@@ -1,6 +1,7 @@
 import {test, expect} from '@playwright/test';
 import {fileURLToPath} from 'node:url';
 import {login, post} from './exam-helpers';
+import {findTraining} from './navigation';
 import type {Course} from '../src/types';
 
 const base = process.env.E2E_SUBPATH || '';
@@ -15,7 +16,7 @@ test('a learner resumes a timed check, completes a lesson and appears in the ins
   const email = 'lesson-' + stamp + '@example.test', password = crypto.randomUUID() + 'Q5!';
   await post(page, 'users/', {username:'lesson-' + stamp, display_name:'Alex ' + stamp, email, password, role:'learner'});
   await page.goto(base + '/authoring');
-  const row = page.locator('.training-row').filter({hasText:title});
+  const row = await findTraining(page, title);
   await row.locator('summary').click({timeout:20_000});
   await row.getByRole('button',{name:'Course lessons'}).click({timeout:12_000});
   const editor = page.getByRole('dialog',{name:'Course lessons'});

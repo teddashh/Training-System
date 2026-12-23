@@ -137,10 +137,11 @@ def _post_rules(sequence, kind='postconditionrule'):
     return result
 
 
-def _check_post_rules(lessons, variable):
+def _check_post_rules(lessons, variable, bounded):
     for index, item in enumerate(lessons):
         for rule in item.get('post', []):
-            if (not item['flow'] or item['id'] in variable
+            if (not item['flow'] or item['id'] in variable and (
+                    not bounded or rule['action'] in ('previous', 'continue'))
                     or rule['action'] == 'continue' and index + 1 == len(lessons)):
                 invalid_sequence()
             if rule['action'] == 'previous':
@@ -151,13 +152,13 @@ def _check_post_rules(lessons, variable):
                     invalid_sequence()
 
 
-def _check_boundaries(organization, clusters, lessons, variable):
+def _check_boundaries(organization, clusters, lessons):
     """Scoped exits and retries require contiguous, deterministic, forward-only flow."""
     root = clusters[0]
     bounded = 'limit' in root
     if bounded:
         controls = child(child(organization, 'sequencing'), 'controlmode')
-        if (variable or _flag(controls, 'choice', True) or not _flag(controls, 'flow', False)
+        if (_flag(controls, 'choice', True) or not _flag(controls, 'flow', False)
                 or not _flag(controls, 'forwardOnly', False)
                 or any(item['requires_completion'] or item['requires_pass'] for item in lessons)):
             invalid_sequence()
@@ -280,7 +281,8 @@ def _selection(node, size):
         invalid_sequence()
     if count is not None and (not re.fullmatch('[0-9]{1,3}', count) or not 1 <= int(count) <= size):
         invalid_sequence()
-    return {'count': int(count or size), 'shuffle': reorder}
+    return {'count': int(count or size), 'shuffle': reorder,
+            'select_again': selection == 'onEachNewAttempt', 'shuffle_again': shuffle == 'onEachNewAttempt'}
 
 
 def _draw(groups):
@@ -304,11 +306,11 @@ def _draw(groups):
     return visit(groups[0]['id'])
 
 
-def _valid_draw(clusters, ids, entries):
+def _selected_clusters(clusters, ids, entries):
     """A persisted draw must describe contiguous, complete selected branches."""
     if (not isinstance(ids, list) or not 0 < len(ids) <= len(entries)
             or any(not isinstance(key, str) or key not in entries for key in ids) or len(set(ids)) != len(ids)):
-        return False
+        raise PermissionDenied(translate('Invalid player session.'))
     # Each selected child occupies an interval in the stored leaf order.
     spans = {key: (i, i) for i, key in enumerate(ids)}
     for group in reversed(clusters):
@@ -318,13 +320,19 @@ def _valid_draw(clusters, ids, entries):
             continue
         config = group.get('selection', {})
         if len(chosen) != config.get('count', len(members)):
-            return False
+            raise PermissionDenied(translate('Invalid player session.'))
         if config.get('shuffle'):
             chosen.sort()
         if any(left[1] + 1 != right[0] for left, right in pairwise(chosen)):
-            return False
+            raise PermissionDenied(translate('Invalid player session.'))
         spans[group['id']] = chosen[0][0], chosen[-1][1]
-    return spans.get(clusters[0]['id']) == (0, len(ids) - 1)
+    if spans.get(clusters[0]['id']) != (0, len(ids) - 1):
+        raise PermissionDenied(translate('Invalid player session.'))
+    if 'limit' not in clusters[0]:
+        return clusters
+    # Source offsets cannot describe a subset or a shuffled registration.
+    return [{**group, 'start': spans[group['id']][0], 'stop': spans[group['id']][1] + 1}
+            for group in clusters if group['id'] in spans]
 
 
 def player_run(package, user, session_id=None, *, launch=False, content=False):
@@ -403,6 +411,8 @@ def ordered_items(organization):
             clusters.append(group)
             selection = _selection(child(sequence, 'randomizationcontrols'), len(children))
             if selection:
+                if 'limit' in clusters[0] and (selection['select_again'] or selection['shuffle_again']):
+                    invalid_sequence()
                 group['selection'] = selection
             start = len(leaves)
             for nested in children:
@@ -444,8 +454,8 @@ def ordered_items(organization):
             invalid_sequence()
     lessons = [item for _, item in leaves]
     bounded = 'limit' in clusters[0]
-    _check_boundaries(organization, clusters, lessons, variable)
-    _check_post_rules(lessons, variable)
+    _check_boundaries(organization, clusters, lessons)
+    _check_post_rules(lessons, variable, bounded)
     if bounded or any('rollup' in node or 'post' in node for node in [*lessons, *clusters]):
         _check_participation(clusters, lessons)
         return leaves, clusters
@@ -509,16 +519,15 @@ def _enter(package, user, run, target=None):
 def navigation(package, user, current=None, *, run=None, terminating=False):
     """Build the same permission set for the API, player and post-save responses."""
     lessons = package.manifest['activities']
+    clusters = package.manifest.get('clusters', [])
     if package.manifest.get('managed_sequence'):
         if not run or run.user_id != user.pk or run.package_id != package.pk:
             raise PermissionDenied(translate('Invalid player session.'))
         entries = {item['id']: item for item in lessons}
-        if not _valid_draw(package.manifest['clusters'], run.activity_ids, entries):
-            raise PermissionDenied(translate('Invalid player session.'))
+        clusters = _selected_clusters(clusters, run.activity_ids, entries)
         lessons = [entries[key] for key in run.activity_ids]
     states = ScormState.objects.filter(package=package, user=user)
     fields = ['activity', 'progress', 'satisfied']
-    clusters = package.manifest.get('clusters', [])
     if clusters:
         if 'limit' in clusters[0]:
             states = states.exclude(cmi={})
@@ -627,9 +636,9 @@ def select_activity(package, request, previous, run):
 
 def linear_launch(package, request, previous, run):
     """Consume one server-pinned move or resume the open attempt, under the course lock."""
-    root = package.manifest['clusters'][0]
     activities = package.manifest['activities']
-    first = activities[0]['id']
+    groups = _selected_clusters(package.manifest['clusters'], run.activity_ids, {node['id'] for node in activities})
+    root = groups[0]
     session = run.session
     data = request.data
     move = None
@@ -648,13 +657,12 @@ def linear_launch(package, request, previous, run):
             or previous.get('session') != session.pk or previous.get('nonce') != data.get('nonce')):
         raise PermissionDenied(translate('Invalid player session.'))
     if not session:
-        return first, {}
+        return run.activity_ids[0], {}
     attempts = session.results.get('_attempts')
     if not move:
         return session.activity, attempts
     if move['action'] == 'continue':
         return move['next'], attempts
-    groups = package.manifest['clusters']
     scope_id = root['id'] if move['action'] == 'exitAll' else move['retry_scope']
     scope = next((node for node in [*groups, *activities] if node['id'] == scope_id), None)
     if not scope or 'limit' not in scope:

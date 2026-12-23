@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
 from django.test import TestCase, override_settings
@@ -527,13 +528,47 @@ class SequenceTests(TestCase):
         self.assertTrue(done['completed'])
         self.assertEqual(self.client.post(self.base + 'launch/', {}, format='json').status_code, 403)
 
+    def test_bounded_draw_is_pinned_across_resume_and_retry_all(self):
+        controls = '<randomizationControls selectionTiming="once" selectCount="2" randomizationTiming="once" reorderChildren="true"/>'
+        self.upload(linear_xml(third=post_rule('retryAll'), root_rules=controls, limit=2), *ROUTE_FILES)
+        with patch('training.scorm_sequence.SystemRandom.sample', return_value=[2, 1]):
+            nav = self.start()
+        self.assertEqual([item['id'] for item in nav['items']], ['end', 'quiz'])
+        self.assertEqual(nav['current'], 'end')
+        self.denied('intro')
+        self.save({'cmi.location': 'bookmark', 'cmi.exit': 'suspend'})
+        self.assertEqual(self.start()['current'], 'end')
+        self.assertEqual(self.config['cmi']['cmi.location'], 'bookmark')
+        failed = self.save({**COMPLETE, 'cmi.success_status': 'failed'})
+        self.assertEqual(failed['navigation']['next'], 'end')
+        self.assertEqual(self.start()['attempt'], {'number': 2, 'limit': 2})
+        self.assertNotIn('cmi.location', self.config['cmi'])
+        self.assertEqual(self.save({**COMPLETE, 'cmi.success_status':'passed'})['navigation']['next'], 'quiz')
+        self.assertEqual(self.start()['current'], 'quiz')
+        self.assertTrue(self.save(COMPLETE)['completed'])
+        self.assertFalse(ScormState.objects.filter(activity='intro').exists())
+
+    def test_bounded_group_reset_uses_selected_span_instead_of_source_offsets(self):
+        rules = limited().replace('</sequencing>', '<randomizationControls selectionTiming="once" selectCount="1"/></sequencing>')
+        self.upload(grouped_xml(rules), *ROUTE_FILES)
+        with patch('training.scorm_sequence.SystemRandom.sample', return_value=[1]):
+            self.assertEqual(self.start()['current'], 'intro')
+        self.save({**COMPLETE, 'cmi.location': 'finished'})
+        self.assertEqual(self.start()['current'], 'end')
+        self.denied('quiz')
+        retry = self.save({**COMPLETE, 'cmi.success_status': 'failed'})['navigation']
+        self.assertEqual((retry['next'], retry['retry_scope']), ('end', 'unit'))
+        self.assertEqual(self.start()['current'], 'end')
+        self.assertEqual(ScormState.objects.get(activity='intro').cmi['cmi.location'], 'finished')
+        self.assertTrue(self.save({**COMPLETE, 'cmi.success_status': 'passed'})['completed'])
+
     def test_limit_requires_deterministic_bounded_flow(self):
         for xml in [
             linear_xml(limit=0), linear_xml(limit='-1'), linear_xml(limit='1.0'), linear_xml(limit='1001'),
             linear_xml().replace('choice="false"', 'choice="true"'),
             linear_xml().replace('forwardOnly="true"', 'forwardOnly="false"'),
             linear_xml(first=post_rule('retry')), linear_xml(second=post_rule('previous')),
-            linear_xml(root_rules='<randomizationControls selectCount="1" selectionTiming="once"/>'),
+            linear_xml(root_rules='<randomizationControls selectCount="1" selectionTiming="onEachNewAttempt"/>'),
             sequence_xml(first=limited()), sequence_xml(first=post_rule('exitAll')),
             linear_xml(first=post_rule('exitAll', 'condition="attemptLimitExceeded"')),
             linear_xml().replace('attemptLimit="1"', 'attemptLimit="1" attemptAbsoluteDurationLimit="PT1H"'),

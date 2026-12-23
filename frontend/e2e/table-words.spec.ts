@@ -3,7 +3,7 @@ import { expect, test, type Locator, type Page, type Route } from '@playwright/t
 
 const url = (path: string) => (process.env.E2E_SUBPATH || '') + path;
 // Window widths around every switch between cards, compact and full table, at the sidebar's two sizes.
-const widths = [801, 840, 900, 960, 1040, 1060, 1100, 1130, 1180, 1250, 1280, 1370, 1440, 800, 768, 390];
+const widths = [801, 840, 900, 960, 1040, 1060, 1100, 1130, 1180, 1250, 1280, 1319, 1320, 1321, 1370, 1440, 800, 768, 390];
 
 async function signIn(page: Page) {
   await page.setViewportSize({ width: 1440, height: 900 });

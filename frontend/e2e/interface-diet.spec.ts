@@ -314,7 +314,7 @@ test('manager exams combine drafts and published rows with one visible action',a
   await expect(published.getByRole('button')).toHaveText(['Edit']);
   await expect(page.locator('.exam-card').nth(2)).toContainText('Assessment closed');
   await published.locator('summary').click();
-  await expect(published.getByRole('button')).toHaveText(['Edit','Export exam','Duplicate','Version history','Preview exam','Live exam monitor','Individual attempt limits','Invite guest','Delete exam']);
+  await expect(published.getByRole('button')).toHaveText(['Edit','Export exam','Safe Exam Browser','Duplicate','Version history','Preview exam','Live exam monitor','Individual attempt limits','Invite guest','Delete exam']);
   await page.keyboard.press('Escape');
   await expect(published.locator('summary')).toBeFocused();
   await expect(published.getByRole('button')).toHaveText(['Edit']);
