@@ -150,6 +150,29 @@ class RuntimeTests(TestCase):
         third = self.launch(package)
         self.assertEqual(third['cmi']['cmi.core.total_time'], '0002:00:00.00')
 
+    def test_paginated_reports_resolve_activity_titles_per_package_in_one_manifest_lookup(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        self.client.force_login(self.owner)
+        packages = [
+            ScormPackage.objects.create(course=self.course, title=name, version='2004', launch_path='a.html',
+                                        manifest={'activities': [{'id': 'one', 'title': name + ' start'}]})
+            for name in ['Original', 'Revised']
+        ]
+        ScormSession.objects.bulk_create([
+            ScormSession(package=packages[i % 2], user=self.learner, activity='one') for i in range(22)
+        ])
+        url = f'/api/courses/{self.course.pk}/scorm-sessions/'
+        with CaptureQueriesContext(connection) as captured:
+            data = self.client.get(url).data
+        self.assertEqual([row['activity'] for row in data['items']], ['Revised start', 'Original start'] * 10)
+        reads = [row['sql'] for row in captured if '"manifest"' in row['sql']]
+        self.assertEqual(len(reads), 1)
+        self.assertNotIn('training_scormsession', reads[0])
+        next_page = self.client.get(url, {'before': data['next']}).data
+        self.assertEqual([row['activity'] for row in next_page['items']], ['Revised start', 'Original start'])
+        self.assertIsNone(next_page['next'])
+
     def test_reviewer_can_leave_feedback_learner_sees_only_own_result(self):
         package = ScormPackage.objects.create(course=self.course, version='2004', launch_path='index.html')
         self.client.force_login(self.learner)

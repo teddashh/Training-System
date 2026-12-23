@@ -12,7 +12,7 @@ from rest_framework.response import Response
 
 from .access import manages, manages_course
 from .enrollments import check_learning_access
-from .models import Course, ScormSession, ScormState
+from .models import Course, ScormPackage, ScormSession, ScormState
 from .services import audit
 
 PAGE_SIZE = 20
@@ -31,7 +31,7 @@ class Filters(serializers.Serializer):
     search = serializers.CharField(max_length=100, required=False, allow_blank=True)
 
 
-def _row(session):
+def _row(session, titles):
     cmi = session.results
     comments = {}
     if cmi.get('cmi.comments'):
@@ -48,8 +48,7 @@ def _row(session):
             interactions.setdefault(int(index), {})[field] = value
     return {
         'id': session.pk, 'learner': session.user.display_name or session.user.username,
-        'activity': next((item['title'] for item in session.package.manifest.get('activities', [])
-                          if item['id'] == session.activity), ''),
+        'activity': titles.get((session.package_id, session.activity), ''),
         'package': session.package.title, 'version': session.package.version,
         'started_at': session.started_at, 'saved_at': session.saved_at,
         'centiseconds': session.centiseconds, 'feedback': session.feedback or '',
@@ -102,9 +101,16 @@ def sessions(request, course_id):
         )
     feedback = ScormState.objects.filter(user_id=OuterRef('user_id'), package_id=OuterRef('package_id'),
                                          activity=OuterRef('activity'))
-    page = list(rows.select_related('user', 'package').annotate(feedback=Subquery(feedback.values('feedback')[:1]))
-                .order_by('-pk')[:PAGE_SIZE + 1])
+    page = list(rows.select_related('user', 'package').only(
+        'user__display_name', 'user__username', 'package__title', 'package__version',
+        'activity', 'results', 'started_at', 'saved_at', 'centiseconds',
+    ).annotate(feedback=Subquery(feedback.values('feedback')[:1])).order_by('-pk')[:PAGE_SIZE + 1])
+    # The same manifest can otherwise be decoded once per launch. A page can
+    # span multiple uploads with the same SCO identifier and different titles.
+    package_ids = {s.package_id for s in page[:PAGE_SIZE] if s.activity}
+    manifests = ScormPackage.objects.filter(course=course, pk__in=package_ids).values_list('pk', 'manifest')
+    titles = {(pk, item['id']): item['title'] for pk, manifest in manifests for item in manifest.get('activities', [])}
     return Response({
-        'items': [_row(s) for s in page[:PAGE_SIZE]],
+        'items': [_row(s, titles) for s in page[:PAGE_SIZE]],
         'next': page[PAGE_SIZE - 1].pk if len(page) > PAGE_SIZE else None,
     }, headers={'Cache-Control': 'no-store'})

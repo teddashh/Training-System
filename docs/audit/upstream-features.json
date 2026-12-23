@@ -2195,7 +2195,8 @@
       "verification": [
         "backend/training/test_scorm_contract.py::test_reviewer_can_leave_feedback_learner_sees_only_own_result",
         "backend/training/test_scorm_contract.py::test_sessions_and_total_time_are_idempotent_and_scoped_by_learner",
-        "frontend/demo/demo.test.ts::SCORM review keeps sessions"
+        "frontend/demo/demo.test.ts::SCORM review keeps sessions",
+        "backend/training/test_scorm_contract.py::test_paginated_reports_resolve_activity_titles_per_package_in_one_manifest_lookup"
       ],
       "assessment": "The learner and package scope each launch record. A paginated report includes duration, scores, interactions, comments and feedback. Course and results permissions gate reviewer access.",
       "priority": 1,
@@ -2268,9 +2269,20 @@
         "backend/training/test_scorm_sequence.py::test_bounded_flow_holds_at_a_required_objective_even_before_an_intermediate_lesson",
         "backend/training/test_scorm_sequence.py::test_exit_parent_cannot_skip_a_requirement_of_a_later_sibling",
         "backend/training/test_scorm_sequence.py::test_single_sco_organization_gets_attempt_limit_from_reference",
-        "frontend/e2e/scorm-sequence.spec.ts::shared cluster rules redraw one lesson"
+        "frontend/e2e/scorm-sequence.spec.ts::shared cluster rules redraw one lesson",
+        "backend/training/test_scorm_sequence.py::test_any_satisfied_objective_can_unlock_after_last_alternative",
+        "backend/training/test_scorm_sequence.py::test_bounded_alternative_gate_does_not_strand_a_learner_at_the_first_writer",
+        "backend/training/test_scorm_sequence.py::test_each_unsatisfied_writer_blocks_when_any_condition_disables",
+        "backend/training/test_scorm_sequence.py::test_skip_after_mastery_changes_flow_but_not_direct_choice",
+        "backend/training/test_scorm_sequence.py::test_skip_does_not_turn_missing_evidence_into_mastery",
+        "backend/training/test_scorm_sequence.py::test_optional_lesson_remains_skipped_on_bounded_resume",
+        "backend/training/test_scorm_sequence.py::test_skip_cannot_bypass_required_lessons_or_depart_with_unresolved_dependencies",
+        "backend/training/test_scorm_sequence.py::test_hidden_choice_preserves_flow_and_reappears_on_mapped_success",
+        "backend/training/test_scorm_sequence.py::test_malformed_pinned_choices_cannot_replace_a_sealed_draw_or_clear_work",
+        "backend/training/test_scorm_sequence.py::test_reappearing_unit_remembers_pinned_child_but_not_the_old_attempt",
+        "backend/training/test_scorm_sequence.py::test_attempt_limit_rollup_uses_actual_attempted_children_only"
       ],
-      "assessment": "The activity tree supports scoped choice, prerequisites, mapped primary objectives, stable registration draws, weighted nested rollup and review-before-retry. One or multiple SCOs can opt into deterministic forward flow with choice disabled and a finite root attemptLimit (1–999). This path resolves known-status and measure conditions, attemptLimitExceeded, exitParent, exitAll, ancestor exit rules, retry of a lesson or cluster, and retryAll. The player shows attempt counts. The server seals transitions, keeps suspended attempts, blocks stale sessions, and resets only the retried subtree while preserving feedback and cumulative time. Courses can reuse sequencing definitions with inline overrides. Choice exit scopes constrain direct choices independently of flow. Bounded attempts enforce prerequisite and mapped objective gates, allow fixed or per-attempt selection and shuffling, and preserve sibling state on retry. Not all IMS sequencing rules and navigation requests are supported.",
+      "assessment": "The activity tree supports scoped choice, prerequisites, mapped primary objectives, stable registration draws, weighted nested rollup and review-before-retry. One or multiple SCOs can opt into deterministic forward flow with choice disabled and a finite root attemptLimit (1–999). This path resolves known-status and measure conditions, attemptLimitExceeded, exitParent, exitAll, ancestor exit rules, retry of a lesson or cluster, and retryAll. The player shows attempt counts. The server seals transitions, keeps suspended attempts, blocks stale sessions, and resets only the retried subtree while preserving feedback and cumulative time. Courses can reuse sequencing definitions with inline overrides. Choice exit scopes constrain direct choices independently of flow. Bounded attempts enforce prerequisite and mapped objective gates, allow fixed or per-attempt selection and shuffling, and preserve sibling state on retry. Mapped conditions can depend on all or any alternative objectives, hide choices while preserving flow or skip optional material after mastery. Child rollup distinguishes a final attempt from an untouched activity. General IMS sequencing remains partial, including arbitrary condition combinations and navigation requests such as jump and abandon.",
       "priority": 2,
       "routes": []
     },

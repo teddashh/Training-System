@@ -297,6 +297,75 @@ class SequenceTests(TestCase):
         with self.assertRaises(ValidationError):
             inspect_package(bundle(sequence_xml(first=controls.replace('choiceExit=', 'flow="false" choiceExit=')), *ROUTE_FILES))
 
+    def test_any_satisfied_objective_can_unlock_after_last_alternative(self):
+        self.upload(alternative_xml('all'), *ROUTE_FILES)
+        self.start()
+        nav = self.save({**COMPLETE, 'cmi.success_status': 'failed'})['navigation']
+        self.assertEqual(nav['next'], 'quiz')
+        self.denied('end')
+        self.start(nonce=self.nonce, navigation='continue', activity='quiz')
+        self.assertIsNone(self.save({**COMPLETE, 'cmi.success_status': 'failed'})['navigation']['next'])
+        self.assertEqual(self.start()['current'], 'quiz')
+        self.assertEqual(self.save({**COMPLETE, 'cmi.success_status': 'passed'})['navigation']['next'], 'end')
+        self.assertEqual(self.start()['current'], 'end')
+        self.assertTrue(self.save(COMPLETE)['completed'])
+
+    def test_bounded_alternative_gate_does_not_strand_a_learner_at_the_first_writer(self):
+        self.upload(alternative_xml('all', bounded=True), *ROUTE_FILES)
+        self.start()
+        self.save({**COMPLETE, 'cmi.success_status': 'passed'})
+        self.assertEqual(self.start()['current'], 'quiz')
+        self.assertEqual(self.save({**COMPLETE, 'cmi.success_status': 'failed'})['navigation']['next'], 'end')
+        self.assertEqual(self.start()['current'], 'end')
+
+    def test_each_unsatisfied_writer_blocks_when_any_condition_disables(self):
+        self.upload(alternative_xml('any'), *ROUTE_FILES)
+        self.start()
+        self.assertIsNone(self.save({**COMPLETE, 'cmi.success_status': 'failed'})['navigation']['next'])
+        self.assertEqual(self.start()['current'], 'intro')
+        for xml in [alternative_xml('unknown'), alternative_xml('all').replace('operator="not"', 'operator="x"'),
+                    alternative_xml('all').replace('condition="satisfied"', 'condition="satisfied" bogus="true"')]:
+            with self.subTest(xml=xml), self.assertRaises(ValidationError):
+                inspect_package(bundle(xml, *ROUTE_FILES))
+
+    def test_skip_after_mastery_changes_flow_but_not_direct_choice(self):
+        self.upload(optional_xml(), *ROUTE_FILES)
+        self.start()
+        nav = self.save({**COMPLETE, 'cmi.success_status': 'passed'})['navigation']
+        self.assertEqual(nav['next'], 'end')
+        self.assertTrue(nav['items'][1]['available'])
+        self.denied('quiz', 'continue')
+        nav = self.start(nonce=self.nonce, activity='end', navigation='continue')
+        self.assertEqual(nav['previous'], 'intro')
+        self.assertEqual(self.start()['current'], 'end')
+        self.assertEqual(self.start(nonce=self.nonce, activity='quiz', navigation='choice')['current'], 'quiz')
+        self.save(COMPLETE)
+        self.assertEqual(self.start()['current'], 'end')
+        self.assertTrue(self.save(COMPLETE)['completed'])
+
+    def test_skip_does_not_turn_missing_evidence_into_mastery(self):
+        self.upload(optional_xml(), *ROUTE_FILES)
+        self.start()
+        self.assertEqual(self.save(COMPLETE)['navigation']['next'], 'quiz')
+        self.denied('end', 'continue')
+        self.assertEqual(self.start()['current'], 'quiz')
+
+    def test_optional_lesson_remains_skipped_on_bounded_resume(self):
+        self.upload(optional_xml(bounded=True), *ROUTE_FILES)
+        self.start()
+        nav = self.save({**COMPLETE, 'cmi.success_status': 'passed'})['navigation']
+        self.assertEqual(nav['next'], 'end')
+        self.denied('quiz', 'continue')
+        self.assertEqual(self.start()['current'], 'end')
+        self.assertTrue(self.save(COMPLETE)['completed'])
+        self.assertFalse(ScormState.objects.filter(activity='quiz').exists())
+
+    def test_skip_cannot_bypass_required_lessons_or_depart_with_unresolved_dependencies(self):
+        for xml in (optional_xml().replace('rollupProgressCompletion="false"', 'rollupProgressCompletion="true"'),
+                    optional_xml().replace('identifierref="r3">', 'identifierref="r3"><prerequisites>quiz</prerequisites>')):
+            with self.subTest(xml=xml), self.assertRaises(ValidationError):
+                inspect_package(bundle(xml, *ROUTE_FILES))
+
     def test_hidden_choice_preserves_flow_and_reappears_on_mapped_success(self):
         xml = MULTI.replace('action="disabled"', 'action="hiddenFromChoice"').replace('choice="false"', 'choice="true"')
         self.upload(xml, 'unit/intro.html', 'unit/lab.html')
@@ -1036,6 +1105,38 @@ def sequence_xml(controls='', *, first='', second='', third=''):
      <resource identifier="r2" scormtype="sco" href="quiz.html"/>
      <resource identifier="r3" scormtype="sco" href="end.html"/>
     </resources></manifest>"""
+
+
+def optional_xml(*, bounded=False):
+    write = """<sequencing><objectives><primaryObjective>
+        <mapInfo targetObjectiveID="intro" writeSatisfiedStatus="true"/>
+        </primaryObjective></objectives></sequencing>"""
+    skip = """<sequencing><sequencingRules><preConditionRule>
+        <ruleConditions><ruleCondition referencedObjective="goal" condition="satisfied"/></ruleConditions>
+        <ruleAction action="skip"/></preConditionRule></sequencingRules>
+        <rollupRules rollupProgressCompletion="false" rollupObjectiveSatisfied="false"/>
+        <objectives><objective objectiveID="goal"><mapInfo targetObjectiveID="intro"/></objective></objectives>
+        </sequencing>"""
+    return (linear_xml if bounded else sequence_xml)(first=write, second=skip)
+
+
+def alternative_xml(combination, *, bounded=False):
+    def writer(name):
+        return f"""<sequencing><objectives><primaryObjective>
+        <mapInfo targetObjectiveID="{name}" writeSatisfiedStatus="true"/>
+        </primaryObjective></objectives></sequencing>"""
+    rule = f"""<sequencing><sequencingRules><preConditionRule>
+        <ruleConditions conditionCombination="{combination}">
+        <ruleCondition referencedObjective="x" operator="not" condition="satisfied"/>
+        <ruleCondition referencedObjective="y" operator="not" condition="satisfied"/>
+        </ruleConditions><ruleAction action="disabled"/></preConditionRule></sequencingRules>
+        <objectives><objective objectiveID="x"><mapInfo targetObjectiveID="first"/></objective>
+        <objective objectiveID="y"><mapInfo targetObjectiveID="second"/></objective>
+        </objectives></sequencing>"""
+    items = {'first': writer('first'), 'second': writer('second'), 'third': rule}
+    if bounded:
+        return linear_xml(**items)
+    return sequence_xml(**items).replace('flow="true"', 'flow="true" forwardOnly="true"')
 
 
 def linear_xml(first='', second='', third='', *, limit=1, root_rules=''):

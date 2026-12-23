@@ -94,30 +94,55 @@ def _barriers(sequence, identifier, writers):
                         invalid_sequence()
                     reads[local] = writers[target]
 
-    required, hidden = [], []
+    gates = {'requires_pass': []}
     rules = child(sequence, 'sequencingrules')
-    if rules is not None:
-        for rule in rules:
-            if tag(rule) == 'postconditionrule':
-                continue
-            action = child(rule, 'ruleaction')
-            conditions = child(rule, 'ruleconditions')
-            if (tag(rule) != 'preconditionrule' or len(rule) != 2 or action is None
-                    or action.get('action') not in ('disabled', 'hiddenFromChoice')
-                    or conditions is None or not len(conditions)
-                    or (len(conditions) > 1 and conditions.get('conditionCombination') != 'any')):
+    for rule in rules if rules is not None else ():
+        if tag(rule) == 'postconditionrule':
+            continue
+        action = child(rule, 'ruleaction')
+        conditions = child(rule, 'ruleconditions')
+        if (tag(rule) != 'preconditionrule' or rule.attrib or len(rule) != 2 or action is None
+                or len(action) or set(action.attrib) != {'action'}
+                or action.get('action') not in ('disabled', 'hiddenFromChoice', 'skip')
+                or conditions is None or not len(conditions)
+                or set(conditions.attrib) - {'conditionCombination'}
+                or conditions.get('conditionCombination', 'all') not in ('all', 'any')):
+            invalid_sequence()
+        skip = action.get('action') == 'skip'
+        sources = []
+        for condition in conditions:
+            source = reads.get(condition.get('referencedObjective'))
+            if (not source or tag(condition) != 'rulecondition' or len(condition)
+                    or set(condition.attrib) - {'referencedObjective', 'operator', 'condition'}
+                    or condition.get('operator', 'noOp') != ('noOp' if skip else 'not')
+                    or condition.get('condition') != 'satisfied'):
                 invalid_sequence()
-            for condition in conditions:
-                source = reads.get(condition.get('referencedObjective'))
-                if (not source or tag(condition) != 'rulecondition'
-                        or condition.get('operator') != 'not' or condition.get('condition') != 'satisfied'):
-                    invalid_sequence()
-                if action.get('action') == 'hiddenFromChoice':
-                    hidden.append(source)
-                else:
-                    required.append(source)
+            sources.append(source)
+        if skip:
+            gates.setdefault('skip_if', []).append([conditions.get('conditionCombination', 'all'), sources])
+            continue
+        hidden = action.get('action') == 'hiddenFromChoice'
+        # When ALL negated conditions must hold to disable the reader,
+        # satisfying any one writer removes this particular barrier.
+        if len(sources) > 1 and conditions.get('conditionCombination', 'all') == 'all':
+            gates.setdefault('hide_until_any' if hidden else 'requires_any', []).append(sources)
+        else:
+            gates.setdefault('hide_until_pass' if hidden else 'requires_pass', []).extend(sources)
     writers.update(dict.fromkeys(publishes, identifier))
-    return required, hidden
+    return gates
+
+
+def _skipped(lessons, passed):
+    """Flow may skip optional material. Direct choices use separate conditions."""
+    return {i for i, item in enumerate(lessons) if any(
+        passed.issuperset(keys) if mode == 'all' else not passed.isdisjoint(keys)
+        for mode, keys in item.get('skip_if', ())
+    )}
+
+
+def _visible(item, passed):
+    return (passed.issuperset(item.get('hide_until_pass', ()))
+            and all(not passed.isdisjoint(group) for group in item.get('hide_until_any', ())))
 
 
 def _fraction(value, *, signed=False):
@@ -184,7 +209,7 @@ def _check_post_rules(lessons, variable, bounded):
                 previous = lessons[index - 1]
                 if (not index or item['forward_only'] or previous['forward_only'] or not previous['flow']
                         or previous['id'] in variable or previous.get('post') or previous['requires_pass']
-                        or previous['requires_completion']):
+                        or previous['requires_completion'] or previous.get('requires_any')):
                     invalid_sequence()
 
 
@@ -495,14 +520,11 @@ def ordered_items(organization):
             required = [part.strip() for part in text(prerequisites).split('&')]
             if not all(item in prior for item in required):
                 invalid_sequence()
-        gates, hidden = _barriers(sequence, identifier, writers)
         leaves.append((node, {
             'id': identifier, 'title': title, 'trail': trail, 'resource': node.get('identifierref'),
             'choice': choice, 'flow': flow, 'forward_only': forward,
-            'requires_completion': required, 'requires_pass': gates,
+            'requires_completion': required, **_barriers(sequence, identifier, writers),
         }))
-        if hidden:
-            leaves[-1][1]['hide_until_pass'] = hidden
         if choice_scopes:
             leaves[-1][1]['choice_scopes'] = choice_scopes
         if attempts:
@@ -517,14 +539,26 @@ def ordered_items(organization):
     visit(organization, [])
     if not leaves or not clusters or len(leaves) == 1 and 'limit' not in clusters[0]:
         invalid_sequence()
-    # Never draw a subset that can omit a prerequisite or reverse its order.
+    # A flow skip cannot remove a required writer or grant completion credit.
+    optional = {item['id'] for _, item in leaves if item.get('skip_if')}
+    unstable = variable | optional
     for _, item in leaves:
-        if variable.intersection(item['requires_completion'] + item['requires_pass'] + item.get('hide_until_pass', [])):
+        if item['id'] in optional:
+            policy = item.get('rollup', {})
+            if (policy.get('completion', True) or policy.get('objective', True)
+                    or item.get('post') or item['id'] in variable
+                    or any(unstable.intersection(keys) for _, keys in item['skip_if'])):
+                invalid_sequence()
+        alternatives = item.get('requires_any', []) + item.get('hide_until_any', [])
+        if (unstable.intersection(item['requires_completion'] + item['requires_pass'] + item.get('hide_until_pass', []))
+                or any(unstable.intersection(group) for group in alternatives)):
             invalid_sequence()
     lessons = [item for _, item in leaves]
     bounded = 'limit' in clusters[0]
     _check_boundaries(organization, clusters, lessons)
-    _check_post_rules(lessons, variable, bounded)
+    if bounded and any(lessons[group['start']]['id'] in optional and 'limit' in group for group in clusters):
+        invalid_sequence()
+    _check_post_rules(lessons, unstable, bounded)
     if bounded or any('rollup' in node or 'post' in node for node in [*lessons, *clusters]):
         _check_participation(clusters, lessons)
         return leaves, clusters
@@ -549,9 +583,15 @@ def record_post_condition(package, run, session, cmi):
     if run.retry:
         if run.review == session.activity and complete:
             retry = activity_data(package, run.retry)
-            if session.activity not in retry['requires_pass'] or passed:
-                run.review = ''
-                run.save(update_fields=['review'])
+            if not passed and session.activity in retry['requires_pass']:
+                return
+            if not passed and retry.get('requires_any'):
+                satisfied = set(ScormState.objects.filter(package=package, user=run.user, satisfied=True)
+                                .values_list('activity', flat=True))
+                if any(satisfied.isdisjoint(group) for group in retry['requires_any']):
+                    return
+            run.review = ''
+            run.save(update_fields=['review'])
         return
     item = activity_data(package, session.activity)
     rules = item.get('post')
@@ -618,12 +658,20 @@ def navigation(package, user, current=None, *, run=None, terminating=False):
         return _linear_navigation(clusters, lessons, snapshots, run.session, current, terminating)
     unlocked = [
         all(progress.get(dep) == 100 for dep in item['requires_completion'])
-        and all(dep in passed for dep in item['requires_pass'])
+        and passed.issuperset(item['requires_pass'])
+        and all(not passed.isdisjoint(group) for group in item.get('requires_any', ()))
         for item in lessons
     ]
     # Completing a failed quiz need not satisfy an objective used by a later
     # lesson. Never move beyond such an objective in a forward-only sequence.
     required = {dep for item in lessons for dep in item['requires_pass']}
+    # Only the final alternative must hold the learner when none have passed.
+    # Stopping at the first one would prevent reaching the other writers.
+    order = {item['id']: i for i, item in enumerate(lessons)}
+    for item in lessons:
+        for group in item.get('requires_any', ()):
+            if passed.isdisjoint(group):
+                required.add(max(group, key=order.__getitem__))
     cleared = [progress.get(item['id']) == 100 and (item['id'] not in required or item['id'] in passed)
                for item in lessons]
     actions = {item['id']: post_action(item['post'], snapshots.get(item['id'])) for item in lessons if item.get('post')}
@@ -636,7 +684,8 @@ def navigation(package, user, current=None, *, run=None, terminating=False):
             if actions[item['id']] in ('hold', 'retry', 'previous') or run.retry == item['id']:
                 cleared[i] = False
             gate = gate or not cleared[i]
-    first_pending = next((i for i, ready in enumerate(cleared) if not ready), len(lessons))
+    skipped = _skipped(lessons, passed)
+    first_pending = next((i for i, ready in enumerate(cleared) if not ready and i not in skipped), len(lessons))
     if current:
         index = next((i for i, item in enumerate(lessons) if current == item['id']), None)
         if index is None or not unlocked[index]:
@@ -647,11 +696,13 @@ def navigation(package, user, current=None, *, run=None, terminating=False):
     active = lessons[index]
     next_id = previous = None
     if active['flow']:
-        if index and not (active['forward_only'] or lessons[index - 1]['forward_only']) and unlocked[index - 1]:
-            previous = lessons[index - 1]['id']
-        if (index + 1 < len(lessons) and unlocked[index + 1] and progress.get(active['id']) == 100
-                and (index < first_pending or not (active['forward_only'] or lessons[index + 1]['forward_only']))):
-            next_id = lessons[index + 1]['id']
+        before = next((i for i in range(index - 1, -1, -1) if i not in skipped), None)
+        after = next((i for i in range(index + 1, len(lessons)) if i not in skipped), None)
+        if before is not None and not (active['forward_only'] or lessons[before]['forward_only']) and unlocked[before]:
+            previous = lessons[before]['id']
+        if (after is not None and unlocked[after] and progress.get(active['id']) == 100
+                and (index < first_pending or not (active['forward_only'] or lessons[after]['forward_only']))):
+            next_id = lessons[after]['id']
 
     def available(i, item):
         if i == index:
@@ -668,7 +719,7 @@ def navigation(package, user, current=None, *, run=None, terminating=False):
         'id': item['id'], 'title': item['title'], 'trail': item['trail'],
         'completed': progress.get(item['id']) == 100,
         'available': available(i, item),
-    } for i, item in enumerate(lessons) if i == index or passed.issuperset(item.get('hide_until_pass', ()))]
+    } for i, item in enumerate(lessons) if i == index or _visible(item, passed)]
     result = {'current': active['id'], 'next': next_id, 'previous': previous, 'items': items}
     if clusters:
         result['progress'], result['rollup'], _ = rollup(clusters, lessons, snapshots)
@@ -783,6 +834,7 @@ def _linear_navigation(clusters, lessons, snapshots, session, current, terminati
     if index is None:
         raise PermissionDenied(translate('Invalid player session.'))
     progress, outcome, statuses = rollup(clusters, lessons, snapshots, attempts=attempts)
+    passed = {key for key, result in statuses.items() if result.satisfied}
     scope = lessons[index]
     if 'limit' not in scope:
         scope = next(group for group in reversed(clusters)
@@ -794,25 +846,25 @@ def _linear_navigation(clusters, lessons, snapshots, session, current, terminati
             'id': activity['id'], 'title': activity['title'], 'trail': activity['trail'],
             'completed': bool((status := snapshots.get(activity['id'])) and status.completed),
             'available': activity['id'] == current,
-        } for activity in lessons if activity['id'] == current or all(
-            statuses[key].satisfied for key in activity.get('hide_until_pass', ()))],
+        } for activity in lessons if activity['id'] == current or _visible(activity, passed)],
     }
+    skipped = _skipped(lessons, passed)
     status = statuses[current]
     reason = session.results.get('cmi.exit')
     explicit_exit = reason in ('time-out', 'timeout', 'normal', 'logout')
     if explicit_exit or reason != 'suspend' and (status.completed or status.satisfied is False):
-        result.update(_transition(clusters, lessons, statuses, attempts, index))
+        result.update(_transition(clusters, lessons, statuses, attempts, index, skipped))
     if explicit_exit and 'action' not in result:
         result['action'] = 'exitAll'
     if (not terminating and '_ended' not in session.results
             or result.get('action') != 'exitAll' or result.get('exhausted')
-            or not status.completed or index + 1 < len(lessons)):
+            or not status.completed or any(i not in skipped for i in range(index + 1, len(lessons)))):
         result['progress'] = min(99, progress)
         outcome['completion_status'] = 'incomplete'
     return result
 
 
-def _transition(clusters, lessons, statuses, attempts, index):
+def _transition(clusters, lessons, statuses, attempts, index, skipped):
     def exhausted(node):
         return 'limit' in node and attempts.get(node['id'], 1) >= node['limit']
 
@@ -845,6 +897,8 @@ def _transition(clusters, lessons, statuses, attempts, index):
         if 'members' not in node and not status.completed:
             return {}
         stop = node.get('stop', index + 1)
+        while stop in skipped:
+            stop += 1
         if path and stop < path[-1]['stop']:
             # A forward-only learner cannot repair a missed prerequisite after
             # leaving its writer. Check every future reader, including after
@@ -852,7 +906,9 @@ def _transition(clusters, lessons, statuses, attempts, index):
             behind = {item['id'] for item in lessons[:stop]}
             for later in lessons[stop:]:
                 if (any(key in behind and not statuses[key].satisfied for key in later['requires_pass'])
-                        or any(key in behind and not statuses[key].completed for key in later['requires_completion'])):
+                        or any(key in behind and not statuses[key].completed for key in later['requires_completion'])
+                        or any(all(key in behind and not statuses[key].satisfied for key in group)
+                               for group in later.get('requires_any', ()))):
                     return {}
             return {'action': 'continue', 'next': lessons[stop]['id']}
         # Crossing the end of a cluster also terminates its attempt.
