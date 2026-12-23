@@ -297,6 +297,23 @@ class SequenceTests(TestCase):
         with self.assertRaises(ValidationError):
             inspect_package(bundle(sequence_xml(first=controls.replace('choiceExit=', 'flow="false" choiceExit=')), *ROUTE_FILES))
 
+    def test_hidden_choice_preserves_flow_and_reappears_on_mapped_success(self):
+        xml = MULTI.replace('action="disabled"', 'action="hiddenFromChoice"').replace('choice="false"', 'choice="true"')
+        self.upload(xml, 'unit/intro.html', 'unit/lab.html')
+        nav = self.start()
+        self.assertEqual([item['id'] for item in nav['items']], ['intro'])
+        self.denied('lab')
+        nav = self.save({**COMPLETE, 'cmi.score.scaled': '0.70'})['navigation']
+        self.assertEqual(nav['next'], 'lab')
+        self.denied('lab')
+        nav = self.start(nonce=self.nonce, activity='lab', navigation='continue')
+        self.assertEqual(nav['current'], 'lab')
+        self.assertEqual(nav['previous'], 'intro')
+        self.start(nonce=self.nonce, activity='intro', navigation='previous')
+        nav = self.save({**COMPLETE, 'cmi.score.scaled': '0.80'})['navigation']
+        self.assertTrue(nav['items'][1]['available'])
+        self.assertEqual(self.start(nonce=self.nonce, activity='lab', navigation='choice')['current'], 'lab')
+
     def test_choice_is_scoped_to_eligible_activities_and_default_resumes_unfinished_work(self):
         self.upload(LEGACY, 'intro.html', 'lab.html')
         nav = self.start()
@@ -634,6 +651,21 @@ class SequenceTests(TestCase):
         self.assertEqual(ScormState.objects.get(activity='end').cmi, {})
         self.assertTrue(self.save({**COMPLETE, 'cmi.success_status': 'passed'})['completed'])
 
+    def test_malformed_pinned_choices_cannot_replace_a_sealed_draw_or_clear_work(self):
+        rules = '<randomizationControls selectionTiming="once" selectCount="2" randomizationTiming="onEachNewAttempt" reorderChildren="true"/>'
+        self.upload(linear_xml(first=post_rule('retryAll'), root_rules=rules, limit=2), *ROUTE_FILES)
+        with patch('training.scorm_sequence.SystemRandom.sample', return_value=[0, 2]):
+            self.start()
+        self.save({**COMPLETE, 'cmi.success_status': 'failed', 'cmi.location': 'saved'})
+        run = self.package.scormrun_set.get()
+        for bad in ([], {'root': None}, {'root': [0]}, {'root': [0, 5]}, {'root': [0, -1]},
+                    {'root': [True, 2]}, {'root': [2, 2]}, {'root': [{}, 0]}):
+            with self.subTest(choices=bad):
+                self.package.scormrun_set.update(pinned_choices=bad)
+                self.assertEqual(self.client.post(self.base + 'launch/', {}, format='json').status_code, 403)
+                self.assertEqual(self.package.scormrun_set.get().session_id, run.session_id)
+                self.assertEqual(ScormState.objects.get(activity='intro').cmi['cmi.location'], 'saved')
+
     def test_retry_all_shuffles_only_the_original_selection(self):
         rules = '<randomizationControls selectionTiming="once" selectCount="2" randomizationTiming="onEachNewAttempt" reorderChildren="true"/>'
         self.upload(linear_xml(first=post_rule('retryAll'), root_rules=rules, limit=2), *ROUTE_FILES)
@@ -744,6 +776,31 @@ class SequenceTests(TestCase):
                 self.assertEqual((retry['action'], retry['next']), ('retry', 'quiz'))
         self.assertTrue(self.save(passed)['completed'])
 
+    def test_reappearing_unit_remembers_pinned_child_but_not_the_old_attempt(self):
+        rule = post_rule('retryAll')
+        draw = '<randomizationControls selectionTiming="onEachNewAttempt" selectCount="1"/>'
+        xml = linear_xml(first=rule, third=rule, root_rules=draw, limit=3).replace(
+            '<item identifier="quiz"', '<item identifier="unit"><item identifier="quiz"',
+        ).replace('<sequencing><controlMode choice',
+                  '<sequencing><randomizationControls selectionTiming="once" selectCount="1"/></sequencing></item>'
+                  '<sequencing><controlMode choice')
+        self.upload(xml, *ROUTE_FILES)
+        fail = {**COMPLETE, 'cmi.success_status': 'failed'}
+        with patch('training.scorm_sequence.SystemRandom.sample', side_effect=[[1], [1], [0], [1]]) as sample:
+            self.assertEqual(self.start()['current'], 'end')
+            self.save({**fail, 'cmi.location': 'old', 'cmi.session_time': 'PT11S'})
+            ScormState.objects.filter(activity='end').update(feedback='Try again')
+            self.assertEqual(self.start()['current'], 'intro')
+            self.denied('end')
+            self.save(fail)
+            nav = self.start()
+            self.assertEqual((nav['current'], nav['attempt']['number']), ('end', 3))
+            self.assertEqual(sample.call_count, 4)
+            self.assertNotIn('cmi.location', self.config['cmi'])
+            self.assertEqual(self.config['cmi']['cmi.total_time'], 'PT11S')
+            self.assertEqual(self.config['cmi']['cmi.comments_from_lms.0.comment'], 'Try again')
+            self.assertTrue(self.save({**COMPLETE, 'cmi.success_status': 'passed'})['completed'])
+
     def test_retry_all_charges_root_and_preserves_cumulative_time_and_instructor_feedback(self):
         self.upload(linear_xml(second=post_rule('retryAll'), limit=2), *ROUTE_FILES)
         passed = {**COMPLETE, 'cmi.success_status': 'passed'}
@@ -816,6 +873,22 @@ class SequenceTests(TestCase):
                 self.assertEqual(self.client.post(self.base + 'launch/', {}, format='json').status_code, 403)
                 self.assertEqual(ScormSession.objects.count(), 1)
                 self.assertEqual(ScormState.objects.get().cmi['cmi.location'], 'retain')
+
+    def test_attempt_limit_rollup_uses_actual_attempted_children_only(self):
+        rule = """<rollupRules><rollupRule childActivitySet="any">
+          <rollupConditions><rollupCondition condition="attemptLimitExceeded"/></rollupConditions>
+          <rollupAction action="notSatisfied"/>
+        </rollupRule></rollupRules>"""
+        untouched = '<sequencing><limitConditions attemptLimit="1"/></sequencing>'
+        self.upload(linear_xml(first=limited(), third=untouched, root_rules=rule), *ROUTE_FILES)
+        self.assertEqual(self.start()['rollup']['success_status'], 'unknown')
+        failed = self.save({**COMPLETE, 'cmi.success_status': 'failed'})['navigation']
+        self.assertEqual(failed['rollup']['success_status'], 'unknown')
+        self.assertEqual(failed['action'], 'retry')
+        self.assertEqual(self.start()['attempt']['number'], 2)
+        nav = self.save({**COMPLETE, 'cmi.success_status': 'passed'})['navigation']
+        self.assertEqual(nav['rollup']['success_status'], 'failed')
+        self.assertEqual(self.start()['rollup']['success_status'], 'failed')
 
     def test_retry_until_limit_condition_is_resolved_per_lesson_attempt(self):
         rule = limited().replace('condition="satisfied"', 'condition="attemptLimitExceeded"')

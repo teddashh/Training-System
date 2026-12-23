@@ -94,7 +94,7 @@ def _barriers(sequence, identifier, writers):
                         invalid_sequence()
                     reads[local] = writers[target]
 
-    required = []
+    required, hidden = [], []
     rules = child(sequence, 'sequencingrules')
     if rules is not None:
         for rule in rules:
@@ -102,7 +102,8 @@ def _barriers(sequence, identifier, writers):
                 continue
             action = child(rule, 'ruleaction')
             conditions = child(rule, 'ruleconditions')
-            if (tag(rule) != 'preconditionrule' or len(rule) != 2 or action is None or action.get('action') != 'disabled'
+            if (tag(rule) != 'preconditionrule' or len(rule) != 2 or action is None
+                    or action.get('action') not in ('disabled', 'hiddenFromChoice')
                     or conditions is None or not len(conditions)
                     or (len(conditions) > 1 and conditions.get('conditionCombination') != 'any')):
                 invalid_sequence()
@@ -111,9 +112,12 @@ def _barriers(sequence, identifier, writers):
                 if (not source or tag(condition) != 'rulecondition'
                         or condition.get('operator') != 'not' or condition.get('condition') != 'satisfied'):
                     invalid_sequence()
-                required.append(source)
+                if action.get('action') == 'hiddenFromChoice':
+                    hidden.append(source)
+                else:
+                    required.append(source)
     writers.update(dict.fromkeys(publishes, identifier))
-    return required
+    return required, hidden
 
 
 def _fraction(value, *, signed=False):
@@ -320,6 +324,18 @@ def _draw(groups, pinned, *, scope=None):
     """Select before reordering. Retrying a leaf never starts a new cluster attempt."""
     rng = SystemRandom()
     by_id = {group['id']: group for group in groups}
+    if not isinstance(pinned, dict):
+        raise PermissionDenied(translate('Invalid player session.'))
+    for key, indexes in pinned.items():
+        group = by_id.get(key)
+        config = group.get('selection') if group else None
+        if not config or not isinstance(indexes, list):
+            raise PermissionDenied(translate('Invalid player session.'))
+        size = len(group['members'])
+        expected = size if config['select_again'] else config['count']
+        if (len(indexes) != expected or any(type(i) is not int or not 0 <= i < size for i in indexes)
+                or len(set(indexes)) != expected or not config['shuffle'] and indexes != sorted(indexes)):
+            raise PermissionDenied(translate('Invalid player session.'))
 
     def visit(key):
         if key not in by_id:
@@ -479,11 +495,14 @@ def ordered_items(organization):
             required = [part.strip() for part in text(prerequisites).split('&')]
             if not all(item in prior for item in required):
                 invalid_sequence()
+        gates, hidden = _barriers(sequence, identifier, writers)
         leaves.append((node, {
             'id': identifier, 'title': title, 'trail': trail, 'resource': node.get('identifierref'),
             'choice': choice, 'flow': flow, 'forward_only': forward,
-            'requires_completion': required, 'requires_pass': _barriers(sequence, identifier, writers),
+            'requires_completion': required, 'requires_pass': gates,
         }))
+        if hidden:
+            leaves[-1][1]['hide_until_pass'] = hidden
         if choice_scopes:
             leaves[-1][1]['choice_scopes'] = choice_scopes
         if attempts:
@@ -500,7 +519,7 @@ def ordered_items(organization):
         invalid_sequence()
     # Never draw a subset that can omit a prerequisite or reverse its order.
     for _, item in leaves:
-        if variable.intersection(item['requires_completion'] + item['requires_pass']):
+        if variable.intersection(item['requires_completion'] + item['requires_pass'] + item.get('hide_until_pass', [])):
             invalid_sequence()
     lessons = [item for _, item in leaves]
     bounded = 'limit' in clusters[0]
@@ -649,7 +668,7 @@ def navigation(package, user, current=None, *, run=None, terminating=False):
         'id': item['id'], 'title': item['title'], 'trail': item['trail'],
         'completed': progress.get(item['id']) == 100,
         'available': available(i, item),
-    } for i, item in enumerate(lessons)]
+    } for i, item in enumerate(lessons) if i == index or passed.issuperset(item.get('hide_until_pass', ()))]
     result = {'current': active['id'], 'next': next_id, 'previous': previous, 'items': items}
     if clusters:
         result['progress'], result['rollup'], _ = rollup(clusters, lessons, snapshots)
@@ -763,7 +782,7 @@ def _linear_navigation(clusters, lessons, snapshots, session, current, terminati
     index = next((i for i, item in enumerate(lessons) if item['id'] == current), None)
     if index is None:
         raise PermissionDenied(translate('Invalid player session.'))
-    progress, outcome, statuses = rollup(clusters, lessons, snapshots)
+    progress, outcome, statuses = rollup(clusters, lessons, snapshots, attempts=attempts)
     scope = lessons[index]
     if 'limit' not in scope:
         scope = next(group for group in reversed(clusters)
@@ -775,7 +794,8 @@ def _linear_navigation(clusters, lessons, snapshots, session, current, terminati
             'id': activity['id'], 'title': activity['title'], 'trail': activity['trail'],
             'completed': bool((status := snapshots.get(activity['id'])) and status.completed),
             'available': activity['id'] == current,
-        } for activity in lessons],
+        } for activity in lessons if activity['id'] == current or all(
+            statuses[key].satisfied for key in activity.get('hide_until_pass', ()))],
     }
     status = statuses[current]
     reason = session.results.get('cmi.exit')

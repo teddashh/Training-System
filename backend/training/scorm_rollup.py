@@ -1,6 +1,6 @@
 """SCORM 2004 rollup on the selected activity tree, from leaves to root."""
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 from itertools import pairwise
 
@@ -12,6 +12,7 @@ class Outcome:
     satisfied: bool | None
     measure: Decimal | None
     attempted: bool
+    limit_exceeded: bool = False
 
 
 def leaf_outcome(progress, passed, completion, success, score, attempted):
@@ -31,6 +32,7 @@ def _facts(child):
         'completed': child.completed, 'satisfied': child.satisfied,
         'activityProgressKnown': child.completed is not None, 'objectiveStatusKnown': child.satisfied is not None,
         'objectiveMeasureKnown': child.measure is not None, 'attempted': child.attempted,
+        'attemptLimitExceeded': child.limit_exceeded,
     }
 
 
@@ -70,12 +72,20 @@ def _status(rules, children, field, negative):
     return False if negative in matches else True if field in matches else None
 
 
-def rollup(clusters, lessons, snapshots):
+def rollup(clusters, lessons, snapshots, *, attempts=None):
     policies = {node['id']: node.get('rollup', {}) for node in [*clusters, *lessons]}
     unknown = Outcome(0, None, None, None, False)
     results = {item['id']: snapshots.get(item['id'], unknown) for item in lessons}
+    limits = {node['id']: node['limit'] for node in [*clusters, *lessons] if 'limit' in node} if attempts is not None else {}
     for group in reversed(clusters):
-        members = [(results[key], policies[key]) for key in group['members'] if key in results]
+        members = []
+        for key in group['members']:
+            result = results.get(key)
+            if result is None:
+                continue
+            if key in limits and result.attempted and attempts.get(key, 1) >= limits[key]:
+                result = replace(result, limit_exceeded=True)
+            members.append((result, policies[key]))
         if not members:
             continue
         policy = policies[group['id']]
