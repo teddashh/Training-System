@@ -1693,20 +1693,13 @@ export function createRouter(state: DemoState, options: {
           response: field(prefix + 'learner_response').replaceAll('[,]', ', '),
           result: field(prefix + 'result'), latency: field(prefix + 'latency')});
       }
-      if (completed) {
-        row.progress = 100;
-        row.progress_known = true;
-        row.completed_at = row.completed_at || relative(now(), 0);
-      }
-      else {
-        const measured = Math.round(Number(cmi['cmi.progress_measure']) * 100);
-        const previous = row.progress_known !== false ? row.progress : 0;
-        if (row.progress < 100) {
-          row.progress = Number.isFinite(measured) ? Math.max(previous, Math.min(measured, 99)) : previous;
-          row.progress_known = true;
-        }
-      }
-      return changed({ completed: row.progress === 100, progress: row.progress, progress_known: true });
+      const measured = Number(field('cmi.progress_measure'));
+      const progress = completed ? 100 : Number.isFinite(measured) ? Math.max(0, Math.min(99, Math.round(measured * 100))) : 0;
+      // Enrollment retains the highest attainment. The modal describes only the active run.
+      row.progress = Math.max(row.progress_known !== false ? row.progress : 0, progress);
+      row.progress_known = true;
+      if (completed) row.completed_at ||= relative(now(), 0);
+      return changed({ completed, progress, progress_known: true });
     }
     return error(method === 'GET' ? notAvailable : notSaved);
   };

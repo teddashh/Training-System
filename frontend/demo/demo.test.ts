@@ -1795,3 +1795,25 @@ test('localized scenarios remain playable after upgrading an older tab without o
     assert.equal(new URLSearchParams(url.split('#')[1]).get('package'), course.package!.id);
   }
 });
+
+test('a retry reports current progress without erasing the completed enrollment', async () => {
+  const {call} = setup();
+  const path = 'scorm/demo-digital-tools/';
+  const first = await call<{nonce:string}>(path+'launch/','POST');
+  await call(path+'commit/','POST',{nonce:first.nonce,sequence:1,cmi:{'cmi.completion_status':'completed'}});
+  const retry = await call<{nonce:string}>(path+'launch/','POST');
+  const result = await call(path+'commit/','POST',{nonce:retry.nonce,sequence:1,cmi:{'cmi.progress_measure':'0.25'}});
+  assert.deepEqual(result, {completed:false,progress_known:true,progress:25});
+  assert.equal((await call<Course>('courses/4/')).progress,100);
+});
+
+test('blocked or full storage reports volatile demo state until a write succeeds', () => {
+  let blocked = true;
+  const state = createState({getItem:()=>null,removeItem(){},setItem(){if (blocked) throw new Error('Quota');}});
+  state.save();
+  assert.equal(state.volatile,true);
+  blocked = false;
+  state.save();
+  assert.equal(state.volatile,false);
+  assert.equal(createState().volatile,true);
+});

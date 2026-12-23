@@ -1,4 +1,4 @@
-import { cases } from './showcase/cases.ts';
+import { catalogue } from './showcase/library.ts';
 import {sampleClip, sampleLesson, type DemoLesson, type DemoStudy} from './lessons.ts';
 import type { TeachingTeam } from '../src/teaching.ts';
 import {sampleLearning} from './learning.ts';
@@ -60,7 +60,7 @@ export function createData(now = Date.now()) {
       session(71, 7, 'Morning workshop', 'Training room A', 9), session(72, 14, 'Afternoon workshop', 'Training room A', 13, 30), session(73, -7, 'Previous workshop', 'Training room A', 9)
     ] : i === 2 ? [session(31, 3, 'Team collaboration session', 'Online', 10, 0, 1), session(32, 10, 'Practice session', 'Online', 14, 0, 1)] : []
   }));
-  for (const scenario of cases) {
+  for (const scenario of catalogue) {
     const original = scenario.slug === 'digital-tools';
     const course = original ? courses[3] : {...courses[3], id: courses.length + 1};
     course.title = scenario.title.en;

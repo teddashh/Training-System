@@ -1,12 +1,9 @@
 // Original cases adapted from the shared TW/US curriculum and content-library/workplace.txt.
 // Answer indices are stable across languages and independent of the shuffled presentation order.
-import messages from '../messages.json' with {type: 'json'};
-import type { Locale } from '../../src/localeResolution.ts';
+import { library, tr, type Copy } from './library.ts';
 
-type Copy = Record<Locale, string>;
-export const tr = (en: string, zh: string, es: string): Copy => ({ en, 'zh-TW': zh, es });
 export type Step = {
-  mode: 'inspect' | 'decide' | 'order' | 'apply';
+  mode: 'inspect' | 'decide' | 'order' | 'apply' | 'recover';
   record: Copy;
   prompt: Copy;
   options: Copy[];
@@ -21,14 +18,24 @@ export type Case = {
   role: Copy;
   summary: Copy;
   steps: Step[];
+  recovery: Step;
 };
 
 export const cases: Case[] = [
   {
-    slug: 'handover', cover: 'scene-site-warehouse',
-    title: messages['The missing twelve'],
-    role: tr('Shift lead', '製造現場・交班領班', 'Responsable de turno'),
-    summary: messages['The dashboard says 120. Only 108 are on the cart. Reconcile the lot before the truck leaves.'],
+    ...library['handover'],
+    recovery: {
+      mode: 'recover', key: [1],
+      record: tr("15:48 / Dock 3\nA loader has moved the twelve held pieces to the truck. It has not left.", "15:48 / 3 號月台\n裝車員已把 12 件待判品推上車，車還沒開。", "15:48 / Muelle 3\nLas doce piezas retenidas están en el camión. Aún no ha salido."),
+      prompt: tr("What will you do before closing the dock door?", "關車門前，你要怎麼補救？", "¿Cómo corriges la situación antes de cerrar el muelle?"),
+      options: [
+        tr("Mark the 12 as returned in the log.", "交班單註記 12 件已退回。", "Marca las 12 como devueltas."),
+        tr("Stop dispatch, recover and recount the held pieces, then correct the log.", "暫停發車，移回待驗區並重新清點，核實後更新紀錄。", "Detén la salida, recupera y cuenta las piezas y corrige el registro."),
+        tr("Ask the driver to separate the pieces at delivery.", "請司機到客戶現場再分貨。", "Pide al conductor que separe las piezas al llegar."),
+      ],
+      effect: tr("Dispatch confirms 108 on board and 12 back on shelf 2.", "出貨組確認車上 108 件，待驗架第 2 層放回 12 件。", "Expedición confirma 108 a bordo y 12 de vuelta en el estante 2."),
+      coach: tr("A note alone leaves unapproved pieces in transit.", "只改紀錄，未放行的貨還是會被送走。", "Una nota deja las piezas sin aprobar en tránsito."),
+    },
     steps: [
       {
         mode: 'inspect', key: [1, 3],
@@ -90,10 +97,19 @@ export const cases: Case[] = [
     ],
   },
   {
-    slug: 'payments', cover: 'scene-tech-phishing',
-    title: messages["The 4 p.m. wire"],
-    role: tr("Accounts payable", "財務・應付帳款", "Cuentas por pagar"),
-    summary: messages["A familiar supplier wants new bank details on file today. Decide whom you can trust before the cutoff."],
+    ...library['payments'],
+    recovery: {
+      mode: 'recover', key: [2],
+      record: tr("15:47 / Second message\nThe contact you reached says the transfer is urgent. A second invoice now lists the same new bank.", "15:47 / 又一封催款信\n剛才聯絡的人催你立刻匯款，第二張發票也改列同一新帳戶。", "15:47 / Segundo aviso\nTu contacto insiste. Otra factura ya indica la misma cuenta nueva."),
+      prompt: tr("How do you contain the exposure?", "怎麼避免兩筆一起匯錯？", "¿Cómo limitas la exposición?"),
+      options: [
+        tr("Treat the second invoice as proof.", "用第二張發票當佐證。", "Usa la segunda factura como prueba."),
+        tr("Approve the smaller transfer as a test.", "先匯較小的一筆測試。", "Envía la cantidad menor como prueba."),
+        tr("Freeze the account change, flag both invoices and call extension 420 from the master file.", "凍結帳戶變更，標記兩張發票，改撥原主檔分機 420。", "Bloquea el cambio, marca ambas facturas y llama al 420 del registro original."),
+      ],
+      effect: tr("The original contact denies the change. Both invoices now need review.", "原窗口否認變更，兩張發票都要複核。", "El contacto original niega el cambio. Revisa ambas facturas."),
+      coach: tr("Repeated information from the same source cannot validate a bank change.", "同一來源重複提供的資料無法獨立證實帳戶變更。", "Repetir datos de la misma fuente no valida un cambio bancario."),
+    },
     steps: [
       {
         mode: 'inspect', key: [0, 2],
@@ -147,10 +163,19 @@ export const cases: Case[] = [
     ],
   },
   {
-    slug: 'ai', cover: 'scene-tech-dashboard',
-    title: messages["Did we promise delivery?"],
-    role: tr("Customer operations", "客服・AI 校稿", "Atención al cliente"),
-    summary: messages["Compare a sales draft with the production record. Catch a promise that nobody approved."],
+    ...library['ai'],
+    recovery: {
+      mode: 'recover', key: [0],
+      record: tr("10:13 / Input history\nA customer's phone number is visible in the submitted prompt. Only fictional data was allowed.", "10:13 / 輸入紀錄\n你剛送出的提示詞中出現客戶電話，這個工具只允許虛構資料。", "10:13 / Historial\nEl texto enviado contiene el teléfono de un cliente. Solo se admitían datos ficticios."),
+      prompt: tr("How do you respond to the unintended disclosure?", "資料已送出，現在怎麼補救？", "¿Cómo respondes a la divulgación accidental?"),
+      options: [
+        tr("Stop input, note time and data type, report via the approved channel.", "停止輸入，記下時間和資料類型，循核准管道通報。", "Detén el envío, anota hora y tipo de dato y avisa por el canal autorizado."),
+        tr("Delete local history and keep working.", "刪掉本機紀錄後照常工作。", "Borra el historial local y continúa."),
+        tr("Ask the tool to forget the full phone number by repeating it.", "再貼一次完整電話，要求工具忘記。", "Repite el número para pedir al asistente que lo olvide."),
+      ],
+      effect: tr("The response team has the context needed to assess exposure without another copy of the number.", "應變人員有足夠線索評估影響，也沒有再複製一次電話。", "El equipo puede evaluar la exposición sin otra copia del número."),
+      coach: tr("Local deletion cannot confirm remote deletion. Avoid sending the number again.", "刪除本機歷史無法確認遠端已刪除，也不要再送出電話。", "Borrar el historial local no confirma el borrado remoto. No vuelvas a enviar el número."),
+    },
     steps: [
       {
         mode: 'inspect', key: [1, 3],
@@ -204,10 +229,19 @@ export const cases: Case[] = [
     ],
   },
   {
-    slug: 'digital-tools', cover: 'scene-office-video-call',
-    title: messages["Four copies, one deadline"],
-    role: tr("Project coordinator", "專案協作・文件管理", "Coordinación de proyecto"),
-    summary: messages["Rescue a proposal after four reviewers email conflicting edits. Recover one missing section without losing new work."],
+    ...library['digital-tools'],
+    recovery: {
+      mode: 'recover', key: [1],
+      record: tr("14:38 / Review thread\nOne reviewer is editing v7. Another sees v9. Both have made changes.", "14:38 / 審稿群組\n一人正在改 v7，另一人看的是 v9。兩人都已做了修改。", "14:38 / Revisión\nUna persona edita v7 y otra ve v9. Ambas han hecho cambios."),
+      prompt: tr("How do you get the team back to one version?", "怎麼讓大家回到同一版？", "¿Cómo vuelven a una sola versión?"),
+      options: [
+        tr("Delete every older copy immediately.", "立刻刪掉所有舊副本。", "Elimina todas las copias antiguas."),
+        tr("Pause editing, preserve both revisions, compare changes and confirm one shared link.", "暫停編輯，保留兩版並比對差異，確認唯一共用連結。", "Pausa la edición, guarda ambas revisiones, compara y confirma un enlace único."),
+        tr("Rename both copies FINAL.", "兩份檔名都加上「最終版」。", "Añade FINAL a los dos nombres."),
+      ],
+      effect: tr("The team agrees on one working file and can review outstanding differences.", "團隊確認共用的工作檔，也能繼續處理未合併差異。", "El equipo confirma un archivo de trabajo y puede revisar las diferencias."),
+      coach: tr("Deleting a copy can remove unique edits. File names do not synchronize versions.", "直接刪檔可能丟失獨有修改，改檔名也無法同步內容。", "Borrar una copia puede perder cambios únicos. El nombre no sincroniza archivos."),
+    },
     steps: [
       {
         mode: 'inspect', key: [0, 3],

@@ -359,11 +359,6 @@
     "zh-TW": "開始挑戰",
     "es": "Iniciar caso"
   },
-  "All attempts": {
-    "en": "All attempts",
-    "zh-TW": "全班紀錄",
-    "es": "Ver grupo"
-  },
   "Use the demo bar to switch roles. Reset clears all demo activity.": {
     "en": "Use the demo bar to switch roles. Reset clears all demo activity.",
     "zh-TW": "上方可切換示範身分。「重設」會清除所有示範紀錄。",
@@ -413,5 +408,15 @@
     "en": "Rescue a proposal after four reviewers email conflicting edits. Recover one missing section without losing new work.",
     "zh-TW": "四位審稿人各寄回不同版本。找回被刪的段落，同時保住最新修改。",
     "es": "Cuatro revisores devuelven copias distintas. Recupera una sección sin perder los cambios nuevos."
+  },
+  "Storage unavailable. Reloading or switching roles may lose changes.": {
+    "en": "Storage unavailable. Reloading or switching roles may lose changes.",
+    "zh-TW": "瀏覽器無法儲存。重新載入或切換身分可能會遺失變更。",
+    "es": "Almacenamiento no disponible. Recargar o cambiar de rol puede perder los cambios."
+  },
+  "Class activity": {
+    "en": "Class activity",
+    "zh-TW": "全班播放紀錄",
+    "es": "Actividad del grupo"
   }
 }

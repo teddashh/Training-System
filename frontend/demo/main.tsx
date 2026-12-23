@@ -1,8 +1,9 @@
 import './catalogue';
 import ReactDOM from 'react-dom/client';
 import { flushSync } from 'react-dom';
-import App from '../src/App';
-import { setLocale, t } from '../src/i18n';
+import { lazy, Suspense } from 'react';
+import { Spinner } from '../src/ui';
+import { setLocale, showLanguageError, t } from '../src/i18n';
 import { startApplication } from '../src/bootstrap';
 import { appPath, routePath } from '../src/paths';
 import '../src/style.css';
@@ -12,6 +13,7 @@ import { installApi } from './api';
 import { createState } from './state';
 import { restoredRoute } from './deepLink';
 
+const App = lazy(() => import('../src/App'));
 let storage: Storage | undefined;
 try { storage = sessionStorage; } catch { /* The demo still works in memory. */ }
 const state = createState(storage);
@@ -33,12 +35,12 @@ async function start() {
   if (preferred) {
     const language = preferred.split('-')[0].toLowerCase();
     if (['zh', 'en', 'es'].includes(language))
-      await setLocale(language === 'zh' ? 'zh-TW' : language === 'es' ? 'es' : 'en').catch(() => undefined);
+      await setLocale(language === 'zh' ? 'zh-TW' : language === 'es' ? 'es' : 'en').catch(showLanguageError);
   }
   await startApplication(session => {
     const gallery = !!session.user && ['/', '/index.html'].includes(routePath());
     flushSync(() => ReactDOM.createRoot(document.getElementById('demo-bar')!).render(<DemoBar state={state} gallery={gallery} />));
-    return gallery ? <Showcase state={state} /> : <App session={session} />;
+    return gallery ? <Showcase state={state} /> : <Suspense fallback={<Spinner />}><App session={session} /></Suspense>;
   });
 }
 void start();

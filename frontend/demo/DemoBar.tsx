@@ -10,6 +10,7 @@ import './demo.css';
 export default function DemoBar({ state, gallery }: { state: DemoState; gallery: boolean }) {
   const locale = useLocale();
   const initialLocale = useRef(locale);
+  const volatile = useSyncExternalStore(state.subscribe, () => state.volatile);
   const userId = useSyncExternalStore(state.subscribe, () => state.data.userId);
   const [message, setMessage] = useState('');
   // Lists hold titles in the language they were fetched in, so a language change reloads the page.
@@ -33,6 +34,7 @@ export default function DemoBar({ state, gallery }: { state: DemoState; gallery:
       </select>
       <button type="button" className="btn small" onClick={() => { state.reset(); try { sessionStorage.removeItem('training-registration'); } catch { /* Storage is optional. */ } window.location.assign(appPath(gallery ? '/' : '/my-training')); }}>{t('Reset')}</button>
     </div>
+    {volatile && <div className="demo-message" role="alert">{t('Storage unavailable. Reloading or switching roles may lose changes.')}</div>}
     {message && <Modal title={t('Demo')} onClose={() => setMessage('')}><p className="demo-message" role="status">{message}</p></Modal>}
   </>;
 }
