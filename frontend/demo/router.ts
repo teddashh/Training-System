@@ -972,7 +972,7 @@ export function createRouter(state: DemoState, options: {
             id: row.id, learner: person.display_name || person.username, package: course.package?.title || course.title,
             version: course.package?.version || '', started_at: row.started_at, saved_at: row.saved_at,
             centiseconds: row.saved_at ? Math.max(0, Math.round((Date.parse(row.saved_at) - Date.parse(row.started_at)) / 10)) : 0,
-            feedback: row.feedback, status: row.status, success: null, score: null, scaled: false, interactions: [], comments: [],
+            feedback: row.feedback, status: row.status, success: row.success ?? null, score: row.score ?? null, scaled: false, interactions: row.interactions ?? [], comments: [],
           }];
         });
         return json({ items: items.slice(0, 20), next: items.length > 20 ? items[19].id : null });
@@ -1655,23 +1655,43 @@ export function createRouter(state: DemoState, options: {
       if (!course) return error('Not found.', 404);
       if (!visible(course) || !courseView(course).can_learn) return error('Permission denied.', 403);
       const history = d.scormActivity ??= [];
-      const previous = history.find(r => r.course === course.id && r.user === user.id);
+      const previous = history.find(r => r.course === course.id && r.user === user.id && r.saved_at);
+      const suspend = previous?.status === 'incomplete' ? previous.suspend || '' : '';
+      const nonce = crypto.randomUUID();
+      const params = new URLSearchParams({nonce, suspend, package: parts[1]});
       history.unshift({ id: (history[0]?.id || 0) + 1, course: course.id, user: user.id, started_at: relative(now(), 0),
-        saved_at: null, status: 'not attempted', feedback: previous?.feedback || '' });
-      return changed({ url: appPath('/scorm.html'), nonce: 'demo-course-preview', origin: options.origin || '' });
+        saved_at: null, status: 'not attempted', feedback: previous?.feedback || '', nonce, sequence: 0, suspend });
+      return changed({ url: appPath('/scorm.html') + '#' + params, nonce, origin: options.origin || '' });
     }
     if (key === 'scorm/:id/commit/' && method === 'POST') {
       const course = d.courses.find(c => c.package?.id === parts[1]);
       if (!course)
         return error('Not found.', 404);
       if (!visible(course) || !courseView(course).can_learn) return error('Permission denied.', 403);
-      const cmi = (body.cmi && typeof body.cmi === 'object' ? body.cmi : {}) as Record<string, unknown>;
-      const row = register(course, user.id, null, true);
-      const completed = ['passed', 'completed'].includes(String(cmi['cmi.core.lesson_status'])) || cmi['cmi.completion_status'] === 'completed';
       const activity = d.scormActivity?.find(r => r.course === course.id && r.user === user.id);
-      if (activity) {
-        activity.saved_at = relative(now(), 0);
-        activity.status = completed ? 'completed' : 'incomplete';
+      if (!activity?.nonce || activity.nonce !== body.nonce || typeof body.sequence !== 'number' ||
+          !Number.isSafeInteger(body.sequence) || body.sequence <= activity.sequence) return error('Invalid player session.', 409);
+      if (!body.cmi || typeof body.cmi !== 'object' || Array.isArray(body.cmi)) return error(notSaved, 400);
+      const cmi = body.cmi as Record<string, unknown>;
+      const field = (key: string) => typeof cmi[key] === 'string' ? cmi[key] as string : '';
+      const row = register(course, user.id, null, true);
+      const completed = ['passed', 'completed'].includes(field('cmi.core.lesson_status')) || field('cmi.completion_status') === 'completed';
+      activity.sequence = body.sequence;
+      activity.saved_at = relative(now(), 0);
+      activity.status = completed ? 'completed' : 'incomplete';
+      activity.suspend = completed ? '' : field('cmi.suspend_data').slice(0, 4096);
+      const score = field('cmi.score.raw');
+      activity.score = score && Number.isFinite(Number(score)) ? score : undefined;
+      const success = field('cmi.success_status');
+      activity.success = ['passed', 'failed'].includes(success) ? success : undefined;
+      activity.interactions = [];
+      for (let i = 0; i < 64; i++) {
+        const prefix = 'cmi.interactions.' + i + '.';
+        const id = field(prefix + 'id');
+        if (!id) break;
+        activity.interactions.push({id, description: field(prefix + 'description'),
+          response: field(prefix + 'learner_response').replaceAll('[,]', ', '),
+          result: field(prefix + 'result'), latency: field(prefix + 'latency')});
       }
       if (completed) {
         row.progress = 100;

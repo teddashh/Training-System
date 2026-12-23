@@ -8,10 +8,38 @@ body .sidebar { top: var(--demo-bar-height); }
 body .topbar { top: var(--demo-bar-height); }
 body .app-shell { min-height: calc(100vh - var(--demo-bar-height)); }
 .demo-message { padding: 16px 24px; }
-.demo-lesson { max-width: 720px; margin: auto; padding: 24px; }
-.demo-lesson nav { display: flex; gap: 8px; flex-wrap: wrap; }
 @media (max-width: 600px) {
   .demo-bar { padding-inline: 8px; gap: 4px; }
   .demo-bar select, .demo-bar .btn { min-height: 44px; }
   .demo-bar select { font-size: var(--font-body); }
+}
+.showcase { max-width: 1160px; margin: auto; padding: 22px clamp(16px, 4vw, 52px) 42px; }
+.showcase nav, .showcase footer, .case-meta, .case-meta span, .case-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.showcase nav strong { color: var(--brand-blue); font-size: 18px; margin-right: auto; }
+.showcase nav strong span, .case-meta { color: var(--brand-pink); }
+.showcase h1 { font-size: clamp(30px, 4vw, 48px); color: var(--brand-blue); margin: 32px 0 10px; line-height: 1.2; }
+.showcase p { color: var(--text-secondary); line-height: 1.55; font-size: 16px; margin: 0; }
+.showcase > p { max-width: 74ch; }
+.case-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin: 28px 0; }
+.case-grid article { overflow: hidden; background: var(--surface); border-radius: 16px; border: 1px solid var(--stroke-subtle); display: flex; flex-direction: column; }
+.case-grid img { display: block; width: 100%; height: auto; aspect-ratio: 2.9; object-fit: cover; object-position: 65% 40%; }
+.case-grid section { display: flex; flex: 1; flex-direction: column; padding: clamp(16px,2vw,24px); }
+.case-meta { justify-content: space-between; gap: 6px; }
+.case-meta span { gap: 6px; color: var(--text-muted); }
+.case-grid h2 { font-size: 24px; line-height: 1.2; margin: 10px 0 8px; color: var(--brand-blue); }
+.case-grid p { margin-bottom: auto; }
+.case-result { margin-top: 10px; color: var(--brand-blue); }
+.case-actions { margin-top: 18px; gap: 8px; }
+.case-actions button, .showcase nav .btn, .showcase select { min-height: 44px; }
+.showcase footer { justify-content: space-between; color: var(--text-secondary); }
+.showcase footer a { color: var(--brand-pink); font-weight: 600; }
+@media (max-width: 760px) {
+  .case-grid { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .showcase nav strong { flex-basis: 100%; }
+  .showcase nav { justify-content: space-between; }
+  .showcase h1 { margin-top: 22px; }
+}
+@media (max-width: 430px) {
+  .demo-bar > span { font-size: 11px; line-height: 1.1; }
+  .demo-bar select { max-width: 105px; }
 }

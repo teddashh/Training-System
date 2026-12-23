@@ -116,14 +116,24 @@ def archive(path, files):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def manifest(course, files):
+def manifest(course, files, *, passing_score=0.80):
     title = html.escape(course['title'])
     objectives = ''.join('<imsss:objective objectiveID="QUIZ_'+b['id']+'" />' for l in course['lessons'] for b in l['blocks'] if b['type'] == 'quiz')
     return f'''<?xml version="1.0" encoding="UTF-8"?>
 <manifest identifier="{course['id']}" version="1" xmlns="http://www.imsglobal.org/xsd/imscp_v1p1" xmlns:adlcp="http://www.adlnet.org/xsd/adlcp_v1p3" xmlns:imsss="http://www.imsglobal.org/xsd/imsss" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.imsglobal.org/xsd/imscp_v1p1 imscp_v1p1.xsd http://www.adlnet.org/xsd/adlcp_v1p3 adlcp_v1p3.xsd http://www.imsglobal.org/xsd/imsss imsss_v1p0.xsd">
 <metadata><schema>ADL SCORM</schema><schemaversion>2004 4th Edition</schemaversion></metadata>
-<organizations default="ORG"><organization identifier="ORG"><title>{title}</title><item identifier="ITEM" identifierref="SCO"><title>{title}</title><imsss:sequencing><imsss:objectives><imsss:primaryObjective objectiveID="PRIMARYOBJ" satisfiedByMeasure="true"><imsss:minNormalizedMeasure>0.80</imsss:minNormalizedMeasure></imsss:primaryObjective>{objectives}</imsss:objectives><imsss:deliveryControls completionSetByContent="true" objectiveSetByContent="true"/></imsss:sequencing></item></organization></organizations>
+<organizations default="ORG"><organization identifier="ORG"><title>{title}</title><item identifier="ITEM" identifierref="SCO"><title>{title}</title><imsss:sequencing><imsss:objectives><imsss:primaryObjective objectiveID="PRIMARYOBJ" satisfiedByMeasure="true"><imsss:minNormalizedMeasure>{passing_score:.2f}</imsss:minNormalizedMeasure></imsss:primaryObjective>{objectives}</imsss:objectives><imsss:deliveryControls completionSetByContent="true" objectiveSetByContent="true"/></imsss:sequencing></item></organization></organizations>
 <resources><resource identifier="SCO" type="webcontent" adlcp:scormType="sco" href="index.html">{''.join('<file href="'+html.escape(name, quote=True)+'"/>' for name in sorted(files))}</resource></resources></manifest>'''
+
+
+def scorm_archive(path, course, files, *, passing_score=0.80):
+    files['imsmanifest.xml'] = manifest(course, files, passing_score=passing_score)
+    ET.fromstring(files['imsmanifest.xml'])
+    schemas = PLAYER / 'schemas/scorm2004'
+    for schema in schemas.rglob('*'):
+        if schema.is_file():
+            files[schema.relative_to(schemas).as_posix()] = schema.read_bytes()
+    return archive(path, files)
 
 
 def build(output, collection="original", source=None, references=None):
@@ -156,12 +166,8 @@ def build(output, collection="original", source=None, references=None):
         files['course-data.js'] = 'window.__SCORMLY_COURSE__ = '+json.dumps(course, ensure_ascii=False).replace('<', '\\u003c')+';\nwindow.__SCORMLY_SCORM__ = "2004";'
         files['NOTICE.txt'] = notice
         files['PLAYER-LICENSE.txt'] = (ROOT/'vendor/scormly/LICENSE').read_bytes()
-        files['imsmanifest.xml'] = manifest(course, files)
-        ET.fromstring(files['imsmanifest.xml'])
-        for schema in (PLAYER/'schemas/scorm2004').rglob('*'):
-            if schema.is_file(): files[str(schema.relative_to(PLAYER/'schemas/scorm2004'))] = schema.read_bytes()
         name = stem+'-scorm2004.zip'
-        sha = archive(output/name, files)
+        sha = scorm_archive(output/name, course, files)
         catalog.append({k:item[k] for k in ('title','description','category')} | {'key':stem,'cover':cover,'duration_minutes':max(3, len(item['topics'])*2), 'file':name,'sha256':sha,'source_file':source_name,'source_sha256':source_hash,'topics':[t['title'] for t in item['topics']]})
     exams = []
     exam_groups = awareness[:12]+workplace+developer if collection == 'original' else items + [workplace[0]]

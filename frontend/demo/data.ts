@@ -1,3 +1,4 @@
+import { cases } from './showcase/cases.ts';
 import {sampleClip, sampleLesson, type DemoLesson, type DemoStudy} from './lessons.ts';
 import type { TeachingTeam } from '../src/teaching.ts';
 import {sampleLearning} from './learning.ts';
@@ -55,10 +56,21 @@ export function createData(now = Date.now()) {
       'scene-tech-badge-access', 'scene-people-onboarding', 'scene-people-handshake', 'scene-office-video-call', 'ethics-and-conduct', 'scene-office-reception', 'scene-safety-forklift', 'scene-learning-mentoring'
     ][i], duration_minutes: [45, 30, 60, 40, 35, 50, 120, 45][i], published: i !== 7, blocks: [
       { type: 'heading', text: 'Before you begin' }, { type: 'text', text: descriptions[i] }, { type: 'heading', text: 'Put it into practice' }, { type: 'text', text: 'Pause, check the situation and ask your team lead when you are unsure.' }, { type: 'callout', text: 'Choose one action to apply in your next working day.' }
-    ], package: i === 3 ? { id: 'demo-digital-tools', version: '1', title, has_source: true } : null, progress: null, progress_known: true, enrolled_count: 0, assessments: [], venue: i === 6 ? 'onsite' : 'online', delivery_mode: [2, 6].includes(i) ? 'scheduled' : 'self_paced', server_time: relative(now, 0), release_at: null, requires_approval: i === 6, enrollment: null, can_learn: i !== 6, can_manage: true, reminders: i === 6, created_at: relative(now, -30 + i), sessions: i === 6 ? [
+    ], package: null, progress: null, progress_known: true, enrolled_count: 0, assessments: [], venue: i === 6 ? 'onsite' : 'online', delivery_mode: [2, 6].includes(i) ? 'scheduled' : 'self_paced', server_time: relative(now, 0), release_at: null, requires_approval: i === 6, enrollment: null, can_learn: i !== 6, can_manage: true, reminders: i === 6, created_at: relative(now, -30 + i), sessions: i === 6 ? [
       session(71, 7, 'Morning workshop', 'Training room A', 9), session(72, 14, 'Afternoon workshop', 'Training room A', 13, 30), session(73, -7, 'Previous workshop', 'Training room A', 9)
     ] : i === 2 ? [session(31, 3, 'Team collaboration session', 'Online', 10, 0, 1), session(32, 10, 'Practice session', 'Online', 14, 0, 1)] : []
   }));
+  for (const scenario of cases) {
+    const original = scenario.slug === 'digital-tools';
+    const course = original ? courses[3] : {...courses[3], id: courses.length + 1};
+    course.title = scenario.title.en;
+    course.description = scenario.summary.en;
+    course.cover = scenario.cover;
+    course.blocks = [];
+    course.duration_minutes = 4;
+    course.package = {id: 'demo-' + scenario.slug, version: '2004', title: course.title, has_source: false};
+    if (!original) courses.push(course);
+  }
   const questions: Question[] = [
     {
       id: 1, type: 'single', description: 'What should you do if an unexpected email asks for your company password?', options: ['Reply to the email', 'Report it to IT through the approved process', 'Forward it to everyone', 'Click the link to investigate'], solution: [1], points: 20
@@ -110,6 +122,7 @@ export function createData(now = Date.now()) {
       ...q, id: q.id!, category: 'Core training', archived: false, topic: '', language: 'en', tags: [], updated_at: relative(now, 0),
     }));
   return {
+    showcaseVersion: 1,
     learning: sampleLearning(),
     learnerViewUser: null as number|null,
     registrationKeys: {7: 'demo-forklift-link'} as Record<number, string>,
@@ -121,7 +134,9 @@ export function createData(now = Date.now()) {
     }]),
     trainingLinks: [] as (TrainingLink & {course:number})[], guestTrainingLink: '' as string, guestVerified: false, guestEmail: '', guestQuiz: 0, guestGeneral: '', trainingVisitors: [] as string[],
     scormActivity: [] as { id: number; course: number; user: number; started_at: string;
-      saved_at: string | null; status: string; feedback: string }[],
+      saved_at: string | null; status: string; feedback: string;
+      nonce: string; sequence: number; suspend: string; score?: string; success?: string;
+      interactions?: {id:string; description:string; response:string; result:string; latency:string}[] }[],
     starters: { TW: {}, US: {} } as Record<'TW' | 'US', Record<string, number>>,
     announcements: [] as Announcement[],
     costs: [] as {id:number; date:string; cents:number; kind:'expense' | 'income'; currency:string;

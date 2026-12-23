@@ -17,6 +17,17 @@ export function createState(storage?: Storage, now = Date.now()) {
       saved.topics ??= [];
       saved.announcements ??= [];
       saved.budgets ??= {};
+      if (!saved.showcaseVersion) {
+        // An existing tab can already have authored courses at ID 9 and beyond.
+        let next = Math.max(8, ...saved.courses.map(c => c.id));
+        for (const course of data.courses.filter(c => c.package)) {
+          if (course.id === 4) {
+            const existing = saved.courses.find(c => c.package?.id === course.package?.id);
+            if (existing) existing.package = course.package;
+          } else saved.courses.push({...course, id: ++next});
+        }
+        saved.showcaseVersion = data.showcaseVersion;
+      }
       data = saved;
     } else if (saved) {
       storage?.removeItem(storageKey);

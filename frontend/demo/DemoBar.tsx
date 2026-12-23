@@ -7,7 +7,7 @@ import { reloadApp } from './reload';
 import type { DemoState } from './state';
 import './demo.css';
 
-export default function DemoBar({ state }: { state: DemoState }) {
+export default function DemoBar({ state, gallery }: { state: DemoState; gallery: boolean }) {
   const locale = useLocale();
   const initialLocale = useRef(locale);
   const userId = useSyncExternalStore(state.subscribe, () => state.data.userId);
@@ -24,13 +24,14 @@ export default function DemoBar({ state }: { state: DemoState }) {
   return <>
     <div className="demo-bar" role="region" aria-label={t('Demo')}>
       <span>{t('Demo · synthetic data')}</span>
-      <select aria-label={t('Demo view')} value={userId === null ? '' : state.data.view} onChange={event => { state.switchView(event.target.value as typeof state.data.view); if (event.target.value === 'teacher') window.location.assign(appPath('/authoring')); else if (routePath().startsWith('/register')) reloadApp(); else window.location.assign(appPath('/my-training')); }}>
+      {!gallery && userId != null && <a className="btn small" href={appPath('/')}>SCORM</a>}
+      <select aria-label={t('Demo view')} value={userId === null ? '' : state.data.view} onChange={event => { state.switchView(event.target.value as typeof state.data.view); if (gallery) reloadApp(); else if (event.target.value === 'teacher') window.location.assign(appPath('/authoring')); else if (routePath().startsWith('/register')) reloadApp(); else window.location.assign(appPath('/my-training')); }}>
         <option value="" disabled hidden>{t('Sign in')}</option>
         <option value="admin">{t('Administrator')}</option>
         <option value="teacher">{t('Teaching staff')}</option>
         <option value="learner">{t('Learner')}</option>
       </select>
-      <button type="button" className="btn small" onClick={() => { state.reset(); try { sessionStorage.removeItem('training-registration'); } catch { /* Storage is optional. */ } window.location.assign(appPath('/my-training')); }}>{t('Reset')}</button>
+      <button type="button" className="btn small" onClick={() => { state.reset(); try { sessionStorage.removeItem('training-registration'); } catch { /* Storage is optional. */ } window.location.assign(appPath(gallery ? '/' : '/my-training')); }}>{t('Reset')}</button>
     </div>
     {message && <Modal title={t('Demo')} onClose={() => setMessage('')}><p className="demo-message" role="status">{message}</p></Modal>}
   </>;

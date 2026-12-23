@@ -43,7 +43,7 @@ test('fixtures keep local session and deadline times at every load hour, includi
     const load = new Date(2026, month, 1, hour, 59, 59, 999);
     load.setDate(load.getDate() + offset);
     const now = load.getTime(), data = createData(now);
-    assert.equal(data.users.length, 12); assert.equal(data.courses.length, 8); assert.equal(data.exams.length, 3);
+    assert.equal(data.users.length, 12); assert.equal(data.courses.length, 11); assert.equal(data.exams.length, 3);
     const expected = [[71, 7, 9, 0, 11, 0], [72, 14, 13, 30, 15, 30], [73, -7, 9, 0, 11, 0], [31, 3, 10, 0, 11, 0], [32, 10, 14, 0, 15, 0]];
     for (const [id, days, startHour, startMinute, endHour, endMinute] of expected) {
       const session = data.courses.flatMap(c => c.sessions).find(s => s.id === id)!;
@@ -607,7 +607,7 @@ test('question-bank returns 7 active questions with archived: false and full ban
 test('exams/link-options returns courses by default, quizzes when ?quizzes=1, and exam course_links carry linked course id and title', async () => {
   const { call } = setup();
   const courses = await call<{ id: number; title: string; published: boolean }[]>('exams/link-options/');
-  assert.equal(courses.length, 8);
+  assert.equal(courses.length, 11);
   assert.deepEqual(courses[0], { id: 1, title: 'Information security & data privacy', published: true });
   const quizzes = await call<(Exam & { gated: boolean })[]>('exams/link-options/?quizzes=1');
   assert.equal(quizzes.length, 3);
@@ -655,14 +655,15 @@ test('POST courses/:id/complete marks text courses completed and rejects SCORM o
 test('POST scorm/:id/commit records partial and completed SCORM progress on the enrollment', async () => {
   const { state, call } = setup();
   state.switchView('learner');
+  const {nonce} = await call<{nonce:string}>('scorm/demo-digital-tools/launch/', 'POST');
   const slide2 = await call<{ completed: boolean; progress: number; progress_known: boolean }>('scorm/demo-digital-tools/commit/', 'POST', {
-    nonce: 'demo-course-preview',
+    nonce, sequence: 1,
     cmi: { 'cmi.core.lesson_status': 'incomplete', 'cmi.progress_measure': String(2 / 3) },
   });
   assert.deepEqual(slide2, { completed: false, progress: 67, progress_known: true });
   assert.equal((await call<Course>('courses/4/')).progress, 67);
   const slide3 = await call<{ completed: boolean; progress: number; progress_known: boolean }>('scorm/demo-digital-tools/commit/', 'POST', {
-    nonce: 'demo-course-preview',
+    nonce, sequence: 2,
     cmi: { 'cmi.core.lesson_status': 'completed', 'cmi.progress_measure': '1' },
   });
   assert.deepEqual(slide3, { completed: true, progress: 100, progress_known: true });
@@ -1239,9 +1240,9 @@ test('SCORM review keeps sessions and instructor feedback scoped to the active l
   state.switchView('learner');
   const path = 'courses/4/scorm-sessions/';
   assert.equal(route('GET', path).status, 403);
-  await call('scorm/demo-digital-tools/launch/', 'POST');
+  const {nonce} = await call<{nonce:string}>('scorm/demo-digital-tools/launch/', 'POST');
   await call('scorm/demo-digital-tools/commit/', 'POST', {
-    nonce: 'demo-course-preview', cmi: { 'cmi.core.lesson_status': 'completed' },
+    nonce, sequence: 1, cmi: { 'cmi.core.lesson_status': 'completed' },
   });
   const own = await call<{items: {id:number, status:string}[]}>(path + '?mine=1');
   assert.equal(own.items.length, 1);
@@ -1739,4 +1740,58 @@ test('programming requires a configured service and is never scored by demo arit
   assert.equal(questionPoints(q,'0'), null);
   assert.equal((await route('POST','question-bank/',undefined,q).json()).detail, notSaved);
   assert.equal((await route('POST','exams/',undefined,{questions:[q]}).json()).detail, notSaved);
+});
+
+test('SCORM reports keep answers, failures and bookmarks separate by launch and learner', async () => {
+  const {state, call, route} = setup();
+  const root = 'scorm/demo-digital-tools/';
+  const launch = () => call<{nonce:string;url:string}>(root+'launch/', 'POST');
+  const commit = (nonce:string, sequence:number, cmi:Record<string,string>) =>
+    route('POST', root+'commit/', undefined, {nonce,sequence,cmi}).status;
+  const bookmark = (url:string) => new URLSearchParams(url.split('#')[1]).get('suspend');
+  const first = await launch();
+  const partial = {'cmi.suspend_data':'[[1]]','cmi.progress_measure':'0.25'};
+  assert.equal(commit(first.nonce, 1, partial), 200);
+  const second = await launch();
+  assert.notEqual(first.nonce, second.nonce);
+  assert.equal(bookmark(second.url), '[[1]]');
+  assert.equal(commit(first.nonce, 2, partial), 409);
+  assert.equal(commit(second.nonce, 1, {
+    'cmi.completion_status':'completed', 'cmi.success_status':'failed', 'cmi.score.raw':'0',
+    'cmi.interactions.0.id':'verify', 'cmi.interactions.0.description':'Check invoice',
+    'cmi.interactions.0.learner_response':'A[,]C', 'cmi.interactions.0.result':'incorrect',
+  }), 200);
+  assert.equal(commit(second.nonce, 1, partial), 409);
+  const report = await call<{items:{score:string;success:string;interactions:{response:string}[]}[]}>('courses/4/scorm-sessions/?mine=1');
+  assert.equal(report.items[0].score, '0');
+  assert.equal(report.items[0].success, 'failed');
+  assert.equal(report.items[0].interactions[0].response, 'A, C');
+  assert.ok(!bookmark((await launch()).url));
+  state.switchView('learner');
+  assert.ok(!bookmark((await launch()).url));
+  assert.equal(commit(second.nonce, 2, partial), 409);
+});
+
+test('localized scenarios remain playable after upgrading an older tab without overwriting its own courses', async () => {
+  const {state, storage, now, call} = setup();
+  const catalogue = await call<Course[]>('courses/');
+  assert.equal(catalogue.filter(c => c.package?.version === '2004').length, 4);
+  const old = JSON.parse(JSON.stringify(state.data));
+  delete old.showcaseVersion;
+  old.courses = old.courses.slice(0, 8);
+  old.courses.push({...old.courses[0],id:9,title:'My own draft'});
+  storage.setItem(storageKey, JSON.stringify(old));
+  const restored = createState(storage, now);
+  assert.equal(restored.data.courses.find(c => c.id === 9)?.title, 'My own draft');
+  assert.equal(new Set(restored.data.courses.map(c => c.id)).size, 12);
+  const simulations = restored.data.courses.filter(c => c.package);
+  assert.equal(simulations.length, 4);
+  restored.save();
+  assert.equal(createState(storage, now).data.courses.length, 12);
+  state.switchView('learner');
+  for (const course of catalogue.filter(c => c.package)) {
+    assert.equal((await call<Course>('courses/' + course.id + '/')).can_learn, true);
+    const {url} = await call<{url:string}>('scorm/' + course.package!.id + '/launch/', 'POST');
+    assert.equal(new URLSearchParams(url.split('#')[1]).get('package'), course.package!.id);
+  }
 });

@@ -328,5 +328,90 @@
     "en": "Training System",
     "zh-TW": "Training System",
     "es": "Training System"
+  },
+  "Open workspace": {
+    "en": "Open workspace",
+    "zh-TW": "進入工作區",
+    "es": "Abrir espacio"
+  },
+  "Make the call": {
+    "en": "Make the call",
+    "zh-TW": "換你來做決定",
+    "es": "Tú decides"
+  },
+  "Inspect the evidence, choose a response and see the outcome. Close a lesson to resume it or inspect your SCORM record in this tab.": {
+    "en": "Inspect the evidence, choose a response and see the outcome. Close a lesson to resume it or inspect your SCORM record in this tab.",
+    "zh-TW": "從現場紀錄找線索，做決定，看看結果。關閉課程後，在同一分頁可續讀或查看逐題紀錄。",
+    "es": "Examina las pistas, decide y observa el resultado. Cierra la lección para retomarla o consultar tu informe en esta pestaña."
+  },
+  "Course unavailable": {
+    "en": "Course unavailable",
+    "zh-TW": "目前無法開啟這門課",
+    "es": "Curso no disponible"
+  },
+  "4 min": {
+    "en": "4 min",
+    "zh-TW": "4 分鐘",
+    "es": "4 min"
+  },
+  "Play scenario": {
+    "en": "Play scenario",
+    "zh-TW": "開始挑戰",
+    "es": "Iniciar caso"
+  },
+  "All attempts": {
+    "en": "All attempts",
+    "zh-TW": "全班紀錄",
+    "es": "Ver grupo"
+  },
+  "Use the demo bar to switch roles. Reset clears all demo activity.": {
+    "en": "Use the demo bar to switch roles. Reset clears all demo activity.",
+    "zh-TW": "上方可切換示範身分。「重設」會清除所有示範紀錄。",
+    "es": "Cambia de rol en la barra superior. Restablecer borra toda la actividad de demostración."
+  },
+  "Browse the Taiwan and US course libraries": {
+    "en": "Browse the Taiwan and US course libraries",
+    "zh-TW": "瀏覽台灣與美國課庫",
+    "es": "Explorar los cursos de Taiwán y EE. UU."
+  },
+  "The missing twelve": {
+    "en": "The missing twelve",
+    "zh-TW": "消失的十二件",
+    "es": "Las doce piezas que faltan"
+  },
+  "The dashboard says 120. Only 108 are on the cart. Reconcile the lot before the truck leaves.": {
+    "en": "The dashboard says 120. Only 108 are on the cart. Reconcile the lot before the truck leaves.",
+    "zh-TW": "看板寫著 120 件，推車上卻只有 108 件。貨車快到了，你要怎麼交班？",
+    "es": "El tablero indica 120 piezas. El carro solo lleva 108. Cuadra el lote antes de que salga el camión."
+  },
+  "The 4 p.m. wire": {
+    "en": "The 4 p.m. wire",
+    "zh-TW": "四點前的匯款指示",
+    "es": "La transferencia de las cuatro"
+  },
+  "A familiar supplier wants new bank details on file today. Decide whom you can trust before the cutoff.": {
+    "en": "A familiar supplier wants new bank details on file today. Decide whom you can trust before the cutoff.",
+    "zh-TW": "老供應商來信要求當天換帳戶。銀行快截止了，你要跟誰確認？",
+    "es": "Un proveedor habitual pide cambiar la cuenta hoy. Verifica a quién llamar antes del cierre."
+  },
+  "Did we promise delivery?": {
+    "en": "Did we promise delivery?",
+    "zh-TW": "AI 把預計寫成保證？",
+    "es": "¿Prometimos la entrega?"
+  },
+  "Compare a sales draft with the production record. Catch a promise that nobody approved.": {
+    "en": "Compare a sales draft with the production record. Catch a promise that nobody approved.",
+    "zh-TW": "比對生管紀錄和 AI 回信，攔下沒有人核准的交期承諾。",
+    "es": "Compara el borrador de IA con el parte de producción y detecta compromisos sin aprobar."
+  },
+  "Four copies, one deadline": {
+    "en": "Four copies, one deadline",
+    "zh-TW": "四份檔案，哪份才算數？",
+    "es": "Cuatro copias y un plazo"
+  },
+  "Rescue a proposal after four reviewers email conflicting edits. Recover one missing section without losing new work.": {
+    "en": "Rescue a proposal after four reviewers email conflicting edits. Recover one missing section without losing new work.",
+    "zh-TW": "四位審稿人各寄回不同版本。找回被刪的段落，同時保住最新修改。",
+    "es": "Cuatro revisores devuelven copias distintas. Recupera una sección sin perder los cambios nuevos."
   }
 }
