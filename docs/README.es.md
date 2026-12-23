@@ -22,7 +22,11 @@ Como administrador, abre **Actividad del grupo** para dejar comentarios. La plat
 
 En **Configuración del curso → Evaluación del curso**, marca **Abrir el examen al completar el curso** para un curso a tu ritmo con un examen para participantes vinculados. Los nuevos borradores de Taiwán y EE. UU. ya tienen esta opción activa. Se conservan los ajustes anteriores. Otra asignación, invitación o curso puede dar acceso por separado. [Configurar el acceso](OPERATIONS.md#regional-courses-and-exams).
 
-El reproductor y el espacio de trabajo se cargan bajo demanda. La mediana del tamaño de JavaScript decodificado al mostrar las cuatro fichas fue de 578.404 bytes en siete sesiones nuevas de Chromium local tras el calentamiento.
+Para probarlo en tu instalación, descarga como administrador el ZIP y el **Examen de muestra con respuestas (JSON)** de la misma ficha. Sube el ZIP como curso a tu ritmo. En **Evaluación del curso → Importar un borrador de examen**, selecciona el JSON, revisa el título y el número de preguntas y pulsa **Importar borrador**. Comprueba las preguntas y la condición de acceso. Publica el curso y el examen por separado. Las respuestas de ejemplo son públicas. Sustituye las preguntas antes de una evaluación real.
+
+Puedes vincular varios exámenes a un curso. La ficha muestra el resultado y el tiempo de espera de cada examen disponible. Con 10.000 registros locales, la mediana de procesamiento de la primera página de actividad pasó de 3,051 a 0,489 ms. [Formato de importación en inglés](OPERATIONS.md#import-a-companion-exam) · [Auditoría en chino tradicional](E2E-AUDIT.zh-TW.md)
+
+El reproductor y el espacio de trabajo se cargan bajo demanda. La mediana del tamaño de JavaScript decodificado al mostrar las cuatro fichas fue de 582.991 bytes en siete sesiones nuevas de Chromium local tras el calentamiento.
 
 ## Qué puedes hacer
 

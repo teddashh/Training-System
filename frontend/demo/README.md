@@ -22,6 +22,14 @@ The demo runs the same SCORM 2004 runtime and reporting components as the applic
 
 Open [Settings in the demo](https://teddashh.github.io/Training-System/demo/?route=%2FTraining-System%2Fdemo%2Fsettings) as Administrator and select **Browse courses**. Choose Taiwan or the United States, preview the answer explanations and add drafts. Each new paper opens through the course after the learner completes it. Under **Course settings → Course assessment**, use **Open this exam after course completion** to change that link. Reopening the same catalogue marks imported courses as already added. Use **Reset** to start over. Changes expire when the tab closes or the demo reloads on another day.
 
+## Take the examples to another installation
+
+As Administrator, download **Sample exam with answers (JSON)** alongside the course ZIP. For example, the English handover pair is `handover-en.zip` and `handover-en.exam.json`. Both use the same language. Vite builds the paper from the gallery question bank and leaves it outside the lesson package. Anyone can download these samples. Never put real answer keys on Pages.
+
+In the [course editor](../../docs/OPERATIONS.md#import-a-companion-exam), import the JSON as a draft. Check the completion condition and the preview before publishing. To add a second paper, choose **Existing quiz → Attach quiz**. Completing one lesson package can open several exams. Each keeps its own rules, score and retry clock. Use **Class activity** to review sessions or give feedback and open the exam result to review the grade.
+
+In the demo, account, group, department and employment grants are evaluated for the current user. Each approved course link is evaluated separately. A direct grant can open a paper earlier than a scheduled course link. Opening the workspace with `?lang=es&route=%2FTraining-System%2Fdemo%2Fsettings` selects Spanish while preserving the destination.
+
 ## Build and test
 
 Install the frontend dependencies and put Python 3.10 or newer on the path. Vite invokes `scripts/build_showcase.py` to produce twelve single-SCO archives in `frontend/dist-demo/courses/`. Each contains the activity, artwork, runtime adapter, manifest, schemas and license. Run the browser test against the isolated demo LMS used by CI.

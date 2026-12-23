@@ -22,7 +22,11 @@ As **Administrator**, use **Class activity** to leave feedback on a learner’s 
 
 In **Course settings → Course assessment**, choose **Open this exam after course completion** for a self-paced course with a linked participant exam. New Taiwan and US drafts start with this setting. Existing links keep their previous timing. A separate assignment, invitation or another course can still grant access. [Configure exam release](docs/OPERATIONS.md#regional-courses-and-exams).
 
-In local Chromium, the median initial JavaScript size for the four cards was 578,404 decoded bytes across seven fresh sessions after warm-up. The player and workspace load on demand.
+To try this in your own installation, download both files from one card as Administrator. Upload the **SCORM Course ZIP** as a self-paced course. In **Course assessment → Import an exam draft**, select **Sample exam with answers (JSON)** and confirm the title and question count. Review the questions, check the completion rule and publish the course and exam separately. The sample answers are public. Replace them before using the paper for a real assessment.
+
+A card now lists every available paper with its own result and retry time. To change the selection, attach or detach exams in the course editor. The demo reads at most 21 matching sessions for a 20-row activity page. In a local test with 10,000 records, median first-page processing fell from 3.051 to 0.489 ms. [Import contract](docs/OPERATIONS.md#import-a-companion-exam) · [End-to-end audit in Traditional Chinese](docs/E2E-AUDIT.zh-TW.md)
+
+In local Chromium, the median initial JavaScript size for the four cards was 582,991 decoded bytes across seven fresh sessions after warm-up. The player and workspace load on demand.
 
 ## What you can do
 

@@ -240,8 +240,8 @@
     },
     "works": [
       {
-        "en": "All four courses were tested from lesson one to the submitted exam at 320, 390, 768 and 1280 pixels in Chromium. The four cards initially loaded a median of 578,404 decoded JavaScript bytes in seven fresh local sessions after warm-up.",
-        "zh": "四門課均在 Chromium 以 320、390、768 與 1280 像素寬度，從第一節實測到交卷。本機暖機後開啟 7 個新工作階段，初次顯示四張課程卡的 JavaScript 解碼大小中位數為 578,404 位元組。"
+        "en": "All four courses passed a Chromium check at 320, 390, 768 and 1280 pixels. A score of 60 allowed a retry and 80 passed. Median initial JavaScript was 582,991 decoded bytes across seven fresh local sessions after warm-up.",
+        "zh": "四門課均在 Chromium 以 320、390、768 與 1280 像素寬度實測。第一次考 60 分可重考，第二次 80 分通過。暖機後開啟 7 個新工作階段，初次顯示四張課程卡的 JavaScript 解碼大小中位數為 582,991 位元組。"
       },
       {
         "en": "In a local SQLite benchmark with 400 versions, median history lookup fell from 46.0 ms to 16.2 ms. All 31 measured pairs returned identical results.",
@@ -256,8 +256,8 @@
         "zh": "除了設定內建的兩地課程庫，還能用原有工具建置 60 門課程、163 個情境單元及 20 份考試草稿範本。"
       },
       {
-        "en": "Follow prerequisites through a multi-lesson SCORM course. Return to unfinished work, retry a failed section and check chapter results.",
-        "zh": "沿著先修條件完成多單元 SCORM 課程。返回未完成的教材、重試未通過的單元，再查看章節結果。"
+        "en": "SCORM activities can hide a direct choice based on progress while keeping normal lesson order. Optional, ungraded material can be skipped. The activity report stops at the first match beyond the page. With 10,000 local demo records the median first page took 0.489 ms, down from 3.051 ms.",
+        "zh": "SCORM 教材能按進度隱藏直接選取入口，保留正常上課順序，也能略過不計分的選修單元。活動報表找到下一頁的第一筆就停止。本機以一萬筆示範紀錄實測，第一頁處理時間中位數從 3.051 降至 0.489 毫秒。"
       },
       {
         "en": "Choose questions from pools, preview the exam and monitor saved answers. Managers can grant an individual retry.",
@@ -470,8 +470,8 @@
             "zh": "另行應試"
           },
           "note": {
-            "en": "Five questions",
-            "zh": "五題情境判斷"
+            "en": "Five decisions · 80% to pass",
+            "zh": "五題情境判斷，80 分通過"
           },
           "tone": "info",
           "icon": "check"
@@ -492,8 +492,8 @@
         }
       ],
       "caption": {
-        "en": "Return to the course card for exam instructions and results. Download any of twelve SCORM packages in English, Traditional Chinese or Spanish. They report completion. Your LMS handles the exam separately.",
-        "zh": "回到課程卡查看應試須知與成績。四門課各有繁中、英文和西班牙文版，共十二份 SCORM 教材可下載。教材回報完課紀錄，考試由學習平台另行指派。"
+        "en": "As Administrator, download a lesson ZIP and its separate sample exam with answers. Choose Course assessment → Import an exam draft. Review the questions and publish each item separately. A course card lists each available exam with its own result and retry time.",
+        "zh": "以管理員身分下載教材 ZIP 與附解答的講師範例試卷，四門課三種語言共 12 組。進入「課後測驗 → 匯入試卷草稿」，審題後分別發布。學員回到課程卡，可逐份查看成績和重考時間。"
       }
     },
     {
