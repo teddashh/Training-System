@@ -121,3 +121,34 @@ test('later sessions inherit an explicitly chosen venue zone until individually 
   assert.deepEqual(rows.map(s=>s.time_zone), ['America/Denver','America/New_York','America/Denver']);
   assert.equal(newSession(rows[0]).time_zone, 'America/Denver');
 });
+
+test('training sort handles date ties, cancellations and invalid times without mutating inputs', () => {
+  const instant = now.toISOString();
+  const make = (id: number, created: number, sessions: (string | null)[]) => ({
+    id, created_at: new Date(created).toISOString(), sessions: sessions.map((value, n) => ({
+      id: n, starts_at: value ?? instant, cancelled: !value,
+    })),
+  }) as unknown as Course;
+  const courses = [
+    make(1, 3, [null, 'invalid']), make(2, 7, []),
+    make(3, 30, [instant, instant]), make(4, 1, [instant]),
+    make(5, 7, [new Date(+now - 1).toISOString()]),
+  ];
+  const initial = structuredClone(courses);
+  assert.deepEqual(sortTrainings(courses, +now).map(c => c.id), [4, 3, 5, 2, 1]);
+  assert.deepEqual(courses, initial);
+});
+
+test('sort scans each session list only once even with overlapping schedules', () => {
+  let scans = 0;
+  const courses = Array.from({length: 60}, (_, i) => ({
+    id: i,
+    get sessions() {
+      scans++;
+      return [{ starts_at: new Date(+now + (i * 29 % 18) * 60000).toISOString(), cancelled: false }];
+    },
+  })) as unknown as Course[];
+  const sorted = sortTrainings(courses, +now);
+  assert.equal(sorted.length, courses.length);
+  assert.equal(scans, courses.length);
+});

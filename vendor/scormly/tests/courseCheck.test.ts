@@ -171,3 +171,14 @@ describe('checkCourse', () => {
     expect(hasBlockingIssues([...issues, { key: 'chkEmptyLesson' }])).toBe(true)
   })
 })
+
+test('draft problems stay out of publication checks, but an empty selection cannot be published', () => {
+  const source = course([[], [block('paragraph', { html: '<p>Read me</p>' })]], {
+    publishedLessonsOnly: true, contentLanguage: 'en',
+  })
+  expect(keys(source)).toEqual(['publishLessonFirst'])
+  source.lessons[1].status = 'published'
+  expect(checkCourse(source)).toEqual([])
+  source.lessons[0].status = 'published'
+  expect(keys(source)).toContain('chkEmptyLesson')
+})

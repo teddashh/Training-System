@@ -471,8 +471,10 @@ test('all advertised read routes respond; API authored text is translated at res
   const catalogue = { ...JSON.parse(readFileSync(new URL('../../shared/locales/messages.json', import.meta.url), 'utf8')), ...JSON.parse(readFileSync(new URL('./messages.json', import.meta.url), 'utf8')) };
   for (const language of ['en', 'zh-TW', 'es']) {
     const route = createRouter(state, { t: key => { if (key) assert.ok(catalogue[key]?.[language], `${language}: ${key}`); return catalogue[key]?.[language] || key; } });
+    const preview = await createRouter(state)('POST','exams/1/marks/regrades/',undefined,
+      {scope:'exam',action:'rescore',reason:'Review'}).json();
     for (const entry of routes.filter(r => r.read)) {
-      const path = entry.pattern.replace(':material','7').replace(':enrollment', '3').replace(':session', '73').replace(':id', entry.pattern.startsWith('attempts') || entry.pattern.startsWith('results/') ? 'demo-result-1' : entry.pattern.startsWith('courses') ? '7' : '1');
+      const path = entry.pattern.replace('regrades/:record/', 'regrades/' + preview.id + '/').replace(':material','7').replace(':enrollment', '3').replace(':session', '73').replace(':id', entry.pattern.startsWith('attempts') || entry.pattern.startsWith('results/') ? 'demo-result-1' : entry.pattern.startsWith('courses') ? '7' : '1');
       const protectedGuest=path==='guest/training/'||path.startsWith('guest/materials/');
       const query = path === 'settings/curriculum/' ? new URLSearchParams('country=US') : undefined;
       const response = route('GET', path, query, undefined, new Headers({'X-Material-Viewer':'1'}));
@@ -1425,4 +1427,123 @@ test('learner preview uses the live window and deadline without consuming exam a
   clock += 7 * day;
   assert.equal(route('GET', path).status, 404);
   assert.deepEqual(await route('GET', link).json(), []);
+});
+
+test('attempt grants are scoped, revocable and consumed once across learner view changes', async () => {
+  const now = Date.now();
+  const {state,route,call} = setup(now);
+  const exam = await call<Exam>('exams/', 'POST', {...poolDraft(), max_attempts:1});
+  const path = 'exams/' + exam.id + '/';
+  const key = state.data.users[2].username;
+  const data = {key, operation:'grant', starts_at:new Date(now).toISOString(), ends_at:new Date(now+60000).toISOString()};
+  state.switchView('learner');
+  const first = await call<Attempt>(path+'start/', 'POST');
+  await call('attempts/'+first.id+'/', 'POST', {answers:{}});
+  assert.equal(route('POST', path+'budget/',undefined,data).status,403);
+  state.switchView('admin');
+  await call(path+'budget/', 'POST', data);
+  assert.equal(route('POST', path+'budget/',undefined,data).status,400);
+  await call(path+'budget/', 'POST', {key,operation:'revoke'});
+  state.switchView('learner');
+  assert.equal((await call<Exam>(path)).attempts_remaining,0);
+  state.switchView('admin');
+  await call(path+'budget/', 'POST', data);
+  state.switchView('learner');
+  assert.equal((await call<Exam>(path)).extra_expires_at,data.ends_at);
+  const second = await call<Attempt>(path+'start/', 'POST');
+  assert.notEqual(first.id,second.id);
+  await call('attempts/'+second.id+'/', 'POST', {answers:{}});
+  assert.equal(route('POST', path+'start/').status,403);
+  state.switchView('admin');
+  await call(path+'budget/', 'POST', {key,limit:3});
+  state.switchView('learner');
+  assert.equal((await call<Exam>(path)).attempts_remaining,1);
+});
+
+test('demo regrading uses frozen variants and refuses stale or unauthorized changes', async () => {
+  const {state, route, call} = setup();
+  const exam = await call<Exam>('exams/', 'POST', poolDraft());
+  const root = 'exams/' + exam.id + '/';
+  const path = root + 'marks/regrades/';
+  state.switchView('learner');
+  const sitting = await call<Attempt>(root + 'start/','POST');
+  const key = String(sitting.questions[0].id);
+  const result = await call<Attempt>('attempts/' + sitting.id + '/', 'POST', {answers:{[key]:1}});
+  assert.equal(result.score,0);
+  assert.equal(route('GET',path).status,403);
+  state.switchView('admin');
+  const options = await call<{questions:{variant:string;points:number}[]}>(path+'?choices=1&scope=exam');
+  assert.equal(options.questions.length,3);
+  const variant = options.questions.find(q=>q.points===10)!.variant;
+  const body = {reason:'Key review',scope:'learner',attempt_id:sitting.id,variant,action:'replace',correction:{solution:[1]}};
+  const preview = route('POST',path,undefined,body);
+  assert.equal(preview.status,201);
+  const data = await preview.json();
+  assert.equal(data.attempt_count,1);
+  assert.equal(data.outcomes[0].after.score,10);
+  assert.deepEqual(data.regrade.question.options,['A','B']);
+  assert.deepEqual(data.regrade.question.solution,[0]);
+  assert.equal((await call<Attempt>('results/' + sitting.id + '/review/')).score,0);
+  const later = await route('POST',path,undefined,body).json();
+  const applied = await call(path+data.id+'/', 'POST');
+  assert.equal(applied.status,'applied');
+  assert.equal((await call(path+data.id+'/', 'POST')).status,'applied');
+  const reviewed = await call<Attempt>('results/' + sitting.id + '/review/');
+  assert.equal(reviewed.grading_revision,1);
+  assert.equal(reviewed.score,10);
+  assert.deepEqual(reviewed.questions[0].solution,[0]);
+  assert.equal(route('POST',path+later.id+'/').status,409);
+  const fresh = await route('POST',path,undefined,{scope:'attempt',attempt_id:sitting.id,reason:'Restore',action:'rescore'}).json();
+  assert.equal(fresh.outcomes[0].after.score,0);
+  state.switchView('learner');
+  assert.equal(route('GET',path + data.id + '/').status,403);
+  assert.equal(route('POST',path + fresh.id + '/').status,403);
+});
+
+test('attendance charts use approved effective marks, keep automatic evidence and reject cancelled writes', async () => {
+  const { call, state, route } = setup();
+  const url = 'courses/7/sessions/73/attendance/';
+  const row = state.data.enrollments.find(e => e.id === 10)!;
+  row.attended_at = new Date().toISOString();
+  const another = state.data.enrollments.find(e => e.id === 11)!;
+  another.status = 'removed';
+  const marked = await call<{counts: Record<string, number>}>(url, 'POST', {enrollment: row.id, attendance: 'absent'});
+  assert.deepEqual(marked.counts, {present: 1, absent: 1, no_record: 0});
+  const cleared = await call<typeof marked>(url, 'POST', {enrollment: row.id, attendance: ''});
+  assert.deepEqual(cleared.counts, {present: 2, absent: 0, no_record: 0});
+  const overview = await call<TrainingOverview>('courses/7/training/');
+  assert.equal(overview.sessions.find(s => s.id === 73)?.counts.present, 2);
+  state.data.courses[6].sessions.find(s => s.id === 73)!.cancelled = true;
+  assert.equal((await call<{can_mark: boolean}>(url)).can_mark, false);
+  assert.equal(route('POST', url, undefined, {all_present: true, attendance: 'present'}).status, 400);
+  state.switchView('learner');
+  assert.equal(route('GET', url).status, 403);
+});
+
+test('directory pages search all metadata, preserve full catalog lookups and cap stale pages', async () => {
+  const { call, state, route } = setup();
+  type Page<T> = {results: T[]; page: number; total: number; page_size: number};
+  for (const path of ['courses/', 'question-bank/']) {
+    const all = await call<{ id: number; description: string }[]>(path);
+    assert.ok(Array.isArray(all));
+    const requested = await call<Page<{ id: number }>>(path + '?page=999&page_size=1');
+    assert.equal(requested.page, all.length);
+    assert.equal(requested.results[0].id, all.at(-1)!.id);
+    assert.equal((await call<Page<unknown>>(path + '?page_size=999')).page_size, 100);
+    assert.equal(route('GET', path, new URLSearchParams('page=bad')).status, 400);
+  }
+  const bank = state.data.questionBank;
+  bank[0].tags = ['機台設定'];
+  bank[0].archived = true;
+  assert.equal((await call<Page<unknown>>('question-bank/?page=1&search=機台&archived=false')).total, 0);
+  assert.equal((await call<Page<unknown>>('question-bank/?page=1&search=機台&archived=true')).total, 1);
+  assert.equal((await call<Page<unknown>>('courses/?page=1&search=Forklift')).total, 1);
+  const user = state.data.users.at(-1)!;
+  user.is_active = false;
+  user.has_signed_in = false;
+  const people = await call<Page<{id: number}>>('users/?status=disabled&signed_in=no&page_size=1');
+  assert.deepEqual(people.results.map(r => r.id), [user.id]);
+  assert.equal((await call<Page<unknown>>('users/?status=active')).total, state.data.users.length - 1);
+  state.switchView('learner');
+  assert.equal(route('GET', 'question-bank/', new URLSearchParams('page=1')).status, 403);
 });

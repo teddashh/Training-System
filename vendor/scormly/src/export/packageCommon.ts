@@ -162,6 +162,7 @@ export async function addPlayer(
    *  for that LMS API first. */
   scormVersion?: '1.2' | '2004',
 ): Promise<string[]> {
+  if (course.settings?.publishedLessonsOnly && !course.lessons.length) throw new Error('No published lessons')
   const base = import.meta.env.BASE_URL
   const files: string[] = []
 

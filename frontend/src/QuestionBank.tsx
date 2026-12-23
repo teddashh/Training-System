@@ -1,15 +1,17 @@
+import BankExchange from "./BankExchange";
 import ChoiceOptions from "./ChoiceOptions";
 import QuestionAnswer from "./QuestionAnswer";
 import { acceptedAnswerText, answerProvided } from "./questionTypes";
 import { GradingGuide, GradingGuideEditor } from "./GradingGuide";
 import QuestionFigureEditor from "./QuestionFigureEditor";
 import QuestionFigure, { QuestionContent, questionPayload } from "./QuestionFigure";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import { useDirectoryPage } from "./useDirectoryPage";
 import { Plus, Search, Pencil, LibraryBig } from "lucide-react";
 import { api } from "./api";
 import { countLabel, t, useLocale } from "./i18n";
 import type { Question } from "./types";
-import { Badge, Empty, ErrorBox, Modal } from "./ui";
+import { Badge, Empty, ErrorBox, Modal, Pagination } from "./ui";
 import { questionTypes, questionTypeDefaults } from "./questionTypes";
 import StructuredQuestionFields from "./StructuredQuestionFields";
 import TextAnswerFields from "./TextAnswerFields";
@@ -26,9 +28,25 @@ function labels(q: BankQuestion) {
   return [q.topic, q.language, ...(q.tags || [])].filter(Boolean).join(" · ");
 }
 
-function matches(q: BankQuestion, search: string) {
-  return [q.description, q.category, labels(q)].join(" ").toLowerCase().includes(search.trim().toLowerCase());
+function useBankPage(open: boolean) {
+  const [archived, setArchived] = useState(false);
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
+  const { data, loading, error, reload } = useDirectoryPage<BankQuestion>('question-bank/', {
+    search, archived: String(archived), page, page_size: pageSize,
+  }, open);
+  return {
+    rows: data.results, loading, error, reload, search, archived,
+    filter: (term: string) => { setSearch(term); setPage(1); },
+    showArchived: (value: boolean) => { setArchived(value); setPage(1); },
+    pager: <Pagination page={data.page} pageSize={pageSize} total={data.total} loading={loading} onPage={setPage}
+      onPageSize={size => { setPageSize(size); setPage(1); }} label={t('Question pages')}
+      countText={countLabel(data.total, 'Page {page} of {pages} · {count} question', 'Page {page} of {pages} · {count} questions')} />,
+  };
 }
+
+export type BankPage = ReturnType<typeof useBankPage>;
 
 function TryQuestion({ q, close }: { q: BankQuestion; close: () => void }) {
   const [answer, setAnswer] = useState<string | number | number[]>();
@@ -80,27 +98,13 @@ export function BankPicker({
   disabled?: boolean;
 }) {
   useLocale();
-  const [rows, setRows] = useState<BankQuestion[]>([]),
-    [selected, setSelected] = useState<number[]>([]),
-    [search, setSearch] = useState("");
-  const [open, setOpen] = useState(false),
-    [error, setError] = useState("");
-  const request = useRef(0);
-  const [loading, setLoading] = useState(false);
-  function close() { request.current++; setOpen(false); setSelected([]); setRows([]); setLoading(false); }
-  async function load() {
-    if (open) { close(); return; }
-    const current = ++request.current;
-    setOpen(true); setRows([]); setSelected([]); setError(""); setLoading(true);
-    try {
-      const result = await api<BankQuestion[]>("question-bank/");
-      if (request.current === current) setRows(result.filter(q => !q.archived));
-    } catch (e) { if (request.current === current) setError((e as Error).message); }
-    finally { if (request.current === current) setLoading(false); }
-  }
+  const [open, setOpen] = useState(false);
+  const [selected, setSelected] = useState<BankQuestion[]>([]);
+  const { rows, loading, error, search, filter, pager, reload } = useBankPage(open);
+  function close() { setOpen(false); setSelected([]); filter(''); }
   return (
     <section className="bank-picker">
-      <button type="button" className="btn" onClick={load} disabled={disabled}>
+      <button type="button" className="btn" onClick={() => setOpen(true)} disabled={disabled}>
         <LibraryBig size={16} />
         {t(onPractice ? "Select practice questions" : "Add from question bank")}
       </button>
@@ -115,22 +119,21 @@ export function BankPicker({
               aria-label={t("Search question bank")}
               placeholder={t("Search question bank")}
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => filter(e.target.value)}
             />
-            <div className="bank-picker-list">
-              {rows
-                .filter(q => matches(q, search))
-                .map((q) => (
+            <div className="bank-picker-list" aria-busy={loading}>
+              {loading && <p role="status">{t("Loading…")}</p>}
+              {rows.map((q) => (
                   <div className="bank-picker-question" key={q.id}>
                   <label className="checkbox">
                     <input
                       type="checkbox"
-                      checked={selected.includes(q.id)}
+                      checked={selected.some(item => item.id === q.id)}
                       onChange={(e) =>
                         setSelected(
                           e.target.checked
-                            ? [...selected, q.id]
-                            : selected.filter((id) => id !== q.id),
+                            ? [...selected, q]
+                            : selected.filter(item => item.id !== q.id),
                         )
                       }
                     />
@@ -144,23 +147,22 @@ export function BankPicker({
                   <QuestionFigure question={q} />
                   </div>
                 ))}
-              {!loading && !rows.length && (
+              {!loading && !error && !rows.length && (
                 <p>
-                  {t("Create reusable questions in the question bank first.")}
+                  {t(search ? "No questions to show" : "Create reusable questions in the question bank first.")}
                 </p>
               )}
             </div>
-            <div className="bank-picker-error"><ErrorBox message={error} /></div>
+            {pager}
+            {error && <div><ErrorBox message={error} /><button type="button" className="btn" onClick={reload}>{t("Try again")}</button></div>}
             <button
               type="button"
               className="btn primary"
               disabled={!selected.length}
               onClick={() => {
-                if (onPractice) onPractice(rows.filter(q => selected.includes(q.id)));
+                onPractice?.(selected);
                 onAdd?.(
-                  rows
-                    .filter((q) => selected.includes(q.id))
-                    .map((q) => ({
+                  selected.map((q) => ({
                       description: q.description,
                       type: q.type,
                       options: [...q.options],
@@ -195,24 +197,10 @@ export function BankPicker({
 
 export default function QuestionBank() {
   useLocale();
-  const [rows, setRows] = useState<BankQuestion[]>([]),
-    [search, setSearch] = useState(""),
-    [archived, setArchived] = useState(false);
+  const page = useBankPage(true);
+  const { rows, loading, error, search, filter, pager, reload, archived, showArchived } = page;
   const [trial, setTrial] = useState<BankQuestion>();
-  const [editing, setEditing] = useState<BankQuestion | null | undefined>(),
-    [error, setError] = useState("");
-  const load = () =>
-    api<BankQuestion[]>("question-bank/")
-      .then(setRows)
-      .catch((e) => setError(e.message));
-  useEffect(() => {
-    void load();
-  }, []);
-  const visible = rows.filter(
-    (q) =>
-      q.archived === archived &&
-      matches(q, search),
-  );
+  const [editing, setEditing] = useState<BankQuestion | null>();
   return (
     <>
       <div className="page-heading">
@@ -221,22 +209,25 @@ export default function QuestionBank() {
           <h1>{t("Question bank")}</h1>
 
         </div>
-        <button className="btn primary" onClick={() => setEditing(null)}>
-          <Plus size={17} />
-          {t("Create question")}
-        </button>
+        <div className="heading-actions">
+          <BankExchange page={page} />
+          <button className="btn primary" onClick={() => setEditing(null)}>
+            <Plus size={17} />
+            {t("Create question")}
+          </button>
+        </div>
       </div>
       <div className="toolbar">
         <div className="tabs">
           <button
             className={!archived ? "active" : ""}
-            onClick={() => setArchived(false)}
+            onClick={() => showArchived(false)}
           >
             {t("Active questions")}
           </button>
           <button
             className={archived ? "active" : ""}
-            onClick={() => setArchived(true)}
+            onClick={() => showArchived(true)}
           >
             {t("Archived")}
           </button>
@@ -247,12 +238,14 @@ export default function QuestionBank() {
             aria-label={t("Search question bank")}
             placeholder={t("Search question bank")}
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => filter(e.target.value)}
           />
         </div>
       </div>
       <ErrorBox message={error} />
-      <div className="panel table-panel question-bank-table">
+      {error && <button type="button" className="btn" onClick={reload}>{t("Try again")}</button>}
+      {loading && <p role="status">{t("Loading…")}</p>}
+      <div className="panel table-panel question-bank-table" aria-busy={loading}>
         <div className="table-scroll">
           <table>
             <thead>
@@ -265,7 +258,7 @@ export default function QuestionBank() {
               </tr>
             </thead>
             <tbody>
-              {visible.map((q) => (
+              {rows.map((q) => (
                 <tr key={q.id}>
                   <td data-label={t("Question")} className="bank-description"><QuestionContent question={q} heading="span" /></td>
                   <td data-label={t("Category")}>
@@ -288,19 +281,20 @@ export default function QuestionBank() {
             </tbody>
           </table>
         </div>
-        {!visible.length && (
+        {!loading && !error && !rows.length && (
           <Empty
             title={t("No questions to show")}
 
           />
         )}
       </div>
+      {pager}
       {trial && <TryQuestion q={trial} close={() => setTrial(undefined)} />}
       {editing !== undefined && (
         <BankEditor
           question={editing}
           onClose={() => setEditing(undefined)}
-          onSaved={load}
+          onSaved={reload}
         />
       )}
     </>

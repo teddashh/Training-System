@@ -47,6 +47,10 @@ export function warmExportChunks(): void {
  */
 export function requestExport(target: ExportTarget): void {
   const issues = checkCourse(useCourseStore.getState().course)
+  if (issues.some(issue => issue.key === 'publishLessonFirst')) {
+    toast({ id: 'publish-lesson', tone: 'error', message: translate('common', 'publishLessonFirst') })
+    return
+  }
   // Info-level hints alone don't interrupt the export; they're listed only when
   // the dialog opens for a real warning.
   if (hasBlockingIssues(issues)) useExportStore.setState({ pending: { target, issues } })

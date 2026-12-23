@@ -3,6 +3,9 @@ import usa from '../../shared/curriculum/US.json' with { type: 'json' };
 import {trainingLinkOptions,quizLinkOptions,timingOptions,materialIsVideo} from '../src/materialSettings.ts';
 import { courseSections, gradeCsv, gradeRow, normalizePolicy } from './courseGrades.ts';
 import { availableQuestions, markPreview, recordAnswers } from './paperAnswers.ts';
+import { questionPoints, scoreAttempt } from './grading.ts';
+import { applyRegrade, prepareRegrade, selectPapers, variants, type DemoRegrade } from './regrading.ts';
+export { questionPoints, scoreAttempt } from './grading.ts';
 import { planPaper } from './questionPools.ts';
 import { importParticipants } from './participantImport.ts';
 import { missingRequirement, registrationWindow, saveCourse } from './admission.ts';
@@ -18,6 +21,7 @@ export const notSaved = 'This demo does not save this change.';
 export const notAvailable = 'Not available in this demo.';
 // This is the router's actual dispatch table, also checked against frontend call sites.
 const reads = [
+  'exams/:id/marks/regrades/', 'exams/:id/marks/regrades/:record/',
   'courses/:id/scorm-sessions/',
   'courses/:id/grades/',
   'settings/curriculum/',
@@ -36,6 +40,7 @@ const reads = [
   'attempts/:id/reopenings/:record/', 'exams/:id/marks/imports/:record/',
 ];
 const writes = [
+  'exams/:id/marks/regrades/', 'exams/:id/marks/regrades/:record/',
   'courses/:id/grades/',
   'courses/', 'users/import/',
   'courses/:id/scorm-sessions/',
@@ -43,7 +48,7 @@ const writes = [
   'courses/:id/materials/uploads/', 'courses/:id/materials/uploads/part/',
   'courses/:id/links/', 'courses/:id/links/:link/revoke/', 'courses/:id/materials/', 'courses/:id/materials/:material/', 'guest/training/exchange/', 'guest/training/quiz/', 'guest/email/request/', 'guest/email/verify/',
   'question-bank/', 'question-bank/:id/', 'question-bank/:id/check/',
-  'exams/:id/practice/', 'courses/:id/duplicate/', 'exams/', 'exams/:id/', 'exams/:id/duplicate/', 'general-invitations/', 'general-invitations/:id/revoke/',
+  'exams/:id/budget/', 'exams/:id/practice/', 'courses/:id/duplicate/', 'exams/', 'exams/:id/', 'exams/:id/duplicate/', 'general-invitations/', 'general-invitations/:id/revoke/',
   'auth/login/', 'auth/logout/', 'guest/exam/', 'guest/end/', 'courses/:id/', 'courses/:id/assessments/', 'courses/:id/enroll/', 'courses/:id/cancel-registration/',
   'courses/:id/enrollments/:enrollment/review/', 'courses/:id/roster/', 'courses/:id/complete/',
   'courses/:id/sessions/:session/attendance/', 'scorm/:id/commit/', 'exams/:id/start/', 'attempts/:id/',
@@ -52,6 +57,7 @@ const writes = [
 ];
 const postReads = ['registration/lookup/', 'trainings/check-people/', 'courses/:id/content/', 'courses/:id/registration-link/', 'attempts/:id/heartbeat/', 'scorm/:id/launch/', 'guest/exchange/', 'assignments/group-preview/'];
 const unavailable = [
+  'question-bank/exchange/',
   'results-folder/', 'results-folder/test/', 'results-folder/rules/',
   'results-folder/rules/:id/', 'results-folder/rules/:id/write/',
   'exam-exports/', 'exams/:id/versions/', 'courses/:id/versions/',
@@ -88,45 +94,6 @@ export function paginate<T>(rows: T[], query: URLSearchParams, defaultSize = 10)
   const pages = Math.max(1, Math.ceil(rows.length / size));
   const page = Math.max(1, Math.min(pages, Number(query.get('page')) || 1));
   return { results: rows.slice((page - 1) * size, page * size), count: rows.length, total: rows.length, page, pages, page_size: size };
-}
-export function questionPoints(q: Question, answer: unknown): number | null {
-  if (q.type === 'essay')
-    return null;
-  const solutions = q.solution || [];
-  let correct = false;
-  if (q.type === 'single' || q.type === 'multiple') {
-    const values = Array.isArray(answer) ? answer : answer === undefined ? [] : [answer];
-    correct = JSON.stringify([...new Set(values.map(String))].sort()) === JSON.stringify(solutions.map(String).sort());
-  }
-  else if (q.type === 'ordering')
-    correct = JSON.stringify(answer) === JSON.stringify(solutions);
-  else if (q.type === 'short') {
-    correct = solutions.some((solution, i) => {
-      const mode = q.answer_matching?.[i] || 'normalized';
-      const normalize = (value: unknown) => mode === 'exact' ? String(value ?? '') : mode === 'lower' ? String(value ?? '').toLowerCase() : String(value ?? '').trim().toLowerCase();
-      return normalize(answer) === normalize(solution);
-    });
-  }
-  else {
-    const value = String(answer ?? '').trim();
-    const numeric = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(value);
-    correct = numeric && Number.isFinite(Number(value)) && (q.type !== 'integer' || /^[+-]?\d+$/.test(value)) && solutions.some((solution, i) => Math.abs(Number(value) - Number(solution)) <= Number(q.answer_tolerances?.[i] || 0) + Number.EPSILON);
-  }
-  return correct ? q.points : 0;
-}
-export function scoreAttempt(attempt: DemoAttempt) {
-  let earned = 0, total = 0, pending = false;
-  for (const q of attempt.questions) {
-    const points = attempt.manual_grades[String(q.id)]?.points ?? questionPoints(q, attempt.answers[String(q.id)]);
-    total += q.points;
-    if (points === null)
-      pending = true;
-    else
-      earned += points;
-  }
-  attempt.score = total ? Math.round(earned / total * 100) : 0;
-  attempt.status = pending ? 'pending_review' : 'graded';
-  attempt.passed = pending ? null : attempt.score >= attempt.pass_score;
 }
 export function summary(attempts: DemoAttempt[]): ResultsPage['summary'] {
   const graded = attempts.filter(a => a.status === 'graded'), passed = graded.filter(a => a.passed).length;
@@ -261,15 +228,25 @@ export function createRouter(state: DemoState, options: {
     const retry = unsubmitted ? null : latest && exam.retry_interval_minutes > 0
       ? new Date(Date.parse(latest.started_at) + exam.retry_interval_minutes * 60000).toISOString()
       : exam.next_attempt_at;
-    const candidates = [opens, retry].filter((time): time is string => !!time && Date.parse(time) > now());
+    const ownerId = attempts[0]?.user_id ?? (guest ? -3 : state.data.userId);
+    const budget = state.data.budgets[exam.id + '/' + ownerId];
+    const limit = budget?.limit ?? exam.max_attempts;
+    const grant = budget?.extra;
+    const extra = grant && grant.used === submitted.length && submitted.length >= limit && Date.parse(grant.end) > now()
+      ? grant : undefined;
+    const extraOpens = extra && Date.parse(extra.start) > now() ? extra.start : null;
+    const effective = extra && !extraOpens ? submitted.length + 1 : limit;
+    const candidates = [opens, retry, extraOpens].filter((time): time is string => !!time && Date.parse(time) > now());
     const next_attempt_at = candidates.sort((a, b) => Date.parse(b) - Date.parse(a))[0] || null;
     const course_links = exam.courses.map(cid => state.data.courses.find(c => c.id === cid)).filter((c): c is Course => !!c && visible(c)).map(c => ({ id: c.id, title: c.title }));
     const {questions, question_pools, allowed_users, allowed_groups, allowed_departments, ...summary} = exam;
     return {
       ...(can_manage ? exam : summary),
+      extra_expires_at: extra?.end ?? null, effective_attempt_limit: effective,
+      next_round_at: extraOpens || exam.next_round_at,
       practice_count: state.data.practice[exam.id]?.questions.length || 0,
       practice_items: can_manage ? state.data.practice[exam.id]?.questions.map(({id,description}) => ({id,description})) : undefined,
-      courses: course_links.map(c => c.id), course_links, available_to_me, starts_at, next_attempt_at, can_manage, can_view_results: !guest && manager(), active_attempt_id: attempts.find(a => a.status === 'in_progress' && ((a.reopen_count || 0) > 0 || a.style === 'standard') && (!a.deadline || Date.parse(a.deadline||'') > now()))?.id || null, attempts_used: submitted.length, attempts_remaining: Math.max(0, exam.max_attempts - submitted.length), round_attempts_used: submitted.length, has_passed: attempts.some(a => a.status === 'graded' && a.passed === true), last_result: last ? { id: last.id, status: last.status, score: last.status === 'graded' ? last.score : null, passed: last.status === 'graded' ? last.passed : null } : null, server_time: relative(now(), 0)
+      courses: course_links.map(c => c.id), course_links, available_to_me, starts_at, next_attempt_at, can_manage, can_view_results: !guest && manager(), active_attempt_id: attempts.find(a => a.status === 'in_progress' && ((a.reopen_count || 0) > 0 || a.style === 'standard') && (!a.deadline || Date.parse(a.deadline||'') > now()))?.id || null, attempts_used: submitted.length, attempts_remaining: Math.max(0, effective - submitted.length), round_attempts_used: submitted.length, has_passed: attempts.some(a => a.status === 'graded' && a.passed === true), last_result: last ? { id: last.id, status: last.status, score: last.status === 'graded' ? last.score : null, passed: last.status === 'graded' ? last.passed : null } : null, server_time: relative(now(), 0)
     };
   }
   function copyExam(source: typeof state.data.exams[number], course?: Course) {
@@ -320,14 +297,26 @@ export function createRouter(state: DemoState, options: {
     };
   }
   function counts(rows: DemoEnrollment[]) {
+    const approved = rows.filter(r => r.status === 'approved');
     return {
-      all: rows.length, registered: rows.filter(r => r.status === 'approved').length, pending: rows.filter(r => r.status === 'pending').length, attended: rows.filter(r => r.effective_attendance === 'present').length, absent: rows.filter(r => r.effective_attendance === 'absent').length, cancelled: rows.filter(r => r.status === 'cancelled').length
+      all: rows.length, registered: approved.length, pending: rows.filter(r => r.status === 'pending').length, attended: approved.filter(r => r.effective_attendance === 'present').length, absent: approved.filter(r => r.effective_attendance === 'absent').length, cancelled: rows.filter(r => r.status === 'cancelled').length
     };
   }
   function people(query: URLSearchParams, ids?: number[]) {
     const search = (query.get('search') || '').trim().toLowerCase();
-    const rows = state.data.users.filter(u => (!ids || ids.includes(u.id)) && (!search || `${u.display_name} ${u.username} ${u.email} ${u.employee_id} ${u.department} ${t(u.department)}`.toLowerCase().includes(search)) && (!query.get('department') || u.department === query.get('department') || t(u.department) === query.get('department')) && (!query.get('role') || query.get('role') === 'all' || u.role === query.get('role')) && (!['inactive', 'disabled'].includes(query.get('status') || '')) && (!query.get('group') || !!state.data.groups.find(g => g.id === Number(query.get('group')))?.members.includes(u.id)) && (query.get('signed_in') !== 'no'));
-    return { ...paginate(rows, query, 50), people: paginate(rows, query, 50).results, departments: state.data.departments };
+    const selected = query.get('ids')?.split(',').map(Number);
+    const status = query.get('status');
+    const signedIn = query.get('signed_in');
+    const rows = state.data.users.filter(u =>
+      (!ids || ids.includes(u.id)) && (!selected || selected.includes(u.id)) &&
+      (!search || [u.display_name, u.username, u.email, u.employee_id, u.department, t(u.department)].join(' ').toLowerCase().includes(search)) &&
+      (!query.get('department') || u.department === query.get('department') || t(u.department) === query.get('department')) &&
+      (!query.get('role') || query.get('role') === 'all' || u.role === query.get('role')) &&
+      (status === 'active' ? u.is_active !== false : !['inactive','disabled'].includes(status || '') || u.is_active === false) &&
+      (!query.get('group') || !!state.data.groups.find(g => g.id === Number(query.get('group')))?.members.includes(u.id)) &&
+      (signedIn === 'yes' ? u.has_signed_in : signedIn !== 'no' || !u.has_signed_in));
+    const page = paginate(rows, query, 50);
+    return { ...page, people: page.results, departments: state.data.departments };
   }
   function register(course: Course, userId: number, sessionId: number | null, approved = false) {
     let row = ownRows(course.id).find(e => e.user_id === userId);
@@ -382,7 +371,7 @@ export function createRouter(state: DemoState, options: {
       scoreAttempt(active); active.submitted_at = relative(now(), 0); state.save(); active = undefined;
     }
     const newStandard = exam.style === 'standard';
-    const view = examViewForAttempts(exam, newStandard ? attempts.filter(a => a !== active) : attempts);
+    const view = examViewForAttempts(exam, newStandard ? attempts.filter(a => a !== active) : attempts, guest);
     if (!exam.published || (!guest && !view.available_to_me)) return error('You are not assigned to this exam.', 403);
     const opens = guest ? exam.starts_at : examOpensFor(exam);
     const closed = !!exam.ends_at && Date.parse(exam.ends_at) <= now();
@@ -1008,13 +997,17 @@ export function createRouter(state: DemoState, options: {
         const session = course.sessions.find(s => s.id === Number(parts[3]));
         if (!session)
           return error('Not found.', 404);
-        const can_mark = Date.parse(session.starts_at) <= now();
+        const can_mark = !session.cancelled && Date.parse(session.starts_at) <= now();
         const attendees = rows.filter(r => r.session?.id === session.id && r.status === 'approved');
         if (method === 'POST') {
           if (!can_mark || !['', 'present', 'absent'].includes(String(body.attendance)))
             return error(notSaved);
-          for (const row of attendees.filter(r => body.all_present || r.id === Number(body.enrollment))) {
-            row.attendance = row.effective_attendance = body.attendance as NonNullable<DemoEnrollment['attendance']>;
+          if (body.all_present && (body.enrollment || body.attendance !== 'present')) return error(notSaved);
+          const targets = body.all_present ? attendees : attendees.filter(r => r.id === Number(body.enrollment));
+          if (!body.all_present && !targets.length) return error('Not found.', 404);
+          for (const row of targets) {
+            row.attendance = body.attendance as NonNullable<DemoEnrollment['attendance']>;
+            row.effective_attendance = row.attendance || (row.attended_at ? 'present' : '');
             row.attendance_marked_at = relative(now(), 0);
             if (course.venue === 'onsite') {
               const completed = enrollmentView(row);
@@ -1024,10 +1017,10 @@ export function createRouter(state: DemoState, options: {
           }
           state.save();
         }
+        const {registered, attended, absent} = counts(attendees);
         return json({
-          results: attendees.map(enrollmentView), counts: {
-            present: attendees.filter(r => r.attendance === 'present').length, absent: attendees.filter(r => r.attendance === 'absent').length, no_record: attendees.filter(r => !r.attendance).length
-          }, can_mark
+          results: attendees.map(enrollmentView),
+          counts: {present: attended, absent, no_record: registered - attended - absent}, can_mark
         });
       }
       if (key === 'courses/:id/assessments/' && method === 'PATCH') {
@@ -1046,8 +1039,17 @@ export function createRouter(state: DemoState, options: {
           title: course.title, counts: { sessions: course.sessions.length, enrollments: rows.length, assignments: d.assignments.filter(a => a.kind === 'course' && a.target_id === id).length }
         });
     }
-    if (key === 'courses/' && method === 'GET')
-      return json(d.courses.filter(visible).map(courseView));
+    const paged = query.has('page') || query.has('page_size');
+    if (['users/', 'courses/', 'question-bank/'].includes(key) && method === 'GET' && paged &&
+        ['page', 'page_size'].some(name => query.has(name) && !/^[+-]?\d+$/.test(query.get(name)!.trim()))) {
+      return error('Invalid page number.');
+    }
+    if (key === 'courses/' && method === 'GET') {
+      const term = (query.get('search') || '').trim().slice(0, 200).toLowerCase();
+      const rows = d.courses.filter(visible).map(courseView).filter(c => !term ||
+        [c.title, c.category, c.description, c.record_id].some(v => v?.toLowerCase().includes(term)));
+      return json(paged ? paginate(rows, query, 25) : rows);
+    }
     if (key === 'courses/mine/' && method === 'GET')
       return json(d.courses.filter(c => released(c) && (d.enrollments.some(e => e.course === c.id && e.user_id === user.id) ||
         d.assignments.some(a => a.kind === 'course' && a.target_id === c.id && a.user_id === user.id))).map(courseView));
@@ -1132,10 +1134,75 @@ export function createRouter(state: DemoState, options: {
       if (key === 'exams/:id/start/' && method === 'POST') {
         return startAttempt(exam, user!);
       }
+      if (key === 'exams/:id/budget/' && method === 'POST') {
+        if (!view.can_manage) return error('Permission denied.', 403);
+        const person = findPerson(String(body.key || ''));
+        if (!person) return error('Provide a valid email or account.');
+        const index = id + '/' + person.id;
+        const budget = {...d.budgets[index]};
+        const attempts = d.attempts.filter(a => a.exam_id === id && a.user_id === person.id);
+        const used = attempts.filter(a => a.status !== 'in_progress' || a.reopen_count || a.style === 'standard').length;
+        const active = budget.extra && budget.extra.used === used && Date.parse(budget.extra.end) > now();
+        if (body.operation === 'revoke') {
+          if (!active) return error('Choose an unused extra attempt to revoke.');
+          delete budget.extra;
+        } else if (active) return error('Revoke the current grant before changing the allowance.');
+        else if (body.operation === 'grant') {
+          if (used < (budget.limit ?? exam.max_attempts) || attempts.some(a => a.status !== 'graded' || a.passed !== false))
+            return error('Grant one extra attempt only after all attempts have been used and graded without a pass.');
+          const start = String(body.starts_at), end = String(body.ends_at);
+          const retry = Math.max(0,...attempts.map(a => Date.parse(a.started_at))) + exam.retry_interval_minutes * 60000;
+          if (!(Date.parse(end) > Math.max(Date.parse(start), now(), retry, exam.starts_at ? Date.parse(exam.starts_at) : 0))
+              || (exam.ends_at && Date.parse(end) > Date.parse(exam.ends_at)))
+            return error('Choose a valid extra attempt window before the exam closes.');
+          budget.extra = {used,start,end};
+        } else {
+          const limit = Number(body.limit);
+          if ((body.operation !== undefined && body.operation !== 'limit') || !Number.isInteger(limit) || limit < 1 || limit > 100)
+            return error('Enter a valid attempt limit.');
+          if (limit < used) return error('The limit cannot be lower than the attempts already used.');
+          budget.limit = limit;
+        }
+        d.budgets[index] = budget;
+        return changed({used,limit:budget.limit ?? exam.max_attempts,operation:body.operation});
+      }
       if (key === 'exams/:id/budget/' && method === 'GET')
         return json({ ...view, starts_at: examOpensFor(exam) });
       if (key === 'exams/:id/deletion-preview/' && method === 'GET')
         return json({ title: exam.title, counts: { attempts: d.attempts.filter(a => a.exam_id === id).length, questions: exam.question_count } });
+      if (key === 'exams/:id/marks/regrades/' || key === 'exams/:id/marks/regrades/:record/') {
+        if (user.access.results !== 'all') return error('Permission denied.',403);
+        const submitted = d.attempts.filter(a => a.exam_id === id && ['graded','pending_review'].includes(a.status));
+        const history = (d.regrades || []).filter(r => r.exam === id);
+        const present = ({plan, actor_id, exam, ...entry}:DemoRegrade) => {
+          const status = entry.status === 'preview' && Date.parse(entry.expires_at) <= now() ? 'expired' : entry.status;
+          return {...entry,status,can_apply:status === 'preview' && actor_id === user.id};
+        };
+        if (key.endsWith(':record/')) {
+          const entry = history.find(r => r.id === parts[4]);
+          if (!entry) return error('Not found.',404);
+          if (method === 'GET') return json(present(entry));
+          if (entry.actor_id !== user.id) return error('Only the manager who created this preview can apply it.',403);
+          if (Object.keys(body).length) return error('Apply the saved preview without changing its contents.');
+          if (present(entry).can_apply) applyRegrade(entry,submitted,relative(now(),0));
+          if (entry.status !== 'applied') return changed({code:'stale_marks_preview',
+            detail:'This marks preview is stale or expired. Create a new preview.'},409);
+          return changed(present(entry));
+        }
+        if (method === 'GET' && query.get('choices') !== '1') return json(paginate(
+          history.map(present).map(({regrade,changes,outcomes,...summary}) => summary),query));
+        const rows = selectPapers(submitted,method === 'GET' ? Object.fromEntries(query) : body);
+        if (!rows) return error('Choose a submitted attempt for this scope.');
+        if (method === 'GET') return json({questions:variants(rows).questions});
+        if (history.filter(entry => present(entry).can_apply).length >= 20)
+          return error('You have 20 pending previews for this exam. Apply one or wait for previews to expire.');
+        const preview = prepareRegrade(rows,body);
+        if (typeof preview === 'string') return error(preview);
+        const entry:DemoRegrade = {...preview,id:crypto.randomUUID(),actor:user.display_name,actor_id:user.id,
+          exam:id,status:'preview',created_at:relative(now(),0),expires_at:relative(now(),1/48),applied_at:null};
+        (d.regrades ??= []).unshift(entry);
+        return changed({...present(entry),valid:true},201);
+      }
       // MarksImport restores an optional saved receipt before loading the history list.
       if (key === 'exams/:id/marks/imports/:record/' && method === 'GET')
         return json({ id: parts[4], actor: d.users[0].display_name, reason: '', status: 'expired',
@@ -1240,7 +1307,16 @@ export function createRouter(state: DemoState, options: {
       return json({ results: [] });
     if (parts[0] === 'question-bank') {
       const view = (q: typeof d.questionBank[number]) => ({...q, owner_name: user.display_name, can_manage: true});
-      if (key === 'question-bank/' && method === 'GET') return json(d.questionBank.map(view));
+      if (key === 'question-bank/' && method === 'GET') {
+        const term = (query.get('search') || '').trim().slice(0, 200).toLowerCase();
+        const archived = query.get('archived');
+        const rows = d.questionBank.filter(q =>
+          (archived !== 'true' && archived !== 'false' || q.archived === (archived === 'true')) &&
+          (!term || [q.description, q.category, q.language, q.topic, ...(q.tags || [])].some(v => v?.toLowerCase().includes(term))));
+        if (!paged) return json(rows.map(view));
+        const page = paginate(rows, query, 25);
+        return json({...page, results: page.results.map(view)});
+      }
       const existing = d.questionBank.find(q => q.id === id);
       if (!existing && key !== 'question-bank/') return error('Question not found.', 404);
       if (key === 'question-bank/:id/check/' && existing)

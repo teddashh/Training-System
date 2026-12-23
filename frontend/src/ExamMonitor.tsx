@@ -273,6 +273,7 @@ export default function ExamMonitor({
     [reopening, setReopening] = useState<MonitoredAttempt | null>(null),
     [inspection, setInspection] = useState<string | null>(null),
     [importing, setImporting] = useState(false),
+    [regrade, setRegrade] = useState<MonitoredAttempt | 'exam' | null>(null),
     [review, setReview] = useState<string | null>(null),
     [paused, setPaused] = useState(document.hidden);
   const refresh = () => setVersion((v) => v + 1);
@@ -356,9 +357,10 @@ export default function ExamMonitor({
             "Recent contact means the participant connected within 60 seconds. It does not prove attention or continuous connectivity. Progress counts saved answers only.",
           )}
         </p>
-        <button className="btn" onClick={() => setImporting(true)}>
-          {t("Import marks")}
-        </button>
+        <div className="marks-import-heading">
+          <button className="btn" onClick={() => setImporting(true)}>{t("Import marks")}</button>
+          <button className="btn" onClick={() => setRegrade('exam')}>{t("Regrade exam")}</button>
+        </div>
         <form
           className="monitor-filters"
           onSubmit={(e) => {
@@ -529,6 +531,9 @@ export default function ExamMonitor({
                         {t("Review submission")}
                       </button>
                     )}
+                    {attempt.status !== "in_progress" && (
+                      <button className="btn" onClick={() => setRegrade(attempt)}>{t("Regrade submission")}</button>
+                    )}
                     {(attempt.status !== "in_progress" ||
                       attempt.reopen_count > 0) && (
                       <button
@@ -590,12 +595,13 @@ export default function ExamMonitor({
           onClose={() => setInspection(null)}
         />
       )}
-      {importing && (
+      {(importing || regrade) && (
         <MarksImport
+          regrade={regrade || undefined}
           examId={id}
           userId={userId}
           filters={{ search: query, number: attemptNumber, status }}
-          onClose={() => setImporting(false)}
+          onClose={() => { setImporting(false); setRegrade(null); }}
           onSaved={refresh}
         />
       )}

@@ -56,17 +56,6 @@ def filter_audience_people(qs, params, user):
     return qs
 
 
-def page_people(qs, params):
-    try:
-        page = max(1, int(params.get('page', 1)))
-        page_size = min(100, max(1, int(params.get('page_size', 50))))
-    except (ValueError, TypeError):
-        raise ValidationError(translate('Invalid people query.')) from None
-    total = qs.count()
-    offset = (page - 1) * page_size
-    return qs[offset:offset + page_size], {'total': total, 'page': page, 'page_size': page_size}
-
-
 def departments(active_only=False):
     qs = User.objects.filter(is_active=True) if active_only else User.objects.all()
     return list(qs.exclude(department='').order_by('department').values_list('department', flat=True).distinct())

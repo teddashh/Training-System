@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { hasUnseenRelease, useHelpStore } from '../../help/helpStore'
 import Logo from '../layout/Logo'
 import { workspaceBase } from '../../lib/companyCourse'
 import LanguagePicker from '../editor/LanguagePicker'
@@ -35,6 +36,9 @@ interface WelcomeScreenProps {
 export default function WelcomeScreen({ onSkip, onSample }: WelcomeScreenProps) {
   const { t, lang } = useT('welcome')
   const { t: tc } = useT('common')
+  const { t: help } = useT('help')
+  const openDialog = useHelpStore((s) => s.openDialog)
+  const unseen = useHelpStore((s) => hasUnseenRelease(s.whatsNewSeen))
   const supported = isFileSystemAccessSupported()
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -196,6 +200,19 @@ export default function WelcomeScreen({ onSkip, onSample }: WelcomeScreenProps) 
               </div>
             </details>
             <button className="py-3 text-sm text-brand underline" disabled={busy} onClick={onSample}>{t('sampleTitle')}</button>
+          </div>
+          <div className="mt-4 flex flex-wrap justify-center gap-x-6 border-t border-gray-200 pt-2 text-sm text-brand">
+            <button type="button" disabled={busy} aria-haspopup="dialog" className="underline" onClick={() => openDialog('faq')}>
+              {help('menuFaq')}
+            </button>
+            <button type="button" disabled={busy} aria-haspopup="dialog" onClick={() => openDialog('whatsNew')}>
+              <span className="underline">{help('menuWhatsNew')}</span>
+              {unseen && (
+                <span aria-hidden className="ml-2 rounded-full bg-brand/10 px-2 py-0.5 text-xs font-semibold">
+                  {help('newBadge')}
+                </span>
+              )}
+            </button>
           </div>
           <input
             ref={zipInputRef}

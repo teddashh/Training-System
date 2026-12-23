@@ -1,5 +1,6 @@
 import { INTRO_ID, type Block, type Course } from '../types/course'
 import { blankAnswers } from '../blocks/fillBlanks'
+import { learnerCourse } from '../lib/units'
 import { BLOCK_REGISTRY } from '../blocks/registry'
 
 /**
@@ -189,8 +190,9 @@ function checkAnyBlock(block: Block): BlockIssue[] {
 }
 
 /** Lint the course before export. An empty list means nothing to report. */
-export function checkCourse(course: Course): CourseIssue[] {
-  if (course.lessons.length === 0) return [{ key: 'chkNoLessons' }]
+export function checkCourse(source: Course): CourseIssue[] {
+  const course = learnerCourse(source)
+  if (course.lessons.length === 0) return [{ key: course.settings?.publishedLessonsOnly ? 'publishLessonFirst' : 'chkNoLessons' }]
   const issues: CourseIssue[] = []
   if (!course.settings?.contentLanguage?.trim()) {
     issues.push({ key: 'chkA11yContentLanguage', severity: 'info', a11y: true })

@@ -23,19 +23,19 @@ function values(node: ts.Node | undefined, seen = new Set<ts.Node>()): string[] 
     const declaration = checker.getSymbolAtLocation(node)?.valueDeclaration;
     if (declaration && ts.isVariableDeclaration(declaration)) return values(declaration.initializer, seen);
     if (declaration && ts.isParameter(declaration) && declaration.initializer) return values(declaration.initializer, seen);
-    // Shared people-list hook receives its path from callers and PeoplePicker's public prop.
-    if (node.text === 'path' && node.getSourceFile().fileName.endsWith('/PeopleDirectory.tsx')) return peoplePaths();
+    // Shared directory hook receives its path from callers and PeoplePicker's public prop.
+    if (node.text === 'path' && node.getSourceFile().fileName.endsWith('/useDirectoryPage.ts')) return directoryPaths();
   }
   const type = checker.getTypeAtLocation(node);
   if (type.isUnion() && type.types.every(t => t.isStringLiteral())) return type.types.map(t => (t as ts.StringLiteralType).value);
   if (type.isStringLiteral()) return [type.value];
   return [':value'];
 }
-function peoplePaths() {
+function directoryPaths() {
   const paths = new Set(['exams/audience-options/']);
   for (const file of files) {
     const walk = (node: ts.Node) => {
-      if (ts.isCallExpression(node) && node.expression.getText() === 'usePeoplePage' && !file.endsWith('/PeopleDirectory.tsx')) values(node.arguments[0]).forEach(p => paths.add(p));
+      if (ts.isCallExpression(node) && ['usePeoplePage', 'useDirectoryPage'].includes(node.expression.getText()) && !file.endsWith('/PeopleDirectory.tsx')) values(node.arguments[0]).forEach(p => paths.add(p));
       if (ts.isJsxAttribute(node) && node.name.getText() === 'path' && node.initializer) {
         const value = ts.isJsxExpression(node.initializer) ? node.initializer.expression : node.initializer;
         values(value).filter(p => p.includes('/')).forEach(p => paths.add(p));

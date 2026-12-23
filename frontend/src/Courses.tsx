@@ -14,7 +14,7 @@ import CourseAssessments from "./CourseAssessments";
 import {SessionEnrollment,RegistrationShare} from './CourseSessions';
 import { appPath } from "./paths";
 import { countLabel, getLocale, t, useLocale } from "./i18n";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import {
   Plus,
   Search,
@@ -32,7 +32,7 @@ import {
 } from "lucide-react";
 import type { Course, Block, User, Exam } from "./types";
 import { api } from "./api";
-import { Modal, Badge, Empty, ErrorBox } from "./ui";
+import { Modal, Badge, Empty, ErrorBox, Pagination } from "./ui";
 import { EnrollmentAccess, EnrollmentManager, enrollmentLabel } from "./Enrollments";
 import CourseManagement, { opensTrainingPage } from "./CourseManagement";
 import ActionMenu from "./ActionMenu";
@@ -761,13 +761,20 @@ export default function Courses({
     }
   }, [courses, manage, go, loaded]);
   // One list of everything the person manages: upcoming sessions first, then the latest.
-  const available = studio ? sortTrainings(courses.filter(course => course.can_manage)) : courses.filter(course => course.published);
-  const filtered = available.filter(
-    (c) =>
-      (studio || !categoryFilter || c.category === categoryFilter) &&
-      (c.title + " " + (c.record_id || '') + " " + c.category + " " + c.description).toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()) &&
-      (studio || filter !== "Scheduled training" || c.delivery_mode === "scheduled"),
-  );
+  // Keep the full authorized lookup for direct links, calendars and assignment pickers.
+  const available = useMemo(() => studio
+    ? sortTrainings(courses.filter(course => course.can_manage))
+    : courses.filter(course => course.published), [courses, studio]);
+  const query = search.trim().toLocaleLowerCase();
+  const filtered = useMemo(() => available.filter(c =>
+    (studio || !categoryFilter || c.category === categoryFilter) &&
+    (studio || filter !== "Scheduled training" || c.delivery_mode === "scheduled") &&
+    (!query || [c.title, c.record_id, c.category, c.description].join(' ').toLocaleLowerCase().includes(query))),
+    [available, categoryFilter, filter, query, studio]);
+  const [pageSize, setPageSize] = useState(25);
+  const [page, setPage] = useState(1);
+  const currentPage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)));
+  const visible = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   async function upload(e: React.ChangeEvent<HTMLInputElement>) {
     if (!e.target.files?.[0] || !uploading) return;
     setBusy(true);
@@ -861,7 +868,7 @@ export default function Courses({
       {studio ? available.length > 8 && <div className="toolbar course-toolbar">
         <div className="search-field">
           <Search size={16} />
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("Search")} aria-label={t("Search courses")} />
+          <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder={t("Search")} aria-label={t("Search courses")} />
         </div>
       </div> : <div className="toolbar course-toolbar">
         <div className="tabs">
@@ -871,7 +878,7 @@ export default function Courses({
                 key={tab}
                 className={filter === tab ? "active" : ""}
                 aria-pressed={filter === tab}
-                onClick={() => setFilter(tab)}
+                onClick={() => { setFilter(tab); setPage(1); }}
               >
                 {t(tab)}
                 {tab === "All courses" && <span>{available.length}</span>}
@@ -879,12 +886,12 @@ export default function Courses({
             ),
           )}
         </div>
-        <select aria-label={t('Filter course category')} value={categoryFilter} onChange={e=>setCategoryFilter(e.target.value)}><option value="">{t('All categories')}</option>{[...new Set(available.map(c=>c.category))].sort().map(category=><option key={category}>{category}</option>)}</select>
+        <select aria-label={t('Filter course category')} value={categoryFilter} onChange={e=>{ setCategoryFilter(e.target.value); setPage(1); }}><option value="">{t('All categories')}</option>{[...new Set(available.map(c=>c.category))].sort().map(category=><option key={category}>{category}</option>)}</select>
         <div className="search-field">
           <Search size={16} />
           <input
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
             placeholder={t("Search course titles and categories\u2026")}
             aria-label={t("Search courses")}
           />
@@ -892,14 +899,14 @@ export default function Courses({
       </div>}
       {filtered.length ? (
         studio ? <div className="training-list">
-          {filtered.map(course => <CourseManagement key={course.id} course={course}
+          {visible.map(course => <CourseManagement key={course.id} course={course}
             onOpen={() => opensTrainingPage(course) ? go(`/authoring/${course.id}`) : setEditing(course)}
             onDuplicated={copy => { onSaved(); if (opensTrainingPage(copy)) go(`/authoring/${copy.id}?settings=1`); else setEditing(copy); }}
             onSaved={onSaved} onSettings={() => opensTrainingPage(course) ? go(`/authoring/${course.id}?settings=1`) : setEditing(course)}
             onEnrollments={() => openEnrollments(course)}
             onUpload={() => { setError(""); setUploading(course); }} />)}
         </div> : <div className="course-grid">
-          {filtered.map(c => (
+          {visible.map(c => (
             <article className="course-card" key={c.id}>
               <CourseArtwork cover={c.cover} title={c.title} heading>
                 {c.can_manage && <Badge tone={c.published ? "white" : "amber"}>
@@ -997,9 +1004,12 @@ export default function Courses({
         <div className="course-empty">
           <Empty title={t(available.length ? "No matching courses" : studio ? "No trainings yet" : "No courses yet")}
              />
-          {available.length > 0 && <button className="btn" onClick={() => { setSearch(""); setFilter("All courses"); }}>{t("Clear filters")}</button>}
+          {available.length > 0 && <button className="btn" onClick={() => { setSearch(""); setFilter("All courses"); setCategoryFilter(""); setPage(1); }}>{t("Clear filters")}</button>}
         </div>
       )}
+      {available.length > 10 && <Pagination page={currentPage} total={filtered.length} pageSize={pageSize}
+        loading={false} onPage={setPage} onPageSize={size => { setPageSize(size); setPage(1); }}
+        label={t('Course pages')} countText={countLabel(filtered.length, 'Page {page} of {pages} · {count} course', 'Page {page} of {pages} · {count} courses')} />}
       </>}
       {editing !== undefined && (
         <CourseEditor

@@ -859,7 +859,7 @@
       "id": "Y33",
       "repository": "yaksh",
       "feature": "Question YAML/ZIP export/import and templates",
-      "status": "partial",
+      "status": "implemented",
       "source": [
         {
           "path": "yaksh/views.py",
@@ -867,15 +867,23 @@
         }
       ],
       "implementation": [
-        "backend/training/management/commands/import_yaksh.py"
+        "backend/training/management/commands/import_yaksh.py",
+        "backend/training/bank_exchange.py",
+        "backend/training/bank_yaml.py",
+        "backend/training/operations.py",
+        "frontend/src/BankExchange.tsx",
+        "frontend/src/QuestionBank.tsx"
       ],
       "verification": [
         "backend/training/tests.py::test_yaksh_adapter_preserves_correct_options",
         "backend/training/test_question_types.py::test_yaksh_numeric_rules_and_explicit_order_migrate_without_guessing",
         "backend/training/test_question_types.py::test_invalid_legacy_import_is_atomic",
-        "backend/training/test_text_answers.py::test_string_import_is_atomic_and_preserves_draft_rules"
+        "backend/training/test_text_answers.py::test_string_import_is_atomic_and_preserves_draft_rules",
+        "backend/training/test_bank_yaml.py",
+        "backend/training/test_bank_exchange.py",
+        "frontend/e2e/bank-exchange.spec.ts"
       ],
-      "assessment": "Atomic command-line JSON import supports mcq, mcc, string with explicit per-testcase matching, integer, float with per-answer error margins, and arrange with operator-reviewed correct_order indexes. Native arrange exports lack reliable ordering metadata, so implicit ordering is rejected. Native YAML/ZIP, attachments, remaining evaluator types and UI round-trip are absent.",
+      "assessment": "Question bank authors can download localized YAML or ZIP templates, select up to 200 scoped questions, review file contents, and confirm an atomic import using a short-lived single-use proof. The bank profile retains grading, tags, accessibility text and sanitized images. Data-only Yaksh block YAML and ZIP support mcq, mcc, integer, float and string. Arrange imports require reviewed correct_order indexes. Yaksh image attachments require figure_alt and extract=false. Unsupported evaluator code, submissions and unrelated files are rejected. The draft-exam command also accepts the same files and retains JSON support. The static demo declines server file operations.",
       "priority": 2,
       "routes": [
         "yaksh:download_question",
@@ -911,7 +919,7 @@
       "id": "Y35",
       "repository": "yaksh",
       "feature": "Attempts, resume and individual extra attempts",
-      "status": "partial",
+      "status": "implemented",
       "source": [
         {
           "path": "yaksh/models.py",
@@ -920,12 +928,16 @@
       ],
       "implementation": [
         "backend/training/services.py",
-        "frontend/src/ExamBudget.tsx"
+        "frontend/src/ExamBudget.tsx",
+        "backend/training/attempt_rounds.py",
+        "frontend/src/Exams.tsx"
       ],
       "verification": [
-        "backend/training/tests.py::test_attempt_limit_and_invitation_reissue_share_budget"
+        "backend/training/tests.py::test_attempt_limit_and_invitation_reissue_share_budget",
+        "backend/training/test_attempt_grants.py::test_exact_boundary_single_use_and_renewal",
+        "frontend/e2e/attempt-grants.spec.ts"
       ],
-      "assessment": "Shared identity/link caps and individual limit overrides work. The shared waiting period is implemented in Y36. Upstream special attempt authorization, revocation and its separate wait/validity window are not equivalent.",
+      "assessment": "After the available attempts are graded as unsuccessful, an exam manager can grant or revoke one more start for a specified time window. Starts still obey ordinary retry intervals, exam dates and separate guest link caps. A normal renewal preserves the original limit.",
       "priority": 2,
       "routes": [
         "yaksh:allow_special_attempt",
@@ -1141,7 +1153,7 @@
       "id": "Y42",
       "repository": "yaksh",
       "feature": "Question/quiz/student automatic regrade jobs",
-      "status": "partial",
+      "status": "implemented",
       "source": [
         {
           "path": "yaksh/views.py",
@@ -1149,10 +1161,16 @@
         }
       ],
       "implementation": [
-        "backend/training/views.py"
+        "backend/training/views.py",
+        "backend/training/regrading.py",
+        "frontend/src/RegradeForm.tsx",
+        "frontend/demo/regrading.ts"
       ],
-      "verification": [],
-      "assessment": "Manual review can be updated with audit history. Bulk automatic re-evaluation by question, quiz or student is absent.",
+      "verification": [
+        "backend/training/test_regrade.py::test_replacements_preserve_readable_keys_and_score_all_objective_formats",
+        "frontend/e2e/regrade.spec.ts"
+      ],
+      "assessment": "In the exam monitor, preview automatic rescoring, full credit or a corrected key by submission, learner, exam or frozen question. Confirmation rechecks scope and stale inputs. Receipts preserve manual marks and the original answer.",
       "priority": 1,
       "routes": [
         "yaksh:regrade"
@@ -1449,7 +1467,7 @@
       "id": "Y50",
       "repository": "yaksh",
       "feature": "500+ simultaneous participant operation",
-      "status": "unverified",
+      "status": "implemented",
       "source": [
         {
           "path": "README.rst",
@@ -1457,12 +1475,14 @@
         }
       ],
       "implementation": [
-        "backend/training/tests.py"
+        "backend/training/tests.py",
+        "backend/training/services.py"
       ],
       "verification": [
-        "backend/training/tests.py::test_parallel_starts_consume_only_one_slot"
+        "backend/training/tests.py::test_parallel_starts_consume_only_one_slot",
+        "backend/training/capacity_check.py::test_independent_starts_and_submissions"
       ],
-      "assessment": "This is an upstream capacity claim, not evidence for our deployment. Only bounded concurrency races have been tested; Production-scale load testing remains required.",
+      "assessment": "An opt-in local HTTP exercise opened 501 distinct papers and submitted each once with 501 independent signed-in sessions, 12 WSGI workers and PostgreSQL. It checked one charge per identity. This result applies to the local one-question fixture only.",
       "priority": 2,
       "routes": []
     },
@@ -2835,7 +2855,7 @@
       "id": "A01",
       "repository": "studio",
       "feature": "Inline WYSIWYG, drag/reorder and context actions",
-      "status": "partial",
+      "status": "implemented",
       "source": [
         {
           "path": "src/components/editor/BlockShell.tsx",
@@ -2846,9 +2866,10 @@
         "vendor/scormly/src/components/editor/BlockShell.tsx"
       ],
       "verification": [
-        "frontend/e2e/studio-blocks.spec.ts::Studio repairs duplicate IDs and preserves author edits in the downloaded backup"
+        "frontend/e2e/studio-blocks.spec.ts::Studio repairs duplicate IDs and preserves author edits in the downloaded backup",
+        "frontend/e2e/studio-authoring.spec.ts::Pointer dragging reorders blocks"
       ],
-      "assessment": "Inline rich text replacement and right-click Move up context action, persisted in backup. Covers reorder, not pointer drag.",
+      "assessment": "Real pointer dragging persists the dropped order, alongside keyboard and menu reordering.",
       "priority": 2,
       "routes": []
     },
@@ -2856,7 +2877,7 @@
       "id": "A02",
       "repository": "studio",
       "feature": "Lesson CRUD, ordering, draft/published status",
-      "status": "partial",
+      "status": "implemented",
       "source": [
         {
           "path": "src/store/courseStore.ts",
@@ -2864,12 +2885,16 @@
         }
       ],
       "implementation": [
-        "vendor/scormly/src/store/courseStore.ts"
+        "vendor/scormly/src/store/courseStore.ts",
+        "vendor/scormly/src/lib/units.ts",
+        "vendor/scormly/src/export/courseCheck.ts"
       ],
       "verification": [
-        "frontend/e2e/studio-authoring.spec.ts::Studio home opens the builder with help, editable lesson order and restored deletions"
+        "frontend/e2e/studio-authoring.spec.ts::Studio home opens the builder with help, editable lesson order and restored deletions",
+        "frontend/e2e/lesson-status.spec.ts",
+        "vendor/scormly/tests/units.test.ts"
       ],
-      "assessment": "Add, move by keyboard, rename, delete, undo, persist and compare existing published vs new draft. No explicit status toggle in imported Studio.",
+      "assessment": "Set a lesson to published or draft. An opt-in project setting excludes drafts and their exclusive media from preview and learner packages. Source backups retain editable content. Existing projects export all lessons by default.",
       "priority": 2,
       "routes": []
     },
@@ -3318,7 +3343,7 @@
       "id": "A23",
       "repository": "studio",
       "feature": "Marketing landing page and release/help content",
-      "status": "partial",
+      "status": "implemented",
       "source": [
         {
           "path": "src/components/landing/Landing.tsx",
@@ -3326,12 +3351,14 @@
         }
       ],
       "implementation": [
-        "vendor/scormly/src/components/landing/Landing.tsx"
+        "vendor/scormly/src/components/landing/Landing.tsx",
+        "vendor/scormly/src/components/welcome/WelcomeScreen.tsx"
       ],
       "verification": [
-        "frontend/e2e/studio-authoring.spec.ts::Studio home opens the builder with help, editable lesson order and restored deletions"
+        "frontend/e2e/studio-authoring.spec.ts::Studio home opens the builder with help, editable lesson order and restored deletions",
+        "frontend/e2e/studio-authoring.spec.ts::Welcome help explains draft visibility"
       ],
-      "assessment": "/studio/ integration route uses builder welcome, What’s new and FAQ in Help. Upstream standalone marketing landing replaced by integrated entry.",
+      "assessment": "The integrated project picker offers localized release notes and the lesson FAQ. Both Studio routes work, with keyboard focus restoration and a persisted read state.",
       "priority": 2,
       "routes": []
     },
@@ -3383,7 +3410,7 @@
       "id": "D03",
       "repository": "dashboard",
       "feature": "Attendance charts and attendance records",
-      "status": "partial",
+      "status": "implemented",
       "source": [
         {
           "path": "src/app/components/AttendanceChartContainer.tsx",
@@ -3392,12 +3419,16 @@
       ],
       "implementation": [
         "backend/training/course_sessions.py",
-        "backend/training/models.py"
+        "backend/training/models.py",
+        "frontend/src/SessionAttendance.tsx",
+        "frontend/src/TrainingPage.tsx"
       ],
       "verification": [
-        "backend/training/test_onsite.py::test_online_manual_attendance_never_changes_completion"
+        "backend/training/test_onsite.py::test_online_manual_attendance_never_changes_completion",
+        "frontend/e2e/attendance-chart.spec.ts",
+        "frontend/demo/demo.test.ts::attendance charts use approved effective marks"
       ],
-      "assessment": "Scheduled sessions support attendance records and downloadable rosters; a full attendance chart remains absent. Course completion and attendance are distinct.",
+      "assessment": "Organizers can compare attendance across started sessions and filter approved rosters by effective attendance. Marking attendance remains distinct from grading.",
       "priority": 1,
       "routes": []
     },
@@ -3667,7 +3698,7 @@
       "id": "D16",
       "repository": "dashboard",
       "feature": "Search and pagination across directories",
-      "status": "partial",
+      "status": "implemented",
       "source": [
         {
           "path": "src/app/components/Pagination.tsx",
@@ -3680,10 +3711,16 @@
       ],
       "implementation": [
         "frontend/src/Management.tsx",
-        "backend/training/reporting.py"
+        "backend/training/reporting.py",
+        "backend/training/directory_pages.py",
+        "frontend/src/useDirectoryPage.ts",
+        "frontend/src/BankExchange.tsx"
       ],
-      "verification": [],
-      "assessment": "Results/invitations have server pagination. People/course/bank lists do not uniformly paginate all records.",
+      "verification": [
+        "backend/training/test_directories.py::test_paginated_search_is_scoped_before_count_and_slice",
+        "frontend/e2e/directory-pages.spec.ts"
+      ],
+      "assessment": "People, courses and the bank support search and pagination. Authorized counts precede slicing. API consumers can still request legacy arrays. Bulk question selection persists across pages for exams and export.",
       "priority": 2,
       "routes": []
     },
@@ -5810,7 +5847,7 @@
     {
       "path": "src/components/Builder.tsx",
       "source_sha256": "298290223e8b62c925063d6582dd3ed8797963c4048c23ba98f46429142eeb8a",
-      "local_sha256": "68fab1ec08e8afa9f69e02c9be4044367ad9709adbb99985feb613a3d9792d3a"
+      "local_sha256": "0dd04a1a63095f0d9ef73023e5aaf955c8cf4f781d3d00d3b4dc4cbdac525f6a"
     },
     {
       "path": "src/components/editor/AddBlockMenu.tsx",
@@ -5940,7 +5977,7 @@
     {
       "path": "src/components/help/FaqDialog.tsx",
       "source_sha256": "a17ca785297f73a304d4261bc48cb213fcf3e03661001ac9bd08de40631525bf",
-      "local_sha256": "a17ca785297f73a304d4261bc48cb213fcf3e03661001ac9bd08de40631525bf"
+      "local_sha256": "138a678ade1bf316471fca2921a4b7c9e277af9901ebb1d0fe4fa23adc40e8cd"
     },
     {
       "path": "src/components/help/HelpDialogShell.tsx",
@@ -6005,7 +6042,7 @@
     {
       "path": "src/components/layout/Workspace.tsx",
       "source_sha256": "4da3e6cc8a35fdf5afe823c7dfc19c5b84581091d667ff4101e0c11db8504cfc",
-      "local_sha256": "4da3e6cc8a35fdf5afe823c7dfc19c5b84581091d667ff4101e0c11db8504cfc"
+      "local_sha256": "18739e058109278ef477d0f2e3536c6c0651557098ad9b4178347a9f8e2b5b1c"
     },
     {
       "path": "src/components/preview/DeviceFrame.tsx",
@@ -6015,7 +6052,7 @@
     {
       "path": "src/components/preview/PreviewOverlay.tsx",
       "source_sha256": "0dc64ae4aae78fbb909046180676d7e8f00dff35b7cee8794c527ff6ee542d69",
-      "local_sha256": "0dc64ae4aae78fbb909046180676d7e8f00dff35b7cee8794c527ff6ee542d69"
+      "local_sha256": "0913920fb5cfdf84d1be41e0ec76d736e5d646c3dd18b87cb46861dd55147bcb"
     },
     {
       "path": "src/components/review/ReviewPanel.tsx",
@@ -6045,7 +6082,7 @@
     {
       "path": "src/components/welcome/WelcomeScreen.tsx",
       "source_sha256": "b8cd8ddb77b8515f2ff89948f5d7db086c1d00b1a72e0ecb484a2891dcc32a27",
-      "local_sha256": "4d5cb9799644467c3c6e8cf0c013fff43d959e81d5cec6ee1999e0ed1155630e"
+      "local_sha256": "398232b956a2429c6c4df327e8ff3b3efcaabeb5dfb12f81de3a29ba8b378142"
     },
     {
       "path": "src/export/cmi5Manifest.ts",
@@ -6055,27 +6092,27 @@
     {
       "path": "src/export/courseCheck.ts",
       "source_sha256": "348660504ac4b88202506251bfe4cb30b61013d493e71cf6984240e0643d2064",
-      "local_sha256": "d4205015425b24c7ba5c5880d9285081d5b695333237d6eb5c9097beb7456400"
+      "local_sha256": "3a99d45c3a907cbf8cc481e529a68c1b19ec5211092eea1686649415f6081ecc"
     },
     {
       "path": "src/export/exportCmi5.ts",
       "source_sha256": "d5287da60d37d3ec302e188348ef06d003ff6efd5c21d7ad105f0d23f70ce14b",
-      "local_sha256": "d5287da60d37d3ec302e188348ef06d003ff6efd5c21d7ad105f0d23f70ce14b"
+      "local_sha256": "5215d569391de71f83b75485b8fa4ed8e148ffa95d79f45f75dabbf522bfc075"
     },
     {
       "path": "src/export/exportScorm.ts",
       "source_sha256": "f65fa872cda6e5588366eac1aa49efe8ba2c8b295d0a0819b062ddbe7da259d5",
-      "local_sha256": "a4663ca21a322f512f2859f58bdf23d796f0869e55592aac4791b45265e09fd1"
+      "local_sha256": "a34ac75efb4abc57ae70af8c7d4add342083ec816ad99f5aa0c8fb91c433b74b"
     },
     {
       "path": "src/export/packageCommon.ts",
       "source_sha256": "012d22438b08b1cb70cf6ec24b15f32f3e1b8ed3212d4b55b45826c263d29dcb",
-      "local_sha256": "a5771a1e2d87550f5c24ace5e4428c56f9abed5eaed205392e6578efe82605e5"
+      "local_sha256": "7b2976d64e1250a3bd7b1b8f15f1b7f95d5a712fdb730c92c5124c86d8b20d5e"
     },
     {
       "path": "src/export/runExport.ts",
       "source_sha256": "3325ade0b5e7b94bd9bbf724b2e24150c14607f7fbb008ab75a06dae46ff13fc",
-      "local_sha256": "3325ade0b5e7b94bd9bbf724b2e24150c14607f7fbb008ab75a06dae46ff13fc"
+      "local_sha256": "393687e30ea33dd763ccf8db84eccefa4a96b2cd27c7fb146937f41b81896daa"
     },
     {
       "path": "src/export/scormManifest.ts",
@@ -6090,7 +6127,7 @@
     {
       "path": "src/help/releaseNotes.ts",
       "source_sha256": "e68fe6ec720df7015630e3009464bb3c0bfdfac90a687dd0807f22843ce47955",
-      "local_sha256": "63f5783cbf304556b73ada20c3b3e035e57f31b4254fee7d4d2aaf00e0ab47af"
+      "local_sha256": "f138732245a57316bbfe3fee984822400036e792a2c9023ffd96511fa98b2f7d"
     },
     {
       "path": "src/hooks/useAssetUrl.ts",
@@ -6165,7 +6202,7 @@
     {
       "path": "src/i18n/locales/common.ts",
       "source_sha256": "e7dd4e12c7db3276c2a553698e5df3cd0582fe47bfc782024a20c8c4e5d1deb9",
-      "local_sha256": "9e09b6c1c88abc0a1f2a92ea6c7022706bc48fd9186fe60820c973606fd66947"
+      "local_sha256": "a0aedd13ed7e6b971cb4bfcd977d23a1326f3662560d38533cb406f083d7ceda"
     },
     {
       "path": "src/i18n/locales/content.ts",
@@ -6190,7 +6227,7 @@
     {
       "path": "src/i18n/locales/help.ts",
       "source_sha256": "05a349950ce5b0305be91d7f19c911613a88393355c854ebe4ca996db76a7fba",
-      "local_sha256": "e4bf2aa076e64fb3c7687e744a7e0a2029b668295ba7a7cbf39b0e51feb150d3"
+      "local_sha256": "d5f47f24f695ec189178d1d68ff0dc07726728413e3f4655b4acd1088886e500"
     },
     {
       "path": "src/i18n/locales/hotspotTimeline.ts",
@@ -6275,7 +6312,7 @@
     {
       "path": "src/lib/agentGuide.ts",
       "source_sha256": "0323507925e88de17f21e97f2452bf1cfbb1c9103e2c500d988710a32ee34a93",
-      "local_sha256": "70795c98639035151441d73f8d8e0ae7da1da2f5eba21c62171eb6f8d691a8d1"
+      "local_sha256": "f7c06ca0fb3afda658e6c23f5c17e631802638236881144e6f2809f2005b24ac"
     },
     {
       "path": "src/lib/assets.ts",
@@ -6395,7 +6432,7 @@
     {
       "path": "src/lib/units.ts",
       "source_sha256": "aea9fc3a429d76bfb953113b209ddffeee13ad979fe2973dc185158cdbff6508",
-      "local_sha256": "aea9fc3a429d76bfb953113b209ddffeee13ad979fe2973dc185158cdbff6508"
+      "local_sha256": "ff2a12d0273f2e7edb2288cd38ba4bc93464f33c3ebb2cafba88ad2ff5495488"
     },
     {
       "path": "src/lib/userInstructions.ts",
@@ -6500,7 +6537,7 @@
     {
       "path": "src/preview/components/CourseOutlinePreview.tsx",
       "source_sha256": "5a8557447b6ba37ee3b5c3bfe4cdff29fcac7bf872864353d7624f700e0f06d0",
-      "local_sha256": "5a8557447b6ba37ee3b5c3bfe4cdff29fcac7bf872864353d7624f700e0f06d0"
+      "local_sha256": "522a1b6def9d55b4def04349d849c24243d0f0e5f324dc23dd5695939373423f"
     },
     {
       "path": "src/preview/components/DividerView.tsx",
@@ -6645,7 +6682,7 @@
     {
       "path": "src/store/courseStore.ts",
       "source_sha256": "48f9e652b761e83c632f4fb345360c1ed1a75eeda0b3bbcf790fa286a433e89e",
-      "local_sha256": "cc7caa6d67ed950e36703e98a10c17d14f17516299add4157134d5ba774b6cbd"
+      "local_sha256": "df53f49d73dc6ed368c391bc94dd9755ba1429c761a4afd205e46c5bf551b2cf"
     },
     {
       "path": "src/store/reviewStore.ts",
@@ -6680,7 +6717,7 @@
     {
       "path": "src/types/course.ts",
       "source_sha256": "7b6d97f125a3f2706334b2bb6112c02d00ebdac7b144a52eb915db163069c662",
-      "local_sha256": "5c7950807a35ce0fba8fb76a41e168317884362b1690eaee0b42af27008b99c9"
+      "local_sha256": "be05c4955db603b4ba1439b8a50cb6d0af338a1ec0101083073fafd36adbe63c"
     },
     {
       "path": "src/types/review.ts",
@@ -6710,7 +6747,7 @@
     {
       "path": "tests/courseCheck.test.ts",
       "source_sha256": "cbdbd8751f4e58a34d35991506ccecb2cf5c1990ee1488147ee5a0d8f021db77",
-      "local_sha256": "cbdbd8751f4e58a34d35991506ccecb2cf5c1990ee1488147ee5a0d8f021db77"
+      "local_sha256": "dc7cc161b43d8fe98c97b1b1f7b49583c0edc44d22d5feff42151a0fcfab1752"
     },
     {
       "path": "tests/courseWording.test.ts",
@@ -6815,7 +6852,7 @@
     {
       "path": "tests/units.test.ts",
       "source_sha256": "cb1e1ffa83e6c5bb7f3ba9d8c1936353a26672d2b55e715c783f7ce08b917690",
-      "local_sha256": "cb1e1ffa83e6c5bb7f3ba9d8c1936353a26672d2b55e715c783f7ce08b917690"
+      "local_sha256": "9fe75b2c473031b5e295af248f51d37effab515abe51a672cb334ed4bad666be"
     },
     {
       "path": "tests/xapi.test.ts",

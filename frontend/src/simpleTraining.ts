@@ -142,16 +142,29 @@ export function receiptReports(receipt: TrainingReceipt) {
 }
 
 export function nextSession(course: Pick<Course, 'sessions'>, now = Date.now()) {
-  return course.sessions.filter(s => !s.cancelled && Date.parse(s.starts_at) >= now).sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at))[0];
+  let upcoming: CourseSession | undefined;
+  let earliest = Infinity;
+  for (const session of course.sessions) {
+    if (session.cancelled) continue;
+    const starts = Date.parse(session.starts_at);
+    if (starts >= now && starts < earliest) {
+      earliest = starts;
+      upcoming = session;
+    }
+  }
+  return upcoming;
 }
-/** Upcoming sessions first (soonest first), then the rest by last change (the API exposes creation time). */
+/** Compute date keys once per training instead of scanning every session during each comparison. */
 export function sortTrainings<T extends Pick<Course, 'id' | 'sessions'> & { created_at?: string }>(courses: T[], now = Date.now()) {
-  return [...courses].sort((a, b) => {
-    const sa = nextSession(a, now), sb = nextSession(b, now);
-    if (sa && sb) return Date.parse(sa.starts_at) - Date.parse(sb.starts_at) || b.id - a.id;
-    if (sa || sb) return sa ? -1 : 1;
-    return (Date.parse(b.created_at || '') || 0) - (Date.parse(a.created_at || '') || 0) || b.id - a.id;
+  const keyed = courses.map(course => {
+    const next = nextSession(course, now);
+    return { course, start: next ? Date.parse(next.starts_at) : Infinity, created: Date.parse(course.created_at || '') || 0 };
   });
+  return keyed.sort((a, b) => {
+    if (a.start !== b.start) return a.start - b.start;
+    if (a.start === Infinity && a.created !== b.created) return b.created - a.created;
+    return b.course.id - a.course.id;
+  }).map(row => row.course);
 }
 /** "Tue 17 Nov, 9:00" in the reader's language. */
 export function shortWhen(value: string, locale: string) {

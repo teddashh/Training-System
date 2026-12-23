@@ -6,6 +6,15 @@ import type { Course, Lesson, Unit, UnitNumbering } from '../types/course'
 // first, then each unit's lessons in the order of `course.units`
 // (normalizeUnits). Mirrored by lessonGroups() in public/scorm-player/player.js.
 
+/** Choose the same lessons for preview, checks, package data and referenced media.
+ *  Editable projects retain every lesson and unit, including drafts. */
+export function learnerCourse(course: Course): Course {
+  if (!course.settings?.publishedLessonsOnly) return course
+  const lessons = course.lessons.filter(lesson => lesson.status === 'published')
+  const used = new Set(lessons.map(lesson => lesson.unitId))
+  return { ...course, lessons, units: course.units?.filter(unit => used.has(unit.id)) }
+}
+
 export function hasUnits(course: Pick<Course, 'units'>): boolean {
   return !!course.units && course.units.length > 0
 }

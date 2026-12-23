@@ -4,6 +4,11 @@ import type { LocaleTable } from '../types'
 // add-block menu.
 const common: LocaleTable = {
   en: {
+    lessonStatus: "Lesson status",
+    draft: "Draft",
+    published: "Published",
+    publishedLessonsOnly: "Only include published lessons in preview and exports",
+    publishLessonFirst: "Mark at least one lesson as published.",
     exportingHint: "Keep this tab open. A course with large videos takes a while.",
     exportFailedApp: "Export could not start: a part of Scormly failed to load. The app was updated while this tab was open, or you are offline. Save your project, then reload the page and try again.",
     exportTooLarge: "The course is larger than 4 GB, the most a .zip package holds. Make the videos smaller, then try again.",
@@ -225,6 +230,11 @@ const common: LocaleTable = {
     lessonTitle: 'Lesson title',
   },
   uk: {
+    lessonStatus: "Статус уроку",
+    draft: "Чернетка",
+    published: "Опубліковано",
+    publishedLessonsOnly: "Включати лише опубліковані уроки до перегляду та експорту",
+    publishLessonFirst: "Позначте принаймні один урок як опублікований.",
     exportingHint: "Не закривайте цю вкладку. Курс із великими відео збирається довше.",
     exportFailedApp: "Не вдалося почати експорт: не завантажилася частина Scormly. Застосунок оновився, поки вкладка була відкрита, або немає інтернету. Збережіть проєкт, перезавантажте сторінку й спробуйте ще раз.",
     exportTooLarge: "Курс більший за 4 ГБ: це межа для пакета .zip. Зменште відео й спробуйте ще раз.",

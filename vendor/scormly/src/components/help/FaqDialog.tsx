@@ -3,7 +3,7 @@ import { useHelpStore } from '../../help/helpStore'
 import { useT } from '../../i18n/I18nProvider'
 import HelpDialogShell from './HelpDialogShell'
 
-const COUNT = 12
+const COUNT = 13
 
 // Builder Q&A: native <details> accordions (keyboard + screen reader friendly).
 export default function FaqDialog() {

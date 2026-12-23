@@ -1,3 +1,6 @@
+import type { Question } from "./types";
+import { acceptedAnswerText } from "./questionTypes";
+import RegradeForm, {scoringRule, type RegradeRule, type RegradeTarget} from "./RegradeForm";
 import { formatDateTime } from "./datetime";
 import { useEffect, useState } from "react";
 import { Download, Upload } from "lucide-react";
@@ -7,6 +10,7 @@ import { Badge, ErrorBox, Modal, Spinner, statusLabel } from "./ui";
 
 type Outcome = { status: string; score: number | null; passed: boolean | null };
 type ImportRecord = {
+  regrade?: RegradeRule & {question?:Question};
   id: string;
   actor: string;
   reason: string;
@@ -54,12 +58,14 @@ const MAX_BYTES = 256 * 1024;
 
 export default function MarksImport({
   examId,
+  regrade,
   userId,
   filters,
   onClose,
   onSaved,
 }: {
   examId: number;
+  regrade?: RegradeTarget;
   userId: number;
   filters: { search: string; number: string; status: string };
   onClose: () => void;
@@ -67,7 +73,8 @@ export default function MarksImport({
 }) {
   const locale = useLocale();
   const endpoint = `exams/${examId}/marks/`;
-  const storageKey = `training-marks-import:${userId}:${examId}`;
+  const records = endpoint + (regrade ? 'regrades/' : 'imports/');
+  const storageKey = regrade ? `training-regrade:${userId}:${examId}:${regrade === "exam" ? regrade : regrade.id}` : `training-marks-import:${userId}:${examId}`;
   const [csv, setCsv] = useState("");
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
@@ -107,7 +114,7 @@ export default function MarksImport({
     }
     if (id) {
       setBusy(true);
-      api<ImportDetail>(`${endpoint}imports/${id}/`)
+      api<ImportDetail>(`${records}${id}/`)
         .then((data) => {
           if (alive) setDetail(data);
         })
@@ -121,10 +128,10 @@ export default function MarksImport({
     return () => {
       alive = false;
     };
-  }, [endpoint, storageKey]);
+  }, [records, storageKey]);
   useEffect(() => {
     let alive = true;
-    api<History>(`${endpoint}imports/?page=${page}&page_size=10`)
+    api<History>(`${records}?page=${page}&page_size=10`)
       .then((data) => {
         if (alive) {
           setHistory(data);
@@ -137,7 +144,7 @@ export default function MarksImport({
     return () => {
       alive = false;
     };
-  }, [endpoint, page, version]);
+  }, [records, page, version]);
   async function download() {
     setBusy(true);
     setError("");
@@ -173,16 +180,15 @@ export default function MarksImport({
       setBusy(false);
     }
   }
-  async function preview(event: React.FormEvent) {
-    event.preventDefault();
+  async function preview(dataToReview: {csv:string;reason:string} | (RegradeRule & {reason:string})) {
     setBusy(true);
     setError("");
     setErrors([]);
     try {
       const data = await api<Preview>(
-        `${endpoint}imports/`,
+        `${records}`,
         "POST",
-        { csv, reason },
+        dataToReview,
         20000,
       );
       if (data.valid) {
@@ -204,7 +210,7 @@ export default function MarksImport({
     setError("");
     setErrors([]);
     try {
-      const data = await api<ImportDetail>(`${endpoint}imports/${id}/`);
+      const data = await api<ImportDetail>(`${records}${id}/`);
       remember(id);
       setDetail(data);
       setChangePage(1);
@@ -222,7 +228,7 @@ export default function MarksImport({
     remember(detail.id);
     try {
       const data = await api<ImportDetail>(
-        `${endpoint}imports/${detail.id}/`,
+        `${records}${detail.id}/`,
         "POST",
         {},
         20000,
@@ -253,10 +259,10 @@ export default function MarksImport({
     return `${statusLabel()[value.status] || value.status}${value.score === null ? "" : ` · ${value.score}%`}`;
   }
   return (
-    <Modal title={t("Import marks")} onClose={onClose} wide>
+    <Modal title={regrade ? t("Regrade submissions") : t("Import marks")} onClose={onClose} wide>
       <div className="modal-form marks-import">
         <p className="notice">
-          {t(
+          {regrade ? t("Regrade submitted papers using their saved questions and weights. Manual scores and feedback, answers and attempt limits stay unchanged.") : t(
             "Import scores and feedback for submitted account or guest attempts in this exam. Review every change before applying. Scores can override automatic grading and update training completion; answers and attempt quotas stay unchanged.",
           )}
         </p>
@@ -268,15 +274,28 @@ export default function MarksImport({
                 {importStatus(detail.status)}
               </Badge>
               <button className="btn" disabled={busy} onClick={newImport}>
-                {t("New import")}
+                {regrade ? t("New regrade") : t("New import")}
               </button>
             </div>
             <h3>{detail.reason}</h3>
+            {detail.regrade && <p>
+              {scoringRule(detail.regrade.action)} · {detail.regrade.scope === 'exam' ? t("Entire exam")
+                : detail.regrade.scope === 'learner' ? t('All submissions from this participant') : t('Selected submission')}
+              {detail.regrade.variant && ' · ' + detail.regrade.variant.slice(0,8)}
+            </p>}
+            {detail.regrade?.question && <>
+              <p className="preserve-lines">{t('Accepted answers')} · {acceptedAnswerText(detail.regrade.question)}</p>
+              {detail.regrade.correction && <p className="preserve-lines">
+                {t("Corrected answers")} · {acceptedAnswerText({...detail.regrade.question, ...detail.regrade.correction})}
+              </p>}
+            </>}
             <p>
               {detail.actor} · {date(detail.created_at)}
             </p>
             <p>
-              {t(
+              {detail.regrade ? t("{count} submissions to regrade · {skipped} manual scores protected", {
+                count: detail.attempt_count, skipped: detail.skipped,
+              }) : t(
                 "{rows} question changes across {attempts} attempts; {skipped} unchanged rows skipped.",
                 {
                   rows: detail.row_count,
@@ -331,7 +350,7 @@ export default function MarksImport({
                 </tbody>
               </table>
             </div>
-            <h3>{t("Question changes")}</h3>
+            {!!detail.changes.length && <h3>{t("Question changes")}</h3>}
             <div className="marks-changes">
               {detail.changes
                 .slice((changePage - 1) * 25, changePage * 25)
@@ -341,7 +360,7 @@ export default function MarksImport({
                     key={`${item.attempt_id}:${item.question_id}`}
                   >
                     <small>
-                      {t("CSV line {line}", { line: item.line })} ·{" "}
+                      {!regrade && <>{t("CSV line {line}", { line: item.line })} · </>}
                       {item.person} ·{" "}
                       {t("Attempt {number}", { number: item.number })}
                     </small>
@@ -397,21 +416,23 @@ export default function MarksImport({
                 disabled={busy}
                 onClick={() => select(detail.id)}
               >
-                {t("Refresh import status")}
+                {regrade ? t("Refresh") : t("Refresh import status")}
               </button>
               {detail.can_apply && (
                 <button className="btn primary" disabled={busy} onClick={apply}>
                   {busy
                     ? t("Saving…")
                     : uncertain
-                      ? t("Retry saved import")
+                      ? (regrade ? t("Retry") : t("Retry saved import"))
                       : t("Apply reviewed marks")}
                 </button>
               )}
             </div>
           </section>
+        ) : regrade ? (
+          <RegradeForm examId={examId} target={regrade} busy={busy} onPreview={preview}/>
         ) : (
-          <form className="extension-form" onSubmit={preview}>
+          <form className="extension-form" onSubmit={event=>{ event.preventDefault(); void preview({csv,reason}); }}>
             <div className="marks-import-heading">
               <button
                 className="btn"
@@ -507,7 +528,7 @@ export default function MarksImport({
             </button>
           </form>
         )}
-        <h3>{t("Marks import history")}</h3>
+        <h3>{regrade ? t("Regrading history") : t("Marks import history")}</h3>
         <ErrorBox message={historyError} />
         {historyError && (
           <button className="btn" onClick={() => setVersion((v) => v + 1)}>
@@ -515,7 +536,7 @@ export default function MarksImport({
           </button>
         )}
         {!history && !historyError && <Spinner />}
-        {history && !history.count && <p>{t("No marks imports yet.")}</p>}
+        {history && !history.count && <p>{regrade ? t("No regrades yet.") : t("No marks imports yet.")}</p>}
         {history?.results.map((item) => (
           <article className="extension-record" key={item.id}>
             <strong>{item.reason}</strong>
@@ -528,7 +549,7 @@ export default function MarksImport({
               disabled={busy}
               onClick={() => select(item.id)}
             >
-              {t("View import")}
+              {regrade ? t("View regrade") : t("View import")}
             </button>
           </article>
         ))}

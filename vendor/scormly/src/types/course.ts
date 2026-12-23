@@ -949,6 +949,8 @@ export type NavigationMode =
 
 /** Course-level SCORM completion and scoring settings. */
 export interface CourseSettings {
+  /** Legacy projects include every lesson. Authors can restrict learner content to published lessons. */
+  publishedLessonsOnly?: boolean
   completion: CompletionRule
   /** Report a pass/fail result against `passingScore`. Off = completion only. */
   scored: boolean

@@ -177,6 +177,7 @@ export type Exam = {
   question_count: number;
   attempts_used: number;
   effective_attempt_limit: number;
+  extra_expires_at?: string | null;
   attempts_remaining: number;
   active_attempt_id: string | null;
   audience:

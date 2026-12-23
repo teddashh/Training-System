@@ -18,7 +18,7 @@ import { useReviewStore } from '../../store/reviewStore'
 import ReviewPanel from '../review/ReviewPanel'
 import { CommentIcon, useOpenComments } from '../review/reviewUi'
 import { isPageBreak, pageOfBlock, splitPages } from '../../lib/lessonPages'
-import { lessonKicker, lessonNumber } from '../../lib/units'
+import { learnerCourse, lessonKicker, lessonNumber } from '../../lib/units'
 import GroupedLessons from '../../preview/GroupedLessons'
 import { DeviceStage, DeviceSwitcher, usePreviewDevice } from './DeviceFrame'
 
@@ -28,7 +28,7 @@ import { DeviceStage, DeviceSwitcher, usePreviewDevice } from './DeviceFrame'
 // Comments can be left here too: the comments panel opens beside the course
 // and every block gets a Comment button.
 export default function PreviewOverlay() {
-  const course = useCourseStore((s) => s.course)
+  const course = learnerCourse(useCourseStore((s) => s.course))
   const activeLessonId = useCourseStore((s) => s.activeLessonId)
   const setPreviewOpen = useCourseStore((s) => s.setPreviewOpen)
   // The player's phrases, with the author's own words for the course and its

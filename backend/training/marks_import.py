@@ -25,6 +25,13 @@ from .csv_exports import csv_bytes
 from .i18n import translate
 from .models import Attempt, Exam, MarksImport
 from .monitoring import MonitorFilters, page_data
+from .regrading import (
+    RegradeInput,
+    automatic_marks,
+    choices,
+    normalized_question,
+    submissions,
+)
 from .services import audit, grade, question_points
 
 MAX_BYTES = 256 * 1024
@@ -107,6 +114,8 @@ def import_data(record, *, detail=False, user=None):
         and user is not None
         and record.actor_id == user.pk,
     }
+    if detail and "regrade" in record.plan:
+        data["regrade"] = record.plan["regrade"]
     if detail:
         data.update(changes=record.plan["changes"], outcomes=record.plan["outcomes"])
     return data
@@ -290,18 +299,21 @@ def build_plan(exam, rows, skipped):
         )
     if errors:
         return None, errors
+    return reviewed_plan(((attempts[pk], marks) for pk, marks in updates.items()), changes, skipped), []
+
+
+def reviewed_plan(rows, changes, skipped):
     plans, outcomes = [], []
-    for attempt_id, marks in updates.items():
-        attempt = attempts[attempt_id]
+    for attempt, marks in rows:
         proposed = copy.copy(attempt)
         proposed.manual_grades = {**attempt.manual_grades, **marks}
         grade(proposed)
         plans.append(
-            {"id": str(attempt_id), "fingerprint": fingerprint(attempt), "marks": marks}
+            {"id": str(attempt.pk), "fingerprint": fingerprint(attempt), "marks": marks}
         )
         outcomes.append(
             {
-                "attempt_id": str(attempt_id),
+                "attempt_id": str(attempt.pk),
                 "person": attempt.identity.label,
                 "number": attempt.number,
                 "before": result(attempt),
@@ -313,7 +325,33 @@ def build_plan(exam, rows, skipped):
         "changes": changes,
         "outcomes": outcomes,
         "skipped": skipped,
-    }, []
+    }
+
+
+def regrade_plan(exam, values):
+    changes, skipped = [], 0
+    rule = {k: str(v) if k == 'attempt_id' else v for k, v in values.items() if k != 'reason'}
+
+    def rows():
+        nonlocal skipped
+        for attempt in submissions(exam, values).select_related('identity').iterator(chunk_size=100):
+            marks, updates, protected = automatic_marks(attempt, values)
+            skipped += protected
+            if marks is not None:
+                if updates and 'variant' in rule and 'question' not in rule:
+                    # Keep the canonical option order with the receipt. A corrected
+                    # index alone would be ambiguous after a later edit or shuffle.
+                    source = next(q for q in attempt.snapshot if q['id'] == updates[0]['question_id'])
+                    rule['question'] = normalized_question(source)
+                changes.extend(updates)
+                yield attempt, marks
+
+    plan = reviewed_plan(rows(), changes, 0)
+    if not plan['attempts']:
+        raise ValidationError(translate('No eligible submitted papers match this selection.'))
+    plan['skipped'] = skipped
+    plan['regrade'] = rule
+    return plan
 
 
 @never_cache
@@ -383,29 +421,40 @@ def marks_template(request, pk):
     return response
 
 
+def receipts(regrade):
+    if regrade:
+        return MarksImport.objects.filter(plan__has_key='regrade')
+    return MarksImport.objects.exclude(plan__has_key='regrade')
+
+
 @never_cache
 @api_view(["GET", "POST"])
-def marks_imports(request, pk):
+def marks_imports(request, pk, regrade=False):
     with transaction.atomic():
         exam = get_object_or_404(Exam.objects.select_for_update(no_key=True), pk=pk)
         require_results(request.user, exam)
         if request.method == "GET":
+            if regrade and request.query_params.get('choices') == '1':
+                return Response(choices(exam, request.query_params))
             filters = MonitorFilters(data=request.query_params)
             filters.is_valid(raise_exception=True)
             return Response(
                 page_data(
-                    MarksImport.objects.filter(exam=exam).select_related("actor"),
+                    receipts(regrade).filter(exam=exam).select_related("actor"),
                     filters.validated_data,
                     lambda row: import_data(row, user=request.user),
                 )
             )
-        serializer = PreviewInput(data=request.data)
+        serializer = (RegradeInput if regrade else PreviewInput)(data=request.data)
         serializer.is_valid(raise_exception=True)
         values = serializer.validated_data
-        rows, skipped = parse_rows(values["csv"])
-        plan, errors = build_plan(exam, rows, skipped)
-        if errors:
-            return Response({"valid": False, "errors": errors, "count": len(rows)})
+        if regrade:
+            plan = regrade_plan(exam, values)
+        else:
+            rows, skipped = parse_rows(values["csv"])
+            plan, errors = build_plan(exam, rows, skipped)
+            if errors:
+                return Response({"valid": False, "errors": errors, "count": len(rows)})
         now = timezone.now()
         if (
             MarksImport.objects.filter(
@@ -433,12 +482,12 @@ def marks_imports(request, pk):
 
 @never_cache
 @api_view(["GET", "POST"])
-def marks_import_detail(request, pk, import_id):
+def marks_import_detail(request, pk, import_id, regrade=False):
     with transaction.atomic():
         exam = get_object_or_404(Exam.objects.select_for_update(no_key=True), pk=pk)
         require_results(request.user, exam)
         record = get_object_or_404(
-            MarksImport.objects.select_for_update(of=("self",)).select_related("actor"),
+            receipts(regrade).select_for_update(of=("self",)).select_related("actor"),
             pk=import_id,
             exam=exam,
         )
@@ -513,7 +562,7 @@ def marks_import_detail(request, pk, import_id):
             )
             audit(
                 request.user,
-                "attempt.marks_imported",
+                "attempt.regraded" if regrade else "attempt.marks_imported",
                 attempt.pk,
                 {
                     "import_id": str(record.pk),
@@ -526,7 +575,7 @@ def marks_import_detail(request, pk, import_id):
         record.save(update_fields=["status", "applied_at"])
         audit(
             request.user,
-            "marks.import_applied",
+            "marks.regraded" if regrade else "marks.import_applied",
             record.pk,
             {
                 "exam_id": exam.pk,

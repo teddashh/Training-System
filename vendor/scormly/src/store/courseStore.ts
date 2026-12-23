@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { toast } from './toastStore'
 import type {
   Block,
   BlockType,
@@ -262,7 +263,13 @@ export const useCourseStore = create<CourseState>((set, get) => {
     loadFixes: [],
 
     previewOpen: false,
-    setPreviewOpen: (open) => set({ previewOpen: open }),
+    setPreviewOpen: (open) => {
+      if (open && get().course.settings?.publishedLessonsOnly && !units.learnerCourse(get().course).lessons.length) {
+        toast({ id: 'publish-lesson', tone: 'error', message: translate('common', 'publishLessonFirst') })
+        return
+      }
+      set({ previewOpen: open })
+    },
 
     settingsOpen: false,
     setSettingsOpen: (open) => set({ settingsOpen: open }),

@@ -86,7 +86,8 @@ export default function PublishLms() {
     setBusy(true); setError('')
     try {
       const { course, directoryHandle } = useCourseStore.getState()
-      if (hasBlockingIssues(checkCourse(course))) throw new Error(t('lmsFixIssues'))
+      const issues = checkCourse(course)
+      if (hasBlockingIssues(issues)) throw new Error(t(issues.some(issue => issue.key === 'publishLessonFirst') ? 'publishLessonFirst' : 'lmsFixIssues'))
       const scorm = await buildScormZip(version)
       const project = await buildProjectZip(course, directoryHandle)
       const data = new FormData()

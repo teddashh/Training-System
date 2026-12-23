@@ -137,7 +137,7 @@ function GroupDetail({ group, onBack, onEdit, onChanged }: { group: TrainingGrou
       <td><label className="checkbox">{!group.entra_group_id && <input type="checkbox" disabled={loading || selected.length >= 1000 && !selected.includes(person.id)} checked={selected.includes(person.id)} onChange={e => setSelected(e.target.checked ? [...selected, person.id] : selected.filter(id => id !== person.id))} />}<span><strong>{person.display_name || person.username}</strong><small className="group-person-email">{person.email}</small></span></label></td>
       <td data-label={t('Department')}>{person.department || '—'}</td><td data-label={t('Status')}>{person.is_active ? t('Active') : t('Disabled')}</td>
     </tr>)}</tbody></table>{!loading && !data.total && <Empty title={t('No people match these filters.')} />}</div>
-    <PeoplePagination page={page} total={data.total} loading={loading} onPage={setPage} />
+    <PeoplePagination page={data.page} total={data.total} loading={loading} onPage={setPage} />
     {entra && <EntraDialog group={group} onClose={() => setEntra(false)} onSaved={refresh} />}
     {unlinking && <UnlinkEntra group={group} onClose={() => setUnlinking(false)} onSaved={refresh} />}
     {adding && <AddPeople group={group} onClose={() => setAdding(false)} onSaved={refresh} />}

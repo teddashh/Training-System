@@ -239,6 +239,9 @@ class Invitations(viewsets.ReadOnlyModelViewSet):
             ))
             .annotate(budget_available=Case(
                 When(rule_reset__gt=0, budget_used__gte=F('budget_limit'), round_count=F('budget_used'), round_unfinished=False, has_passed=False, round_opens__lte=now, then=F('budget_limit')),
+                When(Exists(budget.filter(extra_after_used=F('used'), extra_starts_at__lte=now,
+                                          extra_ends_at__gt=now)) & Q(budget_used__gte=F('budget_limit')),
+                     then=Value(1)),
                 default=F('budget_limit')-F('budget_used'),
                 output_field=IntegerField(),
             ))

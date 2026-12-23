@@ -18113,5 +18113,480 @@
     "en": "Draw {count} at {points} points each",
     "zh-TW": "抽取 {count} 題，每題 {points} 分",
     "es": "Extraer {count} preguntas de {points} puntos cada una"
+  },
+  "Choose an unused extra attempt to revoke.": {
+    "en": "Choose an unused extra attempt to revoke.",
+    "zh-TW": "請選擇尚未使用的補考授權。",
+    "es": "Elige un intento extra sin usar para revocarlo."
+  },
+  "Grant one extra attempt only after all attempts have been used and graded without a pass.": {
+    "en": "Grant one extra attempt only after all attempts have been used and graded without a pass.",
+    "zh-TW": "必須用完次數、全部評分完成且未通過，才能授權補考一次。",
+    "es": "Solo se puede conceder un intento extra cuando se hayan agotado y calificado todos los intentos sin aprobar."
+  },
+  "Revoke the current grant before changing the allowance.": {
+    "en": "Revoke the current grant before changing the allowance.",
+    "zh-TW": "請先撤銷目前的補考授權，再調整次數。",
+    "es": "Revoca el permiso vigente antes de cambiar el límite."
+  },
+  "Choose a valid extra attempt window before the exam closes.": {
+    "en": "Choose a valid extra attempt window before the exam closes.",
+    "zh-TW": "請設定考試截止前可用的補考時段。",
+    "es": "Elige un período válido para el intento extra antes del cierre del examen."
+  },
+  "Change to make": {
+    "en": "Change to make",
+    "zh-TW": "調整方式",
+    "es": "Tipo de cambio"
+  },
+  "Grant one extra attempt": {
+    "en": "Grant one extra attempt",
+    "zh-TW": "授權補考一次",
+    "es": "Conceder un intento extra"
+  },
+  "Revoke extra attempt": {
+    "en": "Revoke extra attempt",
+    "zh-TW": "撤銷補考授權",
+    "es": "Revocar el intento extra"
+  },
+  "Extra attempt opens": {
+    "en": "Extra attempt opens",
+    "zh-TW": "補考開放時間",
+    "es": "Inicio del intento extra"
+  },
+  "Last time to start": {
+    "en": "Last time to start",
+    "zh-TW": "補考開始期限",
+    "es": "Plazo para comenzar"
+  },
+  "Start the extra attempt before": {
+    "en": "Start the extra attempt before",
+    "zh-TW": "請在此時間前開始補考",
+    "es": "Comienza el intento extra antes de"
+  },
+  "After all attempts fail, allow one more start in this time window. Exam dates, waiting periods and guest link limits still apply.": {
+    "en": "After all attempts fail, allow one more start in this time window. Exam dates, waiting periods and guest link limits still apply.",
+    "zh-TW": "用完次數且未通過者，可在此時段內開始一次補考。原考試期間、等待時間及訪客連結的次數限制仍適用。",
+    "es": "Si no aprueba tras agotar los intentos, podrá comenzar una vez más dentro de este período. Se mantienen las fechas del examen, las esperas y los límites de los enlaces."
+  },
+  "Revoking an unused grant does not cancel an attempt in progress.": {
+    "en": "Revoking an unused grant does not cancel an attempt in progress.",
+    "zh-TW": "撤銷尚未使用的補考授權，不會中止已開始的考試。",
+    "es": "Revocar un permiso sin usar no cancela un intento en curso."
+  },
+  "Lesson status": {
+    "en": "Lesson status",
+    "zh-TW": "課程單元狀態",
+    "es": "Estado de la lección"
+  },
+  "Only include published lessons in preview and exports": {
+    "en": "Only include published lessons in preview and exports",
+    "zh-TW": "預覽及匯出時只包含已發布的單元",
+    "es": "Incluir solo las lecciones publicadas en la vista previa y las exportaciones"
+  },
+  "Mark at least one lesson as published.": {
+    "en": "Mark at least one lesson as published.",
+    "zh-TW": "請至少將一個單元標記為已發布。",
+    "es": "Marque al menos una lección como publicada."
+  },
+  "studio.help.faqQ13": {
+    "en": "How do I keep draft lessons out of a course?",
+    "zh-TW": "如何讓學員只看到已發布的單元？",
+    "es": "¿Cómo puedo ocultar los borradores a los alumnos?"
+  },
+  "studio.help.faqA13": {
+    "en": "By default, learners see all lessons. Under each lesson title, mark the lessons you want to share as Published. Enable “Only include published lessons in preview and exports” once for the course, then preview and publish it. Editable project backups keep all drafts. Course availability is managed separately.",
+    "zh-TW": "預設會包含所有單元。在各單元標題下方，將要分享的單元標記為「已發布」。勾選「預覽及匯出時只包含已發布的單元」即可套用至整門課程。確認預覽後再發布。可編輯的專案備份仍會保留所有草稿。課程是否開放給學員需另外設定。",
+    "es": "Por defecto se incluyen todas las lecciones. Bajo el título de cada lección que quieras compartir, elige «Publicado». Activa «Incluir solo las lecciones publicadas en la vista previa y las exportaciones» para todo el curso. Comprueba la vista previa y publica el curso. Las copias editables conservan todos los borradores. El acceso al curso se configura por separado."
+  },
+  "Choose a submitted attempt for this scope.": {
+    "en": "Choose a submitted attempt for this scope.",
+    "zh-TW": "請為此範圍選取已繳交的試卷。",
+    "es": "Elige un intento entregado para este alcance."
+  },
+  "Choose one frozen question and a valid correction.": {
+    "en": "Choose one frozen question and a valid correction.",
+    "zh-TW": "請選擇作答時的試題，並輸入有效的修正內容。",
+    "es": "Elige una pregunta guardada y una corrección válida."
+  },
+  "No eligible submitted papers match this selection.": {
+    "en": "No eligible submitted papers match this selection.",
+    "zh-TW": "找不到符合條件且可重新評分的已繳交試卷。",
+    "es": "No hay entregas que se puedan recalificar con esta selección."
+  },
+  "Regrade exam": {
+    "en": "Regrade exam",
+    "zh-TW": "重新評分整份考試",
+    "es": "Recalificar examen"
+  },
+  "Regrade submission": {
+    "en": "Regrade submission",
+    "zh-TW": "重新評分試卷",
+    "es": "Recalificar entrega"
+  },
+  "Regrade submissions": {
+    "en": "Regrade submissions",
+    "zh-TW": "試卷重新評分",
+    "es": "Recalificar entregas"
+  },
+  "Award full credit": {
+    "en": "Award full credit",
+    "zh-TW": "本題給滿分",
+    "es": "Otorgar la puntuación máxima"
+  },
+  "Use a corrected answer key": {
+    "en": "Use a corrected answer key",
+    "zh-TW": "使用修正後的標準答案",
+    "es": "Usar una clave corregida"
+  },
+  "Recalculate from the original key": {
+    "en": "Recalculate from the original key",
+    "zh-TW": "依原始答案重新計分",
+    "es": "Recalcular con la clave original"
+  },
+  "All submissions in this exam, regardless of monitor filters": {
+    "en": "All submissions in this exam, regardless of monitor filters",
+    "zh-TW": "包含本次考試所有已繳交試卷，不受監考畫面篩選條件限制",
+    "es": "Todas las entregas del examen, sin los filtros del monitor"
+  },
+  "Regrade scope": {
+    "en": "Regrade scope",
+    "zh-TW": "重新評分範圍",
+    "es": "Alcance de la recalificación"
+  },
+  "All submissions from this participant": {
+    "en": "All submissions from this participant",
+    "zh-TW": "此學員的所有已繳交試卷",
+    "es": "Todas las entregas de este participante"
+  },
+  "Frozen question": {
+    "en": "Frozen question",
+    "zh-TW": "作答時的試題",
+    "es": "Pregunta guardada"
+  },
+  "All questions": {
+    "en": "All questions",
+    "zh-TW": "所有試題",
+    "es": "Todas las preguntas"
+  },
+  "Papers containing this version: {count}": {
+    "en": "Papers containing this version: {count}",
+    "zh-TW": "包含此版本試題的試卷共 {count} 份",
+    "es": "Entregas con esta versión de la pregunta: {count}"
+  },
+  "Scoring rule": {
+    "en": "Scoring rule",
+    "zh-TW": "計分方式",
+    "es": "Criterio de puntuación"
+  },
+  "Corrected answers": {
+    "en": "Corrected answers",
+    "zh-TW": "修正後的答案",
+    "es": "Respuestas corregidas"
+  },
+  "The original key replaces earlier automatic corrections in this selection.": {
+    "en": "The original key replaces earlier automatic corrections in this selection.",
+    "zh-TW": "本次選取的試題會恢復原始答案，取代先前的自動評分修正。",
+    "es": "La clave original sustituye las correcciones automáticas anteriores de esta selección."
+  },
+  "Full credit includes blank answers.": {
+    "en": "Full credit includes blank answers.",
+    "zh-TW": "未作答者也會獲得滿分。",
+    "es": "Las respuestas en blanco también recibirán la puntuación máxima."
+  },
+  "Reason for regrading": {
+    "en": "Reason for regrading",
+    "zh-TW": "重新評分原因",
+    "es": "Motivo de la recalificación"
+  },
+  "Preview regrade": {
+    "en": "Preview regrade",
+    "zh-TW": "預覽重新評分結果",
+    "es": "Vista previa de la recalificación"
+  },
+  "Regrade submitted papers using their saved questions and weights. Manual scores and feedback, answers and attempt limits stay unchanged.": {
+    "en": "Regrade submitted papers using their saved questions and weights. Manual scores and feedback, answers and attempt limits stay unchanged.",
+    "zh-TW": "依交卷時保留的試題與配分重新評分。人工給分、評語、學員答案及作答次數限制不變。",
+    "es": "Se usan las preguntas y los puntos de cada entrega. Se conservan las notas manuales, los comentarios, las respuestas y los límites de intentos."
+  },
+  "New regrade": {
+    "en": "New regrade",
+    "zh-TW": "建立新的重新評分作業",
+    "es": "Nueva recalificación"
+  },
+  "Entire exam": {
+    "en": "Entire exam",
+    "zh-TW": "整份考試",
+    "es": "Todo el examen"
+  },
+  "Selected submission": {
+    "en": "Selected submission",
+    "zh-TW": "選取的試卷",
+    "es": "Entrega seleccionada"
+  },
+  "{count} submissions to regrade · {skipped} manual scores protected": {
+    "en": "{count} submissions to regrade · {skipped} manual scores protected",
+    "zh-TW": "共 {count} 份試卷重新評分，保留 {skipped} 筆人工給分",
+    "es": "{count} entregas para recalificar · {skipped} notas manuales protegidas"
+  },
+  "Regrading history": {
+    "en": "Regrading history",
+    "zh-TW": "重新評分紀錄",
+    "es": "Historial de recalificaciones"
+  },
+  "No regrades yet.": {
+    "en": "No regrades yet.",
+    "zh-TW": "尚無重新評分紀錄。",
+    "es": "Aún no hay recalificaciones."
+  },
+  "View regrade": {
+    "en": "View regrade",
+    "zh-TW": "查看重新評分紀錄",
+    "es": "Ver recalificación"
+  },
+  "Check the question type, answers, points and metadata.": {
+    "en": "Check the question type, answers, points and metadata.",
+    "zh-TW": "請確認題型、答案、配分及題目資料。",
+    "es": "Verifique el tipo de pregunta, las respuestas, la puntuación y los metadatos."
+  },
+  "Choose ZIP to include question figures.": {
+    "en": "Choose ZIP to include question figures.",
+    "zh-TW": "如需附上題目圖片，請選擇 ZIP。",
+    "es": "Seleccione ZIP para incluir las imágenes de las preguntas."
+  },
+  "Company portal": {
+    "en": "Company portal",
+    "zh-TW": "公司入口網站",
+    "es": "Portal de la empresa"
+  },
+  "Confirm import": {
+    "en": "Confirm import",
+    "zh-TW": "確認匯入",
+    "es": "Confirmar importación"
+  },
+  "Describe a service interruption.": {
+    "en": "Describe a service interruption.",
+    "zh-TW": "請描述一次服務中斷事件。",
+    "es": "Describa una interrupción del servicio."
+  },
+  "Enter half of 9.": {
+    "en": "Enter half of 9.",
+    "zh-TW": "請輸入 9 的一半。",
+    "es": "Ingrese la mitad de 9."
+  },
+  "Enter the reference code AB-12.": {
+    "en": "Enter the reference code AB-12.",
+    "zh-TW": "請輸入參考代碼 AB-12。",
+    "es": "Ingrese el código de referencia AB-12."
+  },
+  "Export questions": {
+    "en": "Export questions",
+    "zh-TW": "匯出題目",
+    "es": "Exportar preguntas"
+  },
+  "Export selection": {
+    "en": "Export selection",
+    "zh-TW": "匯出所選題目",
+    "es": "Exportar selección"
+  },
+  "File type": {
+    "en": "File type",
+    "zh-TW": "檔案類型",
+    "es": "Tipo de archivo"
+  },
+  "How many items are in two boxes of six?": {
+    "en": "How many items are in two boxes of six?",
+    "zh-TW": "每箱有 6 件物品，兩箱共有幾件？",
+    "es": "¿Cuántos artículos hay en dos cajas de seis?"
+  },
+  "Import or export questions": {
+    "en": "Import or export questions",
+    "zh-TW": "匯入或匯出題目",
+    "es": "Importar o exportar preguntas"
+  },
+  "Import questions": {
+    "en": "Import questions",
+    "zh-TW": "匯入題目",
+    "es": "Importar preguntas"
+  },
+  "Imported {count} questions.": {
+    "en": "Imported {count} questions.",
+    "zh-TW": "已匯入 {count} 題。",
+    "es": "Se importaron {count} preguntas."
+  },
+  "Include one PNG, JPEG or WebP per question in the ZIP and provide alternative text.": {
+    "en": "Include one PNG, JPEG or WebP per question in the ZIP and provide alternative text.",
+    "zh-TW": "ZIP 內每題限一張 PNG、JPEG 或 WebP 圖片，並須提供替代文字。",
+    "es": "Incluya una sola imagen PNG, JPEG o WebP por pregunta en el ZIP y proporcione texto alternativo."
+  },
+  "Include the time, impact and action taken.": {
+    "en": "Include the time, impact and action taken.",
+    "zh-TW": "請說明發生時間、影響及處理方式。",
+    "es": "Indique la hora, el impacto y las medidas adoptadas."
+  },
+  "Internal help desk": {
+    "en": "Internal help desk",
+    "zh-TW": "內部服務台",
+    "es": "Mesa de ayuda interna"
+  },
+  "No matching questions.": {
+    "en": "No matching questions.",
+    "zh-TW": "找不到符合條件的題目。",
+    "es": "No hay preguntas que coincidan."
+  },
+  "Personal email": {
+    "en": "Personal email",
+    "zh-TW": "個人電子郵件",
+    "es": "Correo personal"
+  },
+  "Preview import": {
+    "en": "Preview import",
+    "zh-TW": "預覽匯入內容",
+    "es": "Vista previa de la importación"
+  },
+  "Preview this file again before importing.": {
+    "en": "Preview this file again before importing.",
+    "zh-TW": "匯入前請再次預覽這個檔案。",
+    "es": "Vuelva a revisar el archivo antes de importarlo."
+  },
+  "Provide reviewed zero-based correct_order indexes for arrange questions.": {
+    "en": "Provide reviewed zero-based correct_order indexes for arrange questions.",
+    "zh-TW": "排序題須提供經確認的 correct_order 索引，從 0 開始編號。",
+    "es": "Para las preguntas de ordenación, indique los índices correct_order revisados a partir de cero."
+  },
+  "Put the ticket steps in order.": {
+    "en": "Put the ticket steps in order.",
+    "zh-TW": "請將工單處理步驟依序排列。",
+    "es": "Ordene los pasos para tramitar la solicitud."
+  },
+  "Question files": {
+    "en": "Question files",
+    "zh-TW": "題目檔案",
+    "es": "Archivos de preguntas"
+  },
+  "Question format": {
+    "en": "Question format",
+    "zh-TW": "題目格式",
+    "es": "Formato de preguntas"
+  },
+  "Question {number} — {reason}": {
+    "en": "Question {number} — {reason}",
+    "zh-TW": "第 {number} 題 — {reason}",
+    "es": "Pregunta {number} — {reason}"
+  },
+  "Resolve": {
+    "en": "Resolve",
+    "zh-TW": "解決問題",
+    "es": "Resolver"
+  },
+  "Review {count} questions. Import creates new copies.": {
+    "en": "Review {count} questions. Import creates new copies.",
+    "zh-TW": "請檢查這 {count} 題。匯入時會建立新題目。",
+    "es": "Revise las {count} preguntas. La importación creará copias nuevas."
+  },
+  "Select 1–200 different questions.": {
+    "en": "Select 1–200 different questions.",
+    "zh-TW": "請選取 1 至 200 道不同的題目。",
+    "es": "Seleccione entre 1 y 200 preguntas diferentes."
+  },
+  "Select all": {
+    "en": "Select all",
+    "zh-TW": "全選",
+    "es": "Seleccionar todo"
+  },
+  "Select both approved channels.": {
+    "en": "Select both approved channels.",
+    "zh-TW": "請選出兩個經核准的管道。",
+    "es": "Seleccione los dos canales autorizados."
+  },
+  "The package exceeds 12 MiB, 2 MiB of YAML, 40 images or 40 megapixels.": {
+    "en": "The package exceeds 12 MiB, 2 MiB of YAML, 40 images or 40 megapixels.",
+    "zh-TW": "檔案超過限制。總計最多 12 MiB，YAML 最多 2 MiB，圖片最多 40 張且合計不超過 4,000 萬畫素。",
+    "es": "El paquete supera los límites de 12 MiB en total, 2 MiB de YAML, 40 imágenes o 40 megapíxeles."
+  },
+  "Unsupported Yaksh evaluator. Code and file submissions cannot be imported.": {
+    "en": "Unsupported Yaksh evaluator. Code and file submissions cannot be imported.",
+    "zh-TW": "不支援此 Yaksh 評分方式。無法匯入程式碼或檔案作答題。",
+    "es": "Este evaluador de Yaksh no es compatible. No se admiten preguntas que requieran entregar código o archivos."
+  },
+  "Upload YAML or ZIP (up to 200 questions, 12 MiB)": {
+    "en": "Upload YAML or ZIP (up to 200 questions, 12 MiB)",
+    "zh-TW": "上傳 YAML 或 ZIP（最多 200 題，12 MiB）",
+    "es": "Subir YAML o ZIP (hasta 200 preguntas y 12 MiB)"
+  },
+  "Upload a valid YAML or ZIP question file with 1–200 questions.": {
+    "en": "Upload a valid YAML or ZIP question file with 1–200 questions.",
+    "zh-TW": "請上傳有效的 YAML 或 ZIP 題目檔案，內含 1 至 200 題。",
+    "es": "Suba un archivo YAML o ZIP válido con entre 1 y 200 preguntas."
+  },
+  "Use Question bank ZIP to keep figures and all grading rules. Yaksh exports only compatible choice, number and text questions.": {
+    "en": "Use Question bank ZIP to keep figures and all grading rules. Yaksh exports only compatible choice, number and text questions.",
+    "zh-TW": "選擇題庫格式及 ZIP 可保留圖片與所有評分規則。Yaksh 僅能匯出相容的選擇題、數值題及文字題。",
+    "es": "Elija Banco de preguntas y ZIP para conservar las imágenes y las reglas de calificación. Yaksh solo exporta preguntas compatibles de selección, números y texto."
+  },
+  "Use the bank format to preserve these questions and grading rules.": {
+    "en": "Use the bank format to preserve these questions and grading rules.",
+    "zh-TW": "請選擇題庫格式，以保留這些題目和評分規則。",
+    "es": "Use el formato del banco de preguntas para conservar estas preguntas y sus reglas de calificación."
+  },
+  "Where do you open a support ticket?": {
+    "en": "Where do you open a support ticket?",
+    "zh-TW": "請問您可在哪裡開立支援工單？",
+    "es": "¿Dónde puede abrir una solicitud de soporte?"
+  },
+  "{count} of 200 selected": {
+    "en": "{count} of 200 selected",
+    "zh-TW": "已選 {count} 題，上限 200 題",
+    "es": "{count} de 200 seleccionadas"
+  },
+  "Attendance chart": {
+    "en": "Attendance chart",
+    "zh-TW": "出席統計圖",
+    "es": "Gráfico de asistencia"
+  },
+  "Attendance by session": {
+    "en": "Attendance by session",
+    "zh-TW": "各場次出席統計",
+    "es": "Asistencia por sesión"
+  },
+  "{shown} of {total} participants": {
+    "en": "{shown} of {total} participants",
+    "zh-TW": "顯示 {shown} 人，共 {total} 人",
+    "es": "{shown} de {total} participantes"
+  },
+  "Items per page": {
+    "en": "Items per page",
+    "zh-TW": "每頁筆數",
+    "es": "Elementos por página"
+  },
+  "Course pages": {
+    "en": "Course pages",
+    "zh-TW": "課程分頁",
+    "es": "Páginas de cursos"
+  },
+  "Question pages": {
+    "en": "Question pages",
+    "zh-TW": "試題分頁",
+    "es": "Páginas de preguntas"
+  },
+  "Page {page} of {pages} · {count} course": {
+    "en": "Page {page} of {pages} · {count} course",
+    "zh-TW": "第 {page} 頁，共 {pages} 頁 · {count} 門課程",
+    "es": "Página {page} de {pages} · {count} curso"
+  },
+  "Page {page} of {pages} · {count} courses": {
+    "en": "Page {page} of {pages} · {count} courses",
+    "zh-TW": "第 {page} 頁，共 {pages} 頁 · {count} 門課程",
+    "es": "Página {page} de {pages} · {count} cursos"
+  },
+  "Page {page} of {pages} · {count} question": {
+    "en": "Page {page} of {pages} · {count} question",
+    "zh-TW": "第 {page} 頁，共 {pages} 頁 · {count} 題",
+    "es": "Página {page} de {pages} · {count} pregunta"
+  },
+  "Page {page} of {pages} · {count} questions": {
+    "en": "Page {page} of {pages} · {count} questions",
+    "zh-TW": "第 {page} 頁，共 {pages} 頁 · {count} 題",
+    "es": "Página {page} de {pages} · {count} preguntas"
   }
 }

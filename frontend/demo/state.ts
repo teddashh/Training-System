@@ -9,6 +9,7 @@ export function createState(storage?: Storage, now = Date.now()) {
       && new Date(saved.createdAt).toDateString() === new Date(now).toDateString()) {
       if (!Array.isArray(saved.questionBank)) saved.questionBank = data.questionBank;
       saved.practice ??= {};
+      saved.budgets ??= {};
       data = saved;
     } else if (saved) {
       storage?.removeItem(storageKey);

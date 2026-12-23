@@ -6,33 +6,15 @@ import { countLabel, t, getLocale, useLocale } from './i18n';
 import { ErrorBox, Modal } from './ui';
 import type { User } from './types';
 
-export type PeoplePage = { results: User[]; total: number; page: number; page_size: number; departments: string[] };
+import { useDirectoryPage, type DirectoryPage } from './useDirectoryPage';
 
-// Shared query hook for the People table and future group membership pickers.
-export function usePeoplePage(path: string, params: Record<string, string | number>) {
-  const query = new URLSearchParams(Object.entries(params).map(([key, value]) => [key, String(value)])).toString();
-  const [version, setVersion] = useState(0);
-  const [data, setData] = useState<PeoplePage>({ results: [], total: 0, page: 1, page_size: 50, departments: [] });
-  const [loading, setLoading] = useState(true), [error, setError] = useState('');
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-    setError('');
-    const timer = setTimeout(() => {
-      api<PeoplePage & { people?: User[] }>(`${path}?${query}`)
-        .then(result => { if (active) setData({ ...result, results: result.results || result.people || [] }); })
-        .catch(e => { if (active) setError(e.message); })
-        .finally(() => { if (active) setLoading(false); });
-    }, 200);
-    return () => { active = false; clearTimeout(timer); };
-  }, [path, query, version]);
-  return { data, loading, error, reload: () => setVersion(v => v + 1) };
-}
+export type PeoplePage = DirectoryPage<User>;
+export const usePeoplePage = useDirectoryPage<User>;
 
-export function PeoplePagination({ page, total, pageSize = 50, loading, onPage }: {
-  page: number; total: number; pageSize?: number; loading: boolean; onPage: (page: number) => void;
+export function PeoplePagination({ page, total, pageSize = 50, loading, onPage, onPageSize }: {
+  page: number; total: number; pageSize?: number; loading: boolean; onPage: (page: number) => void; onPageSize?: (size: number) => void;
 }) {
-  return <Pagination page={page} total={total} pageSize={pageSize} loading={loading} onPage={onPage} label={t('People pages')}
+  return <Pagination page={page} total={total} pageSize={pageSize} onPageSize={onPageSize} loading={loading} onPage={onPage} label={t('People pages')}
     countText={countLabel(total, 'Page {page} of {pages} · {count} person', 'Page {page} of {pages} · {count} people')} />;
 }
 
@@ -74,7 +56,7 @@ export function PeoplePicker({ selected, onChange, path = 'exams/audience-option
       {loading && <p className="muted">{t('Loading…')}</p>}
       {!loading && !data.results.length && <p className="muted">{t('No people match these filters.')}</p>}
     </fieldset>
-    <PeoplePagination page={page} total={data.total} loading={loading || disabled} onPage={setPage} />
+    <PeoplePagination page={data.page} total={data.total} loading={loading || disabled} onPage={setPage} />
   </div>;
 }
 

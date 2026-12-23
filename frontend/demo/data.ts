@@ -117,7 +117,9 @@ export function createData(now = Date.now()) {
       progress: Record<number, {revision:string; results:Record<string, {tries:number; seconds:number; answer:unknown}>}>;
     }>,
     questionBank,
+    budgets: {} as Record<string, {limit?: number; extra?: {used:number; start:string; end:string}}>,
     previews: [] as (DemoAttempt & {preview_mode: 'learner'|'unrestricted'; preview_expires_at: string})[],
+    regrades: [] as import("./regrading.ts").DemoRegrade[],
     gradePolicies: {} as Record<number, {revision:number;policy:GradingPolicy|null}>,
     sectionDates: {} as Record<number, Record<string,string>>,
     version: 7, createdAt: now, options: optionDefaults(), userId: 1 as number | null, view: 'admin' as 'admin' | 'learner', users, courses, exams, enrollments, attempts, assignments, groups, departments, generalInvitations, earlyQuizzes: [] as string[]

@@ -246,12 +246,17 @@ export const statusLabel = (): Record<string, string> => ({
   graded: t("Graded"),
 });
 
-export function Pagination({ page, total, pageSize = 50, loading, onPage, countText, label }: {
+export function Pagination({ page, total, pageSize = 50, loading, onPage, countText, label, onPageSize }: {
   page: number; total: number; pageSize?: number; loading: boolean; onPage: (page: number) => void;
-  countText: string; label?: string;
+  countText: string; label?: string; onPageSize?: (size: number) => void;
 }) {
   const pages = Math.max(1, Math.ceil(total / pageSize));
   return <div className="toolbar people-pagination" aria-label={label}>
+    {onPageSize && <label className="directory-page-size">{t('Items per page')}
+      <select value={pageSize} onChange={event => onPageSize(Number(event.target.value))}>
+        {[10, 25, 50, 100].map(n => <option key={n}>{n}</option>)}
+      </select>
+    </label>}
     <span aria-live="polite">{t(countText, { page, pages })}</span>
     {pages > 1 && <>
       <button type="button" className="btn" disabled={loading || page <= 1} onClick={() => onPage(page - 1)}>{t('Previous')}</button>

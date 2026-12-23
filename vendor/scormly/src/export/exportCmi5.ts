@@ -1,4 +1,5 @@
 import { loadJSZip } from '../lib/zip'
+import { learnerCourse } from '../lib/units'
 import { useCourseStore } from '../store/courseStore'
 import { buildCmi5Manifest } from './cmi5Manifest'
 import { addAssets, addPlayer, downloadZip, sanitize } from './packageCommon'
@@ -7,7 +8,8 @@ import { addAssets, addPlayer, downloadZip, sanitize } from './packageCommon'
 // SCORM export, but bundles the xAPI/cmi5 runtime (xapi.js) and a cmi5.xml
 // course structure instead of imsmanifest.xml.
 export async function exportCmi5(): Promise<string> {
-  const { course, directoryHandle } = useCourseStore.getState()
+  const { course: source, directoryHandle } = useCourseStore.getState()
+  const course = learnerCourse(source)
   const zip = new (await loadJSZip())()
 
   await addPlayer(zip, course, 'xapi.js')

@@ -1,7 +1,7 @@
 import type { BlockOfType } from '../../types/course'
 import { useCourseStore } from '../../store/courseStore'
 import GroupedLessons from '../GroupedLessons'
-import { outlineNumbers } from '../../lib/units'
+import { learnerCourse, outlineNumbers } from '../../lib/units'
 
 // Learner-facing course outline: lists lessons as links. A click navigates the
 // preview to that lesson via the callback provided by PreviewOverlay.
@@ -18,7 +18,7 @@ export default function CourseOutlinePreview({
   /** Linear navigation: lessons not reached yet are listed but locked. */
   canOpenLesson?: (lessonIndex: number) => boolean
 }) {
-  const course = useCourseStore((s) => s.course)
+  const course = learnerCourse(useCourseStore((s) => s.course))
   const { title, numbered } = block.data
   const numbers = outlineNumbers(course, currentLessonId)
 

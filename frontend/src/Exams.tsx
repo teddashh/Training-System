@@ -630,6 +630,9 @@ export default function Exams({
     [budget, setBudget] = useState<Exam | null>(null),
     [key, setKey] = useState(""),
     [limit, setLimit] = useState(3),
+    [operation, setOperation] = useState("limit"),
+    [opens, setOpens] = useState(""),
+    [expires, setExpires] = useState(""),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   const courseParam = new URLSearchParams(window.location.search).get("course") || "";
@@ -710,7 +713,10 @@ export default function Exams({
     setBusy(true);
     setError("");
     try {
-      await api(`exams/${budget!.id}/budget/`, "POST", { key, limit });
+      const payload = operation === "limit" ? {key, limit} : operation === "grant"
+        ? {key, operation, starts_at:localDateTimeToIso(opens), ends_at:localDateTimeToIso(expires)}
+        : {key, operation};
+      await api(`exams/${budget!.id}/budget/`, "POST", payload);
       setBudget(null);
       onSaved();
     } catch (e) {
@@ -794,7 +800,9 @@ export default function Exams({
                       }}>{t('Publish exam')}</button>}
                       <button type="button" onClick={() => setPreviewing(exam.id)}>{t('Preview exam')}</button>
                       {exam.published && exam.can_view_results && <button type="button" onClick={() => setMonitoring(exam.id)}>{t('Live exam monitor')}</button>}
-                      {exam.published && <button type="button" onClick={() => {setError(''); setBudget(exam);}}>{t('Individual attempt limits')}</button>}
+                      {exam.published && <button type="button" onClick={() => {setError(''); setKey(''); setOperation('limit');
+                        setLimit(exam.max_attempts); setOpens(toLocalDateTime(new Date().toISOString()));
+                        setExpires(exam.ends_at ? toLocalDateTime(exam.ends_at) : ''); setBudget(exam);}}>{t('Individual attempt limits')}</button>}
                       {exam.published && user.access.invitations && <button type="button" onClick={() => go(`/invitations?exam=${exam.id}`)}>{t('Invite guest')}</button>}
                       <DeleteTraining kind="exam" target={exam} onDeleted={onSaved} />
                       </>}
@@ -908,6 +916,26 @@ export default function Exams({
               />
             </label>
             <label>
+              {t("Change to make")}
+              <select aria-label={t("Change to make")} value={operation} onChange={e => {setOperation(e.target.value); setError("");}}>
+                <option value="limit">{t("Total attempt limit")}</option>
+                <option value="grant">{t("Grant one extra attempt")}</option>
+                <option value="revoke">{t("Revoke extra attempt")}</option>
+              </select>
+            </label>
+            {operation === "grant" && <>
+              <p className="muted">{t("After all attempts fail, allow one more start in this time window. Exam dates, waiting periods and guest link limits still apply.")}</p>
+              <div className="form-grid">
+                <label>{t("Extra attempt opens")}
+                  <input type="datetime-local" required value={opens} onChange={e => setOpens(e.target.value)}/>
+                </label>
+                <label>{t("Last time to start")}
+                  <input type="datetime-local" required min={opens} value={expires} onChange={e => setExpires(e.target.value)}/>
+                </label>
+              </div>
+            </>}
+            {operation === "revoke" && <p className="muted">{t("Revoking an unused grant does not cancel an attempt in progress.")}</p>}
+            {operation === "limit" && <label>
               {t("Total attempt limit") + " "}
               <input
                 type="number"
@@ -916,7 +944,7 @@ export default function Exams({
                 value={limit}
                 onChange={(e) => setLimit(Number(e.target.value))}
               />
-            </label>
+            </label>}
             <ErrorBox message={error} />
             <div className="modal-footer">
               <button className="btn primary" disabled={busy}>

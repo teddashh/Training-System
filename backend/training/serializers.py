@@ -650,6 +650,7 @@ class ExamSerializer(serializers.ModelSerializer):
     active_attempt_id = serializers.SerializerMethodField()
     next_attempt_at = serializers.SerializerMethodField()
     next_round_at = serializers.SerializerMethodField()
+    extra_expires_at = serializers.SerializerMethodField()
     round_number = serializers.SerializerMethodField()
     round_attempts_used = serializers.SerializerMethodField()
     round_awaiting_grading = serializers.SerializerMethodField()
@@ -678,6 +679,7 @@ class ExamSerializer(serializers.ModelSerializer):
             "retry_interval_minutes",
             "attempt_reset_minutes",
             "next_round_at",
+            "extra_expires_at",
             "round_number",
             "round_attempts_used",
             "round_awaiting_grading",
@@ -736,8 +738,7 @@ class ExamSerializer(serializers.ModelSerializer):
         return row.used if row else 0
 
     def get_effective_attempt_limit(self, obj):
-        row = self.get_budget(obj)
-        return (row.limit_override if row else None) or obj.max_attempts
+        return self.get_round(obj)['effective_attempt_limit']
 
     def get_attempts_remaining(self, obj):
         return self.get_round(obj)['attempts_remaining']
@@ -751,6 +752,10 @@ class ExamSerializer(serializers.ModelSerializer):
 
     def get_next_round_at(self, obj):
         value = self.get_round(obj)['next_round_at']
+        return value.isoformat() if value else None
+
+    def get_extra_expires_at(self, obj):
+        value = self.get_round(obj)['extra_expires_at']
         return value.isoformat() if value else None
 
     def get_round_number(self, obj):

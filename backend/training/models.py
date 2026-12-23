@@ -580,6 +580,10 @@ class AttemptBudget(models.Model):
     exam = models.ForeignKey(Exam, on_delete=models.CASCADE)
     identity = models.ForeignKey(Identity, on_delete=models.PROTECT)
     limit_override = models.PositiveSmallIntegerField(null=True, blank=True)
+    # A grant belongs to one lifetime counter value, even across round resets.
+    extra_after_used = models.PositiveIntegerField(null=True, blank=True)
+    extra_starts_at = models.DateTimeField(null=True, blank=True)
+    extra_ends_at = models.DateTimeField(null=True, blank=True)
     used = models.PositiveIntegerField(default=0)
     round_start_used = models.PositiveIntegerField(default=0)
     round_number = models.PositiveIntegerField(default=1)

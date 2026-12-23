@@ -16,9 +16,10 @@ from rest_framework.response import Response
 
 from . import directory, entra_groups
 from .access import people_access, system_admin
+from .directory_pages import directory_page
 from .i18n import translate
 from .models import TrainingGroup, TrainingGroupMembership, User
-from .people import departments, filter_people, page_people
+from .people import departments, filter_people
 from .serializers import UserSerializer
 from .services import audit
 
@@ -105,7 +106,7 @@ class TrainingGroups(viewsets.ViewSet):
             qs = qs.filter(entra_group_id=None)
         if request.query_params.get('search'):
             qs = qs.filter(name__icontains=request.query_params['search'][:200])
-        rows, pagination = page_people(qs, request.query_params)
+        rows, pagination = directory_page(qs, request.query_params)
         return Response({**pagination, 'results': [group_data(g) for g in rows]})
 
     def retrieve(self, request, pk=None):
@@ -153,7 +154,7 @@ class TrainingGroups(viewsets.ViewSet):
         group = get_object_or_404(TrainingGroup.objects.select_for_update(), pk=pk)
         if request.method == 'GET':
             qs = filter_people(group.members.all(), request.query_params).order_by('display_name', 'id')
-            rows, pagination = page_people(qs, request.query_params)
+            rows, pagination = directory_page(qs, request.query_params)
             return Response({**pagination, 'results': UserSerializer(rows, many=True).data, 'departments': departments()})
         if group.entra_group_id:
             raise entra_groups.LinkConflict(entra_groups.MANUAL_MESSAGE)

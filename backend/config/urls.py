@@ -119,6 +119,8 @@ urlpatterns = [
         reopening.previous_submission,
     ),
     path("api/exams/<int:pk>/monitor/", monitoring.exam_monitor),
+    path("api/exams/<int:pk>/marks/regrades/", marks_import.marks_imports, {"regrade": True}),
+    path("api/exams/<int:pk>/marks/regrades/<uuid:import_id>/", marks_import.marks_import_detail, {"regrade": True}),
     path("api/exams/<int:pk>/marks/template/", marks_import.marks_template),
     path("api/exams/<int:pk>/marks/imports/", marks_import.marks_imports),
     path(

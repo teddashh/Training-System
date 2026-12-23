@@ -39,6 +39,7 @@ from .access import (
     system_admin,
 )
 from .course_sessions import course_queryset
+from .directory_pages import DirectoryPagination, directory_page
 from .enrollments import (
     check_learning_access,
     enroll,
@@ -89,7 +90,6 @@ from .services import (
     public_attempt,
     public_start_attempt,
     record_answers,
-    resolve_identity,
     run_gate,
     start_attempt,
 )
@@ -120,8 +120,8 @@ class Users(viewsets.ModelViewSet):
         return filter_people(qs, self.request.query_params) if self.action == 'list' else qs
 
     def list(self, request, *args, **kwargs):
-        from .people import departments, page_people
-        rows, pagination = page_people(self.get_queryset(), request.query_params)
+        from .people import departments
+        rows, pagination = directory_page(self.get_queryset(), request.query_params)
         return Response({**pagination, 'results': self.get_serializer(rows, many=True).data,
                          'departments': departments()})
 
@@ -149,6 +149,7 @@ class Users(viewsets.ModelViewSet):
 
 class Courses(viewsets.ModelViewSet):
     serializer_class = CourseSerializer
+    pagination_class = DirectoryPagination
     http_method_names: ClassVar[list[str]] = ["get", "post", "patch", "delete", "head", "options"]
 
     @action(detail=True, methods=['post'], permission_classes=[DuplicateEnabled])
@@ -200,7 +201,14 @@ class Courses(viewsets.ModelViewSet):
 
     def get_queryset(self):
         # Roster reads refresh the whole authorized course once, inside roster().
-        qs = course_queryset(self.request.user, refresh_completion=self.action not in ('enrollments', 'duplicate')).order_by("-created_at")
+        qs = course_queryset(self.request.user, refresh_completion=self.action not in ('enrollments', 'duplicate')).order_by("-created_at", "-pk")
+        if self.action == 'list':
+            term = self.request.query_params.get('search', '').strip()[:200]
+            if term:
+                lookup = Q(title__icontains=term) | Q(description__icontains=term) | Q(category__icontains=term)
+                if term.upper().startswith('TRN-') and term[4:].isdecimal() and len(term) <= 22:
+                    lookup |= Q(pk=int(term[4:]))
+                qs = qs.filter(lookup)
         visible = Q(published=True) & (Q(release_at__isnull=True) | Q(release_at__lte=timezone.now()))
         if scope(self.request.user, 'courses') == 'all':
             return qs
@@ -508,8 +516,8 @@ class Exams(viewsets.ModelViewSet):
     def audience_options(self, request):
         if not people_access(request.user):
             raise PermissionDenied()
-        from .people import departments, filter_audience_people, page_people
-        rows, pagination = page_people(filter_audience_people(User.objects.filter(is_active=True), request.query_params, request.user)
+        from .people import departments, filter_audience_people
+        rows, pagination = directory_page(filter_audience_people(User.objects.filter(is_active=True), request.query_params, request.user)
                                        .order_by('display_name', 'id'), request.query_params)
         return Response({**pagination, 'people': list(rows.values('id', 'display_name', 'username', 'department')),
                          'departments': departments(active_only=True)})
@@ -565,33 +573,8 @@ class Exams(viewsets.ModelViewSet):
                 'id', 'starts_at', 'ends_at', 'available_to_me', 'attempts_remaining',
                 'active_attempt_id', 'next_attempt_at', 'next_round_at', 'server_time')})
         require_exam(request.user, exam)
-        try:
-            limit = int(request.data["limit"])
-        except (KeyError, ValueError, TypeError):
-            raise ValidationError(translate("Enter a valid attempt limit."))
-        if not 1 <= limit <= 100:
-            raise ValidationError(translate("Attempts must be between 1 and 100."))
-        with transaction.atomic():
-            Exam.objects.select_for_update(no_key=True).get(pk=exam.pk)
-            identity = resolve_identity(request.data.get("key", ""))
-            budget, _ = AttemptBudget.objects.get_or_create(
-                exam=exam, identity=identity
-            )
-            if limit < budget.used - budget.round_start_used:
-                raise ValidationError(
-                    translate(
-                        "The limit cannot be lower than the attempts already used."
-                    )
-                )
-            budget.limit_override = limit
-            budget.save(update_fields=["limit_override"])
-            audit(
-                request.user,
-                "budget.changed",
-                budget.id,
-                {"limit": limit, "used": budget.used},
-            )
-        return Response({"limit": limit, "used": budget.used})
+        from .attempt_rounds import change_budget
+        return Response(change_budget(request.user, exam.pk, request.data))
 
 
 def session_invite(request):
@@ -863,6 +846,7 @@ def guest_info(inv, request=None, *, include_materials=True):
         "round_attempts_used": allowance['round_attempts_used'],
         "round_number": allowance['round_number'],
         "next_round_at": allowance['next_round_at'],
+        "extra_expires_at": allowance['extra_expires_at'],
         "round_awaiting_grading": allowance['round_awaiting_grading'],
         "allow_skip": inv.exam.allow_skip,
         "allow_response_review": inv.exam.allow_response_review,

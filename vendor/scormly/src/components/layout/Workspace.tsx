@@ -40,6 +40,9 @@ export default function Workspace() {
   const selectBlock = useCourseStore((s) => s.selectBlock)
   const introBlocks = useCourseStore((s) => s.course.intro?.blocks)
   const renameLesson = useCourseStore((s) => s.renameLesson)
+  const setLessonStatus = useCourseStore((s) => s.setLessonStatus)
+  const publishedOnly = useCourseStore((s) => s.course.settings?.publishedLessonsOnly === true)
+  const updateSettings = useCourseStore((s) => s.updateSettings)
   const addLesson = useCourseStore((s) => s.addLesson)
   const lessonCount = useCourseStore((s) => s.course.lessons.length)
   const { t } = useT('common')
@@ -106,6 +109,28 @@ export default function Workspace() {
                 onChange={(e) => renameLesson(activeLesson.id, e.target.value.replace(/\n/g, ' '))}
                 className="lesson-title-input block -mx-2 w-[calc(100%+1rem)] rounded-lg bg-transparent px-2 py-1 text-4xl font-bold tracking-tight text-gray-900 outline-none transition hover:bg-white/60 focus:bg-white focus:ring-2 focus:ring-brand/30"
               />
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-gray-700">
+                <label className="flex items-center gap-2">
+                  {t('lessonStatus')}
+                  <select
+                    className="min-h-11 rounded-lg border border-gray-300 bg-white px-2 text-base sm:text-sm"
+                    value={activeLesson.status}
+                    onChange={(event) => setLessonStatus(activeLesson.id, event.target.value === 'published' ? 'published' : 'draft')}
+                  >
+                    <option value="draft">{t('draft')}</option>
+                    <option value="published">{t('published')}</option>
+                  </select>
+                </label>
+                <label className="flex min-h-11 cursor-pointer items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={publishedOnly}
+                    className="h-4 w-4 shrink-0 accent-brand"
+                    onChange={(event) => updateSettings({ publishedLessonsOnly: event.target.checked })}
+                  />
+                  {t('publishedLessonsOnly')}
+                </label>
               </div>
             </header>
 

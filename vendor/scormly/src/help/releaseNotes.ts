@@ -12,6 +12,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: 'lesson-publication',
+    items: {
+      'zh-TW': ['勾選「預覽及匯出時只包含已發布的單元」即可隱藏草稿。可編輯的專案備份仍會保留所有單元。'],
+      es: ['Activa «Incluir solo las lecciones publicadas en la vista previa y las exportaciones» para ocultar los borradores. La copia editable conserva todas las lecciones.'],
+      en: ['Enable “Only include published lessons in preview and exports” to hide drafts from learners. Editable backups keep every lesson.'],
+      uk: ['Увімкніть «Включати лише опубліковані уроки до перегляду та експорту», щоб приховати чернетки від слухачів. У резервній копії проєкту залишаються всі уроки.'],
+    },
+  },
+  {
     id: '2026-10-26',
     date: '2026-10-26',
     items: {

@@ -2,10 +2,11 @@
 // their repair on load.
 
 import { describe, test, expect } from 'vitest'
-import type { Block, Course, Lesson } from '../src/types/course'
+import { DEFAULT_COURSE_SETTINGS, type Block, type Course, type Lesson } from '../src/types/course'
 import {
   deleteUnit,
   dropLesson,
+  learnerCourse,
   lessonGroups,
   lessonKicker,
   lessonNumber,
@@ -28,6 +29,23 @@ function course(lessons: Lesson[], units?: string[]): Course {
 }
 
 const order = (c: Course) => c.lessons.map((l) => `${l.id}${l.unitId ? `@${l.unitId}` : ''}`)
+
+describe('lesson publication', () => {
+  test('legacy projects keep their lesson order and every status unless the author opts in', () => {
+    const source = course([lesson('d', 'work'), lesson('p', 'done'), lesson('q')], ['work', 'done'])
+    source.lessons[1].status = 'published'
+    source.lessons[2].status = 'published'
+    expect(learnerCourse(source)).toBe(source)
+    source.settings = { ...DEFAULT_COURSE_SETTINGS, publishedLessonsOnly: true }
+    const delivered = learnerCourse(source)
+    expect(order(delivered)).toEqual(['p@done', 'q'])
+    expect(delivered.units?.map(unit => unit.title)).toEqual(['DONE'])
+    expect(order(source)).toEqual(['d@work', 'p@done', 'q'])
+    expect(source.units).toHaveLength(2)
+    source.settings.publishedLessonsOnly = false
+    expect(learnerCourse(source)).toBe(source)
+  })
+})
 
 describe('units', () => {
   test('without units every lesson is in one group, numbered through the course', () => {

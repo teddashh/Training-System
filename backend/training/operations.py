@@ -1,5 +1,6 @@
 """Company training operations: assignments, reusable questions and onboarding."""
 
+import json
 from typing import ClassVar
 
 from django.conf import settings
@@ -7,6 +8,7 @@ from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
+from django.db.models import Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -18,6 +20,7 @@ from rest_framework.response import Response
 
 from .access import AdminOnly, can_assign, has_exams, scope_q
 from .csv_exports import csv_bytes
+from .directory_pages import DirectoryPagination
 from .i18n import translate
 from .models import (
     Attempt,
@@ -34,13 +37,37 @@ from .services import audit, question_points, validate_answers
 
 class QuestionBank(viewsets.ModelViewSet):
     serializer_class = BankQuestionSerializer
+    pagination_class = DirectoryPagination
     http_method_names: ClassVar[list[str]] = ["get", "post", "patch", "head", "options"]
 
     def get_queryset(self):
         if not has_exams(self.request.user):
             raise PermissionDenied()
         qs = BankQuestion.objects.select_related("figure").defer("figure__data").order_by("-updated_at", "-id")
-        return qs.filter(scope_q(self.request.user, 'exams'))
+        qs = qs.filter(scope_q(self.request.user, 'exams'))
+        if self.action != 'list':
+            return qs
+        params = self.request.query_params
+        if params.get('archived') in ('true', 'false'):
+            qs = qs.filter(archived=params['archived'] == 'true')
+        term = params.get('search', '').strip()[:200]
+        if term:
+            labels = Q(tags__icontains=term)
+            # SQLite stores JSON strings as ASCII escapes. PostgreSQL stores the text.
+            escaped = json.dumps(term)[1:-1]
+            if escaped != term:
+                labels |= Q(tags__icontains=escaped)
+            qs = qs.filter(labels | Q(description__icontains=term) | Q(category__icontains=term)
+                           | Q(topic__icontains=term) | Q(language__icontains=term))
+        return qs
+
+    @action(detail=False, methods=['get', 'post'])
+    def exchange(self, request):
+        from .bank_exchange import download, import_questions
+        scoped = self.get_queryset()
+        if request.method in ('GET', 'HEAD'):
+            return download(scoped, request.query_params)
+        return import_questions(request)
 
     @action(detail=True, methods=["post"])
     def check(self, request, pk=None):

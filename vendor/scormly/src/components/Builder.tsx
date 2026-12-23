@@ -119,6 +119,7 @@ export default function Builder() {
     return (
       <>
         <ZipUpdateDialog />
+        <HelpLayer />
         <WelcomeScreen
           onSample={() => {
             navigate('demo')

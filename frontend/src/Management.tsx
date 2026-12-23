@@ -885,8 +885,9 @@ function PeopleTable({ currentUser }: { currentUser: User }) {
     [busy, setBusy] = useState(false);
   const [page, setPage] = useState(1), [signedIn, setSignedIn] = useState('all'), [department, setDepartment] = useState('');
   const [group, setGroup] = useState<number | null>(null), [selected, setSelected] = useState<number[]>([]), [addingToGroup, setAddingToGroup] = useState(false);
+  const [pageSize, setPageSize] = useState(50);
   const { data, loading, error: loadError, reload: load } = usePeoplePage('users/', {
-    search, role: roleFilter, status: statusFilter, signed_in: signedIn, department, page, group: group || '',
+    search, role: roleFilter, status: statusFilter, signed_in: signedIn, department, page, page_size: pageSize, group: group || '',
   });
   const matching = data.results;
   async function create(e: React.FormEvent<HTMLFormElement>) {
@@ -1059,7 +1060,8 @@ function PeopleTable({ currentUser }: { currentUser: User }) {
         </div>
         {!matching.length && <Empty title={t("No people match these filters.")} />}
       </div>
-      <PeoplePagination page={page} total={data.total} loading={loading} onPage={setPage} />
+      <PeoplePagination page={data.page} total={data.total} loading={loading} onPage={setPage}
+        pageSize={pageSize} onPageSize={size => { setPageSize(size); setPage(1); }} />
       {confirming && <Modal className="management-dialog" title={confirming.is_active ? t("Disable account") : t("Enable account")} onClose={() => { if (!busy) setConfirming(null); }}>
         <div className="modal-form">
           <p><strong>{confirming.display_name || confirming.email || confirming.username}</strong></p>

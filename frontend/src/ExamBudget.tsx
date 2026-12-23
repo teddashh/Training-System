@@ -20,6 +20,8 @@ export default function ExamBudget({ exam }: { exam: Exam }) {
         })}
       </span>
       {examStyle(exam.style) === "standard" && exam.active_attempt_id && <p>{t("Resuming uses no extra attempt.")}</p>}
+      {exam.extra_expires_at && !exam.active_attempt_id &&
+        <small>{t("Start the extra attempt before")} <TimeDisplay start={exam.extra_expires_at}/></small>}
       <RetryPolicy value={exam} compact />
       <RetryNotice value={exam} />
       <ExamPolicyNotice value={exam} />

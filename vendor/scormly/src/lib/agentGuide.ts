@@ -269,6 +269,7 @@ Course
   customTheme?: { accent: string, accent2?: string, shape: 'sharp' | 'soft' | 'rounded' | 'pill' },  // used by theme 'custom'; accent '#rrggbb' (darkened automatically if white text on it would be hard to read); accent2 '#rrggbb': the second color, for details (labels, card numbers, a heading's eyebrow, table and card headers); missing = the accent
   settings: {
     completion: 'view' | 'quiz',   // 'quiz' also requires every scored block (quiz, ordering, fillBlanks) answered
+    publishedLessonsOnly?: boolean, // true: omit draft lessons from preview, SCORM and cmi5; backups keep every lesson
     scored: boolean,               // report a pass/fail result
     passingScore: number,          // 0–100, used when scored
     navigation: 'free' | 'linear', // linear: Next unlocks once the lesson's gates/quizzes are done; later lessons stay locked in the lesson lists

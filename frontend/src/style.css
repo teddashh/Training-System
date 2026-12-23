@@ -3247,8 +3247,6 @@ form > label {
   display: grid;
   gap: 12px;
 }
-.bank-picker-error { min-height: 48px; }
-.bank-picker-error > .error { margin: 0; }
 .bank-picker-list label {
   display: flex;
   align-items: start;
@@ -4259,6 +4257,9 @@ input:focus, select:focus, textarea:focus { border-color: var(--focus); box-shad
 .people-picker { min-width: 0; }
 .people-picker > input { width: 100%; }
 .people-pagination { margin-top: 16px; }
+.directory-page-size { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; }
+.directory-page-size select { width: auto; min-height: 44px; }
+.people-pagination button { min-height: 44px; }
 .people-filter { min-width: 0; }
 .people-filter select { max-width: 100%; }
 
@@ -4705,6 +4706,25 @@ input:focus, select:focus, textarea:focus { border-color: var(--focus); box-shad
 .training-session > legend { line-height: 24px; }
 .training-session-remove { position: absolute; top: -12px; right: 12px; transform: translateY(-50%); margin: 0; padding: 4px 8px; background: var(--surface); }
 .session-card .session-card-body > :last-child { margin-bottom: 0; }
+.attendance-comparison summary { cursor: pointer; color: var(--brand-blue); padding: 12px 0; }
+.attendance-comparison button, .attendance-chart button {
+  width: 100%; display: grid; align-items: center; gap: 8px 16px; min-height: 44px;
+  background: var(--surface); color: var(--ink); border: 1px solid transparent;
+  border-radius: var(--radius-control); padding: 8px; text-align: start; font: inherit;
+}
+.attendance-comparison button { grid-template-columns: minmax(0, 1fr) minmax(100px, 2fr) minmax(0, 2fr); overflow-wrap: anywhere; }
+.attendance-chart button { grid-template-columns: minmax(0, 1fr) minmax(40px, 2fr) auto; font-variant-numeric: tabular-nums; }
+.attendance-chart button[aria-pressed=true] { background: var(--blue-soft); border-color: var(--brand-blue); }
+.attendance-comparison button:hover, .attendance-chart button:hover { background: var(--blue-soft); }
+.attendance-track { display: flex; background: var(--surface-muted); height: 12px; border-radius: 6px; overflow: hidden; }
+.attendance-track [data-mark=present] { background: var(--brand-green-accent); }
+.attendance-track [data-mark=absent] { background: var(--brand-brown-accent); }
+.attendance-track [data-mark=no_record] { background: var(--text-muted); }
+@media (max-width: 720px) {
+  .attendance-comparison button { grid-template-columns: minmax(0, 1fr); }
+  .attendance-chart button { grid-template-columns: 1fr auto; }
+  .attendance-chart .attendance-track { grid-row: 2; grid-column: 1 / -1; }
+}
 .attendance { display: grid; gap: 12px; padding-top: 0; }
 .attendance > p { margin: 0; }
 .attendance-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }

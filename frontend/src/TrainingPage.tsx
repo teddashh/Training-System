@@ -11,7 +11,7 @@ import { coverUrl } from './CourseCover';
 import { CourseEditor } from './Courses';
 import { RegistrationShare, SessionEditor } from './CourseSessions';
 import { SessionCard } from './CourseIntro';
-import SessionAttendance, { downloadSessionFile, type SessionFile } from './SessionAttendance';
+import SessionAttendance, { AttendanceComparison, downloadSessionFile, type SessionFile } from './SessionAttendance';
 import { PublishQuiz } from './AssessmentBlock';
 import { EnrollmentDecision, enrollmentLabel, type Decision } from './Enrollments';
 import ActionMenu from './ActionMenu';
@@ -137,6 +137,7 @@ function Sessions({ overview, course, onChanged }: { overview: TrainingOverview;
   function closeAttendance() { setAttendance(null); onChanged(); }
   return <section className="training-section">
     <h2>{t('Sessions')}</h2>
+    <AttendanceComparison sessions={overview.sessions} onOpen={setAttendance} />
     <div className="session-list">{overview.sessions.map(session => {
       // Edit is always in sight. The menu holds only what ends a session and is left out when nothing applies.
       const endable = session.cancelled || Date.parse(session.ends_at) > Date.now();
