@@ -261,6 +261,11 @@ class OnsiteTests(TestCase):
         self.assertFalse(path.exists())
         self.course.delivery_mode='self_paced';self.course.save()
         self.assertEqual(self.upload().status_code,400)
+        self.assertEqual(self.client.get(self.base+'materials/').status_code, 403)
+        with patch('training.material_uploads.require_video') as require:
+            result = self.client.post(self.base+'materials/uploads/', {'filename':'clip.mp4', 'size':32}, format='json')
+            self.assertEqual(result.status_code, 400)
+            require.assert_not_called()
 
     def test_marking_completes_and_undoes_onsite(self):
         with patch('django.utils.timezone.now',return_value=self.now):

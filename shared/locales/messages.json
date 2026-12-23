@@ -19768,5 +19768,10 @@
     "en": "Private attachments and phone uploads require a training server.",
     "zh-TW": "私人附件和手機上傳需連接訓練伺服器。",
     "es": "Los archivos privados y las cargas desde el móvil requieren un servidor de formación."
+  },
+  "Updates paused": {
+    "en": "Updates paused",
+    "zh-TW": "更新暫停",
+    "es": "Actualizaciones en pausa"
   }
 }

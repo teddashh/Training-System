@@ -32,7 +32,7 @@ interface Announcements {
 
 type Area = 'discussion' | 'announcements' | 'inbox';
 
-export default function CourseCommunity({ course, onClose }: { course?: Course; onClose: () => void }) {
+export default function CourseCommunity({ course, onClose, inboxRevision }: { course?: Course; onClose: () => void; inboxRevision?: string }) {
   const locale = useLocale();
   const [area, setArea] = useState<Area>(course ? 'discussion' : 'inbox');
   const [section, setSection] = useState("");
@@ -89,6 +89,14 @@ export default function CourseCommunity({ course, onClose }: { course?: Course; 
     void load();
     return () => { revision.current++; };
   }, [courseId, area, section, thread, unread]);
+
+  const lastRevision = useRef(inboxRevision);
+  useLayoutEffect(() => {
+    if (area !== 'inbox' || busy || !inboxRevision || lastRevision.current === inboxRevision) return;
+    const previous = lastRevision.current;
+    lastRevision.current = inboxRevision;
+    if (previous) void load();
+  }, [area, busy, inboxRevision]);
 
   async function save(write: () => Promise<void | "navigate">) {
     setSaving(true); setError(""); setFeedback("");

@@ -47,6 +47,7 @@ test('course notices deduplicate, revoke, and recheck both the original receipt 
   const notices = await request(inbox).json();
   assert.equal(notices.unread, 1);
   const id = notices.items[0].id;
+  assert.deepEqual(await request(inbox + '?summary=1').json(), {unread:1, latest:id, total:1});
   assert.equal(request(inbox, {id,read:true}).status, 200);
   assert.deepEqual((await request(inbox + '?unread=1').json()).items, []);
   assert.equal((await request(path).json()).items[0].read, true);

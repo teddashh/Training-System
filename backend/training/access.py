@@ -103,7 +103,11 @@ def may_edit_teaching_plan(user, course, subject_id):
 
 
 def supports_materials(course):
-    return course.delivery_mode == 'scheduled' or course.lessons.exists() or course.materials.exists()
+    if course.delivery_mode == 'scheduled':
+        return True
+    # Only native online lessons can use materials outside a scheduled course.
+    return (course.venue == 'online' and not course.packages.exists()
+            and (course.lessons.exists() or course.materials.exists()))
 
 
 def views_materials(user, course):

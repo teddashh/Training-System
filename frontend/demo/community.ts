@@ -126,13 +126,15 @@ export function community(data: DemoData, user: User, id: number, area: string, 
       }
       read = receipt.read;
       if (!read) unread++;
-      if (read && query.get('unread') === '1') continue;
+      if (read && query.get('unread') === '1' && query.get('summary') !== '1') continue;
     }
     const {id:noticeId, subject, body, author, created_at, hidden} = notice;
     notices.push({id:noticeId, subject, body, author, created_at, hidden, read, course:c.id,
       course_title:c.title, session:c.sessions.find(s => s.id === notice.session)?.title || ''});
   }
   if (input) return missing();
+  if (area === 'inbox' && query.get('summary') === '1')
+    return json({unread, latest:notices[0]?.id ?? null, total:notices.length});
   return json({...page(notices,before), ...(area === 'inbox' ? {unread} :
     {manage,can_email:false,sessions:sessions.map(({id,title}) => ({id,title}))})});
 }

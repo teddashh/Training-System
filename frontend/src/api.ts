@@ -62,6 +62,7 @@ export async function api<T>(
   data?: unknown,
   timeoutMs?: number,
   extraHeaders?: Record<string, string>,
+  cancel?: AbortSignal,
 ): Promise<T> {
   const csrf =
     document.cookie
@@ -72,7 +73,8 @@ export async function api<T>(
   const response = await request(appPath("/api/" + path), {
     method,
     credentials: "same-origin",
-    ...(timeoutMs ? { signal: AbortSignal.timeout(timeoutMs) } : {}),
+    signal: timeoutMs && cancel ? AbortSignal.any([cancel, AbortSignal.timeout(timeoutMs)])
+      : timeoutMs ? AbortSignal.timeout(timeoutMs) : cancel,
     headers: {
       ...extraHeaders,
       "Accept-Language": getLocale() === "zh-TW" ? "zh-hant" : getLocale(),

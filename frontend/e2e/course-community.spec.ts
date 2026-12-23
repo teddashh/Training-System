@@ -52,6 +52,10 @@ test('approved learner discussion, anonymous replies, moderation and personal an
     await managed.getByLabel('Message', {exact: true}).fill('Please arrive by 8:30.');
     await managed.getByRole('button', {name: 'Publish announcement'}).click();
     await expect(managed.getByText('Arrival reminder')).toBeVisible();
+    await mine.getByRole('button', {name: 'Close', exact: true}).click();
+    await learner.bringToFront();
+    await learner.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await expect(learner.getByRole('button', {name: /Inbox.*1 unread/})).toBeVisible();
     await learner.goto(path('/my-training?inbox=1'));
     const inbox = learner.getByRole('dialog', {name: 'Inbox'});
     await expect(inbox.getByText('Arrival reminder')).toBeVisible();
@@ -66,7 +70,7 @@ test('approved learner discussion, anonymous replies, moderation and personal an
     await managed.getByRole('button', {name: 'Withdraw', exact: true}).click();
     await managed.getByRole('button', {name: 'Confirm withdrawal'}).click();
     await expect(managed.getByText('Withdrawn')).toBeVisible();
-    await inbox.getByRole('button', {name: 'Refresh', exact: true}).click();
+    await learner.evaluate(() => window.dispatchEvent(new Event('focus')));
     await expect(inbox.getByText('Arrival reminder')).toHaveCount(0);
   } finally {
     await learner.close();

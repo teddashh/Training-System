@@ -210,6 +210,21 @@ class AnnouncementTests(CourseAudience):
         self.assertEqual(self.client.get(INBOX).data['items'][0]['subject'], 'Briefing')
         self.assertEqual(self.client.get(self.url+'announcements/').data['items'][0]['body'], 'Check the plan.')
 
+    def test_inbox_summary_counts_authorized_receipts_without_returning_messages(self):
+        self.switch(self.owner)
+        self.publish()
+        notice = CourseAnnouncement.objects.get()
+        self.switch(self.member)
+        url = INBOX + '?summary=1'
+        self.assertEqual(self.client.get(url).data, {'unread': 1, 'latest': notice.pk, 'total': 1})
+        self.mark(notice.pk, True)
+        self.assertEqual(self.client.get(url).data, {'unread': 0, 'latest': notice.pk, 'total': 1})
+        self.switch(self.peer)
+        self.assertEqual(self.client.get(url).data['unread'], 1)
+        self.switch(self.member)
+        Enrollment.objects.filter(pk=self.enrollment.pk).update(status='removed')
+        self.assertEqual(self.client.get(url).data, {'unread': 0, 'latest': None, 'total': 0})
+
     def test_inbox_is_personal_read_state_and_live_scope_not_a_bearer_link(self):
         self.switch(self.owner)
         self.publish()

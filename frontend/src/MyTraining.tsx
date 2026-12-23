@@ -18,12 +18,60 @@ import { courseNow, nextSessionDelay } from "./sessionBoundary";
 import { courseProgressLabels, endedAbsent } from "./courseProgress";
 import { myTrainingTier, orderMyTraining } from "./myTrainingOrder";
 
+type InboxSummary = {unread: number; latest: number | null; total: number};
+
 export default function MyTraining({refreshKey, onSaved, go}: {refreshKey: number; onSaved: () => void; go: (path: string) => void}) {
   useLocale();
   const [courses, setCourses] = useState<Course[]>([]), [loading, setLoading] = useState(true), [error, setError] = useState("");
   const [community, setCommunity] = useState<Course | 'inbox' | null>(
     () => new URLSearchParams(window.location.search).get('inbox') === '1' ? 'inbox' : null,
   );
+  const [summary, setSummary] = useState<InboxSummary>();
+  const [offline, setOffline] = useState(false);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let active: AbortController | undefined;
+    let delay = 20000;
+    function pause() {
+      clearTimeout(timer);
+      active?.abort();
+      active = undefined;
+    }
+    async function refresh() {
+      clearTimeout(timer);
+      if (document.hidden) { pause(); return; }
+      if (active) return;
+      const controller = new AbortController();
+      active = controller;
+      try {
+        const next = await api<InboxSummary>("courses/inbox/?summary=1", "GET", undefined, 12000, undefined, controller.signal);
+        if (controller.signal.aborted) return;
+        setSummary(next);
+        setOffline(false);
+        delay = 20000;
+      } catch {
+        if (controller.signal.aborted) return;
+        setSummary(undefined);
+        setOffline(true);
+        delay = Math.min(delay * 2, 120000);
+      } finally {
+        if (active === controller) {
+          active = undefined;
+          timer = setTimeout(refresh, delay);
+        }
+      }
+    }
+    void refresh();
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('focus', refresh);
+    window.addEventListener('online', refresh);
+    return () => {
+      pause();
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('focus', refresh);
+      window.removeEventListener('online', refresh);
+    };
+  }, [community, refreshKey]);
   const [joining, setJoining] = useState(false);
   const [report, setReport] = useState<Course | null>(null);
   const [grades, setGrades] = useState<Course | null>(null);
@@ -44,10 +92,14 @@ export default function MyTraining({refreshKey, onSaved, go}: {refreshKey: numbe
   return <>
     <div className="page-heading calendar-heading"><h1>{t("My Training")}</h1>
       {!loading && <TrainingCalendar courses={courses} scope="mine" onSaved={onSaved} go={go}/>}
-      <button type="button" className="btn" onClick={() => setCommunity('inbox')}>{t("Inbox")}</button>
+      <button type="button" className="btn" onClick={() => setCommunity('inbox')}>{t("Inbox")}
+        <span aria-live="polite">{offline ? ' · ' + t("Updates paused") :
+          summary?.unread ? ' · ' + t("{count} unread", {count:summary.unread}) : ''}</span>
+      </button>
       <button type="button" className="btn" onClick={() => setJoining(true)}>{t('Join by code')}</button>
     </div>
-    {community && <CourseCommunity course={community === 'inbox' ? undefined : community} onClose={() => {
+    {community && <CourseCommunity inboxRevision={summary ? [summary.total,summary.latest,summary.unread].join('/') : ''}
+      course={community === 'inbox' ? undefined : community} onClose={() => {
       if (community === 'inbox') {
         const url = new URL(window.location.href);
         url.searchParams.delete('inbox');

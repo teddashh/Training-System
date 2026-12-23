@@ -1,6 +1,6 @@
 """Announcements and discussion are private to currently authorized participants."""
 from django.db import transaction
-from django.db.models import Count, F, Q
+from django.db.models import Count, F, Max, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import serializers
@@ -227,6 +227,10 @@ def inbox(request):
             from django.http import Http404
             raise Http404
         return Response({'id': pk, 'read': read})
+    if request.query_params.get('summary') == '1':
+        return Response(rows.aggregate(
+            unread=Count('pk', filter=Q(read_at__isnull=True)), latest=Max('announcement_id'), total=Count('pk'),
+        ))
     unread = rows.filter(read_at__isnull=True)
     selection = unread if request.query_params.get('unread') == '1' else rows
     return Response({**_receipt_page(selection, request.query_params.get('before')), 'unread': unread.count()})
