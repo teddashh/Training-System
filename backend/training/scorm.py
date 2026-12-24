@@ -27,6 +27,7 @@ from .models import Course, Enrollment, ScormPackage, ScormSession, User
 from .scorm_rollup import can_finish
 from .scorm_sequence import (
     activity_data,
+    activity_sessions,
     bounded_launch,
     child,
     delivery_controls,
@@ -498,19 +499,14 @@ def commit(request, package_id):
         raise ValidationError(translate("Invalid SCORM data format."))
     if len(json.dumps(cmi)) > 100000:
         raise ValidationError(translate("SCORM data exceeds the size limit."))
-    sessions = ScormSession.objects.filter(package=package, user=request.user)
     if isinstance(expected, dict):
-        # A nonce belongs to one browser. A standalone SCO's bookmark is
-        # shared across devices, so only its latest launch may replace it.
-        if package.manifest.get('activities'):
-            sessions = sessions.filter(pk=expected['session'])
-        session = sessions.select_for_update().order_by('-pk').first()
+        session = activity_sessions(package, request.user).select_for_update().filter(pk=expected['session']).first()
         if not session:
+            if ScormSession.objects.filter(package=package, user=request.user, pk=expected['session']).exists():
+                raise SupersededPlayer()
             raise PermissionDenied(translate('Invalid player session.'))
-        if session.pk != expected['session']:
-            raise SupersededPlayer()
     else:
-        if sessions.exists():
+        if ScormSession.objects.filter(package=package, user=request.user).exists():
             raise SupersededPlayer()
         session = ScormSession.objects.create(package=package, user=request.user)
         launches = request.session['scorm_launches']

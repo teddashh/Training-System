@@ -282,6 +282,29 @@ class SequenceTests(TestCase):
         self.assertEqual(response.status_code, 200, response.data)
         return response.data
 
+    def test_competing_devices_share_a_bookmark_per_activity(self):
+        self.upload(MULTI, 'unit/intro.html', 'unit/lab.html', 'shared.png')
+        self.assertFalse(self.package.manifest.get('managed_sequence'))
+        self.start()
+        older, previous = self.client, self.nonce
+        self.client = APIClient()
+        self.client.force_login(self.learner)
+        self.start()
+        fresh = {'cmi.completion_status': 'completed', 'cmi.score.scaled': '.5',
+                 'cmi.location': 'current', 'cmi.suspend_data': 'worksheet'}
+        self.assertIsNone(self.save(fresh)['navigation']['next'])
+        delayed = {**fresh, 'cmi.score.scaled': '.9', 'cmi.location': 'previous'}
+        response = older.post(self.base + 'commit/', {'nonce': previous, 'cmi': delayed}, format='json')
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.data['code'], 'scorm_superseded')
+        self.denied('lab', 'continue')
+        self.assertEqual(ScormState.objects.get(activity='intro').cmi['cmi.location'], 'current')
+        self.assertEqual(self.save({**fresh, 'cmi.score.scaled': '.9'})['navigation']['next'], 'lab')
+        self.start(nonce=self.nonce, activity='lab', navigation='continue')
+        # A fresh launch in the other activity must not displace this lab session.
+        ScormSession.objects.create(package=self.package, user=self.learner, activity='intro')
+        self.assertEqual(self.save({'cmi.completion_status':'completed'})['progress'], 100)
+
     def test_hierarchy_objective_barrier_navigation_and_feedback(self):
         self.upload(MULTI, 'unit/intro.html', 'unit/lab.html', 'shared.png')
         nav = self.start()
