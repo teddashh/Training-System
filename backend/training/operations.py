@@ -30,6 +30,7 @@ from .models import (
     Attempt,
     BankQuestion,
     Course,
+    CourseAssessment,
     Enrollment,
     Exam,
     LearningAssignment,
@@ -125,6 +126,11 @@ def assignment_rows(queryset):
         (e.user_id, e.course_id): e
         for e in Enrollment.objects.filter(user_id__in=users, course_id__in=courses)
     }
+    from .course_grades import qualifications
+    required = dict(CourseAssessment.objects.filter(
+        course_id__in=courses, release='required', exam__published=True).values_list('exam_id', 'course_id'))
+    mandatory_courses = set(required.values())
+    evidence = qualifications(enrollments.values(), required)
     attempts = {}
     for attempt in (
         Attempt.objects.filter(identity__user_id__in=users, exam_id__in=exams)
@@ -140,13 +146,14 @@ def assignment_rows(queryset):
         target = item.course or item.exam
         progress_known = True
         progress, completed_at, score, status = 0, None, None, "not_started"
+        qualification = evidence.get((item.user_id, item.course_id))
         if item.course_id:
             enrollment = enrollments.get((item.user_id, item.course_id))
             if enrollment:
                 progress_known = enrollment.progress_known
                 progress, completed_at = enrollment.progress, enrollment.completed_at
                 status = (
-                    "completed" if progress == 100 else {
+                    "completed" if progress == 100 and item.course_id not in mandatory_courses else {
                         "approved": "in_progress",
                         "pending": "awaiting_approval",
                         "rejected": "enrollment_rejected",
@@ -154,6 +161,11 @@ def assignment_rows(queryset):
                         "cancelled": "registration_cancelled",
                     }[enrollment.status]
                 )
+                if item.course_id in mandatory_courses:
+                    completed_at = None
+                if qualification:
+                    state, completed_at = qualification
+                    status = {'qualified': 'completed', 'review': 'pending_review'}.get(state, 'in_progress')
         else:
             history = attempts.get((item.user_id, item.exam_id), [])
             passed = [a for a in history if a.status == "graded" and a.passed]
@@ -203,6 +215,7 @@ def assignment_rows(queryset):
                 "progress_known": progress_known,
                 "score": score,
                 "completed_at": completed_at,
+                **({"qualification": qualification[0]} if qualification else {}),
             }
         )
     return rows
@@ -360,8 +373,10 @@ class Assignments(viewsets.ViewSet):
             "due_at",
             "completed_at",
         ]
+        if any("qualification" in row for row in rows):
+            columns.append("qualification")
         response = HttpResponse(
-            csv_bytes(columns, ([row[col] for col in columns] for row in rows), quote_all=False),
+            csv_bytes(columns, ([row.get(col) for col in columns] for row in rows), quote_all=False),
             content_type="text/csv; charset=utf-8",
         )
         response["Content-Disposition"] = (

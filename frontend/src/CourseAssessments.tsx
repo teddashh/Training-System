@@ -10,7 +10,7 @@ import { Badge, ErrorBox } from "./ui";
 import { useAccess } from "./access";
 import type { Assessment, Course } from "./types";
 
-type Option = Pick<Assessment, "release" | "audience" | "id" | "title" | "published" | "question_count" | "can_manage" | "starts_at" | "ends_at"> & {other_courses: number};
+type Option = Pick<Assessment, "release" | "audience" | "id" | "title" | "published" | "question_count" | "can_manage" | "starts_at" | "ends_at"> & {other_courses: number; requirement_locked?: boolean};
 type Options = { linked: Option[]; available: Option[] };
 
 export default function CourseAssessments({ course, onSaved }: { course: Course; onSaved: () => void }) {
@@ -21,9 +21,10 @@ export default function CourseAssessments({ course, onSaved }: { course: Course;
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [paper, setPaper] = useState<Awaited<ReturnType<typeof readExamBundle>>>();
+  const [required, setRequired] = useState(false);
   const [imported, setImported] = useState('');
   async function preview(file: File) {
-    setBusy(true); setPaper(undefined); setImported(''); setError('');
+    setBusy(true); setPaper(undefined); setRequired(false); setImported(''); setError('');
     try { setPaper(await readExamBundle(file)); }
     catch { setError(t('Choose a valid single-choice instructor file (exam-bundle/1, up to 1 MiB).')); }
     finally { setBusy(false); }
@@ -32,7 +33,8 @@ export default function CourseAssessments({ course, onSaved }: { course: Course;
     if (!paper || busy) return;
     setBusy(true); setError('');
     try {
-      await api('exams/', 'POST', {...paper, published:false, courses:[course.id], release_after_completion:true});
+      await api('exams/', 'POST', {...paper, published:false, courses:[course.id],
+        ...(required ? {required_training:true} : {release_after_completion:true})});
       setImported(paper.title);
       setPaper(undefined);
       onSaved();
@@ -44,7 +46,7 @@ export default function CourseAssessments({ course, onSaved }: { course: Course;
     setOptions(await api<Options>(`courses/${course.id}/assessments/`));
   }
   useEffect(() => { void refresh().catch(e => setError(e.message)); }, [course.id]);
-  async function link(exam: number, change: {attach:boolean} | {release:"immediate" | "after_completion"}) {
+  async function link(exam: number, change: {attach:boolean} | {release:"immediate" | "after_completion" | "required"}) {
     setBusy(true); setError("");
     try {
       setOptions(await api<Options>(`courses/${course.id}/assessments/`, "attach" in change ? "POST" : "PATCH", { exam, ...change }));
@@ -56,19 +58,29 @@ export default function CourseAssessments({ course, onSaved }: { course: Course;
     <h3>{t("Course assessment")}</h3>
 
     <p className="muted">{t("Approved learners can take published quizzes unless invitation-only.")}</p>
+    {course.delivery_mode === 'self_paced' && access.exams !== 'none' &&
+      <p className="muted">{t("To require a pass, use a draft for this course only, with no invitations or attempts.")}</p>}
     {options.linked.map(option => {
       const publish = !option.published && option.can_manage && option.audience !== "invitation";
+      const mandatory = option.release === 'required';
       return <div className="assessment-link" key={option.id}>
         <strong>{option.title}</strong><Badge tone={option.published ? "teal" : "neutral"}>{t(option.published ? "Published" : "Draft")}</Badge>
+        {mandatory && <Badge tone="blue">{t('Required exam')}</Badge>}
         <InvitationOnlyNotice exam={option}/>
                 {option.audience !== "invitation" && !option.published && !option.can_manage && <p className="muted">{t("Ask the exam owner to publish.")}</p>}
         <AssessmentWindow exam={option}/>
         {course.delivery_mode === 'self_paced' && (option.audience === 'course' || (!option.published && option.audience === 'all')) && <>
           <label className="checkbox-label">
-            <input type="checkbox" checked={option.release === 'after_completion'} disabled={busy}
+            <input type="checkbox" checked={mandatory || option.release === 'after_completion'} disabled={busy || mandatory}
               onChange={e => void link(option.id, {release: e.target.checked ? 'after_completion' : 'immediate'})}/>
             {t("Open this exam after course completion")}
           </label>
+          {publish && option.audience === 'course' && option.other_courses === 0 && !option.requirement_locked &&
+            <button className="text-btn" type="button" disabled={busy}
+              onClick={() => void link(option.id, {release: mandatory ? 'after_completion' : 'required'})}>
+              {t(mandatory ? 'Make exam optional' : 'Make exam required')}
+            </button>}
+          {mandatory && <p className="muted">{t("Learners must complete the course, then pass this exam. The requirement locks after the first attempt.")}</p>}
           {option.release === 'after_completion' && <p className="muted">
             {t("This setting applies to this course only. Other courses, assignments, invitations and exam audiences can grant access separately.")}
           </p>}
@@ -80,7 +92,7 @@ export default function CourseAssessments({ course, onSaved }: { course: Course;
           <div data-keep-menu><ParticipantLink exam={option}/></div>
           {publish && <a href={appPath(`/exams?exam=${option.id}&action=preview`)}>{t('Preview exam')}</a>}
           {option.can_manage && access.exams !== "none" && <button type="button" onClick={() => setEditing(option.id)}>{t('Edit quiz')}</button>}
-          <button type="button" disabled={busy} onClick={() => void link(option.id, {attach:false})}>{t('Detach quiz')}</button>
+          {!mandatory && <button type="button" disabled={busy} onClick={() => void link(option.id, {attach:false})}>{t('Detach quiz')}</button>}
         </ActionMenu>
       </div>;
     })}
@@ -106,6 +118,11 @@ export default function CourseAssessments({ course, onSaved }: { course: Course;
       </label>
       {paper && <>
         <p><strong>{paper.title}</strong> · {countLabel(paper.questions.length, '{count} question', '{count} questions')}</p>
+        <label className="checkbox-label">
+          <input type="checkbox" checked={required} disabled={busy} onChange={e => setRequired(e.target.checked)}/>
+          {t('Require a passing exam for training completion')}
+        </label>
+        {required && <p className="muted">{t("Learners must complete the course, then pass this exam. The requirement locks after the first attempt.")}</p>}
         <div className="heading-actions">
           <button type="button" className="btn" disabled={busy} onClick={importDraft}>{t('Import draft')}</button>
           <button type="button" disabled={busy} onClick={() => setPaper(undefined)}>{t('Cancel')}</button>

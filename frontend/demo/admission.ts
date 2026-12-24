@@ -1,5 +1,6 @@
 import type { Course } from '../src/types.ts';
 import type { DemoData } from './data.ts';
+import { afterStudy } from './courseGrades.ts';
 
 export function registrationWindow(course: Course, now: number) {
   if (course.enrollment_opens_at && Date.parse(course.enrollment_opens_at) > now) return 'early';
@@ -9,13 +10,15 @@ export function registrationWindow(course: Course, now: number) {
 
 export function missingRequirement(data: DemoData, course: Course, user: number | null) {
   if (!course.prerequisite) return null;
-  const completed = data.enrollments.some(row => row.course === course.prerequisite && row.user_id === user &&
+  const completed = data.enrollments.find(row => row.course === course.prerequisite && row.user_id === user &&
     row.status === 'approved' && row.completed_at && row.progress === 100 && row.progress_known !== false && row.attendance !== 'absent');
   if (!completed) return 'prerequisite';
-  if (!course.require_exam_pass) return null;
-  const exams = data.exams.filter(exam => exam.published && exam.courses.includes(course.prerequisite!));
-  return exams.length && exams.every(exam => data.attempts.some(attempt => attempt.exam_id === exam.id &&
-    attempt.user_id === user && attempt.status === 'graded' && attempt.passed)) ? null : 'passes';
+  const exams = data.exams.filter(exam => exam.published && exam.courses.includes(course.prerequisite!) &&
+    (course.require_exam_pass || exam.requiredCourse === course.prerequisite));
+  if (!exams.length) return course.require_exam_pass ? 'passes' : null;
+  return exams.every(exam => data.attempts.some(attempt => attempt.exam_id === exam.id &&
+    attempt.user_id === user && attempt.status === 'graded' && attempt.passed &&
+    (!exam.requiredCourse || afterStudy(attempt,completed.completed_at)))) ? null : course.require_exam_pass ? 'passes' : 'prerequisite';
 }
 
 // Keep editor input separate from server-owned enrolments, sessions, packages and permissions.

@@ -15,7 +15,7 @@ import { SessionEnrollment } from "./CourseSessions";
 import ScormReport from "./ScormReport";
 import AssessmentBlock from "./AssessmentBlock";
 import { courseNow, nextSessionDelay } from "./sessionBoundary";
-import { courseProgressLabels, endedAbsent } from "./courseProgress";
+import { courseProgressLabels, endedAbsent, trainingStatus } from "./courseProgress";
 import { myTrainingTier, orderMyTraining } from "./myTrainingOrder";
 
 type InboxSummary = {unread: number; latest: number | null; total: number};
@@ -129,11 +129,16 @@ export default function MyTraining({refreshKey, onSaved, go}: {refreshKey: numbe
             const absent = endedAbsent(c, courseNow(c));
             const running = ownSession && !ownSession.cancelled && Date.parse(ownSession.starts_at) <= courseNow(c) && Date.parse(ownSession.ends_at) > courseNow(c);
             const progressLabels = courseProgressLabels(c);
-            const status = ownSession?.cancelled ? "Session cancelled" : c.enrollment?.status === "pending" ? "Pending approval" : absent ? "Absent" : myTrainingTier(c, courseNow(c)) === 2 ? "Completed" : running ? "In progress" : ownSession && Date.parse(ownSession.starts_at) > courseNow(c) ? "Registered" : progressLabels.status;
+            const qualification = trainingStatus(c);
+            const status = ownSession?.cancelled ? "Session cancelled" : c.enrollment?.status === "pending" ? "Pending approval" : absent ? "Absent"
+              : qualification === 'qualified' ? 'Training completed'
+              : qualification === 'exam' ? 'Course completed · exam required'
+              : qualification === 'study' && c.progress === 100 ? 'In progress'
+              : myTrainingTier(c, courseNow(c)) === 2 ? "Completed" : running ? "In progress" : ownSession && Date.parse(ownSession.starts_at) > courseNow(c) ? "Registered" : progressLabels.status;
             return <article className="course-card" key={c.id}>
               <CourseArtwork cover={c.cover} title={c.title} heading/>
               <div className="course-body">
-                <Badge tone={ownSession?.cancelled ? "amber" : status === "Completed" ? "teal" : "neutral"}>{t(status)}</Badge>
+                <Badge tone={ownSession?.cancelled || qualification === 'exam' ? "amber" : status === "Completed" || status === 'Training completed' ? "teal" : "neutral"}>{t(status)}</Badge>
                 {ownSession && <><p><strong>{ownSession.title}</strong></p><TimeDisplay start={ownSession.starts_at} end={ownSession.ends_at} venueZone={ownSession.time_zone}/>{ownSession.location && <p className="session-location"><MapPin size={16} aria-hidden="true"/><span>{t('Location')}: {ownSession.location}</span></p>}</>}
                 {!c.published && <p className="muted">{t("Training is currently unavailable.")}</p>}
                 <div className="course-actions">

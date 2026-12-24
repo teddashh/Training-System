@@ -1,9 +1,16 @@
 """Assessment listing and safe course-side summaries; no question content."""
-from django.db.models import Count, F, Prefetch, Q
+from django.db.models import Count, Exists, F, OuterRef, Prefetch, Q
 from django.utils import timezone
 
 from .access import manages_exam
-from .models import Attempt, AttemptBudget, CourseAssessment, Exam
+from .models import (
+    Attempt,
+    AttemptBudget,
+    CourseAssessment,
+    Exam,
+    GeneralInvitation,
+    Invitation,
+)
 from .services import exam_opens_for, visible_exam
 
 
@@ -25,7 +32,7 @@ def gateable(link, course=None):
 
 
 def gated(link, course=None):
-    if link.release == 'after_completion':
+    if link.release in ('after_completion', 'required'):
         return link.exam.audience == 'course'
     return gateable(link, course) and not link.allow_before_session_end
 
@@ -34,8 +41,32 @@ def require_release(course, release):
     from rest_framework.exceptions import ValidationError
 
     from .i18n import translate
+    if release == 'required' and course.delivery_mode != 'self_paced':
+        raise ValidationError({'release': [translate('Only self-paced courses can require a passing exam.')]})
     if release == 'after_session' and course.delivery_mode != 'scheduled':
         raise ValidationError({'release': [translate('Only a course with scheduled sessions can open a quiz after the session.')]})
+
+
+def requirement_history(exams):
+    return exams.annotate(requirement_locked=(
+        Exists(Attempt.objects.filter(exam_id=OuterRef('pk')))
+        | Exists(Invitation.objects.filter(exam_id=OuterRef('pk')))
+        | Exists(GeneralInvitation.objects.filter(exam_id=OuterRef('pk')))
+    ))
+
+
+def check_requirement_change(user, link, release):
+    """A requirement belongs to a dedicated draft and cannot reinterpret prior attempts."""
+    from rest_framework.exceptions import ValidationError
+
+    from .i18n import translate
+    if release is None or release == link.release or 'required' not in (link.release, release):
+        return
+    exam = link.exam
+    if (not manages_exam(user, exam) or exam.published or exam.audience != 'course'
+            or exam.assessment_links.exclude(pk=link.pk).exists()
+            or requirement_history(Exam.objects.filter(pk=exam.pk)).get().requirement_locked):
+        raise ValidationError(translate('To require a pass, use a draft for this course only, with no invitations or attempts.'))
 
 
 def option(exam, user, course_id, membership):
@@ -44,6 +75,8 @@ def option(exam, user, course_id, membership):
     starts = exam.starts_at if manages_exam(user, exam) else exam_opens_for(exam, user, membership)
     link = next((link for link in links if link.course_id == course_id), None)
     return {
+        **({'requirement_locked': True} if link and not exam.published and manages_exam(user, exam)
+           and getattr(exam, 'requirement_locked', False) else {}),
         'release': link.release if link else None,
         'allow_before_session_end': link.allow_before_session_end if link else True,
         'gateable': bool(link) and gateable(link),
@@ -70,16 +103,21 @@ def course_assessments(course, context):
     manager = manages_course(user, course)
     rows = []
     exams = course.linked_assessments if hasattr(course, 'linked_assessments') else exam_queryset(user).filter(courses=course)
-    exams = sorted(exams, key=lambda exam: next((link.created_at, link.pk) for link in exam.assessment_links.all() if link.course_id == course.pk))
-    for exam in exams:
-        available = exam.published and visible_exam(exam, user, membership)
-        if not manager and not available:
+    from .course_sessions import released
+    from .enrollments import user_enrollment
+    serializer = ExamSerializer(context=context)
+    pairs = [(next(link for link in exam.assessment_links.all() if link.course_id == course.pk), exam) for exam in exams]
+    enrollment = user_enrollment(user, course) if any(link.release == 'required' for link, _ in pairs) else None
+    for link, exam in sorted(pairs, key=lambda pair: (pair[0].created_at, pair[0].pk)):
+        required = link.release == 'required'
+        enrolled = required and enrollment and enrollment.status == 'approved' and released(course)
+        if not manager and not (exam.published and (enrolled or visible_exam(exam, user, membership))):
             continue
-        serializer = ExamSerializer(context=context)
-        rows.append({**option(exam, user, course.pk, membership), 'available_to_me': available,
+        since = enrollment.completed_at if enrolled else None
+        rows.append({**option(exam, user, course.pk, membership),
                      'active_attempt_id': serializer.get_active_attempt_id(exam),
-                     'last_result': serializer.get_last_result(exam),
-                     'has_passed': serializer.get_has_passed(exam),
+                     'last_result': serializer.get_last_result(exam, since=since) if since or not required else None,
+                     'has_passed': bool(since or not required) and serializer.get_has_passed(exam, since=since),
                      'attempts_remaining': serializer.get_attempts_remaining(exam),
                      'next_attempt_at': serializer.get_next_attempt_at(exam),
                      'next_round_at': serializer.get_next_round_at(exam),
@@ -97,6 +135,8 @@ def attach_quiz(user, course, exam, *, release=None, publish=False, allow_before
     from .i18n import translate
     from .services import audit
     require_release(course, release)
+    if release == 'required' or exam.assessment_links.filter(release='required').exists():
+        raise ValidationError(translate('This required exam must stay linked to its course.'))
     if publish:
         if exam.audience == 'invitation' or not exam.questions.exists() or (not exam.published and not manages_exam(user, exam)):
             raise ValidationError(translate('Choose a published quiz or your own draft with questions.'))

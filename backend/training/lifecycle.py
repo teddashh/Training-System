@@ -48,6 +48,8 @@ def delete_training(user, model, pk, data):
     form.is_valid(raise_exception=True)
     if form.validated_data['confirm_title'] != target.title:
         raise ValidationError(translate('Enter the exact title to confirm deletion.'))
+    if (model is Course or target.published) and target.assessment_links.filter(release='required').exists():
+        raise ValidationError(translate('This required exam must stay linked to its course.'))
     if model is Course:
         if target.dependent_courses.exists():
             raise ValidationError(translate('Remove this prerequisite from other courses before deleting it.'))

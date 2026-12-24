@@ -42,7 +42,7 @@ from .access import can_invite, require_invite, scope_q
 from .i18n import translate
 from .models import Attempt, AttemptBudget, Exam, Invitation, InvitationBatch
 from .serializers import InvitationSerializer
-from .services import audit, hash_token, resolve_identity
+from .services import audit, hash_token, require_guest_eligible, resolve_identity
 
 
 class InvitationOptions(serializers.Serializer):
@@ -315,6 +315,7 @@ class Invitations(viewsets.ReadOnlyModelViewSet):
         with transaction.atomic():
             exam = get_object_or_404(Exam.objects.select_for_update(no_key=True), pk=data["exam"])
             require_invite(request.user, exam)
+            require_guest_eligible(exam)
             identity, email = recipient(
                 request.data.get("key", ""),
                 data["require_email_verification"],
@@ -384,6 +385,7 @@ class Invitations(viewsets.ReadOnlyModelViewSet):
         with transaction.atomic():
             exam = get_object_or_404(Exam.objects.select_for_update(no_key=True), pk=data["exam"])
             require_invite(request.user, exam)
+            require_guest_eligible(exam)
             if not exam.published:
                 raise ValidationError(
                     translate("Publish the exam before issuing a batch.")

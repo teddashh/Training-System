@@ -26,7 +26,15 @@ Para probarlo en tu instalación, descarga como administrador el ZIP y el **Exam
 
 Puedes vincular varios exámenes a un curso. La ficha muestra el resultado y el tiempo de espera de cada examen disponible. Con 10.000 registros locales, la mediana de procesamiento de la primera página de actividad pasó de 3,051 a 0,489 ms. [Formato de importación en inglés](OPERATIONS.md#import-a-companion-exam) · [Auditoría en chino tradicional](E2E-AUDIT.zh-TW.md)
 
-El reproductor y el espacio de trabajo se cargan bajo demanda. La mediana del tamaño de JavaScript decodificado al mostrar las cuatro fichas fue de 582.991 bytes en siete sesiones nuevas de Chromium local tras el calentamiento.
+El reproductor y el espacio de trabajo se cargan bajo demanda. La mediana del tamaño de JavaScript decodificado al mostrar las cuatro fichas fue de 587.164 bytes en siete sesiones nuevas de Chromium local tras el calentamiento.
+
+## Exigir un examen para completar la capacitación
+
+Al añadir cursos de Taiwán o de Estados Unidos o importar un examen, marca **Exigir que se apruebe el examen para completar la capacitación**. En un curso a ritmo propio también puedes elegir **Hacer obligatorio el examen**. El borrador debe estar vinculado solo a ese curso, dirigido a sus participantes y sin invitaciones ni intentos. Revisa y publica el curso y el examen por separado.
+
+Primero hay que terminar las lecciones. Una asignación directa o un enlace de invitado no permite saltarlas. Si el primer intento falla, la asignación sigue pendiente. El informe muestra **Capacitación aprobada** cuando se aprueban todos los exámenes obligatorios publicados. El historial conserva la fecha de fin del curso. La asignación registra cuándo se cumplió el último requisito. Los cursos existentes conservan su configuración.
+
+En una prueba local con SQLite y 120 exámenes, 24 de ellos obligatorios, la mediana del tiempo para comprobar el acceso bajó de 21,09 a 15,23 ms. Los resultados coincidieron en las 153 comparaciones alternadas. [Guía y API](OPERATIONS.md#mandatory-training)
 
 ## Qué puedes hacer
 

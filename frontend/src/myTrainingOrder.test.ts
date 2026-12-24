@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Course, Enrollment } from './types';
-import { orderMyTraining } from './myTrainingOrder.ts';
+import { myTrainingTier, orderMyTraining } from './myTrainingOrder.ts';
+
+test('a completed lesson stays in the work queue until its required exam is passed', () => {
+  const row = course('Compliance', {completed_at: at(-1000), status: 'approved'}, 100);
+  row.assessments = [{release: 'required', published: true, has_passed: false} as Course['assessments'][number]];
+  assert.equal(myTrainingTier(row, now), 1);
+  row.assessments[0].has_passed = true;
+  assert.equal(myTrainingTier(row, now), 2);
+});
 
 const now = Date.parse('2026-11-18T12:00:00Z');
 const at = (offset: number) => new Date(now + offset).toISOString();

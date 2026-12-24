@@ -2,7 +2,7 @@ import LearningRecord from './LearningRecord';
 import TrainingCohorts from './TrainingCohorts';
 import { FileButton } from "./ExamFiles";
 import { ReviewModal } from "./ReviewModal";
-import { invitationExam } from './invitationExam';
+import { canInvite, invitationExam } from './invitationExam';
 import OrganizationSettings from "./OrganizationSettings";
 import ResultsFolder from "./ResultsFolder";
 import { options } from "./options";
@@ -453,7 +453,7 @@ export function Invitations({ exams }: { exams: Exam[] }) {
                   >
                     <option value="">{t("Please select")}</option>
                     {exams
-                      .filter((e) => e.can_manage)
+                      .filter(canInvite)
                       .map((e) => (
                         <option key={e.id} value={e.id}>
                           {e.title}

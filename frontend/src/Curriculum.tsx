@@ -20,6 +20,7 @@ export default function Curriculum({go}: {go: (path: string) => void}) {
   const [search, setSearch] = useState('');
   const [pack, setPack] = useState<Pack | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
+  const [required, setRequired] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [added, setAdded] = useState<number | null>(null);
@@ -40,6 +41,7 @@ export default function Curriculum({go}: {go: (path: string) => void}) {
     setPack(null);
     setError('');
     setSelected([]);
+    setRequired(false);
     setAdded(null);
   }
   async function install() {
@@ -47,9 +49,10 @@ export default function Curriculum({go}: {go: (path: string) => void}) {
     setError('');
     setAdded(null);
     try {
-      const result = await api<Pack>('settings/curriculum/', 'POST', { country, ids: selected }, 60000);
+      const result = await api<Pack>('settings/curriculum/', 'POST', { country, ids: selected, ...(required && {required_training: true}) }, 60000);
       setPack(result);
       setSelected([]);
+      setRequired(false);
       setAdded(result.created);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
@@ -96,7 +99,11 @@ export default function Curriculum({go}: {go: (path: string) => void}) {
                 : selected.filter(id => !available.includes(id)))} />
               {t('Select all available ({count})', { count: available.length })}</label>
             {selected.length > 0 && <button className="text-btn" disabled={busy}
-              onClick={() => setSelected([])}>{t('Clear selection')}</button>}
+              onClick={() => { setSelected([]); setRequired(false); }}>{t('Clear selection')}</button>}
+            {selected.length > 0 && <label className="checkbox-label">
+              <input type="checkbox" checked={required} disabled={busy} onChange={e => setRequired(e.target.checked)}/>
+              {t('Require a passing exam for training completion')}
+            </label>}
             <button className="btn primary" disabled={busy || !selected.length} onClick={install}>
               {busy ? t('Adding drafts…') : t('Add drafts ({count})', { count: selected.length })}
             </button>

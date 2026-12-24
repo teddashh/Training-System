@@ -1,4 +1,4 @@
-import { invitationExam } from './invitationExam';
+import { canInvite, invitationExam } from './invitationExam';
 import {quizLinkOptions} from './materialSettings';
 import { useEffect, useState } from 'react';
 import { Ban, Check, Copy } from 'lucide-react';
@@ -155,7 +155,7 @@ export default function GeneralInvitations({ exams, requestedExam, open, onClose
           <label>{t('Select exam')}
             <select aria-label={t("Select exam")} required value={exam} onChange={e => {setExam(e.target.value); prefill(exams.find(row => String(row.id) === e.target.value));}}>
               <option value="">{t('Please select')}</option>
-              {exams.filter(e => e.can_manage).map(e => <option key={e.id} value={e.id}>{e.title}</option>)}
+              {exams.filter(canInvite).map(e => <option key={e.id} value={e.id}>{e.title}</option>)}
             </select>
           </label>
           <label>{t('Materials')}<select aria-label={t('Materials')} value={materials} onChange={e=>setMaterials(e.target.value as NonNullable<GeneralInvitation['materials']>)}>{quizLinkOptions.map(([value,label])=><option key={value} value={value}>{t(label)}</option>)}</select></label>

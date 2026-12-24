@@ -15,6 +15,7 @@ from .services import audit
 
 
 class Selection(serializers.Serializer):
+    required_training = serializers.BooleanField(default=False)
     country = serializers.ChoiceField(choices=('TW', 'US'))
     ids = serializers.ListField(child=serializers.SlugField(max_length=64), allow_empty=False, max_length=100)
 
@@ -26,7 +27,7 @@ def catalogue(country):
 
 
 @transaction.atomic
-def install(country, items, owner):
+def install(country, items, owner, *, required_training=False):
     created = 0
     # Skip whole existing packs in one narrow read. A concurrent first import
     # is still resolved by get_or_create and the database uniqueness constraint.
@@ -56,7 +57,8 @@ def install(country, items, owner):
                      solution=[q['answer']], explanation=q['explanation'], points=20)
             for index, q in enumerate(item['questions'])
         ])
-        CourseAssessment.objects.create(course=course, exam=exam, created_by=owner, release='after_completion')
+        CourseAssessment.objects.create(course=course, exam=exam, created_by=owner,
+                                        release='required' if required_training else 'after_completion')
         audit(owner, 'exam.created', exam.pk, {'starter': course.starter_key})
         audit(owner, 'course.created', course.pk, {'starter': course.starter_key})
         created += 1
@@ -81,7 +83,7 @@ def curriculum(request):
         chosen = [item for item in items if item['id'] in requested]
         if len(chosen) != len(ids):
             raise serializers.ValidationError({'ids': 'Invalid selection.'})
-        created = install(country, chosen, request.user)
+        created = install(country, chosen, request.user, required_training=selection.validated_data['required_training'])
     # Read current links, including renamed drafts and courses whose exam was removed.
     rows = Course.objects.filter(starter_key__startswith=f'{country}/').order_by(
         'id', 'assessment_links__id',

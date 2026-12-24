@@ -12,6 +12,33 @@ Choose at least one interface language: English, Traditional Chinese or Spanish.
 
 Save before choosing **Send test email to me**. The test uses your own account address. Server-controlled sections show **Set by the server**. Ask the deployment operator to change those values. See [provider setup and environment rules](DEPLOYMENT.md#configure-environment-variables).
 
+### Mandatory training
+
+Choose the policy before publishing a self-paced course. The ordinary completion gate controls a single access route. A mandatory paper requires an approved enrollment and a recorded completion even if the learner also has a direct assignment. Guest exam links are unavailable. Existing links retain their policy on upgrade. Apply migrations through 0065 with the normal upgrade procedure.
+
+1. In **Browse courses**, choose **Require a passing exam for training completion** before adding drafts. The same option is available when importing an instructor paper. Review the lessons, replace sample questions and confirm the passing score and retake rules.
+2. To convert a dedicated course-audience draft, select **Make exam required**. Both course and exam management rights are required. To reverse the choice, use **Make exam optional** on the draft before issuing invitations or accepting attempts. A required paper cannot be detached or shared with another course.
+3. Publish both items. Only published required papers count. After study, learners see the exam or its availability window. An ungraded response waits for review. An unsuccessful result keeps the course assignment open. Use the normal individual attempt grant if the budget runs out.
+4. Check **Progress and grades**, the learning record and the assignments report. SCORM progress measures study. The grade policy still calculates a weighted score independently. A downstream prerequisite also requires all published mandatory exams to pass.
+
+With an authenticated administrator session, send one of these JSON requests. Replace the numeric IDs with your course and exam IDs.
+
+```http
+POST /api/settings/curriculum/
+Content-Type: application/json
+
+{"country":"TW","ids":["shift-handover"],"required_training":true}
+```
+
+```http
+PATCH /api/courses/42/assessments/
+Content-Type: application/json
+
+{"exam":17,"release":"required"}
+```
+
+Use `"release":"after_completion"` for an optional draft. On `POST /api/exams/` use `"required_training":true` in place of `"release_after_completion":true` in the draft example below. Repeat imports preserve existing pairs. On `GET /api/courses/42/grades/?mine=1`, `rows[].qualification` is `study`, `exam`, `review`, `retake` or `qualified`. Courses without a published requirement return null. Grade and assignment exports append a qualification column when applicable. Only a graded pass from a sitting started at or after the recorded lesson completion counts. Existing attempt limits still apply. Standard signed-in sittings already in progress keep their original admission.
+
 ### Regional courses and exams
 
 A **Super administrator** opens **Settings → Settings → Browse courses**. Traditional Chinese starts with Taiwan. English and Spanish start with the United States. Changing the country clears the selection and loads the other catalogue. You can use both packs in one workspace. This does not translate existing lessons or change sign-in, branding or the enabled languages.

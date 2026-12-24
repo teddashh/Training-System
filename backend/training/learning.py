@@ -14,7 +14,7 @@ from rest_framework.exceptions import (
 from rest_framework.response import Response
 
 from .access import AdminOnly, has_courses, scope, system_admin
-from .course_grades import grade
+from .course_grades import grade, qualifications
 from .course_sessions import released
 from .directory_pages import directory_page
 from .i18n import translate
@@ -265,8 +265,10 @@ def records(request, pk):
     rows = Enrollment.objects.filter(user=user, status='approved', course__published=True).select_related(
         'session', 'course__owner__learning_profile').defer('course__blocks').order_by('course__title', 'pk')
     rows = [row for row in rows if released(row.course, now)]
-    attached = set(CourseAssessment.objects.filter(course_id__in=[row.course_id for row in rows])
-                   .values_list('course_id', 'exam_id'))
+    links = CourseAssessment.objects.filter(course_id__in=[row.course_id for row in rows]).values_list(
+        'course_id', 'exam_id', 'release', 'exam__published')
+    attached = {(course, exam) for course, exam, _, _ in links}
+    evidence = qualifications(rows, {exam: course for course, exam, release, live in links if live and release == 'required'})
     attempts = list(Attempt.objects.filter(identity__user=user, status='graded', score__range=(0, 100)).values(
         'exam_id', 'number', 'score', 'passed', 'submitted_at', 'graded_at').order_by('-started_at', '-pk'))
     audience = exam_audience_sets(user, refresh_completion=False)
@@ -282,7 +284,10 @@ def records(request, pk):
             exams.append({**entry, 'title': exam.title})
     courses = []
     for row in rows:
-        courses.append(course_record(row, attached, visible, best, own=own))
+        record = course_record(row, attached, visible, best, own=own)
+        if status := evidence.get((user.pk, row.course_id)):
+            record['qualification'] = status[0]
+        courses.append(record)
         if (row.session and row.course.delivery_mode == 'scheduled' and not row.session.cancelled
                 and row.session.course_id == row.course_id):
             calendar.append(session_event('session', row.course, row.session))

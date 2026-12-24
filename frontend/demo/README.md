@@ -6,6 +6,10 @@ Open the gallery as Administrator or choose Learner or Teaching staff in the dem
 Sign out to see the sign-in page. Any username and password work; known demo users select that person.
 On the public registration page, use the bar to sign in as Administrator or Learner.
 
+## Verify a required course
+
+In the administrator workspace, open **Settings → Browse courses**, choose Taiwan or US and select **Require a passing exam for training completion** before adding a new course. Publish the course and its exam separately. Switch to a learner, enroll, finish the lessons and take the exam. Check **My course progress** after a failed attempt and again after a passing retake. A score in the optional practice does not count. Use fresh questions for any real assessment because the sample answer files are public.
+
 ## Take a course and review its exam
 
 Open [The missing twelve](https://teddashh.github.io/Training-System/demo/?lang=en&course=handover) or change `course` to `payments`, `ai` or `digital-tools`. The optional `lang` accepts `en`, `zh-TW` and `es`. You can change language without losing your answer.

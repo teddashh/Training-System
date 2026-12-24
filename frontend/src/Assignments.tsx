@@ -1,3 +1,4 @@
+import { qualificationLabels } from './courseProgress';
 import QuizRules from "./QuizRules";
 import { setAttemptRun } from "./attemptRun";
 import { examDuration } from "./examDuration";
@@ -45,6 +46,7 @@ type Assignment = {
   progress_known?: boolean;
   score: number | null;
   completed_at: string | null;
+  qualification?: keyof typeof qualificationLabels;
 };
 type AssignmentReceipt = { emails_queued: number; people_without_email: number };
 const statusLabel = (status: string) =>
@@ -340,6 +342,7 @@ export default function Assignments({
                       : row.score === null
                         ? "—"
                         : `${row.score}%`}
+                    {row.qualification && <small className="cell-note">{t(qualificationLabels[row.qualification])}</small>}
                     {row.completed_at && (
                       <small className="cell-note">
                         {formatDateTime(row.completed_at, getLocale())}

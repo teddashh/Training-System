@@ -14,6 +14,7 @@ from .models import (
     CourseAssessment,
     Enrollment,
     Exam,
+    LearningAssignment,
     ScormPackage,
     ScormState,
     User,
@@ -187,3 +188,72 @@ class GradebookTests(TestCase):
         self.assertIn('Walkthrough', csv)
         self.assertNotIn('private', csv)
         self.assertNotIn('secret', csv)
+
+    def test_qualification_is_separate_from_grade_and_needs_every_current_pass(self):
+        def status():
+            return self.client.get(self.grades + '?mine=1').data['rows'][0]['qualification']
+
+        self.assertIsNone(status())
+        self.link.release = 'required'
+        self.link.save()
+        self.assertEqual(status(), 'study')
+        prior = self.attempt(1, 100)
+        prior.passed = True
+        prior.save()
+        self.row.completed_at = timezone.now()
+        self.row.save()
+        self.assertEqual(status(), 'exam')
+        review = self.attempt(2, None, 'pending_review')
+        self.assertEqual(status(), 'review')
+        review.status, review.score, review.passed = 'graded', 65, False
+        review.save()
+        self.assertEqual(status(), 'retake')
+        review.passed, review.score = True, 90
+        review.save()
+        self.assertEqual(status(), 'qualified')
+        self.assertEqual(self.teacher.get(self.grades).data['rows'][0]['qualification'], 'qualified')
+        csv_data = self.teacher.get(self.grades + '?csv=1').content.decode('utf-8-sig')
+        header, data = list(csv.reader(io.StringIO(csv_data)))
+        self.assertEqual((header[-1], data[-1]), ('qualification', 'qualified'))
+        extra = Exam.objects.create(owner=self.owner, title='Extra')
+        CourseAssessment.objects.create(course=self.course, exam=extra, release='required')
+        self.assertEqual(status(), 'qualified')
+        extra.published = True
+        extra.save()
+        self.assertEqual(status(), 'exam')
+        review.passed = False
+        review.save()
+        self.assertEqual(status(), 'retake')
+
+    def test_course_assignment_and_transcript_use_the_same_qualification(self):
+        self.link.release = 'required'
+        self.link.save()
+        self.row.progress = 100
+        self.row.completed_at = timezone.now()
+        self.row.save()
+        LearningAssignment.objects.create(course=self.course, user=self.learner, created_by=self.owner,
+                                          due_at=timezone.now() - timedelta(hours=1))
+
+        def evidence(expected, status):
+            record = self.client.get(f'/api/learning/records/{self.learner.pk}/').data['courses'][0]
+            self.assertEqual(record['qualification'], expected)
+            self.assertIsNotNone(record['completed_at'])
+            assignment = self.client.get('/api/assignments/').data[0]
+            self.assertEqual((assignment['qualification'], assignment['status']), (expected, status))
+            self.assertEqual(assignment['overdue'], expected != 'qualified')
+            self.assertEqual(bool(assignment['completed_at']), expected == 'qualified')
+            return assignment
+
+        evidence('exam', 'in_progress')
+        first = self.attempt(1, None, 'pending_review')
+        evidence('review', 'pending_review')
+        first.status, first.passed, first.score = 'graded', False, 10
+        first.save()
+        evidence('retake', 'in_progress')
+        final = self.attempt(2, 90)
+        final.passed, final.graded_at = True, timezone.now()
+        final.save()
+        self.assertEqual(evidence('qualified', 'completed')['completed_at'], final.graded_at)
+        response = self.teacher.get('/api/assignments/export/')
+        row = next(csv.DictReader(io.StringIO(response.content.decode('utf-8-sig'))))
+        self.assertEqual(row['qualification'], 'qualified')

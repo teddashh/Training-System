@@ -389,6 +389,31 @@ interface ScormLaunch {
   navigation?: ActivityNavigation;
 }
 
+// A completion response describes progress, not permission to start an exam.
+// Refresh only the course summary, keeping the open lesson and SCORM session intact.
+function useUnlockedAssessments(id: number | null) {
+  const [updated, setUpdated] = useState<Course>();
+  const [error, setError] = useState('');
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    setUpdated(undefined);
+    setError('');
+    if (id === null) return;
+    const controller = new AbortController();
+    api<Course>(`courses/${id}/`, 'GET', undefined, 15000, undefined, controller.signal)
+      .then(course => { if (!controller.signal.aborted) setUpdated(course); })
+      .catch(reason => { if (!controller.signal.aborted) setError(reason.message); });
+    return () => controller.abort();
+  }, [id, retry]);
+  return {
+    fresh: updated?.id === id ? updated : undefined,
+    notice: id !== null && error && <div>
+      <ErrorBox message={error}/>
+      <button type="button" className="btn" onClick={() => setRetry(n => n + 1)}>{t('Try again')}</button>
+    </div>,
+  };
+}
+
 export function ScormPlayer({
   course,
   onClose,
@@ -404,6 +429,9 @@ export function ScormPlayer({
 }) {
   useLocale();
   const [navigation, setNavigation] = useState<ActivityNavigation>();
+  const [completed, setCompleted] = useState(false);
+  const {fresh, notice} = useUnlockedAssessments(completed && !course.enrollment?.completed_at ? course.id : null);
+  const assessmentCourse = fresh ?? course;
   const destination = useRef<ActivityMove | null>(null);
   const [launch, setLaunch] = useState<ScormLaunch | null>(null),
     [error, setError] = useState(""),
@@ -592,6 +620,7 @@ export function ScormPlayer({
             return;
           }
           setSavedProgress(result.progress_known ? result.progress : null);
+          if (result.completed) setCompleted(true);
           setStatus(
             result.completed
               ? "Course completed and progress saved"
@@ -710,7 +739,11 @@ export function ScormPlayer({
           referrerPolicy="no-referrer"
         />
       )}
-      {!!course.assessments?.length && <details className="player-assessments"><summary>{t("Course assessment")}</summary><AssessmentBlock course={course} onNavigate={path => {assessmentDestination.current = path; requestClose();}}/></details>}
+      {notice}
+      {!!assessmentCourse.assessments?.length && <details className="player-assessments" open={fresh?.assessments?.some(exam => exam.release === 'required' && exam.available_to_me)}>
+        <summary>{t("Course assessment")}</summary>
+        <AssessmentBlock course={assessmentCourse} onNavigate={path => {assessmentDestination.current = path; requestClose();}}/>
+      </details>}
       <div className="modal-footer">
         <div className="player-status" role="status" aria-live="polite">
           <CheckCircle2 size={15} />
@@ -767,6 +800,7 @@ export default function Courses({
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   const [activityMove, setActivityMove] = useState<ActivityMove>();
+  const {fresh, notice} = useUnlockedAssessments(viewing?.progress === 100 && !viewing.enrollment?.completed_at ? viewing.id : null);
   const [opening, setOpening] = useState(false);
   const [categoryFilter,setCategoryFilter]=useState('');
   const manage = user.access.courses !== "none";
@@ -1123,7 +1157,7 @@ export default function Courses({
               <FileText size={16} />
               {viewing.category} · {countLabel(viewing.duration_minutes, "{count} minute", "{count} minutes")}
             </div>
-            {viewing.has_lessons && <LessonReader course={viewing} onComplete={(progress,section)=>{
+            {viewing.has_lessons && <LessonReader course={fresh ? {...viewing, assessments:fresh.assessments} : viewing} onComplete={(progress,section)=>{
               setViewing(current=>current && current.id===viewing.id ? {...current,progress,modules:current.modules?.map(m=>
                 m.id===section?{...m,completed:true}:m)} : current);
               onSaved();
@@ -1147,7 +1181,8 @@ export default function Courses({
 
               />
             )}
-            <AssessmentBlock course={viewing}/>
+            {notice}
+            <AssessmentBlock course={fresh ?? viewing}/>
             <ErrorBox message={error} />
             {viewing.blocks.length > 0 && (
               <button

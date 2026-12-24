@@ -129,7 +129,51 @@ def grade(policy, progress, scores):
     return float(score), band
 
 
-def progress_rows(course, rows, policy, reveal_sections):
+def qualifications(rows, exam_courses):
+    """Return (status, earned_at) per approved seat. Dedicated papers belong to one course."""
+    if not exam_courses:
+        return {}
+    required = {}
+    for exam, course in exam_courses.items():
+        required.setdefault(course, set()).add(exam)
+    seats = {(row.user_id, row.course_id): row.completed_at for row in rows
+             if row.status == 'approved' and row.course_id in required}
+    passed, pending, failed = {}, {}, {}
+    users = {user for (user, _), completed in seats.items() if completed}
+    evidence = Attempt.objects.filter(identity__user_id__in=users, exam_id__in=exam_courses,
+                                      status__in=['graded', 'pending_review'])
+    for user, exam, started, status, success, graded, submitted in evidence.values_list(
+            'identity__user_id', 'exam_id', 'started_at', 'status', 'passed', 'graded_at', 'submitted_at').iterator():
+        key = (user, exam_courses[exam])
+        completed = seats.get(key)
+        if not completed or started < completed:
+            continue
+        if status == 'graded' and success:
+            times = passed.setdefault(key, {})
+            earned = graded or submitted or started
+            times[exam] = min(times.get(exam, earned), earned)
+        else:
+            bucket = pending if status == 'pending_review' else failed
+            bucket.setdefault(key, set()).add(exam)
+    result = {}
+    for key, completed in seats.items():
+        times = passed.get(key, {})
+        missing = required[key[1]] - times.keys()
+        if not completed:
+            result[key] = ('study', None)
+        elif not missing:
+            result[key] = ('qualified', max(times.values()))
+        elif missing.intersection(pending.get(key, ())):
+            result[key] = ('review', None)
+        elif missing.intersection(failed.get(key, ())):
+            result[key] = ('retake', None)
+        else:
+            result[key] = ('exam', None)
+    return result
+
+
+def progress_rows(course, rows, policy, reveal_sections, required=()):
+    status = qualifications(rows, {exam: course.pk for exam in required})
     people = [row.user_id for row in rows]
     package = course.packages.order_by('-created_at', '-pk').only('pk', 'manifest').first()
     sections = native_modules(course.blocks) + lesson_sections(course) if reveal_sections and not package and course.venue == 'online' else []
@@ -162,15 +206,15 @@ def progress_rows(course, rows, policy, reveal_sections):
         yield {'person': row.user.display_name or row.user.username, 'username': row.user.username,
                'session': row.session.title if row.session else '', 'progress': progress,
                'completed_at': row.completed_at.isoformat() if row.completed_at else None, 'modules': modules,
-               'score': score, 'grade': label, 'scores': scores}
+               'score': score, 'grade': label, 'scores': scores, 'qualification': status.get((row.user_id, course.pk), (None, None))[0]}
 
 
-def export(course, rows, policy):
+def export(course, rows, policy, required=()):
     columns = ['username', 'person', 'session', 'progress', 'completed_at', 'score', 'grade']
     exam_ids = [item['id'] for item in policy['exams']] if policy else []
-    headers = [*columns, 'modules', *[f'exam_{pk}' for pk in exam_ids]]
+    headers = [*columns, 'modules', *[f'exam_{pk}' for pk in exam_ids], *(['qualification'] if required else [])]
     values = ([*[row[key] for key in columns], json.dumps(row['modules'], ensure_ascii=False),
-               *[row['scores'].get(pk) for pk in exam_ids]] for row in rows)
+               *[row['scores'].get(pk) for pk in exam_ids], *([row['qualification']] if required else [])] for row in rows)
     response = HttpResponse(csv_bytes(headers, values), content_type='text/csv; charset=utf-8')
     response['Content-Disposition'] = f'attachment; filename="course-{course.pk}-grades.csv"'
     return response
@@ -190,7 +234,9 @@ def grade_report(request, pk):
             raise PermissionDenied()
     elif not manages_course(user, course) or not has_results(user):
         raise PermissionDenied()
-    exams = {link.exam_id: link.exam for link in course.assessment_links.select_related('exam')}
+    links = list(course.assessment_links.select_related('exam'))
+    required = {link.exam_id for link in links if link.release == 'required' and link.exam.published}
+    exams = {link.exam_id: link.exam for link in links}
     if not personal and any(not sees_results(user, exam) for exam in exams.values()):
         raise PermissionDenied(translate('Viewing grades requires results access to every linked exam.'))
     if write:
@@ -228,9 +274,9 @@ def grade_report(request, pk):
     except ValueError:
         raise ValidationError(translate('Invalid page number.'))
     batch = roster if download else roster[(page-1)*25:page*25]
-    rows = progress_rows(course, batch, None if stale else policy, reveal_sections)
+    rows = progress_rows(course, batch, None if stale else policy, reveal_sections, required)
     if download:
-        return export(course, rows, None if stale else policy)
+        return export(course, rows, None if stale else policy, required)
     return Response({'policy': policy, 'revision': 0 if personal else course.grade_revision, 'stale': stale,
                      'exams': [{'id': exam.pk, 'title': exam.title, 'published': exam.published} for exam in exams.values()],
                      'rows': list(rows), 'page': page, 'count': count})

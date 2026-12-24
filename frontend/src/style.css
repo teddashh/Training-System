@@ -4428,6 +4428,11 @@ input:focus, select:focus, textarea:focus { border-color: var(--focus); box-shad
 .course-assessment-block h3 { font-size: var(--font-section-size); margin-block: 0 8px; }
 .assessment-summary { padding-block: 8px; border-bottom: 1px solid var(--border); }
 .assessment-summary > .badge { margin-inline-start: 8px; }
+.assessment-summary .required-exam { display: block; margin-block: 8px; }
+.required-exam > .badge, .personal-training .course-body > .badge, .assessment-link > .badge {
+  max-width: 100%; white-space: normal; overflow-wrap: anywhere;
+}
+.exam-import, .exam-import input { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 .assessment-summary p { margin-block: 8px; }
 .assessment-summary .heading-actions { flex-wrap: wrap; margin-block: 8px; }
 .linked-course-chips { flex-wrap: wrap; margin-block: 8px; }
@@ -4440,7 +4445,8 @@ input:focus, select:focus, textarea:focus { border-color: var(--focus); box-shad
   .personal-section .exam-card { flex-wrap: wrap; }
   .personal-section .exam-actions { width: 100%; }
   .course-assessment-block .btn, .course-assessment-block .text-btn,
-  .linked-course-chips .icon-btn, .player-assessments summary { min-height: 44px; }
+  .linked-course-chips .icon-btn, .player-assessments summary, .assessment-link .text-btn,
+  .course-assessments .checkbox-label { min-height: 44px; }
 }
 .assessment-compact-heading, .assessment-learner-actions { flex-wrap: wrap; gap: 8px; }
 .assessment-compact .assessment-summary, .assessment-learner .assessment-summary { border: 0; }

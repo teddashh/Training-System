@@ -1,7 +1,7 @@
 import type {Course, CourseSession, Exam, User} from '../src/types.ts';
 import type {Level, Person, Profile, Records} from '../src/learningTypes.ts';
 import type {DemoData} from './data.ts';
-import {gradeRow} from './courseGrades.ts';
+import {gradeRow, requiredByCourse} from './courseGrades.ts';
 
 type CohortRow = {id:number; revision:number; name:string; level:number; supervisor:number|null; capacity:number; members:number[]};
 type ProfileRow = Pick<Profile,'bio'|'goals'|'expertise'|'office_hours'|'revision'> & {level:number|null; supervisor:number|null};
@@ -23,10 +23,12 @@ function personalRecords(scope:Scope, target:User) {
   const {data,viewer,released,available} = scope, own = target.id===viewer.id;
   const result: Records = {person:person(target),courses:[],exams:[],calendar:[]};
   const exams = data.exams.filter(exam=>available(exam,target.id));
+  const required = requiredByCourse(data.exams);
+  const attempts = data.attempts.filter(a=>a.user_id===target.id);
   const scores:Record<number,number> = {};
   const linked = new Set<number>();
-  for (const attempt of data.attempts) {
-    if (attempt.user_id!==target.id || attempt.status!=='graded' || attempt.score===null) continue;
+  for (const attempt of attempts) {
+    if (attempt.status!=='graded' || attempt.score===null) continue;
     const exam = exams.find(row=>row.id===attempt.exam_id);
     if (!exam) continue;
     scores[exam.id] = Math.max(scores[exam.id] || 0,attempt.score);
@@ -54,8 +56,9 @@ function personalRecords(scope:Scope, target:User) {
     for (const id of attached) linked.add(id);
     const policy = data.gradePolicies?.[course.id]?.policy;
     const shown = policy?.visible && policy.exams.every(item=>attached.includes(item.id)) ? policy : null;
-    const {score,grade,progress} = gradeRow(row,shown,[],scores);
+    const {score,grade,progress,qualification} = gradeRow(row,shown,[],scores,required.get(course.id),attempts);
     result.courses.push({id:course.id,title:course.title,progress,attendance:row.attendance || '',completed_at:row.completed_at,
+      ...(qualification ? {qualification} : {}),
       score,grade,...(own && owner.is_active!==false ? {instructor:{name:person(owner).name,bio:profile?.bio || '',
         expertise:profile?.expertise || '',office_hours:profile?.office_hours || ''}} : {})});
   }

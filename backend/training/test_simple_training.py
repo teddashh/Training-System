@@ -281,13 +281,13 @@ class EarlyQuizTests(TrainingFixture, TestCase):
         from .services import exam_audience_sets
         self.seat(attendance='absent')
         exam = self.quiz(allow_before_session_end=True)
-        with self.assertNumQueries(4):
+        with self.assertNumQueries(2):
             membership = exam_audience_sets(self.user, refresh_completion=False)
         self.assertIn(exam.pk, membership['participation'])
         self.assertIn(exam.pk, membership['immediate_participation'])
         self.assertNotIn(exam.pk, membership['participation_opens'])
         CourseAssessment.objects.filter(exam=exam).update(allow_before_session_end=False)
-        with self.assertNumQueries(4):
+        with self.assertNumQueries(2):
             membership = exam_audience_sets(self.user, refresh_completion=False)
         self.assertNotIn(exam.pk, membership['participation'])
 

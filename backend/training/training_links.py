@@ -31,7 +31,7 @@ from .models import (
     TrainingLinkVisitor,
 )
 from .runtime_settings import mail_enabled
-from .services import audit, check_invite, hash_token
+from .services import audit, check_invite, hash_token, require_guest_eligible
 
 GUEST_KEYS = ('guest_invitation', 'guest_pending_invitation', 'guest_pending_general',
               'guest_verified_invitation', 'guest_challenge', 'guest_pending_training', 'guest_training_visitor')
@@ -115,6 +115,7 @@ def invitation_for_training(visitor, exam_id):
         link = locked_training(visitor.link_id)
         if not exam.published or not link.course.assessment_links.filter(exam=exam).exists():
             raise PermissionDenied()
+        require_guest_eligible(exam)
         inv, created = Invitation.objects.get_or_create(
             training_link=link, identity=visitor.identity, exam=exam,
             defaults={'max_attempts': link.max_attempts, 'expires_at': link.expires_at,
@@ -139,7 +140,8 @@ def training_payload(request, visitor):
         lesson_state = 'none'
     materials = [material_data(row, manager=False, current_phase=current, override=link.materials, guest=True) for row in rows]
     quizzes = []
-    for exam_id in course.assessment_links.filter(exam__published=True).values_list('exam_id', flat=True):
+    available = course.assessment_links.filter(exam__published=True).exclude(exam__assessment_links__release='required')
+    for exam_id in available.values_list('exam_id', flat=True):
         inv = invitation_for_training(visitor, exam_id)
         if inv.revoked or inv.expires_at <= timezone.now():
             continue
@@ -243,6 +245,7 @@ def quiz(request):
         raise PermissionDenied()
     inv = invitation_for_training(visitor, exam_id)
     check_invite(inv)
+    data = guest_info(inv, request)
     request.session['guest_invitation'] = str(inv.pk)
     request.session['guest_verified_invitation'] = str(inv.pk)
-    return Response(guest_info(inv, request))
+    return Response(data)

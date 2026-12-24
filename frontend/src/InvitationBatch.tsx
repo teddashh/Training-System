@@ -1,4 +1,4 @@
-import { invitationExam } from './invitationExam';
+import { canInvite, invitationExam } from './invitationExam';
 import { useEffect, useRef, useState } from "react";
 import { Download, Upload } from "lucide-react";
 import { api, ApiError } from "./api";
@@ -250,7 +250,7 @@ export default function InvitationBatch({
                   >
                     <option value="">{t("Please select")}</option>
                     {exams
-                      .filter((e) => e.can_manage && e.published)
+                      .filter((e) => canInvite(e) && e.published)
                       .map((e) => (
                         <option key={e.id} value={e.id}>
                           {e.title}
