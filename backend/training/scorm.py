@@ -10,13 +10,14 @@ from defusedxml import ElementTree
 from django.conf import settings
 from django.core import signing
 from django.db import transaction
+from django.db.models import OuterRef
 from django.http import FileResponse, HttpResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.translation import get_language
 from django.views.decorators.clickjacking import xframe_options_exempt
 from rest_framework.decorators import api_view
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.exceptions import APIException, PermissionDenied, ValidationError
 from rest_framework.response import Response
 
 from .access import scorm_source, scorm_upload
@@ -26,6 +27,7 @@ from .models import Course, Enrollment, ScormPackage, ScormSession, User
 from .scorm_rollup import can_finish
 from .scorm_sequence import (
     activity_data,
+    activity_sessions,
     bounded_launch,
     child,
     delivery_controls,
@@ -43,6 +45,35 @@ from .scorm_tracking import duration, launch_context, measure, save_session, tim
 from .services import audit
 
 MAX_BYTES = 100 * 1024 * 1024
+PACKAGE_ORDER = ('-created_at', '-pk')
+
+
+class SupersededPlayer(APIException):
+    status_code = 409
+
+    def __init__(self):
+        super().__init__({
+            'code': 'scorm_superseded',
+            'detail': translate('This lesson has changed or was opened elsewhere. Close the player and reopen the course.'),
+        })
+
+
+def active_package(user, package_id, *, save_progress=False):
+    # Upload takes this same lock. Read the current version *after* acquiring it
+    # so a late save cannot grant course credit for a retired package.
+    course = get_object_or_404(Course.objects.select_for_update(of=('self',)), packages__pk=package_id)
+    check_learning_access(user, course, save_progress=save_progress)
+    package = course.packages.order_by(*PACKAGE_ORDER).first()
+    if not package or package.pk != package_id:
+        raise SupersededPlayer()
+    return package
+
+
+def content_packages():
+    # Tickets and asset cookies can outlive a replacement. Avoid a lock or an
+    # extra round trip per image, script and media segment.
+    latest = ScormPackage.objects.filter(course_id=OuterRef('course_id')).order_by(*PACKAGE_ORDER)
+    return ScormPackage.objects.select_related('course').filter(pk=latest.values('pk')[:1])
 
 
 def safe_path(path):
@@ -354,7 +385,7 @@ def download_source(request, course_id):
     course = get_object_or_404(Course, pk=course_id)
     if not scorm_source(request.user, course):
         raise PermissionDenied()
-    package = course.packages.order_by("-created_at").first()
+    package = course.packages.order_by(*PACKAGE_ORDER).first()
     if not package or not package.has_source:
         raise ValidationError(translate("This version has no Scormly source project."))
     source_path = settings.MEDIA_ROOT / "sources" / (str(package.id) + ".zip")
@@ -371,11 +402,8 @@ def download_source(request, course_id):
 def launch(request, package_id):
     if not isinstance(request.data, dict):
         raise ValidationError(translate('Invalid SCORM data format.'))
-    package = get_object_or_404(
-        ScormPackage.objects.select_related("course"), pk=package_id
-    )
-    course = Course.objects.select_for_update().get(pk=package.course_id)
-    check_learning_access(request.user, course)
+    package = active_package(request.user, package_id)
+    course = package.course
     from .material_timing import lessons_state
     if lessons_state(course, request.user) != 'open':
         raise PermissionDenied(translate('Lessons are not available now.'))
@@ -451,11 +479,8 @@ def launch(request, package_id):
 def commit(request, package_id):
     if not isinstance(request.data, dict):
         raise ValidationError(translate('Invalid SCORM data format.'))
-    package = get_object_or_404(
-        ScormPackage.objects.select_related("course"), pk=package_id
-    )
-    course = Course.objects.select_for_update().get(pk=package.course_id)
-    check_learning_access(request.user, course, save_progress=True)
+    package = active_package(request.user, package_id, save_progress=True)
+    course = package.course
     expected = request.session.get("scorm_launches", {}).get(str(package_id))
     # Sessions issued before the migration contain only the nonce.
     expected_nonce = expected.get('nonce') if isinstance(expected, dict) else expected
@@ -475,12 +500,14 @@ def commit(request, package_id):
     if len(json.dumps(cmi)) > 100000:
         raise ValidationError(translate("SCORM data exceeds the size limit."))
     if isinstance(expected, dict):
-        session = ScormSession.objects.select_for_update().filter(
-            package=package, user=request.user, pk=expected['session'],
-        ).first()
+        session = activity_sessions(package, request.user).select_for_update().filter(pk=expected['session']).first()
         if not session:
+            if ScormSession.objects.filter(package=package, user=request.user, pk=expected['session']).exists():
+                raise SupersededPlayer()
             raise PermissionDenied(translate('Invalid player session.'))
     else:
+        if ScormSession.objects.filter(package=package, user=request.user).exists():
+            raise SupersededPlayer()
         session = ScormSession.objects.create(package=package, user=request.user)
         launches = request.session['scorm_launches']
         launches[str(package_id)] = {'nonce': expected_nonce, 'session': session.pk}
@@ -526,15 +553,14 @@ def commit(request, package_id):
             'saved_at': session.saved_at, 'completed': enrollment.progress == 100,
             'progress': enrollment.progress, 'progress_known': enrollment.progress_known,
         })
-    if session.activity:
-        # A wrapper may emit defaults for both APIs. Only the package's own
-        # edition can mark a prerequisite completed or satisfied.
-        cmi = cmi.copy()
-        if package.version == '2004':
-            cmi.pop('cmi.core.lesson_status', None)
-        else:
-            cmi.pop('cmi.completion_status', None)
-            cmi.pop('cmi.success_status', None)
+    # A wrapper may emit both APIs. Only the package's own edition can award
+    # completion or success, including standalone SCOs without a threshold.
+    cmi = cmi.copy()
+    if package.version == '2004':
+        cmi.pop('cmi.core.lesson_status', None)
+    else:
+        cmi.pop('cmi.completion_status', None)
+        cmi.pop('cmi.success_status', None)
     activity = activity_data(package, session.activity)
     if activity.get('untracked'):
         # Retain launch ordering and server-owned attempt counters only.
@@ -606,7 +632,9 @@ def content_launch(request):
         )
     except signing.BadSignature:
         return HttpResponseForbidden("Launch ticket expired or invalid.")
-    package = get_object_or_404(ScormPackage.objects.select_related("course"), pk=payload["package"])
+    package = content_packages().filter(pk=payload["package"]).first()
+    if not package:
+        return HttpResponseForbidden("Content access denied.")
     learner = get_object_or_404(User, pk=payload["user"], is_active=True)
     try:
         check_learning_access(learner, package.course)
@@ -664,7 +692,7 @@ def content_file(request, package_id, path):
         if payload["package"] != str(package_id):
             raise signing.BadSignature()
         learner = User.objects.filter(pk=payload.get("user"), is_active=True).first()
-        package = ScormPackage.objects.select_related("course").filter(pk=package_id).first()
+        package = content_packages().filter(pk=package_id).first()
         if not learner or not package:
             raise signing.BadSignature()
         check_learning_access(learner, package.course)

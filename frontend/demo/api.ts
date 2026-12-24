@@ -1,3 +1,4 @@
+import type Curriculum from '../../shared/curriculum/TW.json';
 import { catalogue } from './showcase/library.ts';
 import { chapterTemplate } from '../src/nativeLessons.ts';
 import { createRouter, notAvailable } from './router.ts';
@@ -6,7 +7,7 @@ import { fileNameFrom } from '../src/fileName.ts';
 
 export const unavailableEvent = 'training-demo-unavailable';
 /** Kept independent of React so Request objects, bodies and pass-through can be tested without a server. */
-export function demoFetch(original: typeof fetch, route: ReturnType<typeof createRouter>, location: string, prefix: string): typeof fetch {
+export function demoFetch(original: typeof fetch, route: ReturnType<typeof createRouter>, location: string, prefix: string, curriculum?: Partial<Record<'TW'|'US',typeof Curriculum>>): typeof fetch {
   return async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input), location);
     if (url.origin !== new URL(location).origin || !url.pathname.startsWith(prefix)) return original(input, init);
@@ -17,8 +18,17 @@ export function demoFetch(original: typeof fetch, route: ReturnType<typeof creat
       if (request.headers.get('Content-Type')?.includes('application/json')) body = await request.json();
       else if (request.headers.get('Content-Type')?.includes('multipart/form-data')) body = Object.fromEntries(await request.formData());
     }
+    const path = url.pathname.slice(prefix.length);
+    // Keep the two full instructor packs off the learner's initial download.
+    // Check cancellation again before a delayed POST can install anything.
+    if (curriculum && path === 'settings/curriculum/') {
+      const country = request.method === 'GET' ? url.searchParams.get('country') : body.country;
+      if (country === 'TW') curriculum.TW ??= (await import('../../shared/curriculum/TW.json', {with:{type:'json'}})).default;
+      if (country === 'US') curriculum.US ??= (await import('../../shared/curriculum/US.json', {with:{type:'json'}})).default;
+    }
+    request.signal.throwIfAborted();
     // downloadFile receives a localized normal API error, never a fake successful download.
-    return route(request.method, url.pathname.slice(prefix.length), url.searchParams, body, request.headers);
+    return route(request.method, path, url.searchParams, body, request.headers);
   };
 }
 export function blockedLink(link: Pick<HTMLAnchorElement, 'href' | 'hasAttribute'>, location: string, apiPrefix: string, studioPrefix: string) {
@@ -32,9 +42,10 @@ export function blockedLink(link: Pick<HTMLAnchorElement, 'href' | 'hasAttribute
   return url.origin === new URL(location).origin && (url.pathname.startsWith(apiPrefix) || url.pathname.startsWith(studioPrefix));
 }
 export function installApi(state: DemoState, { appPath, t }: { appPath: (path: string) => string; t: (key: string) => string }) {
-  const route = createRouter(state, { appPath, t, origin: window.location.origin });
+  const curriculum = {};
+  const route = createRouter(state, { curriculum, appPath, t, origin: window.location.origin });
   const prefix = appPath('/api/');
-  window.fetch = demoFetch(window.fetch.bind(window), route, window.location.href, prefix);
+  window.fetch = demoFetch(window.fetch.bind(window), route, window.location.href, prefix, curriculum);
   const unavailable = () => window.dispatchEvent(new CustomEvent(unavailableEvent, { detail: t(notAvailable) }));
   const blocked = (link: HTMLAnchorElement) => blockedLink(link, window.location.href, prefix, appPath('/studio/'));
   const nativeClick=HTMLAnchorElement.prototype.click;

@@ -11,7 +11,7 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 from rest_framework.test import APIClient
 
-from .models import Course, ScormPackage, ScormSession, User
+from .models import Course, Enrollment, ScormPackage, ScormSession, ScormState, User
 from .scorm import inspect_package
 
 
@@ -111,6 +111,50 @@ class RuntimeTests(TestCase):
             payload['sequence'] = sequence
         return self.client.post(f'/api/scorm/{package.pk}/commit/', payload, format='json')
 
+    def test_replacement_retires_launch_commit_and_content_without_erasing_evidence(self):
+        with TemporaryDirectory() as directory, override_settings(MEDIA_ROOT=Path(directory)):
+            def publish():
+                self.client.force_login(self.owner)
+                result = self.client.post(f'/api/courses/{self.course.pk}/upload/',
+                                          {'file': bundle(MANIFEST, PATH)}, format='multipart')
+                self.assertEqual(result.status_code, 201)
+                return ScormPackage.objects.get(pk=result.data['id'])
+
+            old = publish()
+            self.assertTrue(self.commit(old, self.launch(old), {'cmi.progress_measure': '1'}).data['completed'])
+            earned = Enrollment.objects.get(user=self.owner).completed_at
+            self.client.force_login(self.learner)
+            launch = self.client.post(f'/api/scorm/{old.pk}/launch/', {}, format='json').data
+            ticket = parse_qs(urlsplit(launch['url']).query)['ticket'][0]
+            content = APIClient()
+            with override_settings(ROOT_URLCONF='config.content_urls'):
+                self.assertEqual(content.get('/launch', {'ticket': ticket}).status_code, 200)
+                asset = f'/packages/{old.pk}/{PATH}'
+                self.assertEqual(content.get(asset).status_code, 200)
+            self.assertEqual(self.commit(old, launch, {'cmi.location': 'unit-3'}, 1).status_code, 200)
+            learner = self.client
+            self.client = APIClient()
+            new = publish()
+            self.client = learner
+            stale = self.commit(old, launch, {'cmi.progress_measure': '1'}, 2)
+            self.assertEqual(stale.status_code, 409)
+            self.assertEqual(stale.data['code'], 'scorm_superseded')
+            retry = self.client.post(f'/api/scorm/{old.pk}/launch/', {}, format='json')
+            self.assertEqual(retry.status_code, 409)
+            self.assertEqual(retry.data['code'], 'scorm_superseded')
+            with override_settings(ROOT_URLCONF='config.content_urls'):
+                self.assertEqual(content.get('/launch', {'ticket': ticket}).status_code, 403)
+                self.assertEqual(content.get(asset).status_code, 403)
+            self.assertEqual(ScormSession.objects.get(user=self.learner).sequence, 1)
+            self.assertEqual(ScormState.objects.get(user=self.learner).cmi['cmi.location'], 'unit-3')
+            self.assertIsNone(Enrollment.objects.get(user=self.learner).completed_at)
+            self.assertIsNotNone(earned)
+            self.assertEqual(Enrollment.objects.get(user=self.owner).completed_at, earned)
+            current = self.launch(new)
+            self.assertNotIn('cmi.location', current['cmi'])
+            self.assertTrue(self.commit(new, current, {'cmi.progress_measure': '1'}).data['completed'])
+            self.assertIsNotNone(Enrollment.objects.get(user=self.learner).completed_at)
+
     def test_sessions_and_total_time_are_idempotent_and_scoped_by_learner(self):
         package = ScormPackage.objects.create(course=self.course, version='2004', launch_path='index.html')
         self.client.force_login(self.learner)
@@ -151,6 +195,83 @@ class RuntimeTests(TestCase):
         self.assertEqual(self.commit(package, second, {'cmi.core.session_time': '0000:00:00.50'}).status_code, 200)
         third = self.launch(package)
         self.assertEqual(third['cmi']['cmi.core.total_time'], '0002:00:00.00')
+
+    def test_single_sco_preserves_the_latest_device_bookmark_and_duration(self):
+        package = ScormPackage.objects.create(course=self.course, version='2004', launch_path='index.html')
+        self.client.force_login(self.learner)
+        first = self.client.post(f'/api/scorm/{package.pk}/launch/', {}, format='json').data
+        ticket = parse_qs(urlsplit(first['url']).query)['ticket'][0]
+        partial = {'cmi.location': 'part-2', 'cmi.session_time': 'PT8S', 'cmi.exit': 'suspend'}
+        self.assertEqual(self.commit(package, first, partial, 1).status_code, 200)
+        old = self.client
+        self.client = APIClient()
+        self.client.force_login(self.learner)
+        second = self.launch(package)
+        self.assertEqual(second['cmi']['cmi.location'], 'part-2')
+        current = {**partial, 'cmi.location': 'part-4', 'cmi.session_time': 'PT15S'}
+        self.assertEqual(self.commit(package, second, current, 1).status_code, 200)
+        delayed = old.post(f'/api/scorm/{package.pk}/commit/', {
+            'nonce': first['nonce'], 'sequence': 2,
+            'cmi': {**partial, 'cmi.completion_status': 'completed', 'cmi.session_time': 'PT50S'},
+        }, format='json')
+        self.assertEqual(delayed.status_code, 409)
+        self.assertEqual(delayed.data['code'], 'scorm_superseded')
+        with override_settings(ROOT_URLCONF='config.content_urls'):
+            self.assertEqual(APIClient().get('/launch', {'ticket': ticket}).status_code, 403)
+        self.assertIsNone(Enrollment.objects.get().completed_at)
+        self.assertEqual(ScormSession.objects.earliest('pk').sequence, 1)
+        self.assertEqual(ScormState.objects.get().cmi['cmi.location'], 'part-4')
+        # A different learner's newer launch must not displace this learner.
+        old.force_login(self.owner)
+        self.assertEqual(old.post(f'/api/scorm/{package.pk}/launch/', {}, format='json').status_code, 200)
+        self.assertEqual(self.commit(package, second, current, 2).status_code, 200)
+        resumed = self.launch(package)['cmi']
+        self.assertEqual(resumed['cmi.location'], 'part-4')
+        self.assertEqual(resumed['cmi.total_time'], 'PT23S')
+
+    def test_single_sco_completion_uses_the_declared_edition_without_a_manifest_threshold(self):
+        legacy, modern = 'cmi.core.lesson_status', 'cmi.completion_status'
+        for version, primary, foreign in [('2004', modern, legacy), ('1.2', legacy, modern)]:
+            with self.subTest(version=version):
+                course = Course.objects.create(title=version, owner=self.owner, published=True)
+                package = ScormPackage.objects.create(course=course, version=version, launch_path='index.html')
+                initial = self.launch(package)
+                for cmi in [{foreign: 'completed'}, {primary: 'incomplete', foreign: 'completed'}]:
+                    self.assertFalse(self.commit(package, initial, cmi).data['completed'])
+                    self.assertNotIn(foreign, ScormSession.objects.get(package=package).results)
+                    self.assertNotIn(foreign, ScormState.objects.get(package=package).cmi)
+                    self.assertIsNone(Enrollment.objects.get(course=course).completed_at)
+                self.assertTrue(self.commit(package, initial, {primary: 'completed', foreign: 'incomplete'}).data['completed'])
+
+    def test_nonce_only_session_upgrades_once_but_cannot_supersede_a_newer_launch(self):
+        package = ScormPackage.objects.create(course=self.course, version='1.2', launch_path='index.html')
+        Enrollment.objects.create(course=self.course, user=self.learner)
+        other = APIClient()
+        for client in [self.client, other]:
+            client.force_login(self.learner)
+            legacy = client.session
+            legacy['scorm_launches'] = {str(package.pk): 'legacy'}
+            legacy.save()
+        original = {'nonce': 'legacy'}
+        self.assertEqual(self.commit(package, original, {'cmi.core.lesson_location': 'lab'}).status_code, 200)
+        self.assertEqual(self.commit(package, original, {'cmi.core.lesson_location': 'inspection'}).status_code, 200)
+        self.assertEqual(ScormSession.objects.count(), 1)
+        late = other.post(f'/api/scorm/{package.pk}/commit/', {
+            **original, 'cmi': {'cmi.core.lesson_status': 'passed'},
+        }, format='json')
+        self.assertEqual(late.status_code, 409)
+        self.assertEqual(late.data['code'], 'scorm_superseded')
+        self.assertEqual(ScormSession.objects.count(), 1)
+        self.assertIsNone(Enrollment.objects.get().completed_at)
+        self.assertEqual(self.launch(package)['cmi']['cmi.core.lesson_location'], 'inspection')
+
+    def test_equal_upload_times_use_the_grade_reports_package_order(self):
+        versions = [ScormPackage.objects.create(course=self.course, version='2004', launch_path='index.html')
+                    for _ in range(2)]
+        older, current = sorted(versions, key=lambda package: package.pk)
+        ScormPackage.objects.update(created_at=timezone.now())
+        self.assertEqual(self.client.post(f'/api/scorm/{older.pk}/launch/', {}, format='json').status_code, 409)
+        self.assertEqual(self.launch(current)['version'], '2004')
 
     def test_paginated_reports_resolve_activity_titles_per_package_in_one_manifest_lookup(self):
         from django.db import connection

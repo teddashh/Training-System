@@ -60,6 +60,8 @@ function ResultActions({examId, refreshKey, guest, passed, go}: {examId: number;
   }, [examId, refreshKey, guest, passed]);
   const state = exam && examLearnerState(exam, now).state;
   const retake = !passed && exam && isRetake(exam, now);
+  const requiredCourse = !guest && passed === false && exam && 'course_links' in exam && !exam.has_passed
+    ? exam.course_links.find(link => link.release === 'required') : undefined;
   const trainingGuest = value && 'training' in value && value.training;
   return <>
     <button className="btn primary" onClick={() => go(guest ? trainingGuest ? '/join' : '/invite' : '/my-training')}>
@@ -67,6 +69,9 @@ function ResultActions({examId, refreshKey, guest, passed, go}: {examId: number;
       <ArrowRight size={16}/>
     </button>
     {!passed && <div className="result-retry-slot">
+      {requiredCourse && <a className="btn" href={appPath('/courses?course=' + requiredCourse.id + '&action=learn&from=my-training')}>
+        {t('Review lesson')}
+      </a>}
       {exam && <RetryNotice value={exam}/>}
       {retake && (state === 'waiting'
         ? <button className="btn" disabled>{t('Retake')}</button>
@@ -411,6 +416,14 @@ export default function Attempt({
                   : t("Review the course and prepare for your next attempt."),
               })}
         </p>
+        {!guest && !preview && attempt.review_available && !!attempt.study_links?.length && (
+          <section className="response-review study-links">
+            <h2>{t("Review the lessons behind your missed questions")}</h2>
+            {attempt.study_links.map(link => <a className="btn" href={appPath(link.path)} key={link.path}>
+              {link.title}<ArrowRight size={16}/>
+            </a>)}
+          </section>
+        )}
         {options.review_notice && !attempt.review_available && (
           <p className="notice exam-policy-notice">
             {t("You can see your score, but not your answers.")}

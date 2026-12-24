@@ -222,6 +222,7 @@ export type Attempt = {
   review_available: boolean;
   programs_pending?: boolean;
   code_results?: Record<string, CodeRun>;
+  study_links?: {title: string; path: string}[];
   question_results?: Record<string, 'correct' | 'incorrect' | 'partial' | 'pending'>;
   question_count: number;
   answer_revision: number;

@@ -20503,5 +20503,10 @@
     "en": "Course completed · exam required",
     "es": "Curso completado · Falta aprobar el examen",
     "zh-TW": "課程已修完，尚須通過考試"
+  },
+  "This lesson has changed or was opened elsewhere. Close the player and reopen the course.": {
+    "en": "This lesson has changed or was opened elsewhere. Close the player and reopen the course.",
+    "es": "Esta lección cambió o se abrió en otro dispositivo. Cierra el reproductor y vuelve a abrir el curso.",
+    "zh-TW": "教材已更新，或您已在其他地方開啟此課程。請關閉播放器，再重新開啟課程。"
   }
 }

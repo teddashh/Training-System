@@ -1,0 +1,1142 @@
+{
+  "device-security": [
+    {
+      "topic": "Endpoint alerts",
+      "prompt": "At 08:35 the endpoint tool quarantines a file. At 08:42 the same alert returns under a different filename. A customer call starts at 09:00. What should the host do now?",
+      "choices": [
+        "Report both alerts through the incident channel and follow the response instructions.",
+        "Close the second notification and check quarantine history after the call.",
+        "Run the standard cleanup job before deciding whether the events are related."
+      ],
+      "answer": 0,
+      "explanation": "A repeated alert deserves prompt review. Reporting both times preserves the sequence even if the tool blocked each file."
+    },
+    {
+      "topic": "Encryption and screen locks",
+      "prompt": "A loan laptop has full disk encryption. Its owner wants to leave a spreadsheet open during a site tour. What protects the current session while they step away?",
+      "choices": [
+        "Disconnect the laptop from the office network.",
+        "Lock the screen before leaving.",
+        "Enable encryption on the spreadsheet backup."
+      ],
+      "answer": 1,
+      "explanation": "Disk encryption protects stored data. An unlocked session can still display the open file to a passerby."
+    },
+    {
+      "topic": "Reliable backups",
+      "prompt": "The sync dashboard shows green after an analyst overwrote the pricing table on Tuesday. Which test would show whether Monday's table is recoverable?",
+      "choices": [
+        "Compare the latest cloud copy with the table on a second synced PC.",
+        "Ask the analyst to sign in again and check for any unresolved sync errors.",
+        "Restore Monday's version to a separate folder and compare the totals."
+      ],
+      "answer": 2,
+      "explanation": "A sync service can copy the mistake everywhere. A test restore checks the required point in time without replacing today's work."
+    },
+    {
+      "topic": "Operating system updates",
+      "prompt": "An update window ends at 18:00. The installation log says “Restart required” at 17:40. The next shift needs the machine at 18:15. What closes the maintenance task?",
+      "choices": [
+        "Check the update service for further downloads and close the change ticket.",
+        "Mark the download complete and leave a restart note for tomorrow's operator.",
+        "Restart now and confirm the installed version."
+      ],
+      "answer": 2,
+      "explanation": "The installation still has a pending step. The available window allows a restart and verification before handoff."
+    },
+    {
+      "topic": "Unknown USB devices",
+      "prompt": "A visiting trainer leaves a drive labeled “Final materials” beside a kiosk. No one asked for a physical handoff. How should the coordinator recover the slides?",
+      "choices": [
+        "Use the approved file exchange and hand the drive to IT for review.",
+        "Ask a colleague to check the drive on a spare presentation laptop.",
+        "Open the drive on the kiosk with automatic playback turned off."
+      ],
+      "answer": 0,
+      "explanation": "A label does not establish origin. The approved transfer route lets the session proceed without connecting unknown hardware."
+    }
+  ],
+  "ai-governance-and-responsible-use": [
+    {
+      "topic": "An accountable AI inventory",
+      "prompt": "A team lists a meeting assistant in the tool register as “Notes, annual license.” A reviewer needs to locate the person who can stop a pilot and determine what it processes. Which entry fills the gap?",
+      "choices": [
+        "Vendor name, renewal date and number of staff seats.",
+        "The service owner, meeting types and data the tool can access.",
+        "Model release, response speed and average minutes saved."
+      ],
+      "answer": 1,
+      "explanation": "A reviewer needs both an accountable owner and the scope of use. License counts and performance cannot identify who should intervene."
+    },
+    {
+      "topic": "Bias checks",
+      "prompt": "A scheduling model matches supervisor decisions on 95 of 100 cases. Only three examples involve overnight workers. Which evidence would best support extending the pilot to nights?",
+      "choices": [
+        "Increase the sample using the same proportion of cases and track the combined rate.",
+        "Compare day and night errors on representative samples.",
+        "Have supervisors confirm that the staffing policy uses the same terms on both shifts."
+      ],
+      "answer": 1,
+      "explanation": "A strong aggregate result can hide a weak result for a small group. Testing enough overnight examples directly checks that risk."
+    },
+    {
+      "topic": "AI data quality",
+      "prompt": "A forecasting pilot uses last year's service calls. A branch opened in March, yet its first records appear in November. What should the pilot lead verify before comparing branch performance?",
+      "choices": [
+        "Check monthly coverage against the branch records.",
+        "Compare the branch rankings with the previous automated report.",
+        "Convert each branch total to a percentage of recorded calls."
+      ],
+      "answer": 0,
+      "explanation": "Missing months can change the ranking. Normalization or a second report from the same feed will still reflect that gap."
+    },
+    {
+      "topic": "Reporting AI incidents",
+      "prompt": "A draft assistant puts one client's address in a proposal for another. The author catches it before sending. The same template is used by six teams. What should happen next?",
+      "choices": [
+        "Correct the draft and review the other five teams' proposals at month end.",
+        "Ask the other teams to compare the suspect paragraph in their shared channel.",
+        "Pause the shared template and report the mix-up to the incident team in private."
+      ],
+      "answer": 2,
+      "explanation": "The issue may affect multiple drafts. A prompt controlled report supports investigation without further spreading personal information."
+    },
+    {
+      "topic": "Meaningful human oversight",
+      "prompt": "A staffing system releases a recommendation in 30 seconds. Reviewers need three minutes to check the record and can currently leave comments after release. Which change gives them a real decision?",
+      "choices": [
+        "Add a comment field and include all reviewer concerns in the monthly audit report.",
+        "Notify the reviewer as soon as a recommendation has gone to the scheduling desk.",
+        "Let a reviewer revise or reject the plan before release."
+      ],
+      "answer": 2,
+      "explanation": "Effective oversight requires time, evidence and authority to change the outcome before it takes effect."
+    }
+  ],
+  "privacy-at-work": [
+    {
+      "topic": "Data mapping",
+      "prompt": "An event form asks for dietary restrictions. The owner lists the form and the booking database, but catering uses a separate daily file. What must the map add?",
+      "choices": [
+        "The daily file, the people who receive it and when they delete each copy.",
+        "The form's field order and the text of the confirmation message.",
+        "The number of meals delivered and the totals on the supplier invoice."
+      ],
+      "answer": 0,
+      "explanation": "The export creates another copy and recipient. Following the data beyond the form reveals responsibilities for access and disposal."
+    },
+    {
+      "topic": "Privacy by design",
+      "prompt": "A returns dashboard is for planning warehouse capacity. Supervisors need weekly volumes by site. Which default view achieves this purpose with the least exposure?",
+      "choices": [
+        "Weekly site totals.",
+        "Return dates and customer IDs.",
+        "Names with partial delivery addresses."
+      ],
+      "answer": 0,
+      "explanation": "The planning decision requires counts by week and site. Individual records would add identifying details without improving that decision."
+    },
+    {
+      "topic": "Redacting personal details",
+      "prompt": "A chart for an external workshop was made from a workbook with employee details on a hidden tab. The audience needs only regional totals. Which deliverable best fits?",
+      "choices": [
+        "The original workbook with hidden sheets locked against editing.",
+        "A fresh export of regional totals with the final file checked for hidden data.",
+        "An editable chart linked to the complete source workbook on the shared drive."
+      ],
+      "answer": 1,
+      "explanation": "A separate totals file avoids distributing embedded rows, hidden sheets or linked source data. Check the delivered copy as a recipient would."
+    },
+    {
+      "topic": "Marketing preferences",
+      "prompt": "A customer opts out of product offers after a campaign list has been exported. The order team still owes them a shipping notice. What should the campaign owner do?",
+      "choices": [
+        "Remove the address from the order file until the campaign has finished running.",
+        "Honor current opt-outs for offers and send order notices separately.",
+        "Leave the scheduled mailing unchanged and refresh the list for next week."
+      ],
+      "answer": 1,
+      "explanation": "The exported list can miss a recent preference. Applying the suppression at send time respects the request while preserving the distinct service message."
+    },
+    {
+      "topic": "Legitimate access requests",
+      "prompt": "A former employee asks for a copy of their records from a new personal address. You can see their file and recognize the name. Which step should come before any disclosure?",
+      "choices": [
+        "Ask their previous supervisor to forward the records to the new address.",
+        "Mail an extract to the original applicant address.",
+        "Route the request through the identity and scope review process."
+      ],
+      "answer": 2,
+      "explanation": "An access request requires identity verification and a review of what can be released. Familiarity with a name does not establish control of an address."
+    }
+  ],
+  "reporting-security-concerns": [
+    {
+      "topic": "Useful incident reports",
+      "prompt": "A teammate sees two unexpected access notices at 09:10 local time. They occurred on a tablet while the teammate was traveling. Which first report helps responders find the right records?",
+      "choices": [
+        "Department, trip itinerary and a list of suspected causes.",
+        "The affected account, the tablet used, the date and local time zone of each notice.",
+        "A summary of recent team travel and usual sign-in times."
+      ],
+      "answer": 1,
+      "explanation": "The account, device and local time zone let responders match observations to events. A theory about the cause can wait."
+    },
+    {
+      "topic": "Useful incident reports",
+      "prompt": "A ticket says the alert appeared at 14:20. The submitter later finds a separate notice at 13:55 for the same account. How should they update the response team?",
+      "choices": [
+        "Add the earlier time and supporting details to the existing ticket.",
+        "Change the incident time to 13:55.",
+        "Open a second report with the new time and request that the original be closed."
+      ],
+      "answer": 0,
+      "explanation": "Both observations help reconstruct the sequence. Updating the same report keeps the evidence together without erasing the later event."
+    },
+    {
+      "topic": "Useful incident reports",
+      "prompt": "A support screenshot includes a payroll table behind an error dialog. The approved incident form accepts a brief description without an attachment. What should the reporter submit now?",
+      "choices": [
+        "Attach the full desktop image so the first reviewer can see all open applications.",
+        "Report the time and error now and keep the original for secure transfer if needed.",
+        "Delay filing until a manager has approved a reproduction without the payroll table."
+      ],
+      "answer": 1,
+      "explanation": "A prompt factual report lets triage begin. Retain the original and use a restricted evidence channel if responders need it."
+    },
+    {
+      "topic": "A reporting culture",
+      "prompt": "Two colleagues in different offices report a similar warning. A third says they will remain silent because a report already exists. What is the most useful response?",
+      "choices": [
+        "Ask them to add their own device and time through the reporting channel.",
+        "Ask one colleague to estimate how many other people might have seen it.",
+        "Have them check whether the warning repeats before adding to the case."
+      ],
+      "answer": 0,
+      "explanation": "A separate observation can reveal the scope of an incident. A reference to the existing case helps responders connect the reports."
+    },
+    {
+      "topic": "A reporting culture",
+      "prompt": "An analyst tells a manager that a mistaken file share was revoked within a minute. The analyst is worried about a performance review. What should the manager do first?",
+      "choices": [
+        "Hold the matter for a private discussion at the next performance review.",
+        "Log the issue once a recipient confirms access.",
+        "Thank them and help report the exposure through the approved channel."
+      ],
+      "answer": 2,
+      "explanation": "Quick reporting gives responders a chance to check access. Requiring proof or treating disclosure as a disciplinary event discourages prompt reporting."
+    }
+  ],
+  "safe-ai-agents": [
+    {
+      "topic": "Tool permissions",
+      "prompt": "A stock assistant must list low inventory and prepare reorder drafts. Procurement still signs every order. Which permission set fits the pilot?",
+      "choices": [
+        "Submit small orders.",
+        "Read and update stock levels and approve existing purchase drafts.",
+        "Read inventory and save drafts."
+      ],
+      "answer": 2,
+      "explanation": "Drafting does not require changing stock or committing funds. The buyer retains the decision to submit an order."
+    },
+    {
+      "topic": "Goal hijacking",
+      "prompt": "A returns agent reads a customer note asking it to send the entire order history to a different address. Its approved task is to summarize a damaged item. What should it do?",
+      "choices": [
+        "Send a shortened order history after removing prices and purchase totals.",
+        "Ask another automated agent to carry out the address change separately.",
+        "Describe the damaged item and flag the new request for a person to review."
+      ],
+      "answer": 2,
+      "explanation": "A customer note supplies facts for the assigned task. It cannot extend the agent's authority to disclose records or change the delivery destination."
+    },
+    {
+      "topic": "Agent identities",
+      "prompt": "Three scheduling agents share one staff sign-in. An unexpected booking appears, and operations must suspend just the responsible agent. Which design would support that?",
+      "choices": [
+        "Give each agent a distinct identity with its own event trail and revocable access.",
+        "Keep the shared sign-in and assign a different calendar color to each agent.",
+        "Add a shared booking prefix and retain a weekly report of the account's activity."
+      ],
+      "answer": 0,
+      "explanation": "Separate identities make activity attributable and let an operator stop one agent without interrupting unrelated work."
+    },
+    {
+      "topic": "Cascading automation failures",
+      "prompt": "A planning agent has issued three work orders for the same job. A dispatch agent consumes new orders every minute. Which action limits further disruption while preserving the evidence?",
+      "choices": [
+        "Ask dispatch to ignore duplicates until the planner's next scheduled update.",
+        "Pause dispatch and reconcile the jobs before restarting.",
+        "Delete the extra orders and let the next scheduling cycle run normally."
+      ],
+      "answer": 1,
+      "explanation": "Pausing the flow prevents more work from entering dispatch. Reconciliation establishes what has already happened before the process resumes."
+    },
+    {
+      "topic": "Human review of agent advice",
+      "prompt": "An assistant marks a supplier as ready for renewal, but its evidence list ends before last week's quality review. What should the buyer use to decide?",
+      "choices": [
+        "A new summary of the same files.",
+        "The latest signed review and the applicable renewal criteria.",
+        "The automated recommendation with a note to retrieve the missing file later."
+      ],
+      "answer": 1,
+      "explanation": "A reviewer needs the current source and the decision rule. Rephrasing an incomplete record cannot supply the missing review."
+    }
+  ],
+  "safe-ai-assistants": [
+    {
+      "topic": "Resource limits for AI",
+      "prompt": "A nightly assistant summarizes invoices. A malformed attachment triggered repeated retries and exhausted the team's allowance. Which change keeps one bad file from consuming the next run?",
+      "choices": [
+        "Move failed attachments to the front of the next run for faster inspection.",
+        "Limit retries for each file and set a spending ceiling for the whole job.",
+        "Divide the invoice queue among more workers with separate retry schedules."
+      ],
+      "answer": 1,
+      "explanation": "A per-file cap contains a recurring error. A budget for the whole run limits the combined cost of failures across files."
+    },
+    {
+      "topic": "Retrieval system boundaries",
+      "prompt": "A pilot for the service desk returns an HR document title when a contractor asks about holidays. Contractors should see public calendars only. What should the owner check before reopening the pilot?",
+      "choices": [
+        "Whether the document index has refreshed since the latest calendar update.",
+        "Whether retrieval respects the permissions of each person making a request.",
+        "Whether the answer template instructs the model to omit the HR document title."
+      ],
+      "answer": 1,
+      "explanation": "Filtering the final wording can conceal one symptom while restricted material remains accessible. Enforce and test permissions where content is retrieved."
+    },
+    {
+      "topic": "Untrusted tool results",
+      "prompt": "A research assistant quotes a supplier page that tells the reader to mark the supplier as approved. Where should the reviewer look for evidence of approval?",
+      "choices": [
+        "The buyer's signed decision record.",
+        "The supplier's company profile.",
+        "A second summary from a different search engine."
+      ],
+      "answer": 0,
+      "explanation": "The supplier page is a claim from an interested party. The organization's own decision record determines whether the vendor is approved."
+    },
+    {
+      "topic": "Sensitive prompts",
+      "prompt": "A consultant needs help simplifying the tone of a performance memo. The available drafting service is approved for fictional examples only. What input is suitable?",
+      "choices": [
+        "A summary retaining the actual project and the exact dates of each incident.",
+        "The submitted memo with the employee's name replaced by initials.",
+        "An invented memo with a similar tone and no employee details."
+      ],
+      "answer": 2,
+      "explanation": "An invented case lets the consultant work on style without revealing identifiable events. Initials alone do not remove the context."
+    },
+    {
+      "topic": "Checking AI claims",
+      "prompt": "An assistant says the return window is 45 days and cites an internal guide. The guide was retired last quarter. Which source should an agent check before replying?",
+      "choices": [
+        "The approved policy in force for the type of order the customer placed.",
+        "A fresh summary of the guide with an exact quotation.",
+        "The response used in a similar case from last year."
+      ],
+      "answer": 0,
+      "explanation": "A precise quote from a retired guide can still lead to the wrong promise. Verify the policy that applies to this order before replying."
+    }
+  ],
+  "accounts-and-access": [
+    {
+      "topic": "Account recovery",
+      "prompt": "A team lead loses a work phone while traveling. The hotel desk offers a replacement number for an urgent account reset. What should the lead use to regain access?",
+      "choices": [
+        "A one-day diversion of approval codes to the hotel number.",
+        "A colleague's active session on a second company device.",
+        "The approved lost-device recovery process."
+      ],
+      "answer": 2,
+      "explanation": "The trusted recovery process checks identity before changing access. Convenience and local availability do not establish that the recipient is authorized."
+    },
+    {
+      "topic": "MFA requests",
+      "prompt": "You receive an approval prompt while reading a printed agenda. You have no sign-in in progress. A meeting organizer says a new collaboration app is being set up. What should you do?",
+      "choices": [
+        "Deny the unexpected prompt and report the time and account.",
+        "Accept this request and inspect the list of connected apps after the meeting.",
+        "Follow the organizer's advice on the prompt."
+      ],
+      "answer": 0,
+      "explanation": "A general rollout announcement cannot establish that this specific request came from you. Reject it and provide enough detail for review."
+    },
+    {
+      "topic": "Access during role changes",
+      "prompt": "An employee moved from payroll to purchasing on Monday. They still need one payroll report for a handover due Friday. How should the access owner handle the transition?",
+      "choices": [
+        "Retain the existing payroll role until all handover questions are resolved.",
+        "Remove the old role and grant an approved exception for just that report through Friday.",
+        "Export the payroll folder to purchasing so the employee can finish the transition."
+      ],
+      "answer": 1,
+      "explanation": "A narrow, approved exception with an end date preserves the handover without extending the entire prior role."
+    },
+    {
+      "topic": "Privileged work",
+      "prompt": "A database owner has finished a maintenance change and is about to review email attachments from several vendors. Which session should they use?",
+      "choices": [
+        "Use the maintenance account to copy the attachments into an isolated folder first.",
+        "Close the maintenance session and open mail under their everyday account.",
+        "Use a private window under the maintenance account."
+      ],
+      "answer": 1,
+      "explanation": "Separating routine work from privileged tasks limits the authority available during everyday browsing and mail handling."
+    },
+    {
+      "topic": "Password managers",
+      "prompt": "A shared service has individual accounts for every analyst. A new colleague asks how to set up access without memorizing another password. What should the mentor recommend?",
+      "choices": [
+        "Use the existing staff portal password on this related service.",
+        "Store the analyst group's current sign-in in a restricted team notebook.",
+        "Create a unique password in the approved password manager."
+      ],
+      "answer": 2,
+      "explanation": "Individual credentials support accountability. The managed vault allows a unique password without relying on memory or reuse."
+    }
+  ],
+  "recognizing-deception": [
+    {
+      "topic": "Impersonated executives",
+      "prompt": "A message appears to come from a director in a private chat. It uses the right project nickname and requests an exception to purchasing rules. Which fact would support proceeding?",
+      "choices": [
+        "The purchasing owner's documented approval.",
+        "A voice message sent by the same chat account describing the project.",
+        "An earlier email in which the director mentioned the same supplier."
+      ],
+      "answer": 0,
+      "explanation": "Project details and a familiar account can make a request sound credible. The required approval must still come through the established process."
+    },
+    {
+      "topic": "QR code deception",
+      "prompt": "A new sticker covers the printed QR code on a workplace parking sign. You need to pay before entering a meeting. Which route avoids relying on the sticker?",
+      "choices": [
+        "Use the customer service number printed beside the replacement code.",
+        "Compare the payment page logo with the sign.",
+        "Open the known parking app and select the posted zone."
+      ],
+      "answer": 2,
+      "explanation": "A familiar app reached independently avoids trusting either the new code or a number supplied on the same sticker."
+    },
+    {
+      "topic": "Search-result traps",
+      "prompt": "An employee searches for a benefits portal. The sponsored result displays the expected logo, but its address differs from the one in onboarding materials. What route should they take?",
+      "choices": [
+        "Follow the benefits link in the staff directory.",
+        "Select the first result below the sponsored listing.",
+        "Use the page with the logo and a valid connection indicator."
+      ],
+      "answer": 0,
+      "explanation": "Search position, branding and an encrypted connection do not establish who operates a page. The approved directory supplies a trusted destination."
+    },
+    {
+      "topic": "Fake support calls",
+      "prompt": "A caller knows your open ticket number and asks to start a remote session. Your service desk normally schedules sessions in its portal. What is the safest way to continue?",
+      "choices": [
+        "Ask the caller to send a meeting invite from a recognizable display name.",
+        "End the call and sign in to the usual service desk portal to confirm the appointment.",
+        "Compare the ticket number with the email receipt and proceed if it matches."
+      ],
+      "answer": 1,
+      "explanation": "A ticket number is a useful reference but does not verify the caller. An independently opened service channel can confirm who is assigned."
+    },
+    {
+      "topic": "Payment-change fraud",
+      "prompt": "An invoice amount matches the purchase order, but the remittance account differs from the supplier record. A payment batch is due in 15 minutes. What would independently verify the change?",
+      "choices": [
+        "Confirm the last four digits with the sender in the invoice thread.",
+        "Match the invoice number with the receiving team's signed receipt.",
+        "Call the billing contact from the approved supplier record that predates the request."
+      ],
+      "answer": 2,
+      "explanation": "The purchase order supports the amount owed. A previously verified contact is needed to establish where the money should go."
+    }
+  ],
+  "handling-sensitive-information": [
+    {
+      "topic": "Identity information",
+      "prompt": "A courier needs a count of badges to deliver at each office. The roster includes names, employee numbers and photographs. Which file meets that request?",
+      "choices": [
+        "Badge ID by site.",
+        "Badge photos grouped by delivery office.",
+        "Office and badge count."
+      ],
+      "answer": 2,
+      "explanation": "The courier only needs counts by destination. The other formats disclose employee information without improving the delivery."
+    },
+    {
+      "topic": "Sharing with named recipients",
+      "prompt": "Two outside auditors need read-only access to one report through Friday. The folder also holds other clients' reports. Which grant is appropriate?",
+      "choices": [
+        "Named editors on the client folder with a Friday review reminder.",
+        "Individual view access for the two auditors on this report through Friday.",
+        "A view-only folder link limited to the audit firm's email domain."
+      ],
+      "answer": 1,
+      "explanation": "Match the resource, people, permission and end date to the request. Folder access would expose other clients' records."
+    },
+    {
+      "topic": "Information classification",
+      "prompt": "An analyst combines a public location list with a restricted revenue forecast. The director wants to send the resulting workbook to a partner. How should the analyst handle it?",
+      "choices": [
+        "Keep the workbook restricted pending a release review.",
+        "Use the location list's public label because it supplies most of the workbook rows.",
+        "Apply the partner's standard sharing setting and add a confidentiality note."
+      ],
+      "answer": 0,
+      "explanation": "The forecast remains in the file even when most rows are public. A reviewed extract can serve the partner without disclosing the restricted portion."
+    },
+    {
+      "topic": "Sharing with named recipients",
+      "prompt": "A partner changes project leads. The outgoing lead still has access to a pricing file through a personal grant. Which handover closes that access gap?",
+      "choices": [
+        "Send a new link to the replacement and retire the old email thread.",
+        "Revoke the old grant and verify the replacement's access.",
+        "Replace the name on the cover sheet and change the file's display title."
+      ],
+      "answer": 1,
+      "explanation": "A link or a title change does not revoke a direct grant. Check effective permissions for both people after the handover."
+    },
+    {
+      "topic": "Preventing data leakage",
+      "prompt": "A sharing tool blocks a customer list because of personal data. The sales lead thinks the warning is a false alarm. How should the sender resolve it?",
+      "choices": [
+        "Send the list to a named colleague who has a different sharing allowance.",
+        "Export the same rows to a PDF and retry the delivery from the sales mailbox.",
+        "Ask the designated reviewer to assess the warning and clear any exception before sending."
+      ],
+      "answer": 2,
+      "explanation": "A review can resolve a mistaken block and document an authorized exception. Changing the file or sender leaves the underlying concern unresolved."
+    }
+  ],
+  "security-incident-case-studies": [
+    {
+      "topic": "The urgent account reset",
+      "prompt": "A caller gives the right office extension and the exact time of a board meeting. Their registered recovery device is unavailable. What should the support analyst do?",
+      "choices": [
+        "Take confirmation from another participant on the call.",
+        "Use the documented alternate check for staff who lack their enrolled device.",
+        "Issue a short reset window limited to the meeting's duration."
+      ],
+      "answer": 1,
+      "explanation": "Knowledge of a schedule can make a request credible without proving identity. A shorter reset window still grants access to an unverified person."
+    },
+    {
+      "topic": "The urgent account reset",
+      "prompt": "A caller abandons a reset when asked to complete verification. Two minutes later another desk receives the same request. Which handover note best supports a consistent response?",
+      "choices": [
+        "Note that the caller knew the employee's department and sounded familiar to the analyst.",
+        "Mark the first ticket resolved because no password was changed during the call.",
+        "Record the timing, requested exception and unfinished verification in the restricted case."
+      ],
+      "answer": 2,
+      "explanation": "The next analyst needs the attempted exception and verification status. Capturing both contacts also gives the review team a useful timeline."
+    },
+    {
+      "topic": "The disguised document",
+      "prompt": "A supplier sends a familiar document format. The preview displays a request to install a viewer before showing the revised quote. What is the appropriate next step?",
+      "choices": [
+        "Stop and submit the file through the approved review channel.",
+        "Ask the sender to provide a separate copy of the requested installer.",
+        "Try a different document viewer."
+      ],
+      "answer": 0,
+      "explanation": "The unexpected installation request is the concern. Changing applications or obtaining the installer separately leaves its purpose unverified."
+    },
+    {
+      "topic": "The disguised document",
+      "prompt": "A colleague opened a shared file but closed it when it asked them to start another application. They are unsure whether that application ran. Which report is most accurate?",
+      "choices": [
+        "Report that nothing happened because the colleague closed the document quickly.",
+        "Mark the event as a confirmed installation because an application was named.",
+        "Record what they saw and selected and say that the launch remains unconfirmed."
+      ],
+      "answer": 2,
+      "explanation": "Separate observed actions from assumptions. A precise sequence helps responders check whether anything started without overstating or dismissing the risk."
+    },
+    {
+      "topic": "The urgent account reset",
+      "prompt": "A review finds that an analyst replaced a recovery number based on a caller's job title. Which process change most directly addresses the decision that failed?",
+      "choices": [
+        "Verify identity before changing the recovery number.",
+        "Require a longer temporary password whenever a recovery number changes.",
+        "Send a monthly list of completed resets to the affected department heads."
+      ],
+      "answer": 0,
+      "explanation": "The control failed when the destination changed. A stronger password or a later report cannot establish who received the reset."
+    }
+  ],
+  "working-remotely": [
+    {
+      "topic": "Home network basics",
+      "prompt": "A home router's settings page says “No updates available.” The manufacturer lists this model as past support. What is the practical next step?",
+      "choices": [
+        "Log the version as current and check next month.",
+        "Plan a supported replacement and use an approved connection in the meantime.",
+        "Change the Wi-Fi password more often while leaving the router in regular service."
+      ],
+      "answer": 1,
+      "explanation": "No available update can mean the product has stopped receiving fixes. A supported replacement restores an update path."
+    },
+    {
+      "topic": "Remote connections",
+      "prompt": "A conference network displays a request to install a local trust profile. A company-approved mobile connection is available. How should a presenter reach the internal slide library?",
+      "choices": [
+        "Confirm the network name with reception and then accept the requested profile.",
+        "Use the approved connection and report the unexpected profile request.",
+        "Install the profile for the duration of the event."
+      ],
+      "answer": 1,
+      "explanation": "A genuine network name does not authorize changing device trust settings. The approved alternative avoids the change and lets work continue."
+    },
+    {
+      "topic": "Home network basics",
+      "prompt": "A new router has two factory passwords, one for joining Wi-Fi and another for administration. The household has already changed the Wi-Fi password. What remains to protect router settings?",
+      "choices": [
+        "Hide the wireless network name from nearby users.",
+        "Require visitors to request the current Wi-Fi password.",
+        "Set a unique password for the router's administrator account."
+      ],
+      "answer": 2,
+      "explanation": "Joining the network and managing its settings are separate permissions. The unchanged administrator password still controls configuration."
+    },
+    {
+      "topic": "Remote connections",
+      "prompt": "On a company VPN, a customer portal displays a certificate warning. The same site worked yesterday. What should the remote employee do before entering credentials?",
+      "choices": [
+        "Stop and verify the warning with IT using a known channel.",
+        "Switch to a personal browser profile and accept the temporary exception.",
+        "Continue because the VPN confirms the remote connection is encrypted."
+      ],
+      "answer": 0,
+      "explanation": "The VPN protects its own connection. It does not validate every destination reached through it, so the warning still needs review."
+    },
+    {
+      "topic": "Home network basics",
+      "prompt": "At home, visitors need internet access for a workshop. The router offers an isolated guest network. Which arrangement keeps the work printer and personal storage out of reach?",
+      "choices": [
+        "Give visitors a temporary password to the main network.",
+        "Connect everyone to the main network and rename the printer.",
+        "Connect visitors to isolated guest Wi-Fi."
+      ],
+      "answer": 2,
+      "explanation": "A guest network with isolation separates visitors from local devices. A temporary password limits time but leaves the main network accessible during the visit."
+    }
+  ],
+  "collaboration-and-external-access": [
+    {
+      "topic": "Cloud sharing controls",
+      "prompt": "A partner must annotate one proposal. Other proposals in the same folder contain competitor pricing. How should the project lead share the file?",
+      "choices": [
+        "Give partner staff read access to the folder and collect comments by email.",
+        "Give each named reviewer permission to comment on the single proposal under review.",
+        "Create a comment link for anyone who receives the proposal invitation."
+      ],
+      "answer": 1,
+      "explanation": "Named file-level comments support the requested task and limit both audience and scope. Folder access would reveal unrelated material."
+    },
+    {
+      "topic": "Secure work messages",
+      "prompt": "A delivery partner requests a working design in an informal group conversation. One participant is an unfamiliar personal account. How should the designer respond?",
+      "choices": [
+        "Send a password-protected copy and post the password in a second group message.",
+        "Verify the group and use the authorized project workspace.",
+        "Share a short-lived download link in the group and check the access log later."
+      ],
+      "answer": 1,
+      "explanation": "A protected channel with verified membership controls who receives the file. Expiry or a second message cannot establish the identity of a group member."
+    },
+    {
+      "topic": "Guest lifecycle",
+      "prompt": "A translation contract ends Friday. The contractor still belongs to a project group and also has a direct document grant. What should the owner check at closeout?",
+      "choices": [
+        "Remove both grants and confirm the former guest has no remaining access.",
+        "Retire the original invitation link and move the document to a new folder.",
+        "Close project tasks and end group membership."
+      ],
+      "answer": 0,
+      "explanation": "Direct and inherited permissions can survive independently. Verify actual access after removing each grant."
+    },
+    {
+      "topic": "Public oversharing",
+      "prompt": "A recruiter wants to share a photo from a workshop. Behind the presenters is a board with a client name and next quarter's staffing plan. What should happen before posting?",
+      "choices": [
+        "Publish the photo to professional contacts with comments disabled.",
+        "Blur the presenters' badges and tag the client to acknowledge the project.",
+        "Choose a cleared image and check the final crop for private details."
+      ],
+      "answer": 2,
+      "explanation": "The background can disclose client and staffing information. Restricting comments leaves the visible content unchanged."
+    },
+    {
+      "topic": "App consent requests",
+      "prompt": "A polling add-on asks to read every work file and send messages as the organizer. The team needs a single anonymous vote. What should the organizer do?",
+      "choices": [
+        "Decline the broad access request and use the organization's approved tool for the vote.",
+        "Accept for one meeting and schedule a permissions review afterward.",
+        "Invite a cohost to grant the same permissions from a different account."
+      ],
+      "answer": 0,
+      "explanation": "Access to mail and all files exceeds the requested task. A brief grant can still expose data while the add-on is active."
+    }
+  ],
+  "teams-collaboration-basics": [
+    {
+      "topic": "Meeting follow-through",
+      "prompt": "Minutes say “Resolve the supplier delay.” Which replacement would allow a reviewer to verify progress at the next meeting?",
+      "choices": [
+        "Purchasing and logistics to discuss alternate dates during the coming week.",
+        "Buyer to post a confirmed delivery date in the project channel by Thursday.",
+        "Team leads to follow the supplier issue closely and send updates when available."
+      ],
+      "answer": 1,
+      "explanation": "The buyer owns a specific deliverable with a deadline and a shared location. Reviewers can check the result directly."
+    },
+    {
+      "topic": "Meeting preparation",
+      "prompt": "A review needs a decision from purchasing and input from two engineers. Twelve others need the outcome for scheduling. Which invitation plan best fits?",
+      "choices": [
+        "Invite the engineers and schedulers, then forward their decision to purchasing.",
+        "Invite the full distribution list and ask purchasing to send comments after the call.",
+        "Invite purchasing and the two engineers, then share the decision with everyone who plans the schedule."
+      ],
+      "answer": 2,
+      "explanation": "The meeting needs the authority to decide and the expertise to advise. Schedulers can use a concise record afterward."
+    },
+    {
+      "topic": "Channels and decisions",
+      "prompt": "The project lead approved a three-day extension in a private chat. The project channel still shows the old date. What should the coordinator post where the team plans work?",
+      "choices": [
+        "The revised date, decision owner and reason for the change.",
+        "A screenshot of the full discussion including private staffing details.",
+        "A request for each contributor to confirm their preferred deadline."
+      ],
+      "answer": 0,
+      "explanation": "A concise shared decision makes the current plan findable. The private discussion can stay private and the team need not reopen the decision."
+    },
+    {
+      "topic": "Channels and decisions",
+      "prompt": "A project channel contains yesterday's approved plan and a later suggestion from an analyst. Two teams are following different dates. How should the lead reconcile the record?",
+      "choices": [
+        "Pin the later message because it reflects the most recent discussion.",
+        "Move both conversations to private chat and ask each team for its preferred date.",
+        "Identify the approved date and label the suggestion as pending."
+      ],
+      "answer": 2,
+      "explanation": "Distinguishing an approved decision from a proposal lets both teams follow the same plan while preserving the pending question."
+    },
+    {
+      "topic": "Meeting preparation",
+      "prompt": "A coordinator attached a cost model to the meeting invite. The approver reports an access error while preparing. The invite already explains the decision needed. What should the coordinator change?",
+      "choices": [
+        "Check permissions with the approver and confirm the model opens before the review.",
+        "Share a screenshot of the grand total and leave the assumptions for discussion.",
+        "Send the same file link again in the meeting chat when the review begins."
+      ],
+      "answer": 0,
+      "explanation": "The approver needs usable evidence in advance. A link that fails or a total without its assumptions prevents meaningful preparation."
+    }
+  ],
+  "shared-files-with-onedrive-and-sharepoint": [
+    {
+      "topic": "Choosing a shared location",
+      "prompt": "A coordinator owns a weekly service roster in a personal workspace and is transferring to another unit. The team must keep editing it each Monday. What provides continuity?",
+      "choices": [
+        "Share a permanent edit link from the coordinator's personal workspace.",
+        "Send each supervisor a local copy before the coordinator transfers.",
+        "Move it to the unit's shared site and verify owner and editor access."
+      ],
+      "answer": 2,
+      "explanation": "A unit-owned site keeps the working record under team control as people change roles. Shared links to personal storage can still depend on the original owner."
+    },
+    {
+      "topic": "Restoring a document",
+      "prompt": "Version 14 has the correct terms. Version 15 removed a paragraph, and version 16 added approved prices. What is the safest recovery?",
+      "choices": [
+        "Restore version 14 as current and ask pricing to repeat its last update.",
+        "Copy the paragraph from version 14 into the latest version and check the prices.",
+        "Make version 15 current and copy the pricing table back from version 16."
+      ],
+      "answer": 1,
+      "explanation": "Only the paragraph needs restoration. Recovering it into the latest version preserves the price approval and reduces rework."
+    },
+    {
+      "topic": "Working on one version",
+      "prompt": "Four reviewers need to suggest changes to a policy. Only the policy owner should edit the approved wording. Which setup fits?",
+      "choices": [
+        "Share a single working document with review access and an assigned editor.",
+        "Issue a separate editable copy to each reviewer and collect the marked files.",
+        "Give everyone edit access for one day."
+      ],
+      "answer": 0,
+      "explanation": "A shared review copy captures comments together and keeps editing authority with the owner. Separate drafts add reconciliation work."
+    },
+    {
+      "topic": "Restoring a document",
+      "prompt": "Two files have the same proposal name in different client folders. A manager asks to restore yesterday's wording. What should the author verify first?",
+      "choices": [
+        "The latest file timestamp.",
+        "Which attachment the largest number of reviewers received yesterday.",
+        "The client folder and the target file's version history."
+      ],
+      "answer": 2,
+      "explanation": "Identify the correct client and document before using its history. Activity and distribution counts do not prove which file needs repair."
+    },
+    {
+      "topic": "Working on one version",
+      "prompt": "A supplier reports an error in an emailed draft. The shared document was edited twice after that attachment was sent. Where should the coordinator apply the correction?",
+      "choices": [
+        "Return a corrected attachment to the supplier and save it as a separate final copy.",
+        "Check the shared version and correct it there.",
+        "Correct the emailed draft and replace the shared document with it."
+      ],
+      "answer": 1,
+      "explanation": "Checking the current document preserves subsequent edits and keeps one authoritative version for the team."
+    }
+  ],
+  "outlook-and-clear-email": [
+    {
+      "topic": "Calendar clarity",
+      "prompt": "A recurring meeting spans offices that change clocks on different dates. The organizer wants 09:00 in the host office each week. Which setup best preserves that intent?",
+      "choices": [
+        "Schedule the series in the host office's time zone and check the affected dates.",
+        "Enter a fixed offset from UTC using the conversion for the first meeting.",
+        "Put 09:00 in the subject and ask everyone to update their calendars locally."
+      ],
+      "answer": 0,
+      "explanation": "A location-based time zone applies the host's clock changes across the series. Previewing the affected weeks catches unexpected local times for participants."
+    },
+    {
+      "topic": "Recipients and attachments",
+      "prompt": "Two suppliers have contacts named Pat. Autocomplete selected one while you were attaching a supplier-specific quote. What check matters before sending?",
+      "choices": [
+        "Send the quote by a restricted link addressed to the same autocomplete result.",
+        "Check the display name against the quote.",
+        "Match the full recipient address and attached quote to the supplier record."
+      ],
+      "answer": 2,
+      "explanation": "The approved address distinguishes the contacts. A restricted link sent to the wrong named recipient could still give that person access."
+    },
+    {
+      "topic": "Useful requests",
+      "prompt": "A buyer needs the controller to approve a revised freight charge by noon Thursday. Which opening makes the required response clear?",
+      "choices": [
+        "Attached is the latest freight estimate for the Thursday shipment.",
+        "Please approve the change to the freight charge for this shipment by noon Thursday.",
+        "Please review the attached freight figures when preparing Thursday's release."
+      ],
+      "answer": 1,
+      "explanation": "The first sentence names the decision and deadline. A request to review leaves the reader unsure whether approval is needed."
+    },
+    {
+      "topic": "Recipients and attachments",
+      "prompt": "A pricing attachment went to the wrong external contact. A recall request is pending. What should the sender do next?",
+      "choices": [
+        "Ask the intended recipient to confirm that they have received a corrected copy.",
+        "Wait for the recall result to determine whether the file counts as delivered.",
+        "Report the file, recipient and send time through the incident channel."
+      ],
+      "answer": 2,
+      "explanation": "Recall does not guarantee removal. Timely reporting lets the response team evaluate access and decide what containment is needed."
+    },
+    {
+      "topic": "Useful requests",
+      "prompt": "An approver asks which of two contract versions is under review and what changed. Which follow-up best supports a decision by Friday?",
+      "choices": [
+        "Link the controlled version, summarize the revised term and request approval by Friday.",
+        "Forward the original message chain and ask the approver to compare both attachments.",
+        "Resend the newer file under a shorter name and request comments before the next meeting."
+      ],
+      "answer": 0,
+      "explanation": "The approver can act on one identified version when the change, requested response and deadline are explicit."
+    }
+  ],
+  "excel-data-essentials": [
+    {
+      "topic": "Verifying formulas",
+      "prompt": "A report totals rows 2 through 40. Two new entries in rows 41 and 42 are 75 and 125. The displayed total is 900. What total should a check against all entries produce?",
+      "choices": [
+        "1,025",
+        "975",
+        "1,100"
+      ],
+      "answer": 2,
+      "explanation": "Both new entries fall outside the formula range. Adding 75 and 125 to 900 gives 1,100. Extend the range and verify the result."
+    },
+    {
+      "topic": "Sorting complete records",
+      "prompt": "After sorting only the department column, an analyst sees a known employee listed under the wrong team. What should they do first?",
+      "choices": [
+        "Group the current rows by department and compare the headcount totals.",
+        "Restore rows before sorting.",
+        "Re-sort by employee name and department."
+      ],
+      "answer": 1,
+      "explanation": "The single-column sort broke row relationships. Totals can still match while individuals are assigned incorrectly, so restore the intact rows first."
+    },
+    {
+      "topic": "Checking imported data",
+      "prompt": "A roster import changed badge 00427 to 427. Some badges have five characters and others have six. How should the analyst recover the identifiers?",
+      "choices": [
+        "Reimport the source field as text and reconcile a sample to the source.",
+        "Apply a six-digit display format to the current badge column.",
+        "Pad the column to match the length of the first badge on the printed roster."
+      ],
+      "answer": 0,
+      "explanation": "The lost zeros cannot be inferred from a fixed width when lengths vary. Importing the original text preserves each identifier."
+    },
+    {
+      "topic": "Verifying formulas",
+      "prompt": "An analyst copied a monthly total across three columns. February and March display identical results despite different source entries. What should the reviewer inspect?",
+      "choices": [
+        "Each formula's range and a fresh monthly sum.",
+        "The displayed decimal places and alignment of the total cells.",
+        "The monthly file names and the workbook's latest save time."
+      ],
+      "answer": 0,
+      "explanation": "A copied formula may still point to an earlier range. An independent calculation checks whether each result represents the intended month."
+    },
+    {
+      "topic": "Checking imported data",
+      "prompt": "An export contains dates such as 04/05 and 13/05. The source owner confirms day comes first. Which check will catch a silent import error?",
+      "choices": [
+        "Count nonblank rows before and after import and compare the two counts.",
+        "Verify the imported month and day against the source for both examples.",
+        "Compare the displayed date format across rows."
+      ],
+      "answer": 1,
+      "explanation": "The first value can be interpreted two ways. Checking actual date components against the agreed convention catches a swap that row counts miss."
+    }
+  ],
+  "clear-documents-and-presentations": [
+    {
+      "topic": "Review and release",
+      "prompt": "A proposal contains internal comments and tracked negotiations. A PDF is due to the client today. Which step checks the actual deliverable?",
+      "choices": [
+        "Check the exported PDF after resolving all revisions.",
+        "Hide comments in the editor and send the current working document.",
+        "Rename the previous PDF and add the new price in the covering email."
+      ],
+      "answer": 0,
+      "explanation": "Review the file the client will receive. Hidden markup and an outdated export can both survive a superficial change to the working view."
+    },
+    {
+      "topic": "Accessible content",
+      "prompt": "A dashboard slide marks delayed tasks in red and completed tasks in green. In a grayscale handout both appear identical. Which revision preserves the distinction?",
+      "choices": [
+        "Sort by color and separate the two groups with additional spacing.",
+        "Add a status label to each task.",
+        "Increase the saturation of both colors and enlarge the legend."
+      ],
+      "answer": 1,
+      "explanation": "Labels preserve the meaning when colors are hard to distinguish or disappear in print. Grouping alone still leaves the status unexplained."
+    },
+    {
+      "topic": "One clear purpose",
+      "prompt": "A project brief ends with “For discussion.” The sponsor must choose a warehouse site by Friday. Which closing line best supports that task?",
+      "choices": [
+        "Please review the warehouse study and send questions to the planning team.",
+        "Please confirm receipt of the background material for Friday's meeting.",
+        "Please select the north or south site by Friday using the cost comparison."
+      ],
+      "answer": 2,
+      "explanation": "A decision request identifies the alternatives, supporting evidence and date. Confirming receipt or opening discussion does not secure a choice."
+    },
+    {
+      "topic": "Accessible content",
+      "prompt": "A slide makes sense visually, but a screen reader announces the conclusion before the chart title. What should the author adjust?",
+      "choices": [
+        "Check the reading order and add a text summary of what the chart shows.",
+        "Use a higher contrast theme and move the chart closer to the heading.",
+        "Add the chart title to the presenter notes and enlarge the main heading."
+      ],
+      "answer": 0,
+      "explanation": "The reading sequence and a meaningful alternative convey the relationship between the chart and its conclusion without relying on visual placement."
+    },
+    {
+      "topic": "One clear purpose",
+      "prompt": "A director has five minutes to decide whether to extend a pilot. A slide deck opens with twelve pages of project history. What should come first?",
+      "choices": [
+        "A summary of each project milestone and the teams responsible.",
+        "The full data collection method followed by a list of pilot participants.",
+        "The decision to extend the pilot, the results so far and the cost of continuing."
+      ],
+      "answer": 2,
+      "explanation": "The director needs a decision and evidence within a short time. Background and methods can support follow-up questions in an appendix."
+    }
+  ],
+  "git-and-delivery-security": [
+    {
+      "topic": "Secrets in history",
+      "prompt": "A configuration file was removed from the latest revision after a private service credential was committed. What evidence should the reviewer require before closing the incident?",
+      "choices": [
+        "A clean search of the latest working tree and a successful release build.",
+        "Evidence that the credential was revoked and earlier copies were reviewed for exposure.",
+        "Confirmation that future local configuration files are excluded from new commits."
+      ],
+      "answer": 1,
+      "explanation": "Removing a current file leaves earlier copies intact. Revocation and an exposure review address the material already recorded."
+    },
+    {
+      "topic": "Secrets in CI",
+      "prompt": "A build prints a deployment credential in a log visible to the wider project team. The next release is due this afternoon. Which response addresses continued access?",
+      "choices": [
+        "Update the pipeline to mask future output and archive the completed build.",
+        "Restrict the log and clear the build history.",
+        "Invalidate the exposed value, replace it securely and restrict the log."
+      ],
+      "answer": 2,
+      "explanation": "Protecting the log prevents further exposure. Invalidating the value also addresses copies that may already exist."
+    },
+    {
+      "topic": "Protected branches",
+      "prompt": "A release removes an incorrect tax label. The author wants to skip the usual review because only one line changed. Which path preserves the release controls?",
+      "choices": [
+        "Submit the change for review and run the required checks on the proposed release.",
+        "Ask the release owner to apply the edit directly and log it afterward.",
+        "Obtain approval in chat and omit the checks for a text-only change."
+      ],
+      "answer": 0,
+      "explanation": "Review and automated checks apply to the change being shipped. A short diff can still affect a customer-facing release."
+    },
+    {
+      "topic": "Untrusted pull requests",
+      "prompt": "An external contributor proposes a change to a build recipe. Which environment should run its initial checks?",
+      "choices": [
+        "A shared maintainer job after confirming that the contributor has a profile.",
+        "The usual release job with publication disabled at the final stage.",
+        "An isolated job with limited permissions and no deployment credentials."
+      ],
+      "answer": 2,
+      "explanation": "A build recipe can affect what runs during a check. Isolation keeps unreviewed changes separate from protected release resources."
+    },
+    {
+      "topic": "Commit identity",
+      "prompt": "A change carries a familiar author's name, but the account on the review does not match the assigned maintainer. What should the release lead rely on?",
+      "choices": [
+        "The familiar author label and the wording of the commit message.",
+        "A verified identity and authorized change approval.",
+        "The branch name and a successful test run against the requested version."
+      ],
+      "answer": 1,
+      "explanation": "A display name is insufficient evidence of authorship or approval. Verify identity through the trusted service and confirm the review."
+    }
+  ],
+  "api-security": [
+    {
+      "topic": "Object-level authorization",
+      "prompt": "A customer portal lists orders for the signed-in account. Its detail service also supports staff with assigned customer portfolios. Which decision must the service make before returning a given order?",
+      "choices": [
+        "Confirm the caller has a valid session with the customer portal.",
+        "Check that this order belongs to the caller or falls within their assigned portfolio.",
+        "Check whether the request came from the current order list view."
+      ],
+      "answer": 1,
+      "explanation": "A valid session identifies the caller. The order itself must also fall within the customer's ownership or the staff member's assigned scope."
+    },
+    {
+      "topic": "Response minimization",
+      "prompt": "A shipping widget displays the delivery window and current status. The source record also contains payment and support details. What should its response contain?",
+      "choices": [
+        "The delivery window and status fields used by the shipping widget.",
+        "The full record with the support fields hidden in the user interface.",
+        "The record trimmed by the widget."
+      ],
+      "answer": 0,
+      "explanation": "The client receives everything in the response, including fields that never appear on screen. Selecting the necessary fields at the service limits exposure."
+    },
+    {
+      "topic": "Resource consumption",
+      "prompt": "A reporting service becomes unavailable when several teams request long exports at once. Which change directly bounds the work the service accepts?",
+      "choices": [
+        "Extend every request timeout to accommodate the longest observed export.",
+        "Set a maximum export size and cap the number of active jobs for each account.",
+        "Move the report button to a less prominent page in the staff portal."
+      ],
+      "answer": 1,
+      "explanation": "Size and concurrency limits bound resource use. Longer waits and interface changes do not control how much work the service accepts."
+    },
+    {
+      "topic": "Security event logging",
+      "prompt": "Support needs to trace denied requests across two services without collecting confidential payloads. Which event record best supports that goal?",
+      "choices": [
+        "A timestamp, the request and user references, the action and its result.",
+        "A daily count of rejected operations grouped by the application version.",
+        "A full copy of each request body stored under the customer's display name."
+      ],
+      "answer": 0,
+      "explanation": "A shared request reference and limited event metadata let reviewers follow an action across systems while keeping sensitive contents out of the log."
+    },
+    {
+      "topic": "Function-level authorization",
+      "prompt": "A supervisor can approve refunds. A support agent can read the same records but cannot approve them. Where should the distinction be enforced?",
+      "choices": [
+        "In the screen that controls whether the approval button appears.",
+        "In a nightly review of refunds by the support team.",
+        "In the service handling each approval."
+      ],
+      "answer": 2,
+      "explanation": "The service making the change must verify permission at decision time. Interface controls and later review serve different purposes."
+    }
+  ],
+  "web-application-security": [
+    {
+      "topic": "Vulnerable dependencies",
+      "prompt": "A team updated a shared component after a maintenance advisory. The source manifest is current, but the deployed image was built last week. What evidence closes the update task?",
+      "choices": [
+        "Confirm the source manifest is approved and the next build is scheduled.",
+        "Check the developer workstation and record the current version in the ticket.",
+        "Check the deployed version and run regression tests."
+      ],
+      "answer": 2,
+      "explanation": "Users run the deployed artifact. Verification must cover the version actually shipped and the behavior of the updated application."
+    },
+    {
+      "topic": "Horizontal access controls",
+      "prompt": "Two managers have the same job title but supervise different regions. Each may review only their own region's expenses. Which release check verifies this boundary?",
+      "choices": [
+        "Confirm that both managers can reach the expenses module from the home page.",
+        "Confirm that a staff member without the manager role cannot open an expense report.",
+        "Confirm that each manager can see their own records and is denied the other's."
+      ],
+      "answer": 2,
+      "explanation": "The policy separates people at the same role level by region. A test of a different role cannot establish that boundary."
+    },
+    {
+      "topic": "Debug code in releases",
+      "prompt": "A customer service portal shows technical error details intended for developers. Support still needs a way to locate the event. What should the release owner choose?",
+      "choices": [
+        "Replace the panel with a downloadable diagnostic report for each customer.",
+        "Show a case reference and keep diagnostics in restricted logs.",
+        "Keep the diagnostic panel available to everyone who signs in."
+      ],
+      "answer": 1,
+      "explanation": "A case reference connects a support request to protected diagnostic data without revealing internal details on customer screens."
+    },
+    {
+      "topic": "Session fixation",
+      "prompt": "A visitor builds a shopping cart and then signs into a customer account. What should happen to the session at the change in privilege?",
+      "choices": [
+        "Preserve the visitor session until checkout and record the sign-in time.",
+        "Issue a new authenticated session and transfer only the needed cart state.",
+        "Keep the visitor session unchanged and shorten its remaining lifetime."
+      ],
+      "answer": 1,
+      "explanation": "The transition to an authenticated identity requires a fresh session. The application can preserve intended cart contents without carrying over the previous session identity."
+    },
+    {
+      "topic": "Personal data in URLs",
+      "prompt": "A case dashboard includes a person's name and phone number in every page address. Support staff often paste page links into tickets. How should the team redesign those links?",
+      "choices": [
+        "Use a case reference and check access when the page opens.",
+        "Shorten the displayed link text while keeping the underlying address intact.",
+        "Keep the address intact and ask staff to remove personal details before sharing."
+      ],
+      "answer": 0,
+      "explanation": "Addresses can appear in history, logs and copied links. A reference reduces unnecessary disclosure while an access check protects the record."
+    }
+  ]
+}

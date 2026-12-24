@@ -12,6 +12,7 @@ from .models import (
     Attempt,
     Course,
     CourseAssessment,
+    CourseSession,
     Enrollment,
     Exam,
     LearningAssignment,
@@ -87,6 +88,50 @@ class GradebookTests(TestCase):
         self.assertTrue(report['stale'])
         self.assertIsNone(report['rows'][0]['grade'])
         self.assertNotIn('Quiz', str(report))
+
+    def test_first_personal_grade_report_uses_ended_session_for_required_exam_visibility(self):
+        self.course.venue = 'onsite'
+        self.course.delivery_mode = 'scheduled'
+        self.course.grade_policy = dict(self.policy, visible=True)
+        self.course.save()
+        self.exam.audience = 'course'
+        self.exam.save()
+        self.link.release = 'required'
+        self.link.save()
+        ended = timezone.now() - timedelta(minutes=1)
+        session = CourseSession.objects.create(course=self.course, title='Lab',
+                                               starts_at=ended - timedelta(hours=1), ends_at=ended)
+        self.row.session = session
+        self.row.progress = 0
+        self.row.save()
+        other = Enrollment.objects.create(course=self.course, user=self.other, session=session)
+
+        self.assertEqual(self.client.get(self.grades).status_code, 403)
+        self.assertFalse(self.course.enrollments.filter(completed_at__isnull=False).exists())
+        first = self.client.get(self.grades + '?mine=1').data
+        self.assertEqual(first['rows'][0]['qualification'], 'exam')
+        self.assertEqual(first['rows'][0]['completed_at'], ended.isoformat())
+        self.assertEqual(first['policy'], self.course.grade_policy)
+        self.assertEqual([item['id'] for item in first['exams']], [self.exam.pk])
+        self.assertEqual(self.client.get(self.grades + '?mine=1').data, first)
+        other.refresh_from_db()
+        self.assertIsNone(other.completed_at)
+        other.attendance = 'absent'
+        other.save()
+        self.client.force_authenticate(self.other)
+        absent = self.client.get(self.grades + '?mine=1').data
+        self.assertEqual(absent['rows'][0]['qualification'], 'study')
+        self.assertIsNone(absent['policy'])
+        self.assertEqual(absent['exams'], [])
+        other.attendance = ''
+        unrelated = Course.objects.create(owner=self.owner, title='Other workshop', published=True,
+                                          delivery_mode='scheduled', venue='onsite')
+        other.session = CourseSession.objects.create(course=unrelated, title='Lab', starts_at=session.starts_at,
+                                                     ends_at=ended)
+        other.save()
+        mismatch = self.client.get(self.grades + '?mine=1').data
+        self.assertIsNone(mismatch['rows'][0]['completed_at'])
+        self.assertEqual(mismatch['exams'], [])
 
     def test_reject_invalid_scale_weight_and_foreign_links(self):
         for extra in [

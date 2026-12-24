@@ -89,6 +89,9 @@ test('a required exam unlocks after study and only a passing retake qualifies th
     await lesson.getByRole('button', {name: 'Mark as completed'}).click();
     await lesson.getByRole('link', {name: 'Take assessment'}).click();
     await sitExam(learner, 0);
+    await learner.getByRole('link', {name:'Review lesson', exact:true}).click();
+    await expect(lesson).toContainText(courseText);
+    await expect(lesson.locator('.required-exam')).toContainText('Retake required');
     await learner.goto(url('/my-training'));
     const card = learner.locator('.course-card').filter({hasText: title});
     await expect(card).toContainText('Course completed · exam required');
@@ -103,6 +106,7 @@ test('a required exam unlocks after study and only a passing retake qualifies th
     await report.getByRole('button', {name: 'Close', exact: true}).last().click();
     await card.getByRole('link', {name: 'Retake', exact: true}).click();
     await sitExam(learner, 1);
+    await expect(learner.getByRole('link', {name:'Review lesson', exact:true})).toHaveCount(0);
     await learner.goto(url('/my-training'));
     await expect(card).toContainText('Training completed');
     await expect(card.locator('.required-exam')).toHaveText('Required exam passed');

@@ -18,7 +18,8 @@ Open [The missing twelve](https://teddashh.github.io/Training-System/demo/?lang=
 2. Read the job checklist. **Guided practice** provides feedback and a recovery exercise if you miss the second decision. All practice interactions have zero weight. You can skip practice and still complete the course.
 3. Choose **Complete course**, then **Save and close**. Open **Review exam rules** on that card. Each learner unlocks their own paper. Allow ten minutes for five questions worth 20 points each. The pass mark is 80 points. Each learner has up to two attempts. Questions and options are shuffled.
 4. Submit and review the result. Return to the gallery for **My SCORM activity**. As Administrator, open **Class activity** to comment on the learner’s session. Switch back to read the feedback.
-5. Choose **SCORM Course ZIP** to download the current language. The package reports completion, progress and practice interactions without a score. The separate exam belongs to the demo platform. In your own LMS, upload the course, review the content and assign a separate assessment.
+5. On a missed practice decision, revisit the lesson and return to your work. Save a local checklist from the summary or completion page. The gallery links graded mistakes to the matching lessons when review is allowed.
+6. Choose **SCORM Course ZIP** to download the current language. The package reports completion, progress and practice interactions without a score. The separate exam belongs to the demo platform. In your own LMS, upload the course, review the content and assign a separate assessment.
 
 The demo runs the same SCORM 2004 runtime and reporting components as the application. It stores synthetic results in session storage and grades the sample papers in the browser. Use a server with access controls for real assessments. A storage warning means reloading may discard work. Avoid entering personal information.
 
@@ -28,7 +29,7 @@ Open [Settings in the demo](https://teddashh.github.io/Training-System/demo/?rou
 
 ## Take the examples to another installation
 
-As Administrator, download **Sample exam with answers (JSON)** alongside the course ZIP. For example, the English handover pair is `handover-en.zip` and `handover-en.exam.json`. Both use the same language. Vite builds the paper from the gallery question bank and leaves it outside the lesson package. Anyone can download these samples. Never put real answer keys on Pages.
+As Administrator, expand **Instructor resources** to download **Sample exam with answers (JSON)**. These public questions are teaching examples. Replace them before assessing staff. For example, the English handover pair is `handover-en.zip` and `handover-en.exam.json`. Both use the same language. Vite builds the paper from the gallery question bank and leaves it outside the lesson package. Anyone can download these samples. Never put real answer keys on Pages.
 
 In the [course editor](../../docs/OPERATIONS.md#import-a-companion-exam), import the JSON as a draft. Check the completion condition and the preview before publishing. To add a second paper, choose **Existing quiz → Attach quiz**. Completing one lesson package can open several exams. Each keeps its own rules, score and retry clock. Use **Class activity** to review sessions or give feedback and open the exam result to review the grade.
 
@@ -43,7 +44,7 @@ cd frontend
 export PATH="$HOME/.local/bin:$PATH"
 npm run build:demo
 npm run test:unit
-npx playwright test e2e/showcase.spec.ts
+npx playwright test e2e/showcase.spec.ts e2e/showcase-practice.spec.ts
 ```
 
 `DEMO_BASE` defaults to `/Training-System/demo/`; set it to another absolute path ending in `/` if needed.

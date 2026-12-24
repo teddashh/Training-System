@@ -52,7 +52,7 @@ summary { padding: 12px 0; cursor: pointer; font-weight: bold; }
 }
 .workbench:not(:empty) { margin: 0 clamp(12px, 2vw, 24px) 18px; border: 1px solid #c9dbdd; background: #f1f8f7; border-radius: 8px; padding: 14px; font-size: 14px; }
 .workbench label { display: block; font-weight: bold; }
-.workbench input { display: block; width: 100%; margin: 0; height: 40px; accent-color: #176b67; }
+.workbench input { display: block; width: 100%; margin: 0; height: 44px; accent-color: #176b67; }
 .workbench output { float: right; font-variant-numeric: tabular-nums; }
 .workbench p { color: #425763; }
 .lot-bar { background: #bc5a13; border-radius: 4px; height: 10px; overflow: hidden; }
@@ -95,8 +95,17 @@ h2 { margin: 0; font-size: 18px; }
   .lesson .teaching { display: contents; font-size: 16px; }
   .lesson aside { order: 1; margin: 18px 0 0; }
   .lesson aside .workbench { margin: 0; }
-  .lesson .worked, .lesson .takeaway, .lesson .lesson-actions { order: 2; }
+  .lesson .worksheet, .lesson .takeaway, .lesson .lesson-actions { order: 2; }
   .lesson h1 { margin-bottom: 4px; }
   .lesson-actions button { flex: 1 1 100%; }
   .leave-practice { width: 100%; margin-left: 0; }
 }
+
+.worksheet { min-width: 0; margin: 14px 0 20px; padding: 10px 16px 16px; font-size: 15px; background: #f1f8f7; border: 1px solid #afc1c9; border-radius: 10px; }
+.worksheet legend { padding: 0 5px; max-width: 100%; font-weight: 700; font-size: 16px; }
+.worksheet label { margin: 10px 0 0; }
+.worksheet select { display: block; width: 100%; margin: 4px 0 0; padding: 6px; font: 16px system-ui, sans-serif; color: inherit; background: white; border-radius: 6px; border: 1px solid #68868f; min-height: 44px; }
+.lab-note:not(:empty) { border-top: 1px solid #c9dbdd; padding: 10px 0 0; color: #125950; font-weight: 600; }
+.review-lesson { margin-top: 12px; text-align: left; border-color: currentColor; }
+.job-aid { display: inline-flex; align-items: center; min-height: 44px; margin-top: 8px; color: #125950; font-weight: 650; text-underline-offset: 3px; }
+.job-aid:hover { text-decoration-thickness: 2px; }

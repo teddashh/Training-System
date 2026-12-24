@@ -29,6 +29,44 @@ def create_if_no_title(request, endpoint, title, data):
     return request(endpoint, 'POST', data)
 
 
+def final_links(catalog, exams, record, enabled):
+    # Older receipts predate this option and always describe standalone exams.
+    if record.get('link_finals', False) is not enabled:
+        raise SystemExit('Resume with the same --link-finals setting as the original import.')
+    if not enabled:
+        return set()
+    if any('course_key' in exam for exam in exams):
+        raise SystemExit('--link-finals applies only to the original collection.')
+    course_keys = {course['key'] for course in catalog}
+    exam_keys = {exam['key'] for exam in exams}
+    if len(course_keys) != len(catalog) or len(exam_keys) != len(exams):
+        raise SystemExit('Duplicate catalog or exam keys prevent a one-to-one match.')
+    # Developer syllabi span several independent courses. Never attach a whole
+    # syllabus to one lesson, or silently broaden another paper's audience.
+    standalone = {'git-and-delivery-security', 'api-security', 'web-application-security'}
+    linked = exam_keys - standalone
+    if linked - course_keys:
+        raise SystemExit(f'Missing course for final: {sorted(linked - course_keys)}')
+    return linked
+
+
+def exam_payload(item, courses, teams_course, *, link=False):
+    data = {k: v for k, v in item.items() if k not in ('key', 'course_key')}
+    key = item.get('course_key')
+    if key:
+        data['course'] = teams_course if key == 'existing-teams' else next(r['id'] for r in courses if r['key'] == key)
+        assert data['course']
+        # Linked operations templates keep instructor notes in the source pack.
+        # Original finals carry learner-facing explanations into the editor.
+        data['questions'] = [{k: v for k, v in q.items() if k != 'explanation'} for q in item['questions']]
+    elif link:
+        course_id = next(r['id'] for r in courses if r['key'] == item['key'])
+        data.update(courses=[course_id], audience='course', release_after_completion=True, published=False)
+    data['shuffle_questions'] = True
+    data['shuffle_options'] = True
+    return data
+
+
 def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
@@ -40,6 +78,9 @@ def main():
     parser.add_argument('--expected-courses', type=int, default=60)
     parser.add_argument('--expected-exams', type=int, default=20)
     parser.add_argument('--teams-course', type=int)
+    parser.add_argument('--link-finals', action='store_true', help=(
+        'Original collection only. Link 17 matching draft exams to enrolled learners after course completion. '
+        'The 3 developer exams span courses and stay standalone. Repeat this option when resuming.'))
     args = parser.parse_args()
     assert args.auth.stat().st_mode & 0o077 == 0, 'Authentication file must be private'
     base = args.url.rstrip('/')
@@ -65,8 +106,14 @@ def main():
         teams=request(f"courses/{args.teams_course}/")
         assert teams["can_manage"] and "teams" in teams["title"].lower()
     digest = hashlib.sha256((args.packages/'catalog.json').read_bytes()+(args.packages/'exams.json').read_bytes()).hexdigest()
-    record = json.loads(args.record.read_text()) if args.record.exists() else {'catalog_sha256':digest, 'url':base, 'courses':[], 'exams':[]}
+    if args.record.exists():
+        record = json.loads(args.record.read_text())
+    else:
+        record = {'catalog_sha256': digest, 'url': base, 'courses': [], 'exams': []}
+        if args.link_finals:
+            record['link_finals'] = True
     assert record['catalog_sha256'] == digest and record['url'] == base
+    linked = final_links(catalog, exams, record, args.link_finals)
     def save():
         temp = args.record.with_suffix('.tmp')
         temp.write_text(json.dumps(record, indent=2)+'\n'); temp.chmod(0o600); temp.replace(args.record)
@@ -100,18 +147,23 @@ def main():
     for item in exams:
         found = next((r for r in record['exams'] if r['key'] == item['key']), None)
         if found:
-            assert request(f"exams/{found['id']}/")['title'] == item['title']
-            continue
-        data = {k:v for k,v in item.items() if k not in ('key','course_key')}
-        if item.get('course_key'):
-            data['course'] = args.teams_course if item['course_key'] == 'existing-teams' else next(r['id'] for r in record['courses'] if r['key']==item['course_key'])
-            assert data['course']
-        data['shuffle_questions'] = True; data['shuffle_options'] = True
-        # Explanations remain in the authored curriculum; the exam API stores answer keys.
-        data['questions'] = [{k:v for k,v in q.items() if k != 'explanation'} for q in item['questions']]
-        exam = create_if_no_title(request, 'exams/', item['title'], data)
-        record['exams'].append({'key':item['key'],'id':exam['id']});save()
-        print('Imported exam:',item['title'],flush=True)
+            exam = request(f"exams/{found['id']}/")
+            assert exam['title'] == item['title']
+            if item['key'] not in linked:
+                continue
+        data = exam_payload(item, record['courses'], args.teams_course, link=item['key'] in linked)
+        if not found:
+            exam = create_if_no_title(request, 'exams/', item['title'], data)
+            record['exams'].append({'key':item['key'],'id':exam['id']});save()
+            print('Imported exam:',item['title'],flush=True)
+        if item['key'] in linked:
+            course = request(f"courses/{data['courses'][0]}/")
+            if not any(row['id'] == exam['id'] and row['audience'] == 'course'
+                       and row['release'] == 'after_completion' and row['other_courses'] == 0
+                       for row in course['assessments']):
+                raise SystemExit(f"Review exam {exam['id']}. Its course or completion rule changed.")
+    if args.link_finals:
+        print(f'{len(linked)} exams linked after course completion. {len(exams) - len(linked)} standalone developer exams.')
     print(f"Verified {len(record['courses'])} courses and {len(record['exams'])} exams. New records remain drafts; no assignments sent.")
 
 

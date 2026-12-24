@@ -9,6 +9,7 @@ from rest_framework.test import APIClient
 from .models import (
     Attempt,
     Course,
+    CourseAssessment,
     CourseSession,
     Enrollment,
     Exam,
@@ -186,6 +187,61 @@ class LearningRecords(TestCase):
             data = self.client.get(path).data
         self.assertEqual(len(data['courses']), 17)
         self.assertLessEqual(len(queries), 13)
+
+    def test_first_transcript_after_session_end_refreshes_credit_and_exam_together(self):
+        ended = timezone.now() - timedelta(minutes=1)
+        path = f'{self.root}records/{self.member.pk}/'
+        for index in range(17):
+            course = Course.objects.create(owner=self.tutor, title=f'Workshop {index}', published=True,
+                                           delivery_mode='scheduled', venue='onsite')
+            session = CourseSession.objects.create(course=course, title='Lab', starts_at=ended - timedelta(hours=1),
+                                                   ends_at=ended)
+            Enrollment.objects.create(course=course, user=self.member, session=session, progress_known=False)
+            exam = Exam.objects.create(owner=self.tutor, title=f'Check {index}', published=True, audience='course',
+                                       starts_at=ended)
+            CourseAssessment.objects.create(course=course, exam=exam, release='required')
+        self.client.force_authenticate(self.member)
+        with CaptureQueriesContext(connection) as queries:
+            first = self.client.get(path)
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(len(first.data['courses']), 17)
+        self.assertEqual({(row['progress'], row['completed_at'], row['qualification'])
+                          for row in first.data['courses']}, {(100, ended, 'exam')})
+        self.assertEqual(sum(event['kind'] == 'exam' for event in first.data['calendar']), 17)
+        self.assertLessEqual(len(queries), 13)
+        with CaptureQueriesContext(connection) as repeat:
+            self.assertEqual(self.client.get(path).data, first.data)
+        self.assertFalse(any(q['sql'].startswith('UPDATE') for q in repeat))
+
+    def test_supervisor_refresh_only_touches_eligible_visible_seats_after_authorization(self):
+        now = timezone.now()
+        path = f'{self.root}records/{self.member.pk}/'
+        self.profile(supervisor=self.supervisor.pk)
+        for case in ('eligible', 'absent', 'cancelled', 'pending', 'removed', 'running', 'online', 'draft', 'future'):
+            course = Course.objects.create(owner=self.tutor, title=case, delivery_mode='scheduled',
+                                           venue='online' if case == 'online' else 'onsite', published=case != 'draft',
+                                           release_at=now + timedelta(days=1) if case == 'future' else None)
+            session = CourseSession.objects.create(course=course, title='Workshop', starts_at=now - timedelta(hours=1),
+                                                   ends_at=now + timedelta(minutes=1) if case == 'running' else now,
+                                                   cancelled=case == 'cancelled')
+            seat = Enrollment.objects.create(course=course, session=session, user=self.member,
+                                             attendance='absent' if case == 'absent' else '',
+                                             status=case if case in ('pending', 'removed') else 'approved')
+            if case == 'eligible':
+                eligible = seat
+                Enrollment.objects.create(course=course, session=session, user=self.other)
+                unrelated = Course.objects.create(owner=self.tutor, title='mismatch', delivery_mode='scheduled',
+                                                  venue='onsite', published=True)
+                Enrollment.objects.create(course=unrelated, session=session, user=self.member)
+        self.client.force_authenticate(self.other)
+        self.assertEqual(self.client.get(path).status_code, 404)
+        self.assertFalse(Enrollment.objects.filter(completed_at__isnull=False).exists())
+        self.client.force_authenticate(self.supervisor)
+        data = self.client.get(path).data
+        self.assertEqual({row['title']: row['progress'] for row in data['courses']},
+                         {'eligible': 100, 'absent': 0, 'cancelled': 0, 'running': 0, 'online': 0, 'mismatch': 0})
+        self.assertEqual(list(Enrollment.objects.filter(completed_at__isnull=False).values_list('pk', 'completed_at')),
+                         [(eligible.pk, now)])
 
     def test_calendar_follows_current_teaching_assignment_and_role(self):
         from .models import TeachingAssignment

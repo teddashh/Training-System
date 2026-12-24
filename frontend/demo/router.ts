@@ -1,8 +1,9 @@
 import { removeTraining } from './lifecycle.ts';
 import {learningRequest} from './learning.ts';
 import {lessonId,lessonRequest,lessonSections,sampleClip,updateProgress} from './lessons.ts';
-import taiwan from '../../shared/curriculum/TW.json' with { type: 'json' };
-import usa from '../../shared/curriculum/US.json' with { type: 'json' };
+import finals from './showcase/finals.json' with {type:'json'};
+import { catalogue as showcase } from './showcase/library.ts';
+import type Curriculum from '../../shared/curriculum/TW.json';
 import {trainingLinkOptions,quizLinkOptions,timingOptions,materialIsVideo} from '../src/materialSettings.ts';
 import { afterStudy, courseSections, gradeCsv, reportCsv, gradeRow, normalizePolicy, qualification, requiredByCourse } from './courseGrades.ts';
 import { availableQuestions, markPreview, recordAnswers } from './paperAnswers.ts';
@@ -127,6 +128,7 @@ export function summary(attempts: DemoAttempt[]): ResultsPage['summary'] {
 }
 type Body = Record<string, unknown>;
 export function createRouter(state: DemoState, options: {
+  curriculum?: Partial<Record<'TW' | 'US',typeof Curriculum>>;
   appPath?: (path: string) => string;
   t?: (key: string) => string;
   now?: () => number;
@@ -1640,7 +1642,8 @@ export function createRouter(state: DemoState, options: {
       if (!user.access.system_admin) return error('Permission denied.', 403);
       const country = method === 'GET' ? query.get('country') : body.country;
       if (country !== 'TW' && country !== 'US') return error('Invalid country.');
-      const items = country === 'TW' ? taiwan : usa;
+      const items = options.curriculum?.[country];
+      if (!items) return error(notAvailable, 503);
       const installed = d.starters[country];
       const catalogue = (created: number) => {
         const records = Object.fromEntries(Object.entries(installed).flatMap(([key, id]) => {
@@ -1782,6 +1785,8 @@ export function createRouter(state: DemoState, options: {
       const suspend = previous?.status === 'incomplete' ? previous.suspend || '' : '';
       const nonce = crypto.randomUUID();
       const params = new URLSearchParams({nonce, package: parts[1]});
+      if (state.review?.course === course.id && completion(course.id)) params.set('lesson', state.review.lesson);
+      state.review = undefined;
       history.unshift({ id: (history[0]?.id || 0) + 1, course: course.id, user: user.id, started_at: relative(now(), 0),
         saved_at: null, status: 'not attempted', feedback: previous?.feedback || '', nonce, sequence: 0, suspend });
       return changed({ url: appPath('/scorm.html') + '#' + params, nonce, origin: options.origin || '' });
@@ -1845,13 +1850,35 @@ export function createRouter(state: DemoState, options: {
       if (active) return [question];
       return [{...question, position: index + 1, explanation: attempt.status === 'graded' ? explanation : undefined}];
     });
+    const study = reviewAvailable && !forReview && attempt.status === 'graded' && attempt.user_id === d.userId
+      ? reviewLessons(attempt, results) : [];
     return {
+      ...(study.length ? {study_links:study} : {}),
       ...attempt, run: undefined, review_available: reviewAvailable, question_results: results,
       manual_grades: Object.fromEntries(Object.entries(attempt.manual_grades).filter(([key]) => visible(key))),
       answers: Object.fromEntries(Object.entries(attempt.answers).filter(([key]) => visible(key)).map(([key, value]) => [
         key, typeof value === 'string' && attempt.id.startsWith('demo-result-') && attempt.questions.find(q => String(q.id) === key)?.type === 'essay' ? t(value) : value
       ])), server_time: relative(now(), 0), questions
     };
+  }
+  function reviewLessons(attempt: DemoAttempt, results: NonNullable<Attempt['question_results']>) {
+    const exam = state.data.exams.find(e => e.id === attempt.exam_id);
+    if (!exam?.published) return [];
+    const missed = new Set(attempt.questions.filter(q => results[String(q.id)] === 'incorrect')
+      .map(q => q.description));
+    if (!missed.size) return [];
+    for (const item of showcase) {
+      const key = 'demo-' + item.slug;
+      const course = state.data.courses.find(c => c.package?.id === key && exam.courses.includes(c.id));
+      if (!course || !completion(course.id) || !visible(course) || !courseView(course).can_learn) continue;
+      // The snapshot keeps canonical prompts through shuffling and translation.
+      // Unrelated or rewritten questions have no inferred lesson.
+      const paper = finals[key as keyof typeof finals];
+      const chapters = new Set(paper.questions.filter(q => missed.has(q.prompt)).map(q => q.lesson));
+      if (chapters.size) return item.chapters.flatMap((heading, i) => chapters.has(i + 1)
+        ? [{title:heading.en, path:'/?course=' + item.slug + '&lesson=' + (i + 1)}] : []);
+    }
+    return [];
   }
   function filteredAttempts(query: URLSearchParams) {
     const days = Number(query.get('days')), department = query.get('department'), search = (query.get('search') || '').trim().toLowerCase();

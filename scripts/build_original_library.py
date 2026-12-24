@@ -76,7 +76,7 @@ def paragraph(text, identifier):
     return block('paragraph', {'html': '<p>' + html.escape(text) + '</p>'}, identifier)
 
 
-def project(item):
+def project(item, *, practice=False):
     lessons = []
     for i, topic in enumerate(item['topics']):
         prefix = f't{i}'
@@ -85,14 +85,19 @@ def project(item):
                     block('note', {'variant': 'tip', 'text': topic['action']}, prefix+'-a'),
                     paragraph(topic['why'], prefix+'-w')]
         check = block('quiz', {'questions': [question(topic, i)], 'passingScore': 100, 'showAnswers': True}, prefix+'-q')
+        activity = [check]
+        if practice:
+            activity.insert(0, paragraph('Optional practice. Try the decision for feedback or continue without answering.', prefix+'-practice'))
         if len(item['topics']) == 1:
+            apply = paragraph('Apply this to your team: identify the affected component, name the responsible owner, and define a check that would detect this mistake before release. Record the review and any remaining limitations in your normal change process.', prefix+'-apply')
             lessons.extend([
                 {'id': prefix+'-recognize', 'title': 'Recognize the risk', 'status': 'published', 'blocks': teaching[:2] + [teaching[3]]},
-                {'id': prefix+'-respond', 'title': 'Choose a safer approach', 'status': 'published', 'blocks': [teaching[2], paragraph('Apply this to your team: identify the affected component, name the responsible owner, and define a check that would detect this mistake before release. Record the review and any remaining limitations in your normal change process.', prefix+'-apply')]},
-                {'id': prefix+'-check', 'title': 'Knowledge check', 'status': 'published', 'blocks': [check]},
+                {'id': prefix+'-respond', 'title': 'Choose a safer approach', 'status': 'published', 'blocks': [teaching[2]] if practice else [teaching[2], apply]},
+                {'id': prefix+'-check', 'title': 'Apply it to your work' if practice else 'Knowledge check',
+                 'status': 'published', 'blocks': [apply, *activity] if practice else activity},
             ])
         else:
-            lessons.append({'id': prefix, 'title': topic['title'], 'status': 'published', 'blocks': teaching[1:]+[check]})
+            lessons.append({'id': prefix, 'title': topic['title'], 'status': 'published', 'blocks': teaching[1:] + activity})
     links = item.get('references', REFERENCES.get(item['category'], []))
     if item.get('source_note'):
         lessons.insert(0, {'id':'source-review','title':'Source and scope','status':'published','blocks':[paragraph(item['source_note'],'source-note')]})
@@ -101,7 +106,7 @@ def project(item):
             'coverImage': 'assets/cover.svg', 'theme': 'company',
             'themeTokens': {'brand': TOKENS['brand-pink'], 'brandDark': TOKENS['brand-burgundy'],
                             'radiusBtn': TOKENS['radius-control'], 'radiusInteractive': TOKENS['radius-panel']},
-            'settings': {'completion': 'quiz', 'scored': True, 'passingScore': 80, 'navigation': 'free', 'contentWidth': 'wide', 'contentLanguage': 'en', 'typography': 'modern', 'showProgress': True, 'finishMessage': 'Take one practical action from this course into your daily work.'},
+            'settings': {'completion': 'view' if practice else 'quiz', 'scored': not practice, 'passingScore': 80, 'navigation': 'free', 'contentWidth': 'wide', 'contentLanguage': 'en', 'typography': 'modern', 'showProgress': True, 'finishMessage': 'Take one practical action from this course into your daily work.'},
             'intro': {'enabled': True, 'layout': 'split', 'showOutline': True, 'eyebrow': BRAND['organization']+' · '+item['category']}, 'lessons': lessons}
 
 
@@ -142,12 +147,35 @@ def scorm_archive(path, course, files, *, passing_score=0.80):
     return archive(path, files)
 
 
+def original_papers(groups):
+    """Require a separate final aligned to each group, including narrow syllabi."""
+    papers = json.loads((ROOT / 'content-library/original-exams.json').read_text(encoding='utf-8'))
+    expected = {slug(group['title']) for group in groups}
+    if expected != papers.keys():
+        raise ValueError(f'Exam groups do not match the syllabus: {sorted(expected ^ papers.keys())}')
+    for group in groups:
+        key = slug(group['title'])
+        topics = {topic['title'] for topic in group['topics']}
+        if len(papers[key]) != 5:
+            raise ValueError(f'{key} needs five assessment questions')
+        for i, q in enumerate(papers[key], 1):
+            if (q['topic'] not in topics or type(q['answer']) is not int or q['answer'] not in range(3)
+                    or len(q['choices']) != 3 or len(set(q['choices'])) != 3
+                    or not all(s.strip() for s in [q['prompt'], q['explanation'], *q['choices']])):
+                raise ValueError(f'Invalid question {i} in {key}')
+    return papers
+
+
 def build(output, collection="original", source=None, references=None):
     output.mkdir(parents=True, exist_ok=True)
     notice = NOTICE if collection == 'original' else 'Original operations curriculum, authored 2026-11-10.\nBased on user-supplied SOPs and the official references identified in each course.\nHistorical source limitations are stated in the source-and-scope lesson.\nNew courses and assessments require owner review and remain unpublished on import.\nPlayer: scormly, MIT; see PLAYER-LICENSE.txt. Brand artwork rights remain with its owner.\n'
     awareness, developer, workplace = [read_groups(n) for n in ('awareness', 'developer', 'workplace')]
     items = awareness + [{'title': t['title'], 'category': g['category'], 'topics': [t]} for g in developer for t in g['topics']] + workplace
     assert len(items) == 60 and sum(len(g['topics']) for g in awareness) == 108 and sum(len(g['topics']) for g in developer) == 40
+    original = collection == 'original'
+    if original:
+        exam_groups = awareness[:12] + workplace + developer
+        papers = original_papers(exam_groups)
     if collection == 'operations':
         if source is None or references is None:
             raise ValueError('External operations curricula require --source and --references.')
@@ -155,12 +183,13 @@ def build(output, collection="original", source=None, references=None):
         sources = json.loads(references.read_text())
         for item in items:
             item.update(sources.get(item['title'], sources[item['category']]))
+        exam_groups = items + [workplace[0]]
     covers = json.loads((ROOT/'shared/brand/covers.json').read_text())
     catalog = []
     for n, item in enumerate(items):
         cover = covers[(n*17) % len(covers)]['id']
         item['description'] = 'Practice ' + ', '.join(t['title'].lower() for t in item['topics'][:3]) + (' and related skills.' if len(item['topics']) > 3 else '.')
-        course = project(item)
+        course = project(item, practice=original)
         assets = {'assets/cover.svg': (ROOT/'frontend/public/covers'/f'{cover}.svg').read_bytes()}
         source_files = {'project.json': json.dumps(course, ensure_ascii=False), **assets, 'NOTICE.txt': notice}
         stem = slug(item['title'])
@@ -173,20 +202,21 @@ def build(output, collection="original", source=None, references=None):
         files['NOTICE.txt'] = notice
         files['PLAYER-LICENSE.txt'] = (ROOT/'vendor/scormly/LICENSE').read_bytes()
         name = stem+'-scorm2004.zip'
-        sha = scorm_archive(output/name, course, files)
+        sha = scorm_archive(output/name, course, files, passing_score=None if original else 0.80)
         catalog.append({k:item[k] for k in ('title','description','category')} | {'key':stem,'cover':cover,'duration_minutes':max(3, len(item['topics'])*2), 'file':name,'sha256':sha,'source_file':source_name,'source_sha256':source_hash,'topics':[t['title'] for t in item['topics']]})
     exams = []
-    exam_groups = awareness[:12]+workplace+developer if collection == 'original' else items + [workplace[0]]
     for group in exam_groups:
-        topics = list(group['topics'])
-        for candidate in (awareness+workplace+developer if collection == 'original' else []):
-            if candidate['category'] == group['category']:
-                topics.extend(t for t in candidate['topics'] if t not in topics)
-        questions = []
-        for i, topic in enumerate(topics[:5]):
-            options, correct = choices(topic)
-            questions.append({'type':'single','description':topic['scenario']+' What is the best next action?', 'options':options,'solution':[correct],'points':20,'position':i,'explanation':topic['why']})
-        # A narrow category can have three topics; keep a balanced 100-point total.
+        if original:
+            questions = [
+                {'type': 'single', 'description': q['prompt'], 'options': q['choices'],
+                 'solution': [q['answer']], 'position': i, 'explanation': q['explanation']}
+                for i, q in enumerate(papers[slug(group['title'])])
+            ]
+        else:
+            questions = []
+            for i, topic in enumerate(group['topics'][:5]):
+                options, correct = choices(topic)
+                questions.append({'type':'single','description':topic['scenario']+' What is the best next action?', 'options':options,'solution':[correct],'position':i,'explanation':topic['why']})
         for i, q in enumerate(questions): q['points'] = 100//len(questions)+(i < 100%len(questions))
         exams.append({'key':slug(group['title']), 'title':group['title']+' Assessment', 'description':'Assess practical decisions covered in the course. Two attempts per round; a failed round can be retried after 24 hours.', 'duration_minutes':15,'max_attempts':2,'attempt_reset_minutes':1440,'pass_score':80,'published':False,'questions':questions})
         if collection == 'operations':

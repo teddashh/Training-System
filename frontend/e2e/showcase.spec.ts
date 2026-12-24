@@ -415,6 +415,7 @@ test('an instructor adds a Taiwan pair once, then publishes its exam independent
 async function instructorFile(page:Page,lang:string) {
   await page.goto(url+'?lang='+lang);
   const card=page.locator('[data-course=handover]');
+  await card.locator('.instructor-resources summary').click();
   const download=page.waitForEvent('download');
   await card.locator('a[href$=".exam.json"]').click();
   const file=await download;
@@ -456,4 +457,93 @@ test('sample answer files stay out of learner navigation and import as private d
   await page.locator('.demo-bar select').selectOption('learner');
   await expect(page.locator('.case-grid article')).toHaveCount(4);
   await expect(page.locator('a[href$=".exam.json"]')).toHaveCount(0);
+});
+
+test('replacing an open package retires the player without a retry loop or new course credit', async ({page}) => {
+  test.setTimeout(120000);
+  await login(page);
+  const {id} = await post<{id:number}>(page, 'courses/', {title:'Shift records ' + Date.now(), published:true, blocks:[]});
+  async function replace(slug:string) {
+    const name = slug + '-en.zip';
+    const response = await page.request.post('/api/courses/' + id + '/upload/', {
+      headers: await csrfHeaders(page),
+      multipart: {file: {name, mimeType:'application/zip', buffer:readFileSync(root + 'dist-demo/courses/' + name)}},
+    });
+    expect(response.ok()).toBeTruthy();
+  }
+  await replace('handover');
+  const entry = '/courses?course=' + id + '&action=learn';
+  await page.goto(entry);
+  const frame = page.frameLocator('.scorm-frame').frameLocator('#sco');
+  await lessons(frame);
+  await expect(page.locator('.player-status')).toContainText('Learning progress saved');
+  await replace('payments');
+  const denied = page.waitForResponse(res => res.url().endsWith('/commit/') && res.status() === 409);
+  await frame.locator('.primary').click();
+  expect((await (await denied).json()).code).toBe('scorm_superseded');
+  const modal = page.locator('.learning-player');
+  await expect(modal).toContainText('Close the player and reopen the course');
+  await expect(modal.locator('iframe')).toHaveCount(0);
+  await expect(modal).not.toContainText('try again shortly');
+  await modal.locator('.modal-footer .primary').click();
+  await expect(modal).toHaveCount(0);
+  const latest = await (await page.request.get('/api/courses/' + id + '/')).json();
+  expect(latest.enrollment?.completed_at).toBeFalsy();
+  await page.goto(entry);
+  await expect(frame.locator('.teaching')).toContainText('Read the bank change separately', {timeout:20000});
+  await modal.locator('.modal-footer .primary').click();
+  await expect(modal).toHaveCount(0);
+});
+
+test('failed skills lead to one targeted chapter each and a resumed review cannot undo credit', async ({page}) => {
+  test.setTimeout(120000);
+  await page.setViewportSize({width:360,height:800});
+  await page.goto(url+'?lang=en');
+  const card = page.locator('[data-course="handover"]');
+  await expect(card.locator('a[href$=".exam.json"]')).toBeHidden();
+  await page.locator('.demo-bar select').selectOption('learner');
+  await card.locator('.case-actions .primary').click();
+  const frame = page.frameLocator('.scorm-frame');
+  const close = page.locator('.learning-player .modal-footer .primary');
+  await lessons(frame);
+  await complete(frame);
+  await close.click();
+  const start = async () => {
+    await card.locator('.exam-start').click();
+    await page.getByRole('dialog').locator('.modal-footer .primary').click();
+    await expect(page.locator('.question-paper')).toBeVisible();
+    await expect(page.locator('.study-links')).toHaveCount(0);
+  };
+  await start();
+  const sheet = page.locator('.question-paper');
+  for (let i=0; i<bank.length; i++) {
+    await expect(sheet.getByRole('radio')).toHaveCount(4);
+    const prompt = await sheet.innerText();
+    const q = bank.find(item => prompt.includes(item.prompt))!;
+    // Both handoff communication decisions are taught in chapter 2.
+    const wrong = q === bank[2] || q === bank[4];
+    await sheet.getByText(q.choices[wrong ? (q.answer+1)%4 : q.answer], {exact:true}).click();
+    await sheet.locator('.question-paper-footer .primary').click();
+  }
+  await page.getByRole('dialog').getByRole('button',{name:'Confirm submission',exact:true}).click();
+  await expect(page.locator('.result-score')).toContainText('60');
+  const review = page.locator('.study-links a');
+  await expect(review).toHaveCount(1);
+  await expect(review).toHaveText('Make the next action explicit');
+  await review.click();
+  await expect(frame.locator('.teaching small')).toContainText('2 / 3');
+  await frame.locator('.primary').click();
+  await close.click();
+  await expect(card.locator('.case-result')).toHaveText('Completed');
+  await page.reload();
+  await card.getByRole('button',{name:'Resume review'}).click();
+  await expect(frame.locator('.teaching small')).toContainText('3 / 3');
+  await close.click();
+  await expect(card.locator('.exam-start')).toContainText('Retake');
+  await start();
+  await sitHandoverExam(page);
+  await expect(page.locator('.study-links')).toHaveCount(0);
+  await page.locator('.demo-bar a').click();
+  await expect(card.locator('.exam-result')).toContainText('Passed');
+  await expect(card.locator('.case-result')).toHaveText('Completed');
 });

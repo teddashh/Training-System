@@ -5,6 +5,7 @@ from decimal import Decimal, InvalidOperation
 from itertools import pairwise
 from secrets import SystemRandom
 
+from django.db.models import Exists, OuterRef
 from django.db.models.fields.json import KeyTextTransform
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
@@ -623,14 +624,24 @@ def _valid_history(history, clusters):
     return True
 
 
+def activity_sessions(package, user):
+    # ScormState is keyed by learner, package and activity. Managed sequences
+    # instead use ScormRun.session as their single current launch.
+    sessions = ScormSession.objects.filter(package=package, user=user)
+    if package.manifest.get('managed_sequence'):
+        return sessions
+    newer = sessions.filter(activity=OuterRef('activity'), pk__gt=OuterRef('pk'))
+    return sessions.filter(~Exists(newer))
+
+
 def player_run(package, user, session_id=None, *, launch=False, content=False):
     if not package.manifest.get('managed_sequence'):
         # Older signed links predate session IDs. New launches can be sealed
         # even when the package does not need a sequencing registration.
-        if content and session_id is not None and not ScormSession.objects.filter(
-                pk=session_id, package=package, user=user,
-        ).exclude(results__has_key='_ended').exists():
-            raise PermissionDenied(translate('Invalid player session.'))
+        if content and session_id is not None:
+            sessions = activity_sessions(package, user)
+            if not sessions.filter(pk=session_id).exclude(results__has_key='_ended').exists():
+                raise PermissionDenied(translate('Invalid player session.'))
         return None
     qs = ScormRun.objects.filter(package=package, user=user)
     if launch:

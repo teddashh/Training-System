@@ -26,7 +26,23 @@ To try this in your own installation, download both files from one card as Admin
 
 A card now lists every available paper with its own result and retry time. To change the selection, attach or detach exams in the course editor. The demo reads at most 21 matching sessions for a 20-row activity page. In a local test with 10,000 records, median first-page processing fell from 3.051 to 0.489 ms. [Import contract](docs/OPERATIONS.md#import-a-companion-exam) · [End-to-end audit in Traditional Chinese](docs/E2E-AUDIT.zh-TW.md)
 
-In local Chromium, the median initial JavaScript size for the four cards was 587,164 decoded bytes across seven fresh sessions after warm-up. The player and workspace load on demand.
+In the handover course, reconcile the cart with the hold tag. In the other three courses, compare records before making a decision. Save the checklist as a standalone HTML file. The player remembers unfinished work. A missed practice decision takes you back to the example. After a graded gallery exam, use the lesson links above the answer review. Two mistakes on the same skill give you one link. A review bookmark leaves your original completion intact.
+
+Open **Instructor resources** on the card for the public answer file. Write your own questions before using these examples for real qualification. On a self-hosted site, **Review lesson** takes a learner back to the required course after a failed attempt. If a manager replaces a package or another device starts the same single-SCO lesson, reopen it to continue from the current record. Previously awarded credit stays in place.
+
+## Import the original library as drafts
+
+The 60 courses contain 163 optional practice checks. The 20 papers contain 100 separate workplace decisions with explanations. In a new isolated installation, set the package directory, site URL, protected administrator session file (mode 600), new receipt path and administrator ID. Run from the repository root with the backend environment active.
+
+```bash
+python3 scripts/build_original_library.py --output "$PACKAGES"
+python3 scripts/import_original_library.py --url "$TRAINING_URL" --auth "$AUTH_FILE" \
+  --packages "$PACKAGES" --record "$RECEIPT" --expected-admin "$ADMIN_ID" --link-finals
+```
+
+With `--link-finals`, 17 papers open after the matching course is complete. Three developer papers cover several courses and remain independent. Omit the flag to keep all papers independent. To resume, reuse the original output, receipt and flag setting. Review and publish drafts separately. The importer does not enroll learners or send mail.
+
+On the same build, deferring regional packs until the administrator selects Taiwan or the US reduced initial decoded JavaScript for the four cards from 593,003 to **509,436 bytes** (14.1%). We alternated builds in local Chromium after warm-up, seven fresh sessions per build, and compared the displayed text.
 
 ## Require a pass for training credit
 

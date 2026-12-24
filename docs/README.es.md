@@ -26,7 +26,23 @@ Para probarlo en tu instalación, descarga como administrador el ZIP y el **Exam
 
 Puedes vincular varios exámenes a un curso. La ficha muestra el resultado y el tiempo de espera de cada examen disponible. Con 10.000 registros locales, la mediana de procesamiento de la primera página de actividad pasó de 3,051 a 0,489 ms. [Formato de importación en inglés](OPERATIONS.md#import-a-companion-exam) · [Auditoría en chino tradicional](E2E-AUDIT.zh-TW.md)
 
-El reproductor y el espacio de trabajo se cargan bajo demanda. La mediana del tamaño de JavaScript decodificado al mostrar las cuatro fichas fue de 587.164 bytes en siete sesiones nuevas de Chromium local tras el calentamiento.
+En el relevo de turno, concilia el recuento del carro con la etiqueta de retención. En los otros tres cursos, contrasta los documentos y anota la evidencia. Puedes descargar la lista de control como HTML para usarla sin conexión. El reproductor guarda el trabajo pendiente. Un error de práctica permite repasar el ejemplo. Tras la evaluación de la galería, cada lección que conviene repasar aparece una sola vez. El repaso conserva la finalización registrada.
+
+Abre **Recursos docentes** para descargar el ejemplo público con respuestas. Redacta preguntas propias antes de evaluar al personal. En tu instalación, si el examen obligatorio se suspende, se puede volver al curso desde el resultado. Si se sustituye el paquete o se abre la misma lección de un solo SCO en otro dispositivo, vuelve a abrir el curso. Se conserva el crédito ya obtenido.
+
+## Importar la biblioteca original como borradores
+
+Los 60 cursos incluyen 163 ejercicios opcionales. Los 20 exámenes tienen 100 situaciones distintas con explicaciones. En una instalación nueva y aislada, define el directorio de paquetes, la URL, el archivo de sesión de administración protegido (modo 600), una ruta nueva para el registro y el identificador del administrador. Activa el entorno del servidor y ejecuta los comandos desde la raíz del proyecto.
+
+```bash
+python3 scripts/build_original_library.py --output "$PACKAGES"
+python3 scripts/import_original_library.py --url "$TRAINING_URL" --auth "$AUTH_FILE" \
+  --packages "$PACKAGES" --record "$RECEIPT" --expected-admin "$ADMIN_ID" --link-finals
+```
+
+Con `--link-finals`, se habilitan 17 exámenes tras completar el curso correspondiente. Tres exámenes de desarrollo abarcan varios cursos y quedan independientes. Sin esa opción todos quedan independientes. Para reanudar, conserva los paquetes, el registro y la opción originales. Revisa y publica los borradores por separado. No se crean inscripciones ni se envía correo.
+
+Al cargar la biblioteca regional solo cuando se elige Taiwán o EE. UU., la mediana de JavaScript decodificado para las cuatro fichas bajó de 593.003 a **509.436 bytes** (14,1 %). Tras el calentamiento se alternaron siete sesiones nuevas por versión en Chromium local con el mismo texto visible.
 
 ## Exigir un examen para completar la capacitación
 
