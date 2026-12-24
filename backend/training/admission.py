@@ -51,6 +51,10 @@ def completion_evidence(user_ids, course_id=None):
     passed = Attempt.objects.filter(identity__user_id=OuterRef(OuterRef('user_id')),
                                     exam_id=OuterRef('exam_id'), status='graded', passed=True)
     exams = CourseAssessment.objects.filter(course_id=OuterRef('course_id'), exam__published=True)
+    # A mandatory course is a prerequisite only once each required paper
+    # has been passed in a sitting started after this enrollment's lesson.
+    post_lesson = passed.filter(started_at__gte=OuterRef(OuterRef('completed_at')))
+    completed = completed.filter(~Exists(exams.filter(~Exists(post_lesson), release='required')))
     rows = completed.annotate(passed_all=Exists(exams) & ~Exists(exams.filter(~Exists(passed))))
     return {(user, course): ok for user, course, ok in rows.values_list('user_id', 'course_id', 'passed_all')}
 

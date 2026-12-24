@@ -1,9 +1,11 @@
 import type { Course } from './types';
-import { endedAbsent } from './courseProgress.ts';
+import { endedAbsent, trainingStatus } from './courseProgress.ts';
 
 /** Preserve the personal list's completion precedence, including explicit absence. */
 export function myTrainingTier(course: Course, now: number): 0 | 1 | 2 {
-  if (!endedAbsent(course, now) && (course.enrollment?.completed_at || course.progress === 100)) return 2;
+  const status = trainingStatus(course);
+  const completed = status ? status === 'qualified' : course.enrollment?.completed_at || course.progress === 100;
+  if (!endedAbsent(course, now) && completed) return 2;
   return course.enrollment?.session && Date.parse(course.enrollment.session.ends_at) > now ? 0 : 1;
 }
 

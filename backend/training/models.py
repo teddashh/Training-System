@@ -1159,7 +1159,8 @@ class OutboundEmail(models.Model):
 
 class CourseAssessment(models.Model):
     allow_before_session_end = models.BooleanField(default=True, db_default=False)
-    RELEASES = (("immediate", "Immediate"), ("after_session", "After session"), ("after_completion", "After course completion"))
+    RELEASES = (("immediate", "Immediate"), ("after_session", "After session"), ("after_completion", "After course completion"),
+                ("required", "Required training"))
     release = models.CharField(max_length=16, default="immediate", db_default="immediate", choices=RELEASES)
     course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name='assessment_links')
     exam = models.ForeignKey(Exam, on_delete=models.CASCADE, related_name='assessment_links')

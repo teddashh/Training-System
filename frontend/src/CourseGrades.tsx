@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react';
 import { api } from './api';
 import { appPath } from './paths';
 import { t, useLocale } from './i18n';
-import { ErrorBox, Modal, Spinner } from './ui';
+import { Badge, ErrorBox, Modal, Spinner } from './ui';
 import TimeDisplay from './TimeDisplay';
 import type { Course, CourseSection, GradingPolicy } from './types';
+
+import { qualificationLabels } from './courseProgress';
 
 type Report = {
   policy: GradingPolicy | null;
@@ -14,6 +16,7 @@ type Report = {
   page: number;
   exams: {id:number; title:string; published:boolean}[];
   rows: {
+    qualification?: keyof typeof qualificationLabels | null;
     person:string; username:string; session:string; progress:number|null;
     completed_at:string|null; modules:CourseSection[]; score:number|null;
     grade:string|null; scores:Record<number, number>;
@@ -122,6 +125,9 @@ export default function CourseGrades({course, personal = false, onClose}: {
       {report?.rows.map(row => <section className="form-section" key={row.username}>
         {!personal && <h3>{row.person}</h3>}
         {!personal && <p className="muted">{row.username}</p>}
+        {row.qualification && <Badge tone={row.qualification === 'qualified' ? 'teal' : 'blue'}>
+          {t(qualificationLabels[row.qualification])}
+        </Badge>}
         {row.session && <p>{row.session}</p>}
         <div className="heading-actions">
           <span>{t('Progress')}</span><strong>{row.progress == null ? t('Not recorded') : row.progress + '%'}</strong>

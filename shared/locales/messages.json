@@ -20403,5 +20403,105 @@
     "en": "Draft imported: {title}",
     "zh-TW": "已匯入草稿「{title}」",
     "es": "Borrador importado: {title}"
+  },
+  "Study required": {
+    "en": "Study required",
+    "zh-TW": "尚未修完課程",
+    "es": "Curso pendiente"
+  },
+  "Exam required": {
+    "en": "Exam required",
+    "zh-TW": "待考試",
+    "es": "Examen pendiente"
+  },
+  "Qualified": {
+    "en": "Qualified",
+    "zh-TW": "已完訓合格",
+    "es": "Capacitación aprobada"
+  },
+  "This required exam must stay linked to its course.": {
+    "en": "This required exam must stay linked to its course.",
+    "zh-TW": "必考試卷須保留與原課程的連結。",
+    "es": "Este examen obligatorio debe seguir vinculado a su curso."
+  },
+  "Only self-paced courses can require a passing exam.": {
+    "en": "Only self-paced courses can require a passing exam.",
+    "zh-TW": "只有自主學習課程可設定必須通過考試。",
+    "es": "Solo los cursos a ritmo propio pueden exigir aprobar un examen."
+  },
+  "Sign in and complete the required course before taking this exam.": {
+    "en": "Sign in and complete the required course before taking this exam.",
+    "zh-TW": "請先登入並修完指定課程，再參加考試。",
+    "es": "Inicie sesión y complete el curso obligatorio antes de realizar el examen."
+  },
+  "To require a pass, use a draft for this course only, with no invitations or attempts.": {
+    "en": "To require a pass, use a draft for this course only, with no invitations or attempts.",
+    "es": "Para exigir la aprobación, use un borrador exclusivo de este curso, sin invitaciones ni intentos.",
+    "zh-TW": "若要將考試及格設為完訓條件，請使用僅連結此課程、尚未發出邀請且無作答紀錄的考試草稿。"
+  },
+  "Require a passing exam for training completion": {
+    "en": "Require a passing exam for training completion",
+    "es": "Exigir que se apruebe el examen para completar la capacitación",
+    "zh-TW": "須通過考試才能完訓"
+  },
+  "Make exam required": {
+    "en": "Make exam required",
+    "es": "Hacer obligatorio el examen",
+    "zh-TW": "設為必考"
+  },
+  "Make exam optional": {
+    "en": "Make exam optional",
+    "es": "Hacer opcional el examen",
+    "zh-TW": "改為選考"
+  },
+  "Learners must complete the course, then pass this exam. The requirement locks after the first attempt.": {
+    "en": "Learners must complete the course, then pass this exam. The requirement locks after the first attempt.",
+    "es": "Los participantes deben completar el curso y luego aprobar este examen. El requisito queda bloqueado tras el primer intento.",
+    "zh-TW": "學員須先修完課程，再通過此考試。有人開始作答後，便無法變更必考設定。"
+  },
+  "Only learners who complete this course can take the required exam.": {
+    "en": "Only learners who complete this course can take the required exam.",
+    "es": "Solo quienes completen este curso podrán presentar el examen obligatorio.",
+    "zh-TW": "只有修完此課程的學員才能參加這場必考測驗。"
+  },
+  "Publish “{title}”? Learners must complete this course and pass this exam to qualify.": {
+    "en": "Publish “{title}”? Learners must complete this course and pass this exam to qualify.",
+    "es": "¿Publicar «{title}»? Los participantes deberán completar el curso y aprobar este examen para acreditar la capacitación.",
+    "zh-TW": "確定發布「{title}」？學員必須修完課程並通過這場考試，才算完訓。"
+  },
+  "Required exam": {
+    "en": "Required exam",
+    "es": "Examen obligatorio",
+    "zh-TW": "必考"
+  },
+  "Required exam passed": {
+    "en": "Required exam passed",
+    "es": "Examen obligatorio aprobado",
+    "zh-TW": "必考已通過"
+  },
+  "Required exam in progress": {
+    "en": "Required exam in progress",
+    "es": "Examen obligatorio en curso",
+    "zh-TW": "必考作答中"
+  },
+  "Retake required": {
+    "en": "Retake required",
+    "es": "Debe repetir el examen",
+    "zh-TW": "須補考"
+  },
+  "Complete the course to unlock this required exam.": {
+    "en": "Complete the course to unlock this required exam.",
+    "es": "Complete el curso para acceder a este examen obligatorio.",
+    "zh-TW": "修完課程後即可參加這場必考測驗。"
+  },
+  "Training completed": {
+    "en": "Training completed",
+    "es": "Capacitación completada",
+    "zh-TW": "已完訓"
+  },
+  "Course completed · exam required": {
+    "en": "Course completed · exam required",
+    "es": "Curso completado · Falta aprobar el examen",
+    "zh-TW": "課程已修完，尚須通過考試"
   }
 }

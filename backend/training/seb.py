@@ -26,7 +26,7 @@ from .access import manages_exam, require_exam
 from .i18n import translate
 from .models import Attempt, Exam, ExamBrowserProfile
 from .runtime_settings import decrypt, encrypt
-from .services import audit, in_exam_audience
+from .services import audit, in_exam_audience, require_guest_eligible
 
 LIMIT = 1024 * 1024
 INVALID = "Use a password-protected exam .seb file up to 1 MiB and its 64-character Config Key."
@@ -126,6 +126,9 @@ def download(request, pk):
             inv = session_invite(request)
             if inv.exam_id != pk:
                 raise PermissionDenied()
+            if not Attempt.objects.filter(invitation=inv, exam=exam, status='in_progress',
+                                          deadline__gt=timezone.now()).exists():
+                require_guest_eligible(exam)
             rules = invitation_rules(inv)
         if rules.ends_at and rules.ends_at <= timezone.now():
             raise PermissionDenied()

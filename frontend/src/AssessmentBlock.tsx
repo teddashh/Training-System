@@ -8,6 +8,7 @@ import { api } from "./api";
 import { Badge, ErrorBox, Modal } from "./ui";
 import { appPath } from "./paths";
 import { examLearnerState } from "./examLearnerState";
+import { requiredExamLabel } from "./courseProgress";
 import { RetryCountdown, RetryMessage, type RetryInfo, type RetryStatus } from './RetryAvailability';
 
 export function AssessmentWindow({exam, now = Date.now()}: {exam: Pick<Assessment, "starts_at" | "ends_at">; now?: number}) {
@@ -84,7 +85,9 @@ export function PublishQuiz({exam, onChanged, courseUnpublished = false}: {
   if (!onChanged || (exam.published && !open) || !exam.can_manage || exam.audience === "invitation") return null;
   const effectiveAudience = exam.audience === 'all' ? audience : exam.audience;
   const message = t(effectiveAudience === "course"
-    ? exam.release === "after_completion"
+    ? exam.release === "required"
+      ? "Publish “{title}”? Learners must complete this course and pass this exam to qualify."
+    : exam.release === "after_completion"
       ? "Publish “{title}”? Participants gain access through this course when they complete it."
       : "Publish “{title}”? Approved participants of this course can take it."
     : effectiveAudience === "all"
@@ -130,7 +133,8 @@ export default function AssessmentBlock({course, onNavigate, variant = "full", o
 }) {
   const all = course.assessments || [];
   const manager = variant === "full" && course.can_manage;
-  const rows = all.filter(e => manager || e.available_to_me);
+  const rows = all.filter(e => manager || e.available_to_me ||
+    (e.release === 'required' && e.published && course.enrollment?.status === 'approved'));
   const summary = variant === "compact" && course.can_manage && all.length > 0;
   if (!rows.length && !summary) return null;
   return <section className={`course-assessment-block assessment-${variant}`} aria-label={t("Course assessment")} onClick={event => {
@@ -146,7 +150,11 @@ export default function AssessmentBlock({course, onNavigate, variant = "full", o
       const publish = !exam.published && exam.can_manage && exam.audience !== 'invitation' && !!onChanged;
       return <RetryCountdown value={exam} key={exam.id}>{status => <div className="assessment-summary">
       <strong>{exam.title}</strong>
-      {exam.available_to_me && exam.last_result?.status === 'pending_review' && <Badge tone="purple">{t('Awaiting grading')}</Badge>}
+      {exam.release === 'required'
+        ? <span className="required-exam"><Badge tone={manager ? "blue" : exam.has_passed ? "teal" : "amber"}>
+          {t(manager ? 'Required exam' : requiredExamLabel(exam, status.now))}
+        </Badge></span>
+        : exam.available_to_me && exam.last_result?.status === 'pending_review' && <Badge tone="purple">{t('Awaiting grading')}</Badge>}
       {manager && <>
         <Badge tone={exam.published ? "teal" : "neutral"}>{t(exam.published ? "Published" : "Draft")}</Badge>
         <InvitationOnlyNotice exam={exam}/>

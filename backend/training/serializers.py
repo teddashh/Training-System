@@ -277,6 +277,8 @@ class CourseSerializer(serializers.ModelSerializer):
         validate_policy(self.instance, data, self.context['request'].user)
         venue = data.get('venue', self.instance.venue if self.instance else 'online')
         mode = data.get('delivery_mode', self.instance.delivery_mode if self.instance else 'self_paced')
+        if self.instance and mode != self.instance.delivery_mode and self.instance.assessment_links.filter(release='required').exists():
+            raise serializers.ValidationError(translate('This required exam must stay linked to its course.'))
         if venue == 'onsite':
             if mode != 'scheduled':
                 raise serializers.ValidationError(translate('On-site courses require scheduled sessions.'))
@@ -628,6 +630,7 @@ class ExamSerializer(serializers.ModelSerializer):
     current_version = serializers.ReadOnlyField()
     course = serializers.PrimaryKeyRelatedField(queryset=Course.objects.all(), required=False, allow_null=True, write_only=True)
     courses = LinkedCoursesField(required=False)
+    required_training = serializers.BooleanField(required=False, write_only=True)
     release_after_completion = serializers.BooleanField(required=False, write_only=True)
     course_links = serializers.SerializerMethodField()
     available_to_me = serializers.SerializerMethodField()
@@ -638,7 +641,8 @@ class ExamSerializer(serializers.ModelSerializer):
     def get_course_links(self, obj):
         user = self.context['request'].user
         from .course_sessions import released
-        return [{'id': link.course_id, 'title': link.course.title, 'can_remove': can_link_course(user, link.course)}
+        return [{'id': link.course_id, 'title': link.course.title, 'can_remove': link.release != 'required' and can_link_course(user, link.course),
+                 **({'release': 'required'} if link.release == 'required' else {})}
                 for link in obj.assessment_links.all()
                 if (released(link.course) and not link.course.hidden) or manages_course(user, link.course) or manages_exam(user, obj)]
 
@@ -656,10 +660,11 @@ class ExamSerializer(serializers.ModelSerializer):
             cache[obj.pk] = list(obj.attempt_set.filter(identity__user=self.context['request'].user).order_by('number'))
         return cache[obj.pk]
 
-    def get_last_result(self, obj):
+    def get_last_result(self, obj, *, since=None):
         from django.utils import timezone
-        rows = [a for a in self.history(obj) if a.status != 'in_progress'
-                or ((a.reopen_count > 0 or a.style == 'standard') and a.deadline <= timezone.now())]
+        rows = [a for a in self.history(obj) if (since is None or a.started_at >= since) and (
+            a.status != 'in_progress' or ((a.reopen_count > 0 or a.style == 'standard')
+                                        and a.deadline and a.deadline <= timezone.now()))]
         if not rows:
             return None
         row = rows[-1]
@@ -668,8 +673,9 @@ class ExamSerializer(serializers.ModelSerializer):
                 'score': row.score if row.status == 'graded' else None,
                 'passed': row.passed if row.status == 'graded' else None}
 
-    def get_has_passed(self, obj):
-        return any(row.status == 'graded' and row.passed is True for row in self.history(obj))
+    def get_has_passed(self, obj, *, since=None):
+        return any(row.status == 'graded' and row.passed is True and (since is None or row.started_at >= since)
+                   for row in self.history(obj))
 
     def get_assignment_due_at(self, obj):
         from .models import LearningAssignment
@@ -729,7 +735,7 @@ class ExamSerializer(serializers.ModelSerializer):
             "course",
             "courses",
             "course_links",
-            "release_after_completion",
+            "release_after_completion", "required_training",
             "available_to_me",
             "last_result",
             "has_passed",
@@ -956,7 +962,8 @@ class ExamSerializer(serializers.ModelSerializer):
                 translate("Add questions before publishing.")
             )
         user = self.context['request'].user
-        current = {link.course_id: link.course for link in self.instance.assessment_links.all()} if self.instance else {}
+        links = list(self.instance.assessment_links.all()) if self.instance else []
+        current = {link.course_id: link.course for link in links}
         requested = {c.pk: c for c in data.get('courses', [])}
         if 'courses' in data:
             # Omitted, inaccessible existing links are preserved, including old clients.
@@ -970,21 +977,29 @@ class ExamSerializer(serializers.ModelSerializer):
         legacy = data.get('course')
         if legacy and legacy.pk not in current and not can_link_course(user, legacy):
             raise serializers.ValidationError(translate('You cannot link this course.'))
-        if 'release_after_completion' in data and (self.instance or (data['release_after_completion'] and (
-            legacy or published or audience != 'course' or not questions or len(requested) != 1
-        ))):
-            raise serializers.ValidationError({'release_after_completion': translate('You cannot link this course.')})
+        if any(link.release == 'required' for link in links) and (
+                audience != 'course' or (legacy and legacy.pk not in current)
+                or ('courses' in data and requested.keys() != current.keys())):
+            raise serializers.ValidationError(translate('This required exam must stay linked to its course.'))
+        for flag in ('release_after_completion', 'required_training'):
+            if flag in data and (self.instance or (data[flag] and (
+                legacy or published or audience != 'course' or not questions or len(requested) != 1
+                or (data.get('required_training') and data.get('release_after_completion'))
+            ))):
+                raise serializers.ValidationError({flag: translate('You cannot link this course.')})
         return data
 
     def create(self, data):
         links = data.pop("courses", [])
         release = 'immediate'
-        if data.pop('release_after_completion', False):
+        required = data.pop('required_training', False)
+        if data.pop('release_after_completion', False) or required:
             # perform_create holds the course lock. Recheck the current mode and owner before writing.
             course = Course.objects.filter(pk=links[0].pk, delivery_mode='self_paced').first()
             if not course or not manages_course(self.context['request'].user, course):
-                raise serializers.ValidationError({'release_after_completion': translate('You cannot link this course.')})
-            release = 'after_completion'
+                flag = 'required_training' if required else 'release_after_completion'
+                raise serializers.ValidationError({flag: translate('You cannot link this course.')})
+            release = 'required' if required else 'after_completion'
         legacy = data.pop("course", None)
         if legacy and legacy not in links:
             links.append(legacy)

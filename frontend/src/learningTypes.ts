@@ -1,3 +1,4 @@
+import type { qualificationLabels } from './courseProgress';
 export type Person = {id:number; name:string; job_title:string; department:string; active:boolean};
 export type Level = {id:number; name:string; position:number; revision:number};
 export type Cohort = {id:number; name:string; level:Level; supervisor:Person|null; size:number; capacity:number; revision:number};
@@ -12,7 +13,7 @@ export type LearningEvent = {
 export type Records = {
   person:Person;
   courses: {id:number; title:string; progress:number|null; attendance:string; completed_at:string|null; score:number|null;
-    grade:string|null; instructor?:{name:string; bio:string; expertise:string; office_hours:string}}[];
+    grade:string|null; qualification?:keyof typeof qualificationLabels; instructor?:{name:string; bio:string; expertise:string; office_hours:string}}[];
   exams: {exam_id:number; title:string; number:number; score:number; passed:boolean|null; graded_at:string|null; submitted_at:string|null}[];
   calendar: LearningEvent[];
 };

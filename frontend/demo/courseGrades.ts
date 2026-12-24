@@ -1,5 +1,6 @@
 import type { Course, GradingPolicy } from '../src/types.ts';
-import type { DemoEnrollment } from './data.ts';
+import type { qualificationLabels } from '../src/courseProgress.ts';
+import type { DemoAttempt, DemoEnrollment, DemoExam } from './data.ts';
 
 export function courseSections(course: Pick<Course, 'blocks' | 'package' | 'venue' | 'current_version'>, dates: Partial<Record<string, string>> = {}) {
   if (course.package || course.venue === 'onsite') return [];
@@ -33,8 +34,50 @@ export function normalizePolicy(input: unknown, examIds: number[]): GradingPolic
     ranges:bands.map(({label,minimum}) => ({label:label.trim(), minimum})).sort((a,b) => b.minimum-a.minimum)};
 }
 
+export function afterStudy(attempt: DemoAttempt, completed: string | null | undefined) {
+  return !!completed && Date.parse(attempt.started_at) >= Date.parse(completed);
+}
+
+export function requiredByCourse(exams: DemoExam[]) {
+  const courses = new Map<number, Set<number>>();
+  for (const {id,published,requiredCourse} of exams) {
+    if (!published || requiredCourse === undefined) continue;
+    const ids = courses.get(requiredCourse);
+    if (ids) ids.add(id);
+    else courses.set(requiredCourse,new Set([id]));
+  }
+  return courses;
+}
+
+export function qualification(row: DemoEnrollment | undefined, required: Set<number> | undefined,
+    attempts: DemoAttempt[]): {state:keyof typeof qualificationLabels | null; earnedAt:string | null} {
+  if (!required?.size || row?.status !== 'approved') return {state:null, earnedAt:null};
+  if (!row.completed_at) return {state:'study', earnedAt:null};
+  const passed = new Map<number,string>();
+  const review = new Set<number>(), failed = new Set<number>();
+  for (const attempt of attempts) {
+    const id = attempt.exam_id;
+    if (attempt.user_id !== row.user_id || !required.has(id) || !afterStudy(attempt,row.completed_at)) continue;
+    if (attempt.status === 'pending_review') review.add(id);
+    if (attempt.status !== 'graded') continue;
+    if (!attempt.passed) failed.add(id);
+    else {
+      const earned = attempt.submitted_at || row.completed_at, prior = passed.get(id);
+      if (!prior || Date.parse(earned) < Date.parse(prior)) passed.set(id,earned);
+    }
+  }
+  const missing = [...required].filter(id => !passed.has(id));
+  if (!missing.length) {
+    // Later retakes do not move the first date on which every required paper had a pass.
+    const earnedAt = [...passed.values()].reduce((a,b) => Date.parse(a) > Date.parse(b) ? a : b);
+    return {state:'qualified', earnedAt};
+  }
+  if (missing.some(id => review.has(id))) return {state:'review', earnedAt:null};
+  return {state:missing.some(id => failed.has(id)) ? 'retake' : 'exam', earnedAt:null};
+}
+
 export function gradeRow(row: DemoEnrollment, policy: GradingPolicy | null, modules: ReturnType<typeof courseSections>,
-    scores: Record<number, number>) {
+    scores: Record<number, number>, required?: Set<number>, attempts: DemoAttempt[] = []) {
   const progress = row.progress_known === false ? null : row.progress;
   let score: number|null = null, grade: string|null = null;
   if (policy && (!policy.course_weight || progress !== null) && policy.exams.every(exam => scores[exam.id] != null)) {
@@ -43,14 +86,15 @@ export function gradeRow(row: DemoEnrollment, policy: GradingPolicy | null, modu
     grade = policy.ranges.find(band => score! >= band.minimum)?.label ?? null;
   }
   return {username:row.username, person:row.person, session:row.session?.title || '', progress, completed_at:row.completed_at,
-    score, grade, modules, scores};
+    score, grade, modules, scores, qualification:qualification(row,required,attempts).state};
 }
 
-export function gradeCsv(id: number, rows: ReturnType<typeof gradeRow>[], policy: GradingPolicy | null) {
+export function gradeCsv(id: number, rows: ReturnType<typeof gradeRow>[], policy: GradingPolicy | null, required: boolean) {
   const columns = ['username', 'person', 'session', 'progress', 'completed_at', 'score', 'grade'] as const;
   const ids = policy?.exams.map(item => item.id) || [];
-  const values = rows.map(row => [...columns.map(key => row[key]), JSON.stringify(row.modules), ...ids.map(key => row.scores[key])]);
-  const records = [[...columns, 'modules', ...ids.map(pk => 'exam_' + pk)], ...values];
+  const values = rows.map(row => [...columns.map(key => row[key]), JSON.stringify(row.modules),
+    ...ids.map(key => row.scores[key]), ...(required ? [row.qualification] : [])]);
+  const records = [[...columns, 'modules', ...ids.map(pk => 'exam_' + pk), ...(required ? ['qualification'] : [])], ...values];
   return reportCsv('course-' + id + '-grades.csv', records);
 }
 

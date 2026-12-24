@@ -34,7 +34,7 @@ export type DemoBankQuestion = Question & {
   id: number; category: string; topic: string; language: string; tags: string[];
   archived: boolean; updated_at: string;
 };
-export type DemoExam = Exam & { completionCourses?: number[] };
+export type DemoExam = Exam & { completionCourses?: number[]; requiredCourse?: number };
 
 export function newDemoExam(id:number, now:number):DemoExam {
   return {

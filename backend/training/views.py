@@ -330,12 +330,14 @@ class Courses(viewsets.ModelViewSet):
             form.is_valid(raise_exception=True)
             if request.method == 'PATCH' and not any(key in form.validated_data for key in ('release', 'allow_before_session_end')):
                 raise ValidationError({'release': [form.fields['release'].error_messages['required']]})
-            from .assessments import require_release
+            from .assessments import check_requirement_change, require_release
             require_release(course, form.validated_data.get('release'))
             exam = get_object_or_404(Exam.objects.select_for_update(no_key=True), pk=form.validated_data['exam'])
             attach = form.validated_data.get('attach', True)
             if request.method == 'PATCH':
                 link = get_object_or_404(CourseAssessment, course=course, exam=exam)
+                link.exam = exam
+                check_requirement_change(request.user, link, form.validated_data.get('release'))
                 changed = []
                 for field in ('release', 'allow_before_session_end'):
                     if field in form.validated_data and getattr(link, field) != form.validated_data[field]:
@@ -351,15 +353,19 @@ class Courses(viewsets.ModelViewSet):
                             publish=form.validated_data.get('publish', False),
                             allow_before_session_end=form.validated_data.get('allow_before_session_end'))
             elif request.method == 'POST':
+                if exam.assessment_links.filter(release='required').exists():
+                    raise ValidationError(translate('This required exam must stay linked to its course.'))
                 deleted, _ = CourseAssessment.objects.filter(course=course, exam=exam).delete()
                 if deleted:
                     audit(request.user, 'course.assessment_detached', course.pk, {'exam': exam.pk})
-        from .assessments import exam_queryset, option
+        from .assessments import exam_queryset, option, requirement_history
         from .services import exam_audience_sets
         membership = exam_audience_sets(request.user, refresh_completion=False)
         linked, available = [], []
-        for exam in exam_queryset(request.user).order_by('title', 'id'):
+        for exam in requirement_history(exam_queryset(request.user)).order_by('title', 'id'):
             linked_here = any(link.course_id == course.pk for link in exam.assessment_links.all())
+            if not linked_here and any(link.release == 'required' for link in exam.assessment_links.all()):
+                continue
             if not linked_here and exam.audience == 'invitation' and not manages_exam(request.user, exam):
                 continue
             (linked if linked_here else available).append(option(exam, request.user, course.pk, membership))
@@ -882,14 +888,20 @@ def guest_info(inv, request=None, *, include_materials=True):
     from .guest_materials import guest_rows
     from .invitation_rules import invitation_rules
     rules = invitation_rules(inv)
-    budget = AttemptBudget.objects.filter(exam=inv.exam, identity=inv.identity).first()
+    required = inv.exam.assessment_links.filter(release='required').exists()
+    history = Attempt.objects.filter(exam=inv.exam, identity=inv.identity)
+    if required:
+        history = history.filter(invitation=inv)
+    budget = None if required else AttemptBudget.objects.filter(exam=inv.exam, identity=inv.identity).first()
     from .attempt_rounds import round_status
     now = timezone.now()
-    attempts = list(Attempt.objects.filter(exam=inv.exam, identity=inv.identity).only(
+    attempts = list(history.only(
         'id', 'number', 'status', 'reopen_count', 'style', 'deadline', 'started_at', 'graded_at', 'score', 'passed',
     ).order_by('number'))
+    if required and not attempts:
+        raise PermissionDenied(translate('Sign in and complete the required course before taking this exam.'))
     allowance = round_status(inv.exam, budget, now, history=attempts, rules=rules)
-    remaining = allowance['attempts_remaining']
+    remaining = 0 if required else allowance['attempts_remaining']
     submitted = [a for a in attempts if a.status != 'in_progress' or a.reopen_count or a.style == 'standard']
     last_started_at = submitted[-1].started_at if submitted else None
     active = next((a for a in reversed(attempts) if a.status == 'in_progress' and (a.reopen_count > 0 or a.style == 'standard') and a.deadline > now), None)
@@ -920,7 +932,7 @@ def guest_info(inv, request=None, *, include_materials=True):
         "round_awaiting_grading": allowance['round_awaiting_grading'],
         "allow_skip": inv.exam.allow_skip,
         "allow_response_review": inv.exam.allow_response_review,
-        "next_attempt_at": eligible,
+        "next_attempt_at": None if required else eligible,
         "server_time": now,
         "active_attempt_id": str(active.pk) if active else None,
         "last_result": {'id': str(last.pk), 'status': last.status, 'style': last.style,
@@ -928,7 +940,7 @@ def guest_info(inv, request=None, *, include_materials=True):
                         'passed': last.passed if last.status == 'graded' else None} if last else None,
         "has_passed": any(a.status == 'graded' and a.passed is True for a in attempts),
         "remaining": remaining if inv.general_id else min(remaining, invitation_remaining),
-        "invitation_remaining": invitation_remaining,
+        "invitation_remaining": 0 if required else invitation_remaining,
         "recipient": inv.identity.label,
         "general": bool(inv.general_id),
         "materials": guest_rows(request, inv) if include_materials else [],
@@ -970,6 +982,9 @@ def accessible_attempt(request, attempt):
         inv = session_invite(request)
         if inv.identity_id != attempt.identity_id or inv.exam_id != attempt.exam_id:
             raise PermissionDenied()
+        if inv.pk != attempt.invitation_id:
+            from .services import require_guest_eligible
+            require_guest_eligible(attempt.exam)
     if attempt.status == "in_progress" and attempt.exam.seb_mode != "off":
         from .seb import require_seb
         require_seb(request, attempt.exam, attempt=attempt)

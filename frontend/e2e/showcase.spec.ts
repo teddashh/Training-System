@@ -236,12 +236,12 @@ test('completion unlocks the separate, shuffled exam with a reviewable submitted
 const bank: {prompt:string;choices:string[];answer:number;explanation:string}[] =
     JSON.parse(readFileSync(root+'demo/showcase/finals.json','utf8'))['demo-handover'].questions;
 
-async function sitHandoverExam(page: Page) {
+async function sitHandoverExam(page: Page, questions = bank) {
   const sheet = page.locator('.question-paper');
-  for (let i=0;i<5;i++) {
-    await expect(sheet.getByRole('radio')).toHaveCount(4);
+  for (let i=0;i<questions.length;i++) {
+    await expect(sheet.getByRole('radio')).toHaveCount(questions[0].choices.length);
     const prompt = await sheet.innerText();
-    const current = bank.find(q=>prompt.includes(q.prompt))!;
+    const current = questions.find(q=>prompt.includes(q.prompt))!;
     expect(current).toBeDefined();
     await sheet.getByText(current.choices[current.answer],{exact:true}).click();
     await expect(sheet).not.toContainText('Correct answer');
@@ -333,6 +333,49 @@ test('course managers link two papers and learners see both unlocked papers afte
   await expect(card.locator('.exam-start')).toHaveCount(2);
   await card.locator('.final-exam').filter({hasText:extra}).locator('.exam-start').click();
   await expect(page.getByRole('dialog')).toContainText(extra);
+});
+
+test('a mandatory Taiwan starter course reaches qualified status through the demo learner workspace', async ({page}) => {
+  test.setTimeout(90_000);
+  const title = '製造現場的跨班交接與工單追蹤';
+  const items = JSON.parse(readFileSync(root+'../shared/curriculum/TW.json','utf8'));
+  const paper = items.find((item: {title: string}) => item.title === title);
+  const workspace = (path: string) => url+'?lang=en&route='+encodeURIComponent(base+path);
+  await page.goto(workspace('settings'));
+  await page.getByRole('button',{name:'Browse courses'}).click();
+  const catalog = page.getByRole('dialog');
+  await catalog.getByLabel('Country').selectOption('TW');
+  const row = catalog.locator('article').filter({hasText:title});
+  await row.getByRole('checkbox').check();
+  await catalog.getByRole('checkbox',{name:'Require a passing exam for training completion'}).check();
+  await catalog.getByRole('button',{name:'Add drafts (1)'}).click();
+  await row.getByRole('button',{name:'Edit course',exact:true}).click();
+  const link = page.locator('.assessment-link').filter({hasText:title});
+  await expect(link.getByText('Required exam',{exact:true})).toBeVisible();
+  const id = new URL(page.url()).searchParams.get('course');
+  expect(id).toBeTruthy();
+  await link.getByRole('button',{name:'Publish quiz',exact:true}).click();
+  await page.getByRole('dialog',{name:'Publish quiz',exact:true}).getByRole('button',{name:'Publish quiz'}).click();
+  await expect(link.getByText('Published',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Publish course',exact:true}).click();
+  await expect(link).toHaveCount(0);
+  await page.goto(url);
+  await page.locator('.demo-bar select').selectOption('learner');
+  await expect(page.locator('.case-grid article')).toHaveCount(4);
+  await page.setViewportSize({width:390,height:844});
+  await page.goto(workspace('courses?course='+id+'&action=learn'));
+  const lesson = page.locator('.lesson-content');
+  await expect(lesson).toContainText('先把數量對起來');
+  await expect(lesson.locator('.required-exam')).toContainText('Complete the course to unlock');
+  await lesson.getByRole('button',{name:'Mark as completed'}).click();
+  await lesson.getByRole('link',{name:'Take assessment'}).click();
+  await page.getByRole('dialog',{name:'Exam instructions'}).getByRole('button',{name:'Start exam'}).click();
+  await sitHandoverExam(page, paper.questions);
+  await page.goto(workspace('my-training'));
+  const card = page.locator('.course-card').filter({hasText:title});
+  await expect(card).toContainText('Training completed');
+  await card.getByRole('button',{name:'My course progress'}).click();
+  await expect(page.getByRole('dialog').getByText('Qualified',{exact:true})).toBeVisible();
 });
 
 test('an instructor adds a Taiwan pair once, then publishes its exam independently in the course editor',async({page})=>{

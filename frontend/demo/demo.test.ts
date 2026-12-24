@@ -2137,3 +2137,235 @@ test('direct and course grants use the current person, never cached author eligi
   paper.audience='invitation';
   assert.equal(route('POST',path+'start/').status,403);
 });
+
+const requiredPaper = {
+  title:'Release inspection', style:'standard', audience:'course', courses:[9], required_training:true,
+  questions:[{type:'single',description:'Which lot can ship?',options:['Released','Held'],solution:[0],points:20}],
+};
+
+test('mandatory exams are dedicated to one self-paced course and cannot be shared or silently detached', async()=>{
+  const {state,call,route}=setup();
+  const count=state.data.exams.length;
+  for (const invalid of [{required_training:'true'},{release_after_completion:true},{courses:[]},{courses:[7]},{courses:[9,10]},
+      {course:9},{published:true},{audience:'all'},{questions:[]}])
+    assert.equal(route('POST','exams/',undefined,{...requiredPaper,...invalid}).status,400);
+  assert.equal(state.data.exams.length,count);
+  const {id:exam}=await call<Exam>('exams/','POST',requiredPaper);
+  const path='courses/9/assessments/', paper='exams/'+exam+'/';
+  const get=async()=>(await call<{linked:Course['assessments']}>(path)).linked.find(q=>q.id===exam)!;
+  assert.equal((await get()).release,'required');
+  const link=(await call<Exam>(paper)).course_links[0];
+  assert.equal(link.can_remove,false);
+  assert.equal(link.release,'required');
+  assert.equal(route('POST',path,undefined,{exam,attach:false}).status,400);
+  assert.equal(route('POST',path,undefined,{exam,publish:true}).status,400);
+  assert.equal(route('POST','courses/10/assessments/',undefined,{exam}).status,400);
+  for (const changes of [{required_training:false},{course:10},{courses:[]},{courses:[9,10]},{audience:'all'}])
+    assert.equal(route('PATCH',paper,undefined,{title:'Updated',...changes}).status,400);
+  await call(path,'PATCH',{exam,release:'after_completion'});
+  assert.equal((await get()).release,'after_completion');
+  await call(path,'PATCH',{exam,release:'required'});
+  await call(paper,'PATCH',{published:true});
+  await call(path,'PATCH',{exam,release:'required'});
+  assert.equal(route('PATCH',path,undefined,{exam,release:'immediate'}).status,400);
+  assert.equal(route('POST','general-invitations/',undefined,{exam}).status,400);
+  const overview=await call<TrainingOverview>('courses/9/training/');
+  assert.equal(overview.quizzes.find(q=>q.id===exam)?.release,'required');
+});
+
+test('mandatory conversion rejects existing attempts, invitations and shared or published exams',async()=>{
+  const {state,call,route}=setup();
+  const {id:exam}=await call<Exam>('exams/','POST',{...requiredPaper,required_training:false});
+  const path='courses/9/assessments/';
+  const convert=()=>route('PATCH',path,undefined,{exam,release:'required'}).status;
+  const locked=async()=>(await call<{linked:{id:number;requirement_locked:boolean}[]}>(path))
+    .linked.find(q=>q.id===exam)!.requirement_locked;
+  const paper=state.data.exams.at(-1)!;
+  paper.courses.push(10);
+  assert.equal(convert(),400);
+  paper.courses.pop();
+  paper.published=true;
+  assert.equal(convert(),400);
+  paper.published=false;
+  assert.equal(await locked(),false);
+  state.data.attempts.push({...state.data.attempts[0],exam_id:exam});
+  assert.equal(await locked(),true);
+  assert.equal(convert(),400);
+  state.data.attempts.pop();
+  state.data.generalInvitations.push({...state.data.generalInvitations[0],exam});
+  assert.equal(await locked(),true);
+  assert.equal(convert(),400);
+  state.data.generalInvitations.pop();
+  assert.equal(convert(),200);
+});
+
+test('mandatory curriculum requires study before assessment, ignores grants, and reports only current proof of qualification',async()=>{
+  const {state,call,route,now}=setup();
+  const selection={country:'TW',ids:['quality-hold']};
+  assert.equal(route('POST','settings/curriculum/',undefined,{...selection,required_training:'false'}).status,400);
+  await call('settings/curriculum/','POST',{...selection,required_training:true});
+  const course=state.data.courses.at(-1)!, exam=state.data.exams.at(-1)!;
+  const path='courses/'+course.id+'/', paper='exams/'+exam.id+'/';
+  await call(path,'PATCH',{published:true});
+  await call(paper,'PATCH',{published:true});
+  const download=()=>route('GET',path+'grades/',new URLSearchParams('csv=1')).text();
+  const mine=async()=>(await call<{rows:{qualification:string}[]}>(path+'grades/?mine=1')).rows[0].qualification;
+  state.switchView('learner');
+  state.data.assignments.push({...state.data.assignments[0],kind:'exam',target_id:exam.id,user_id:3,available:true});
+  assert.equal((await call<Course>(path)).assessments.length,0);
+  assert.equal(route('POST',paper+'start/').status,403);
+  await call(path+'enroll/','POST');
+  const [locked]=(await call<Course>(path)).assessments;
+  assert.equal(locked.release,'required');
+  assert.equal(locked.available_to_me,false);
+  assert.equal('questions' in locked,false);
+  assert.equal(await mine(),'study');
+  assert.equal(route('POST',paper+'start/').status,403);
+  await call(path+'complete/','POST');
+  assert.equal(await mine(),'exam');
+  const first=await call<Attempt>(paper+'start/','POST');
+  await call('attempts/'+first.id+'/','POST',{answers:{}});
+  assert.equal(await mine(),'retake');
+  const second=await call<Attempt>(paper+'start/','POST');
+  const attempt=state.data.attempts.find(a=>a.id===second.id)!;
+  const answers=Object.fromEntries(attempt.questions.map(q=>[q.id,q.solution]));
+  await call('attempts/'+second.id+'/','POST',{answers});
+  assert.equal(await mine(),'qualified');
+  state.switchView('admin');
+  const csv=await download();
+  assert.match(csv.split('\r\n')[0],/,"qualification"$/);
+  assert.match(csv.trim(),/,"qualified"$/);
+  state.switchView('learner');
+  attempt.status='pending_review';
+  assert.equal(await mine(),'review');
+  attempt.status='graded';
+  for (const row of state.data.attempts.filter(a=>a.exam_id===exam.id)) row.started_at=new Date(now-1000).toISOString();
+  const [reset]=(await call<Course>(path)).assessments;
+  assert.equal(reset.has_passed,false);
+  assert.equal(reset.last_result,null);
+  assert.equal(reset.attempts_remaining,0);
+  assert.equal(await mine(),'exam');
+});
+
+test('mandatory exams stay outside guest training links and count together only after publication', async()=>{
+  const {state,call,route}=setup();
+  const path='courses/9/';
+  const one=await call<Exam>('exams/','POST',requiredPaper);
+  const two=await call<Exam>('exams/','POST',requiredPaper);
+  const download=()=>route('GET',path+'grades/',new URLSearchParams('csv=1')).text();
+  assert.doesNotMatch(await download(),/"qualification"/);
+  await call('exams/'+one.id+'/','PATCH',{published:true});
+  const link=await route('POST',path+'links/',undefined,{materials:'always',max_attempts:2,days:90}).json();
+  await call('guest/training/exchange/','POST',{token:link.id});
+  await call('guest/email/request/','POST',{email:'visitor@example.test'});
+  const verified=await call<{quizzes:{exam_id:number}[]}>('guest/email/verify/','POST',{code:'123456'});
+  assert.ok(!verified.quizzes.some(q=>q.exam_id===one.id));
+  assert.equal(route('POST','guest/training/quiz/',undefined,{exam:one.id}).status,403);
+  await call('guest/end/','POST');
+  state.switchView('learner');
+  await call(path+'enroll/','POST');
+  state.data.enrollments.at(-1)!.completed_at=new Date(state.data.attempts[0].started_at).toISOString();
+  state.data.attempts.push({...state.data.attempts[0],exam_id:one.id,user_id:3,status:'graded',passed:true});
+  const mine=async()=>(await call<{rows:{qualification:string}[]}>(path+'grades/?mine=1')).rows[0].qualification;
+  assert.equal(await mine(),'qualified');
+  state.data.exams.find(e=>e.id===two.id)!.published=true;
+  assert.equal(await mine(),'exam');
+  state.data.attempts.push({...state.data.attempts.at(-1)!,exam_id:two.id});
+  assert.equal(await mine(),'qualified');
+});
+
+test('mandatory attempt read, heartbeat, resume and writes stop after revocation while unrelated grades stay independent',async()=>{
+  const {state,call,route}=setup();
+  await call('settings/curriculum/','POST',{country:'TW',ids:['quality-hold'],required_training:true});
+  const course=state.data.courses.at(-1)!, exam=state.data.exams.at(-1)!;
+  course.published=true;
+  const path='courses/'+course.id+'/', start='exams/'+exam.id+'/start/';
+  state.switchView('learner');
+  await call(path+'enroll/','POST');
+  const report=await call<{rows:{qualification:string|null}[]}>(path+'grades/?mine=1');
+  assert.equal(report.rows[0].qualification,null);
+  exam.published=true;
+  await call(path+'complete/','POST');
+  const seat=state.data.enrollments.find(r=>r.course===course.id&&r.user_id===state.data.userId)!;
+  const attempt=await call<Attempt>(start,'POST');
+  const url='attempts/'+attempt.id+'/';
+  seat.status='removed';
+  for (const [method,api] of [['POST',start],['GET',url],['POST',url+'heartbeat/'],['PATCH',url],['POST',url]]) {
+    assert.equal(route(method,api,undefined,{answer_revision:attempt.answer_revision,answers:{}}).status,403);
+  }
+  assert.equal(state.data.attempts.find(a=>a.id===attempt.id)?.status,'in_progress');
+  seat.status='approved';
+  assert.equal((await call<Attempt>(start,'POST')).id,attempt.id);
+});
+
+test('mandatory course prerequisites do not use a pass from before current study', async()=>{
+  const {state,call,now}=setup();
+  await call('settings/curriculum/','POST',{country:'TW',ids:['quality-hold'],required_training:true});
+  const course=state.data.courses.at(-1)!, exam=state.data.exams.at(-1)!;
+  course.published=exam.published=true;
+  const next=await call<Course>('courses/','POST',{title:'Advanced',published:true,prerequisite:course.id,require_exam_pass:true});
+  state.switchView('learner');
+  await call('courses/'+course.id+'/enroll/','POST');
+  await call('courses/'+course.id+'/complete/','POST');
+  const result={...state.data.attempts[0],exam_id:exam.id,user_id:3,status:'graded',passed:true,started_at:new Date(now-1000).toISOString()};
+  state.data.attempts.push(result);
+  const blocked=async()=>(await call<Course>('courses/'+next.id+'/')).enrollment_block;
+  assert.equal(await blocked(),'passes');
+  result.started_at=new Date(now).toISOString();
+  assert.equal(await blocked(),null);
+});
+
+test('mandatory assignments and personal records follow qualification without overwriting the study timestamp', async()=>{
+  const {state,call,now}=setup();
+  await call('settings/curriculum/','POST',{country:'TW',ids:['quality-hold'],required_training:true});
+  const course=state.data.courses.at(-1)!, first=state.data.exams.at(-1)!;
+  const second=await call<Exam>('exams/','POST',{...requiredPaper,courses:[course.id]});
+  course.published=first.published=true;
+  await call('exams/'+second.id+'/','PATCH',{published:true});
+  const assignment={...state.data.assignments[0],id:100,kind:'course',target_id:course.id,user_id:3,available:true,
+    due_at:new Date(now-1000).toISOString()};
+  state.data.assignments.push(assignment);
+  type Row={id:number;qualification?:string;status:string;completed_at:string|null;overdue:boolean};
+  const assigned=async(report=false)=>(await call<Row[]>('assignments/'+(report?'?report=1':''))).find(a=>a.id===assignment.id)!;
+  const records=async()=>(await call<{courses:Row[]}>('learning/records/3/')).courses;
+  const record=async()=>(await records()).find(c=>c.id===course.id)!;
+  state.switchView('learner');
+  const path='courses/'+course.id+'/';
+  assert.equal('qualification' in await assigned(),false);
+  await call(path+'enroll/','POST');
+  assert.equal((await assigned()).qualification,'study');
+  assert.equal((await record()).qualification,'study');
+  assert.ok((await records()).filter(c=>c.id!==course.id).every(row=>!('qualification' in row)));
+  assert.ok((await call<Row[]>('assignments/')).filter(a=>a.id!==assignment.id).every(row=>!('qualification' in row)));
+  await call(path+'complete/','POST');
+  const study=new Date(now).toISOString(), last=new Date(now+5000).toISOString();
+  const attempt={...state.data.attempts[0],user_id:3,exam_id:first.id,started_at:study,submitted_at:study,status:'graded',passed:true};
+  state.data.attempts.push(attempt,{...attempt,exam_id:second.id,user_id:4},
+    {...attempt,exam_id:second.id,started_at:new Date(now-1000).toISOString()});
+  const check=async(qualification:string,status:string,date:string|null=null)=>{
+    const a=await assigned(), c=await record();
+    assert.equal(a.qualification,qualification);
+    assert.equal(a.status,status);
+    assert.equal(a.completed_at,date);
+    assert.equal(a.overdue,date===null);
+    assert.equal(c.qualification,qualification);
+    assert.equal(c.completed_at,study);
+  };
+  await check('exam','in_progress');
+  state.data.attempts.push({...attempt,exam_id:second.id,passed:false});
+  await check('retake','in_progress');
+  const final={...attempt,exam_id:second.id,status:'pending_review',submitted_at:last};
+  state.data.attempts.push(final);
+  await check('review','pending_review');
+  final.status='graded';
+  await check('qualified','completed',last);
+  state.data.attempts.unshift({...final,submitted_at:new Date(now+10000).toISOString()});
+  await check('qualified','completed',last);
+  state.switchView('admin');
+  assert.equal((await assigned(true)).completed_at,last);
+  assert.equal((await record()).qualification,'qualified');
+  state.data.enrollments.find(e=>e.course===course.id&&e.user_id===3)!.status='removed';
+  assert.equal((await assigned(true)).completed_at,null);
+  assert.equal('qualification' in await assigned(true),false);
+  assert.equal((await record()),undefined);
+});

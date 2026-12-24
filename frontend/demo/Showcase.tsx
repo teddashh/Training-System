@@ -101,7 +101,7 @@ export default function Showcase({state}: {state: DemoState}) {
             {course.assessments.filter(e => e.published && e.available_to_me)
               .map(exam => <FinalExam key={exam.id} exam={exam} />)}
             {!course.enrollment?.completed_at && state.data.exams.some(e =>
-              e.published && e.courses.includes(course.id) && e.completionCourses?.includes(course.id)) &&
+              e.published && e.courses.includes(course.id) && (e.requiredCourse === course.id || e.completionCourses?.includes(course.id))) &&
               <div className="final-exam">
                 <strong><LockKeyhole size={16}/>{t('End-of-course exam')}</strong>
                 <span>{t('Complete and close the course to unlock the exam.')}</span>

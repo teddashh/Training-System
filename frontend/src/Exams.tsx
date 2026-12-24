@@ -12,6 +12,7 @@ import ActionMenu from "./ActionMenu";
 import DuplicateTraining from "./DuplicateTraining";
 import { DeleteTraining } from "./TrainingLifecycle";
 import { AssessmentWindow, ExamLearnerActions } from "./AssessmentBlock";
+import { canInvite } from './invitationExam';
 import { examLearnerState, isRetake } from "./examLearnerState";
 import { GradingGuideEditor } from "./GradingGuide";
 import QuestionFigureEditor from "./QuestionFigureEditor";
@@ -76,6 +77,7 @@ function ExamEditorForm({
   const [linkOptions, setLinkOptions] = useState<Pick<Course, "id" | "title" | "published">[]>(courses.filter(c => c.can_manage));
   useEffect(() => { api<typeof linkOptions>("exams/link-options/").then(setLinkOptions).catch(e => setError(e.message)); }, []);
   const [style, setStyle] = useState(examStyle(exam?.style));
+  const mandatory = exam?.course_links?.some(link => link.release === 'required');
   const [audience, setAudience] = useState<Exam["audience"]>(
     exam?.audience || (initialCourseId ? "course" : "all"),
   );
@@ -264,17 +266,17 @@ function ExamEditorForm({
               {linkedCourses.map(id => {
                 const course = linkOptions.find(c => c.id === id) || exam?.course_links.find(c => c.id === id) || courses.find(c => c.id === id);
                 return <span className="badge neutral" key={id}>{course?.title || t("Current linked course")}
-                  {linkOptions.some(c => c.id === id) && <button type="button" className="icon-btn" aria-label={t("Remove {title}", {title: course?.title || String(id)})} onClick={() => setLinkedCourses(ids => ids.filter(value => value !== id))}>×</button>}
+                  {!mandatory && linkOptions.some(c => c.id === id) && <button type="button" className="icon-btn" aria-label={t("Remove {title}", {title: course?.title || String(id)})} onClick={() => setLinkedCourses(ids => ids.filter(value => value !== id))}>×</button>}
                 </span>;
               })}
             </div>
-            {linkedCourses.length > 0 && <p className="muted">{t(audience === "invitation" ? "Invitation only: participants of linked courses can't take this exam." : audience === "course" ? "Approved participants of linked courses can take this exam." : audience === "all" ? "Everyone with an account can take this exam once it is published, not only course participants." : "Approved participants of linked courses can also take this exam.")}</p>}
-            <label>{t("Add course")}
+            {linkedCourses.length > 0 && <p className="muted">{t(mandatory ? "Learners must complete the course, then pass this exam. The requirement locks after the first attempt." : audience === "invitation" ? "Invitation only: participants of linked courses can't take this exam." : audience === "course" ? "Approved participants of linked courses can take this exam." : audience === "all" ? "Everyone with an account can take this exam once it is published, not only course participants." : "Approved participants of linked courses can also take this exam.")}</p>}
+            {!mandatory && <label>{t("Add course")}
               <select value="" onChange={e => { if (e.target.value) setLinkedCourses(ids => [...ids, Number(e.target.value)]); }}>
                 <option value="">{t("Choose a course")}</option>
                 {linkOptions.filter(c => !linkedCourses.includes(c.id)).map(c => <option key={c.id} value={c.id}>{c.title}</option>)}
               </select>
-            </label>
+            </label>}
           </div>
           <label>
             {t("Minutes allowed") + " "}
@@ -325,15 +327,15 @@ function ExamEditorForm({
         <div className="form-section">
           <h3>{t("Exam audience")}</h3>
           <p>
-            {t(
-              "Applies to new attempts; invitations and active attempts keep access.",
-            )}
+            {t(mandatory ? "Only learners who complete this course can take the required exam." :
+              "Applies to new attempts; invitations and active attempts keep access.")}
           </p>
         </div>
         <label>
           {t("Audience")}
           <select
             aria-label={t("Audience")}
+            disabled={mandatory}
             value={audience}
             onChange={(e) => setAudience(e.target.value as Exam["audience"])}
           >
@@ -355,7 +357,7 @@ function ExamEditorForm({
             ))}
           </select>
         </label>
-        {audience === "course" && <>
+        {audience === "course" && !mandatory && <>
           <p className="field-hint">{t("Approved participants of the linked courses can take it, plus anyone you assign or invite.")}</p>
           {!linkedCourses.length && <p className="field-hint">{t("Link a course, or only people you assign or invite can take it.")}</p>}
         </>}
@@ -782,6 +784,7 @@ export default function Exams({
                 <div className="exam-main">
                   <div className="exam-title"><h2>{exam.title}</h2>
                     {!exam.published && <Badge tone="neutral">{t('Draft')}</Badge>}
+                    {exam.course_links?.some(link => link.release === 'required') && <Badge tone="blue">{t('Required exam')}</Badge>}
                     {!manage && exam.last_result?.status === 'pending_review' && <Badge tone="purple">{t('Awaiting grading')}</Badge>}
                   </div>
                   {exam.can_manage && exam.record_id && <p className="muted"><RecordIdentity record={exam} /></p>}
@@ -812,7 +815,7 @@ export default function Exams({
                       {exam.published && <button type="button" onClick={() => {setError(''); setKey(''); setOperation('limit');
                         setLimit(exam.max_attempts); setOpens(toLocalDateTime(new Date().toISOString()));
                         setExpires(exam.ends_at ? toLocalDateTime(exam.ends_at) : ''); setBudget(exam);}}>{t('Individual attempt limits')}</button>}
-                      {exam.published && user.access.invitations && <button type="button" onClick={() => go(`/invitations?exam=${exam.id}`)}>{t('Invite guest')}</button>}
+                      {exam.published && user.access.invitations && canInvite(exam) && <button type="button" onClick={() => go(`/invitations?exam=${exam.id}`)}>{t('Invite guest')}</button>}
                       <DeleteTraining kind="exam" target={exam} onDeleted={onSaved} />
                       </>}
                     </ActionMenu>

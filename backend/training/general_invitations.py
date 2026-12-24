@@ -31,7 +31,7 @@ from .models import (
 )
 from .runtime_settings import mail_enabled
 from .serializers import ExamSerializer
-from .services import audit, hash_token, identity_for_user
+from .services import audit, hash_token, identity_for_user, require_guest_eligible
 
 
 def general_token(link):
@@ -44,6 +44,7 @@ def check_general(link, *, require_mail=True):
     closing = general_rules(link).ends_at
     if link.revoked or (closing and closing <= timezone.now()):
         raise PermissionDenied(translate("This invitation is expired or disabled."))
+    require_guest_eligible(link.exam)
     if require_mail and not mail_enabled():
         raise ValidationError(translate("Email is off."))
 
@@ -198,6 +199,7 @@ class GeneralInvitations(viewsets.GenericViewSet):
         values = data.validated_data
         exam = get_object_or_404(Exam.objects.select_for_update(no_key=True), pk=values["exam"])
         require_invite(request.user, exam)
+        require_guest_eligible(exam)
         if not mail_enabled():
             raise ValidationError(translate("Email is off."))
         rules = {}

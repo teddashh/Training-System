@@ -3,7 +3,7 @@ import secrets
 from datetime import timedelta
 
 from django.db import transaction
-from django.db.models import F, Max, Q
+from django.db.models import F, FilteredRelation, Max, Q, Value
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
@@ -13,6 +13,7 @@ from .models import (
     Attempt,
     AttemptBudget,
     AuditEvent,
+    CourseAssessment,
     Enrollment,
     Exam,
     Identity,
@@ -120,12 +121,25 @@ def check_invite(invitation):
         raise PermissionDenied(translate("This invitation is expired or disabled."))
 
 
+def require_guest_eligible(exam):
+    if exam.assessment_links.filter(release='required').exists():
+        raise PermissionDenied(translate('Sign in and complete the required course before taking this exam.'))
+
+
+def unmet_requirements(user, now):
+    # Start with all mandatory links so an absent seat, hidden course or
+    # second unmet requirement cannot disappear in an enrollment join.
+    completed = Enrollment.objects.filter(
+        user=user, status='approved', completed_at__isnull=False, course__published=True,
+    ).filter(Q(course__release_at=None) | Q(course__release_at__lte=now))
+    return CourseAssessment.objects.filter(release='required').exclude(
+        course_id__in=completed.values('course_id'),
+    ).order_by()
+
+
 def exam_audience_sets(user, *, refresh_completion=True):
     """Request-local, bounded queries; future grants are visible but cannot start."""
-    from django.db.models import Q
-
-    from .models import CourseAssessment
-    result = {key: set() for key in ('assignments', 'groups', 'people', 'participation')}
+    result = {key: set() for key in ('assignments', 'groups', 'people', 'participation', 'blocked_required')}
     result['participation_opens'] = {}
     result['immediate_participation'] = set()
     if not user or not user.is_authenticated or not user.is_active:
@@ -133,24 +147,37 @@ def exam_audience_sets(user, *, refresh_completion=True):
     if refresh_completion:
         from .attendance import complete_ended_sessions
         complete_ended_sessions(Enrollment.objects.filter(user=user))
-    result.update({
-        'assignments': set(LearningAssignment.objects.filter(user=user, cancelled_at=None, exam__isnull=False).values_list('exam_id', flat=True)),
-        'groups': set(Exam.allowed_groups.through.objects.filter(traininggroup__memberships__user=user).values_list('exam_id', flat=True)),
-        'people': set(Exam.allowed_users.through.objects.filter(user=user).values_list('exam_id', flat=True)),
-    })
     now = timezone.now()
-    links = CourseAssessment.objects.filter(
-        course__enrollments__user=user, course__enrollments__status='approved', course__published=True,
-    ).exclude(exam__audience='invitation').filter(Q(course__release_at=None) | Q(course__release_at__lte=now))
-    for exam_id, release, end, cancelled, attendance, mode, allow_before_session_end, completed in links.values_list(
-            'exam_id', 'release', 'course__enrollments__session__ends_at', 'course__enrollments__session__cancelled',
-            'course__enrollments__attendance', 'course__delivery_mode', 'allow_before_session_end',
-            'course__enrollments__completed_at'):
-        # Only this enrollment grants access. A progress estimate is not completion.
+    # Fetch each type of membership in one round trip. Deduplication belongs
+    # to the sets below, so the database need not sort the combined rows.
+    sources = {
+        'assignments': LearningAssignment.objects.filter(user=user, cancelled_at=None, exam__isnull=False),
+        'groups': Exam.allowed_groups.through.objects.filter(traininggroup__memberships__user=user),
+        'people': Exam.allowed_users.through.objects.filter(user=user),
+    }
+    rows = [source.order_by().values_list('exam_id', Value(key)) for key, source in sources.items()]
+    for exam_id, key in rows[0].union(*rows[1:], all=True):
+        result[key].add(exam_id)
+    # Keep mandatory links even when this learner has no approved seat.
+    # Filtering inside the join keeps other learners' enrollments out of the rows.
+    links = CourseAssessment.objects.alias(seat=FilteredRelation('course__enrollments', condition=Q(
+        course__enrollments__user=user, course__enrollments__status='approved',
+    ))).filter(Q(release='required') | Q(seat__isnull=False)).order_by()
+    for (exam_id, release, end, cancelled, attendance, mode, allow_before_session_end,
+         completed, published, release_at, audience) in links.values_list(
+            'exam_id', 'release', 'seat__session__ends_at', 'seat__session__cancelled',
+            'seat__attendance', 'course__delivery_mode', 'allow_before_session_end',
+            'seat__completed_at', 'course__published', 'course__release_at', 'exam__audience'):
+        released = published and (release_at is None or release_at <= now)
+        if release == 'required' and (completed is None or not released):
+            result['blocked_required'].add(exam_id)
+            continue
+        if not released or audience == 'invitation':
+            continue
         if release == 'after_completion' and completed is None:
             continue
         # "After the session" only exists for scheduled courses; otherwise the link acts as immediate.
-        if release in ('immediate', 'after_completion') or mode != 'scheduled' or allow_before_session_end:
+        if release in ('immediate', 'after_completion', 'required') or mode != 'scheduled' or allow_before_session_end:
             result['participation'].add(exam_id)
             result['immediate_participation'].add(exam_id)
         # Same eligibility as on-site automatic completion: an active ended session,
@@ -160,6 +187,12 @@ def exam_audience_sets(user, *, refresh_completion=True):
             result['participation_opens'][exam_id] = min(previous, end) if previous else end
             if end <= now:
                 result['participation'].add(exam_id)
+    # Multiple links may arrive in any order. A missing prerequisite wins
+    # over a separate immediate grant or a future session opening.
+    for blocked in result['blocked_required']:
+        result['participation'].discard(blocked)
+        result['immediate_participation'].discard(blocked)
+        result['participation_opens'].pop(blocked, None)
     return result
 
 
@@ -179,17 +212,18 @@ def visible_exam(exam, user, membership=None):
 
 
 def in_exam_audience(exam, user, membership=None):
-    """Audience rules govern account starts; an invitation is an explicit grant."""
+    """Independent grants never override a required lesson."""
     if not user or not user.is_authenticated or not user.is_active:
         return False
-    if exam.audience == 'all':
-        if membership is None:
-            # Preserve automatic attendance completion without building four unused access sets.
-            from .attendance import complete_ended_sessions
-            complete_ended_sessions(Enrollment.objects.filter(user=user))
-        return True
+    if exam.audience == 'all' and membership is None:
+        # Preserve automatic attendance completion without building four unused access sets.
+        from .attendance import complete_ended_sessions
+        complete_ended_sessions(Enrollment.objects.filter(user=user))
+        return not unmet_requirements(user, timezone.now()).filter(exam=exam).exists()
     membership = membership if membership is not None else exam_audience_sets(user)
-    if exam.pk in membership['assignments'] or exam.pk in membership['participation']:
+    if exam.pk in membership['blocked_required']:
+        return False
+    if exam.audience == 'all' or exam.pk in membership['assignments'] or exam.pk in membership['participation']:
         return True
     if exam.audience == 'course':
         return False
@@ -255,6 +289,11 @@ def _start_attempt(exam_id, identity, invitation=None, *, request=None):
             raise PermissionDenied(
                 translate("This invitation does not apply to this exam.")
             )
+        # A historical invitation can resume only its original sitting. A
+        # verified mailbox alone is not proof of account course completion.
+        if not (active and active.invitation_id == invitation.pk and active.deadline > now
+                and (active.reopen_count or active.style == 'standard')):
+            require_guest_eligible(exam)
     from .invitation_rules import invitation_rules
     rules = invitation_rules(invitation) if invitation else exam
     if active and (active.reopen_count or active.style == "standard"):

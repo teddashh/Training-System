@@ -1,3 +1,4 @@
+import { qualificationLabels } from './courseProgress';
 import {useEffect, useState} from 'react';
 import {api} from './api';
 import CalendarControls from './CalendarControls';
@@ -65,6 +66,7 @@ function Transcript({data}:{data:Records}) {
         <strong>{row.title}</strong>
         <p>{t('Progress')} · {row.progress===null ? '—' : row.progress+'%'}
           {row.completed_at && ' · '+t('Completed')+' '+formatDate(row.completed_at,locale)}
+          {row.qualification && ' · '+t(qualificationLabels[row.qualification])}
           {row.attendance && ' · '+t('Attendance')+' · '+(row.attendance==='present' ? t('Present') : t('Absent'))}
         </p>
         {row.score!==null && <p>{t('Score')} · {row.score}% · {row.grade}</p>}
