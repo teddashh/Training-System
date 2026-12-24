@@ -49,6 +49,26 @@ test('profile preferences and learner view survive reloads without changing the 
   await expect(restored).toBeHidden();
 });
 
+// Django's file backend appends deliveries separated by a line of 79 dashes.
+function mailboxProofs(file: string, codes: Map<string, string>) {
+  for (const message of file.split(/^-{79}\r?$/m)) {
+    const address = message.match(/^To: ([^\r\n]+)/m)?.[1].trim();
+    const code = message.match(/account email is (\d{6})/)?.[1];
+    if (address && code) codes.set(address, code);
+  }
+}
+
+test('each proof belongs to the recipient of its own message in a shared mail file', () => {
+  const codes = new Map<string, string>();
+  const data = ['old', 'new'].map((name, i) =>
+    'To: ' + name + '@example.test\r\n\r\nYour code for changing the account email is ' + String(i).repeat(6) + '.\r\n'
+  );
+  mailboxProofs(data.join('-'.repeat(79) + '\n'), codes);
+  expect(codes.size).toBe(2);
+  expect(codes.get('old@example.test') === '0'.repeat(6)).toBe(true);
+  expect(codes.get('new@example.test') === '1'.repeat(6)).toBe(true);
+});
+
 test('a personal mailbox change needs both proofs and survives a fresh sign-in', async ({page,browser}) => {
   test.skip(!process.env.TEST_EMAIL_DIR, 'Requires the test-only file email backend.');
   test.setTimeout(110000);
@@ -82,13 +102,9 @@ test('a personal mailbox change needs both proofs and survives a fresh sign-in',
     const codes = new Map<string,string>();
     await expect.poll(async () => {
       for (const file of await readdir(process.env.TEST_EMAIL_DIR!)) {
-        const message = await readFile(join(process.env.TEST_EMAIL_DIR!,file),'utf8');
-        const code = message.match(/account email is (\d{6})/)?.[1];
-        if (code) for (const address of [before,after]) {
-          if (message.includes('To: '+address)) codes.set(address,code);
-        }
+        mailboxProofs(await readFile(join(process.env.TEST_EMAIL_DIR!,file),'utf8'), codes);
       }
-      return codes.size;
+      return Number(codes.has(before)) + Number(codes.has(after));
     }).toBe(2);
     await dialog.getByLabel('Code sent to current email').fill(codes.get(before)!);
     await dialog.getByLabel('Code sent to new email').fill(codes.get(after)!);
