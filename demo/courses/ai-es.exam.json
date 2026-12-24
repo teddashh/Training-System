@@ -19,7 +19,7 @@
       "type": "single",
       "description": "Operaciones prevé el envío el 8 de mayo si se superan las pruebas. El borrador confirma la entrega ese día. ¿Qué versión apruebas?",
       "options": [
-        "Garantizamos el envío el 8 de mayo.",
+        "Hemos reservado la salida para el 8 de mayo aunque se retrase la prueba final.",
         "Prevemos la entrega el 8 de mayo si se superan las pruebas.",
         "Las pruebas terminaron y el envío está previsto para el 8 de mayo.",
         "Prevemos el envío el 8 de mayo si se superan las pruebas."
@@ -35,7 +35,7 @@
       "type": "single",
       "description": "La herramienta solo admite datos ficticios. Quieres mejorar el tono de una respuesta a una reclamación. ¿Qué entrada cumple?",
       "options": [
-        "El correo sin la firma",
+        "Una reclamación cerrada sin firma que conserva la referencia y los detalles del expediente real",
         "Una reclamación inventada con marcadores de nombre y referencia",
         "La transcripción con iniciales del cliente",
         "El número de incidencia y los detalles reales"
@@ -52,7 +52,7 @@
       "description": "Tras preparar el borrador el laboratorio aprueba la muestra. Aún no hay previsión del transportista. ¿Qué puedes actualizar?",
       "options": [
         "Confirmar la aprobación y dejar pendiente la entrega.",
-        "Confirmar la llegada según el tránsito habitual.",
+        "Confirmar la llegada según el plazo habitual.",
         "Marcar el pedido como enviado.",
         "Prometer la entrega en la fecha solicitada."
       ],
@@ -67,7 +67,7 @@
       "type": "single",
       "description": "Detectas un correo de cliente en una solicitud ya enviada en contra de las reglas de uso. ¿Cómo actúas primero?",
       "options": [
-        "Sustituir la dirección en la siguiente solicitud.",
+        "Borrar la dirección de la plantilla guardada y terminar la respuesta antes de informar del incidente.",
         "Reenviar el diálogo a todo el equipo comercial.",
         "Detener el uso y notificar por el canal indicado con la referencia.",
         "Borrar el chat visible y cerrar la incidencia."
@@ -83,7 +83,7 @@
       "type": "single",
       "description": "El cliente exige una fecha firme. Planificación y ventas discrepan. ¿Cuál es el mejor paso?",
       "options": [
-        "Usar la entrada más reciente sin comprobar el autor.",
+        "Confirmar la fecha de la nota más reciente y pedir a planificación que indique cualquier diferencia en su próxima actualización.",
         "Comunicar lo confirmado, consultar a planificación y fijar la próxima actualización.",
         "Pedir a la herramienta la fecha más probable.",
         "Confirmar la fecha más temprana para satisfacer la solicitud."

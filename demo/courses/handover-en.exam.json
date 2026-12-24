@@ -36,7 +36,7 @@
       "description": "The board and the release log agree, but the last tote carries a different work order. The truck is waiting. What should you do first?",
       "options": [
         "Set the tote aside and verify its order and release record.",
-        "Relabel it using the order on the board.",
+        "Match the carton count to the dispatch total and replace the tote label from the board.",
         "Include it because the lot totals match.",
         "Load it separately and request a correction after departure."
       ],
@@ -51,7 +51,7 @@
       "type": "single",
       "description": "Which entry gives the incoming shift enough information to act on a missed inspection update?",
       "options": [
-        "B62 pending. Check with QA before dispatch.",
+        "B62, 12 held in bin 5. QA will post an update at 18:30. Dispatch checks the count once loading begins.",
         "B62, bin 5. Inspection expected after the break.",
         "B62, 12 held. QA has the details. Delivery due tonight.",
         "B62, 12 held in bin 5. At 18:30 the shift lead calls QA if no release is recorded. Keep on hold."
@@ -83,8 +83,8 @@
       "type": "single",
       "description": "At handover the receiving lead repeats the old dispatch limit after a partial release. How should the outgoing lead close the handover?",
       "options": [
-        "Leave the signed release in the folder for later.",
-        "Ask dispatch to adjust the count at loading.",
+        "Attach the release to the record and have the incoming lead initial the existing count.",
+        "Ask dispatch to recompute the limit at loading and return the signed sheet after departure.",
         "Reconcile the release together, update the log and confirm the new limit aloud.",
         "Keep the old figure on the log until the next shift ends."
       ],

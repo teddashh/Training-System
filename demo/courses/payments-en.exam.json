@@ -19,10 +19,10 @@
       "type": "single",
       "description": "A supplier requests a new beneficiary in a familiar email thread. The PO and goods receipt match. Which fact still needs independent verification?",
       "options": [
-        "Whether purchasing requested the goods",
+        "Whether the buyer authorized the quantities on the purchase order",
         "Whether the supplier authorized the new beneficiary",
-        "Whether the warehouse received the goods",
-        "Whether the invoice mentions the purchase order"
+        "Whether the receiving team accepted the items on this invoice",
+        "Whether the invoice refers to the same order as the receipt"
       ],
       "solution": [
         1
@@ -37,7 +37,7 @@
       "options": [
         "The branch number printed on the attachment",
         "The sender’s new direct line",
-        "The contact on a second email from the same thread",
+        "The billing manager copied on the reply to the change request",
         "The approved supplier contact recorded before the request"
       ],
       "solution": [
@@ -52,7 +52,7 @@
       "description": "The callback confirms the change. Policy requires a second approver, who is away. The payment cutoff is in five minutes. What is the next step?",
       "options": [
         "Hold payment and seek an authorized alternate approver.",
-        "Release a small amount to confirm receipt.",
+        "Send a small test transfer first.",
         "Pay the original account without checking its status.",
         "Release the payment and obtain a signature tomorrow."
       ],
@@ -67,8 +67,8 @@
       "type": "single",
       "description": "The vendor denies changing accounts. Two other invoices in the payment batch use the same new destination. What do you do?",
       "options": [
-        "Remove only the first invoice.",
-        "Ask the sender to replace all three PDFs.",
+        "Hold the disputed invoice and let the two matched purchase orders settle.",
+        "Ask the sender for three corrected invoices and replace the originals in the payment file.",
         "Hold all affected items, preserve the request and escalate internally.",
         "Return the batch to purchasing without documenting the discrepancy."
       ],
@@ -85,7 +85,7 @@
       "options": [
         "“Confirmed by phone” beside the bank entry",
         "Approved directory reference, contact role, time, scope and outcome",
-        "A copy of the request and its attachment",
+        "Signed letter, email timestamp, sending address and copy of the amended invoice",
         "A screenshot showing a call duration"
       ],
       "solution": [

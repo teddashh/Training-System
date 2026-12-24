@@ -19,7 +19,7 @@
       "type": "single",
       "description": "A coordinator is leaving. The signed contract and editable draft are in a personal folder. How should the team preserve continuity?",
       "options": [
-        "Email a copy to every reviewer.",
+        "Email both versions to the incoming coordinator and use the copies in their mailbox as the new originals.",
         "Bookmark the personal folder in a team chat.",
         "Transfer the controlled files to a team workspace and verify ownership and permissions.",
         "Rename the draft with the new coordinator’s initials."
@@ -36,8 +36,8 @@
       "description": "Version 12 lost a warranty clause. Version 13 contains an approved price change. How do you repair the document?",
       "options": [
         "Restore the verified clause into v13, check the price and save a new revision.",
-        "Restore all of v11 and circulate it immediately.",
-        "Publish v13 with a note that the terms will follow.",
+        "Restore v11 and send it for signature.",
+        "Issue v13 and send the clause separately.",
         "Make the older contract a second working master."
       ],
       "solution": [
@@ -52,8 +52,8 @@
       "description": "A reviewer sends an offline edit after the team has revised the same section. Which process prevents an unnoticed overwrite?",
       "options": [
         "Replace the online copy with the newest email attachment.",
-        "Accept whichever paragraph is longer.",
-        "Ask reviewers to vote on filenames.",
+        "Accept the offline changes as a batch.",
+        "Keep the paragraph with the latest timestamp.",
         "Compare both edits, agree on the wording with the owner and record the merge."
       ],
       "solution": [
@@ -69,7 +69,7 @@
       "options": [
         "Send a read-only link inside the same editable folder.",
         "Use a restricted delivery location and verify the client’s effective access.",
-        "Change the PDF filename to include “read only”.",
+        "Remove the client’s direct edit permission and keep the inherited team folder permissions.",
         "Send the folder link with a request to avoid editing."
       ],
       "solution": [
@@ -84,7 +84,7 @@
       "description": "Which release record supports a later audit of exactly what the client received?",
       "options": [
         "Approved revision, delivered file, recipient, permission and reviewer",
-        "The editable document’s current link alone",
+        "Current working document, client account, date of delivery and name of the folder owner",
         "The number of reviewers on the project",
         "The date the team folder was created"
       ],

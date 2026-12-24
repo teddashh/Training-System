@@ -19,10 +19,10 @@
       "type": "single",
       "description": "Un proveedor solicita otro beneficiario en un hilo habitual. Pedido y recepción coinciden. ¿Qué falta verificar de forma independiente?",
       "options": [
-        "Si compras pidió los bienes",
+        "Si compras autorizó las cantidades indicadas en el pedido original",
         "Si el proveedor autorizó al nuevo beneficiario",
-        "Si el almacén recibió los bienes",
-        "Si la factura menciona el pedido"
+        "Si el equipo de recepción aceptó los artículos facturados en este envío",
+        "Si la factura y el comprobante de recepción corresponden al mismo pedido"
       ],
       "solution": [
         1
@@ -37,7 +37,7 @@
       "options": [
         "El teléfono de la sucursal del adjunto",
         "La línea nueva del remitente",
-        "El contacto del segundo mensaje del hilo",
+        "La persona responsable de facturación incluida en copia al responder a la solicitud",
         "El contacto autorizado registrado antes de la solicitud"
       ],
       "solution": [
@@ -52,7 +52,7 @@
       "description": "La llamada confirma el cambio. La política exige otra aprobación y el responsable está ausente. Faltan cinco minutos. ¿Cómo procedes?",
       "options": [
         "Retener el pago y buscar un suplente autorizado.",
-        "Enviar una cantidad pequeña para confirmar recepción.",
+        "Enviar primero un importe de prueba.",
         "Pagar a la cuenta anterior sin comprobar su estado.",
         "Pagar y recabar la firma mañana."
       ],
@@ -67,8 +67,8 @@
       "type": "single",
       "description": "El proveedor niega el cambio. Otras dos facturas del lote usan la misma cuenta nueva. ¿Qué haces?",
       "options": [
-        "Retirar solo la primera factura.",
-        "Pedir tres PDF nuevos al remitente.",
+        "Retener la factura cuestionada y pagar las otras dos que coinciden con las órdenes de compra.",
+        "Solicitar al remitente tres facturas corregidas y sustituir los originales en el expediente de pago.",
         "Retener todos los pagos afectados, conservar la solicitud y avisar internamente.",
         "Devolver el lote a compras sin registrar la discrepancia."
       ],
@@ -85,7 +85,7 @@
       "options": [
         "«Confirmado por teléfono» junto a la cuenta",
         "Referencia del directorio aprobado, cargo, hora, alcance y resultado",
-        "Copia de la solicitud y del adjunto",
+        "Carta firmada, fecha del mensaje, dirección del remitente y copia de la factura modificada",
         "Captura de la duración de la llamada"
       ],
       "solution": [

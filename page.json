@@ -240,8 +240,12 @@
     },
     "works": [
       {
-        "en": "All four courses passed a Chromium check at 320, 390, 768 and 1280 pixels. A score of 60 allowed a retry and 80 passed. Median initial JavaScript was 587,164 decoded bytes across seven fresh local sessions after warm-up.",
-        "zh": "四門課均在 Chromium 以 320、390、768 與 1280 像素寬度實測。第一次考 60 分可重考，第二次 80 分通過。暖機後開啟 7 個新工作階段，初次顯示四張課程卡的 JavaScript 解碼大小中位數為 587,164 位元組。"
+        "en": "The four cards load 509,436 decoded JavaScript bytes, down from 593,003 before loading the selected country on demand. Median of seven fresh Chromium sessions per build after warm-up. A learner scored 60, reviewed the missed chapter and passed with 100.",
+        "zh": "管理員選定國家後才下載區域課庫。四張課程卡初次載入的 JavaScript 解碼大小由 593,003 降至 509,436 位元組，採 Chromium 暖機後每版七次中位數。學員第一次考 60 分，複習對應單元後重考 100 分。"
+      },
+      {
+        "en": "The original library separates 163 optional practice checks from 100 exam questions. Import 17 matching papers as completion-gated drafts with --link-finals. Three cross-course papers stay independent.",
+        "zh": "原創課庫將 163 個選修練習與 100 道考題分開。匯入時使用 --link-finals，17 份草稿在對應課程完課後開放，3 份跨課試卷維持獨立。"
       },
       {
         "en": "A learner completed the lessons, failed the first attempt and passed the retake on a phone-sized screen. The manager and learner saw the same qualification. In a local test with 120 papers, the median eligibility check fell from 21.09 to 15.23 ms across 153 matched comparisons.",
@@ -426,8 +430,8 @@
         "zh": "先學會工作流程，再參加考試"
       },
       "intro": {
-        "en": "Try shift handover, a bank change, an AI draft or document recovery. Each course has three worked examples and a checklist. Guided practice is optional and carries no marks.",
-        "zh": "從跨班交接、變更收款帳戶、查核 AI 草稿或復原文件選一門。每門都有三節現場示範和工作檢核表。可自由選擇是否演練，練習不計分。"
+        "en": "Count the released units, verify a bank change, check an AI draft or restore a contract clause. Save your checklist for work. Practice carries no marks.",
+        "zh": "核對放行件數、查核匯款變更、校對 AI 草稿，或補回合約條款。練習不計分，工作檢核表可以下載帶走。"
       },
       "spec": {
         "columns": [
@@ -446,12 +450,12 @@
       "steps": [
         {
           "title": {
-            "en": "Study the examples",
-            "zh": "跟著示範做"
+            "en": "Check the evidence",
+            "zh": "核對原始紀錄"
           },
           "note": {
-            "en": "Three lessons",
-            "zh": "三節現場教學"
+            "en": "Three lessons and a job aid",
+            "zh": "三節課與工作單"
           },
           "tone": "neutral",
           "icon": "globe"
@@ -496,8 +500,8 @@
         }
       ],
       "caption": {
-        "en": "As Administrator, download a lesson ZIP and its separate sample exam with answers. Choose Course assessment → Import an exam draft. Review the questions and publish each item separately. A course card lists each available exam with its own result and retry time.",
-        "zh": "以管理員身分下載教材 ZIP 與附解答的講師範例試卷，四門課三種語言共 12 組。進入「課後測驗 → 匯入試卷草稿」，審題後分別發布。學員回到課程卡，可逐份查看成績和重考時間。"
+        "en": "Miss two questions on the same skill and get one link back to the lesson. Resume a review without losing credit. Administrators can expand Instructor resources for a public sample with answers and use Course assessment → Import an exam draft.",
+        "zh": "同一技能錯兩題，只列一個複習入口。中途離開再續讀，保留完課紀錄。管理員可展開「講師資源」下載附解答的公開範例，再選「課後測驗 → 匯入試卷草稿」。"
       }
     },
     {

@@ -19,7 +19,7 @@
       "type": "single",
       "description": "Operations expects dispatch on May 8 if testing passes. A draft says “Delivery confirmed May 8.” Which wording can you approve?",
       "options": [
-        "We guarantee dispatch on May 8.",
+        "We have reserved a May 8 dispatch even if the final test is delayed.",
         "We expect delivery on May 8 if testing passes.",
         "Testing is complete and dispatch is planned for May 8.",
         "We expect to dispatch on May 8 if testing passes."
@@ -35,7 +35,7 @@
       "type": "single",
       "description": "Only fictional data is allowed in the writing tool. You need help with the tone of a complaint response. Which input meets this rule?",
       "options": [
-        "The email after removing the signature",
+        "A closed complaint with the signature removed and the original case details intact",
         "An invented complaint using placeholders for names and references",
         "The transcript with the customer’s name abbreviated",
         "The ticket number and the original order details"
@@ -52,8 +52,8 @@
       "description": "After the draft was prepared, the lab approved the sample. There is still no carrier estimate. Which update is supported?",
       "options": [
         "Confirm sample approval and keep the delivery date pending.",
-        "Confirm arrival using the usual transit time.",
-        "Mark the shipment as dispatched.",
+        "Confirm arrival from the usual lead time.",
+        "Mark the order as shipped.",
         "Promise delivery on the customer’s requested date."
       ],
       "solution": [
@@ -67,7 +67,7 @@
       "type": "single",
       "description": "You discover a customer email address in a prompt already sent to a restricted tool. What should happen first?",
       "options": [
-        "Replace the address in the next prompt.",
+        "Remove the address from the saved template and finish the reply before reporting the incident.",
         "Forward the conversation to the entire sales team.",
         "Stop using the tool and report through the designated channel with the incident reference.",
         "Delete the visible chat and mark the matter resolved."
@@ -83,7 +83,7 @@
       "type": "single",
       "description": "The customer asks for a firm date. The planning log and a salesperson’s note disagree. What is the best next step?",
       "options": [
-        "Use the latest timestamp regardless of the author.",
+        "Confirm the date in the most recent note and let planning flag any conflict in its next update.",
         "State what is confirmed, request clarification from planning and give a follow-up time.",
         "Ask the writing tool to select the most likely date.",
         "Confirm the earlier date to meet the request."

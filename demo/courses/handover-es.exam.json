@@ -36,7 +36,7 @@
       "description": "El total coincide con el registro, pero la última caja indica otra orden. El camión espera. ¿Qué haces primero?",
       "options": [
         "Apartar la caja y comprobar su orden y autorización.",
-        "Cambiar la etiqueta según el tablero.",
+        "Cuadrar las cantidades con el despacho y cambiar la etiqueta según el tablero.",
         "Incluirla porque coincide el total.",
         "Cargarla aparte y pedir la corrección tras la salida."
       ],
@@ -51,7 +51,7 @@
       "type": "single",
       "description": "¿Qué anotación permite actuar si calidad no responde a tiempo?",
       "options": [
-        "B62 pendiente. Consultar a calidad antes de enviar.",
+        "B62, 12 retenidas en el compartimento 5. Calidad informará a las 18:30. Expedición comprobará el total al cargar.",
         "B62, caja 5. Inspección prevista tras el descanso.",
         "B62, 12 retenidas. Calidad tiene los datos. Entrega hoy.",
         "B62, 12 retenidas en caja 5. A las 18:30 el jefe llamará a calidad si falta autorización. Mantener retención."
@@ -83,8 +83,8 @@
       "type": "single",
       "description": "Tras una liberación parcial el responsable entrante repite el límite anterior. ¿Cómo cierras el relevo?",
       "options": [
-        "Dejar la autorización en la carpeta para más tarde.",
-        "Pedir que expedición ajuste la cantidad al cargar.",
+        "Adjuntar la autorización al registro y pedir al responsable entrante que firme junto al recuento anterior.",
+        "Pedir a expedición que recalcule el límite al cargar y devuelva la hoja firmada tras la salida.",
         "Contrastar la autorización juntos, actualizar el registro y confirmar el límite en voz alta.",
         "Conservar la cifra anterior hasta el siguiente relevo."
       ],
