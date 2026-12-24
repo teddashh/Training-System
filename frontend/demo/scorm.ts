@@ -27,7 +27,7 @@ async function launch() {
     script.onerror = reject;
     document.head.append(script);
   });
-  play(window.API_1484_11, course, getLocale(), appPath('/covers/' + course.cover + '.svg'));
+  play(window.API_1484_11, course, getLocale(), appPath('/covers/' + course.cover + '.svg'), Number(params.get('lesson')));
 }
 
 void launch().catch(() => {

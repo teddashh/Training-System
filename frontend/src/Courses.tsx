@@ -34,7 +34,7 @@ import {
   Download,
 } from "lucide-react";
 import type { Course, Block, User, Exam } from "./types";
-import { api } from "./api";
+import { api, ApiError } from "./api";
 import { Modal, Badge, Empty, ErrorBox, Pagination } from "./ui";
 import { EnrollmentAccess, EnrollmentManager, enrollmentLabel } from "./Enrollments";
 import CourseManagement, { opensTrainingPage } from "./CourseManagement";
@@ -448,6 +448,18 @@ export function ScormPlayer({
   );
   const assessmentDestination = useRef<string | null>(null);
   const savedToLeave = useRef(false);
+  // A newer launch owns the bookmark. Discard queued writes as well as any
+  // pending navigation, which depends on successfully saving this activity.
+  const retired = useRef(false);
+  function retire(reason: ApiError) {
+    retired.current = true;
+    savedToLeave.current = true;
+    clearTimeout(closeTimer.current);
+    destination.current = null;
+    assessmentDestination.current = null;
+    setLaunch(null);
+    setError(reason.message);
+  }
   const finishClose = useRef(onClose);
   finishClose.current = () => {
     savedToLeave.current = true;
@@ -462,6 +474,11 @@ export function ScormPlayer({
     setCloseFailed(true);
   }
   function requestClose() {
+    if (retired.current) {
+      onClose();
+      onSaved();
+      return;
+    }
     if (closeRequest.current) return;
     if (!launch) {
       finishClose.current();
@@ -539,7 +556,11 @@ export function ScormPlayer({
           setStatus("Your learning progress saves automatically");
         }
       })
-      .catch((e) => setError(e.message));
+      .catch((e) => {
+        if (!alive) return;
+        if (e instanceof ApiError && e.code === "scorm_superseded") retire(e);
+        else setError(e.message);
+      });
     return () => {
       alive = false;
     };
@@ -586,6 +607,7 @@ export function ScormPlayer({
       }
       setStatus("Saving learning progress\u2026");
       queue.current = queue.current.then(async () => {
+        if (retired.current) return;
         try {
           const discard = message.navigation_request === 'abandon' || message.navigation_request === 'abandonAll';
           const result = await api<{
@@ -674,6 +696,10 @@ export function ScormPlayer({
             finishClose.current();
           }
         } catch (err) {
+          if (err instanceof ApiError && err.code === "scorm_superseded") {
+            retire(err);
+            return;
+          }
           if (
             message.close_request &&
             message.close_request === closeRequest.current
@@ -696,6 +722,14 @@ export function ScormPlayer({
     window.addEventListener("message", receive);
     return () => window.removeEventListener("message", receive);
   }, [launch, course.package?.id, onSaved]);
+  if (retired.current) return (
+    <Modal title={course.title} onClose={requestClose} className="learning-player">
+      <ErrorBox message={error} />
+      <div className="modal-footer">
+        <button className="btn primary" onClick={requestClose}>{t("Close")}</button>
+      </div>
+    </Modal>
+  );
   return (
     <Modal title={course.title} onClose={requestClose} closeDisabled={closing} fullViewport className="learning-player">
       <ErrorBox message={error} />

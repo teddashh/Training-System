@@ -1093,5 +1093,210 @@
     "en": "Sample exam with answers (JSON)",
     "zh-TW": "講師用範例試卷（含解答，JSON）",
     "es": "Examen de muestra con respuestas (JSON)"
+  },
+  "Match the carton count to the dispatch total and replace the tote label from the board.": {
+    "en": "Match the carton count to the dispatch total and replace the tote label from the board.",
+    "zh-TW": "依出貨總數核對箱內件數，照看板工單號碼重貼標籤。",
+    "es": "Cuadrar las cantidades con el despacho y cambiar la etiqueta según el tablero."
+  },
+  "B62, 12 held in bin 5. QA will post an update at 18:30. Dispatch checks the count once loading begins.": {
+    "en": "B62, 12 held in bin 5. QA will post an update at 18:30. Dispatch checks the count once loading begins.",
+    "zh-TW": "B62 有 12 件在 5 號格待驗。品管預計 18:30 更新，出貨人員裝車時核對總數。",
+    "es": "B62, 12 retenidas en el compartimento 5. Calidad informará a las 18:30. Expedición comprobará el total al cargar."
+  },
+  "Attach the release to the record and have the incoming lead initial the existing count.": {
+    "en": "Attach the release to the record and have the incoming lead initial the existing count.",
+    "zh-TW": "把放行單附在紀錄後面，請接班領班在原本數量旁簽名確認交接。",
+    "es": "Adjuntar la autorización al registro y pedir al responsable entrante que firme junto al recuento anterior."
+  },
+  "Ask dispatch to recompute the limit at loading and return the signed sheet after departure.": {
+    "en": "Ask dispatch to recompute the limit at loading and return the signed sheet after departure.",
+    "zh-TW": "請出貨人員裝車時重算可出貨量，車輛離廠後再交回簽好的單據。",
+    "es": "Pedir a expedición que recalcule el límite al cargar y devuelva la hoja firmada tras la salida."
+  },
+  "Whether the buyer authorized the quantities on the purchase order": {
+    "en": "Whether the buyer authorized the quantities on the purchase order",
+    "zh-TW": "採購人員是否已核准這張採購單上的訂購數量",
+    "es": "Si compras autorizó las cantidades indicadas en el pedido original"
+  },
+  "Whether the receiving team accepted the items on this invoice": {
+    "en": "Whether the receiving team accepted the items on this invoice",
+    "zh-TW": "收料人員是否已經點收發票上列出的這批貨品",
+    "es": "Si el equipo de recepción aceptó los artículos facturados en este envío"
+  },
+  "Whether the invoice refers to the same order as the receipt": {
+    "en": "Whether the invoice refers to the same order as the receipt",
+    "zh-TW": "發票及收料紀錄是否都對應到同一張採購單",
+    "es": "Si la factura y el comprobante de recepción corresponden al mismo pedido"
+  },
+  "The billing manager copied on the reply to the change request": {
+    "en": "The billing manager copied on the reply to the change request",
+    "zh-TW": "本次變更通知回信中新增為副本收件人的供應商財務主管",
+    "es": "La persona responsable de facturación incluida en copia al responder a la solicitud"
+  },
+  "Hold the disputed invoice and let the two matched purchase orders settle.": {
+    "en": "Hold the disputed invoice and let the two matched purchase orders settle.",
+    "zh-TW": "只暫停有爭議的發票，另外兩張採購單已核對就照常付款。",
+    "es": "Retener la factura cuestionada y pagar las otras dos que coinciden con las órdenes de compra."
+  },
+  "Ask the sender for three corrected invoices and replace the originals in the payment file.": {
+    "en": "Ask the sender for three corrected invoices and replace the originals in the payment file.",
+    "zh-TW": "請寄件人重開三張發票，再將付款檔案中原本的發票全部抽換為新版本。",
+    "es": "Solicitar al remitente tres facturas corregidas y sustituir los originales en el expediente de pago."
+  },
+  "Signed letter, email timestamp, sending address and copy of the amended invoice": {
+    "en": "Signed letter, email timestamp, sending address and copy of the amended invoice",
+    "zh-TW": "簽章函件、郵件寄送時間、寄件人信箱和更正後的發票影本",
+    "es": "Carta firmada, fecha del mensaje, dirección del remitente y copia de la factura modificada"
+  },
+  "We have reserved a May 8 dispatch even if the final test is delayed.": {
+    "en": "We have reserved a May 8 dispatch even if the final test is delayed.",
+    "zh-TW": "即使最終檢測延後，我們仍會保留 5 月 8 日出貨的安排。",
+    "es": "Hemos reservado la salida para el 8 de mayo aunque se retrase la prueba final."
+  },
+  "A closed complaint with the signature removed and the original case details intact": {
+    "en": "A closed complaint with the signature removed and the original case details intact",
+    "zh-TW": "結案後的真實客訴信，刪掉署名，保留原始案號、品項和事件經過",
+    "es": "Una reclamación cerrada sin firma que conserva la referencia y los detalles del expediente real"
+  },
+  "Remove the address from the saved template and finish the reply before reporting the incident.": {
+    "en": "Remove the address from the saved template and finish the reply before reporting the incident.",
+    "zh-TW": "先刪除範本裡的信箱，繼續完成這份回覆，再連同最終稿一起通報事件。",
+    "es": "Borrar la dirección de la plantilla guardada y terminar la respuesta antes de informar del incidente."
+  },
+  "Confirm the date in the most recent note and let planning flag any conflict in its next update.": {
+    "en": "Confirm the date in the most recent note and let planning flag any conflict in its next update.",
+    "zh-TW": "依時間最新的業務紀錄直接向客戶確認日期，請生管在下次更新時提出異議。",
+    "es": "Confirmar la fecha de la nota más reciente y pedir a planificación que indique cualquier diferencia en su próxima actualización."
+  },
+  "Email both versions to the incoming coordinator and use the copies in their mailbox as the new originals.": {
+    "en": "Email both versions to the incoming coordinator and use the copies in their mailbox as the new originals.",
+    "zh-TW": "把兩個版本寄給接任的協調人員，交接後以對方個人信箱中的附件作為正式文件。",
+    "es": "Enviar ambas versiones a la persona que asume el puesto y designar como originales los adjuntos de su buzón personal."
+  },
+  "Remove the client’s direct edit permission and keep the inherited team folder permissions.": {
+    "en": "Remove the client’s direct edit permission and keep the inherited team folder permissions.",
+    "zh-TW": "移除直接授予客戶的編輯權限，保留從上層團隊資料夾繼承的群組權限。",
+    "es": "Quitar el permiso de edición directo del cliente y mantener los permisos heredados de la carpeta del equipo."
+  },
+  "Current working document, client account, date of delivery and name of the folder owner": {
+    "en": "Current working document, client account, date of delivery and name of the folder owner",
+    "zh-TW": "目前使用中的工作檔、客戶帳號、傳送日期和存放檔案的資料夾擁有者姓名",
+    "es": "Documento de trabajo actual, cuenta del cliente, fecha de entrega y nombre del propietario de la carpeta"
+  },
+  "Send a small test transfer first.": {
+    "en": "Send a small test transfer first.",
+    "zh-TW": "先試匯一小筆款項。",
+    "es": "Enviar primero un importe de prueba."
+  },
+  "Confirm arrival from the usual lead time.": {
+    "en": "Confirm arrival from the usual lead time.",
+    "zh-TW": "依平常運送天數確認到貨日。",
+    "es": "Confirmar la llegada según el plazo habitual."
+  },
+  "Mark the order as shipped.": {
+    "en": "Mark the order as shipped.",
+    "zh-TW": "更新為已出貨。",
+    "es": "Marcar el pedido como enviado."
+  },
+  "Restore v11 and send it for signature.": {
+    "en": "Restore v11 and send it for signature.",
+    "zh-TW": "還原第 11 版送簽。",
+    "es": "Recuperar la versión 11 y enviarla a firma."
+  },
+  "Issue v13 and send the clause separately.": {
+    "en": "Issue v13 and send the clause separately.",
+    "zh-TW": "發出第 13 版後再補條款。",
+    "es": "Enviar la versión 13 y la cláusula aparte."
+  },
+  "Accept the offline changes as a batch.": {
+    "en": "Accept the offline changes as a batch.",
+    "zh-TW": "整批接受離線修訂。",
+    "es": "Aceptar en bloque los cambios locales."
+  },
+  "Keep the paragraph with the latest timestamp.": {
+    "en": "Keep the paragraph with the latest timestamp.",
+    "zh-TW": "依修改時間保留最新段落。",
+    "es": "Conservar el párrafo más reciente."
+  },
+  "Separate assembled units from released units": {
+    "en": "Separate assembled units from released units",
+    "zh-TW": "分清楚「已組裝」和「可出貨」",
+    "es": "Distingue las piezas montadas de las autorizadas"
+  },
+  "Make the next action explicit": {
+    "en": "Make the next action explicit",
+    "zh-TW": "讓接班人知道下一步找誰",
+    "es": "Identifica al responsable del siguiente paso"
+  },
+  "Update both counts after a partial release": {
+    "en": "Update both counts after a partial release",
+    "zh-TW": "部分放行時，合格與待判要一起更新",
+    "es": "Actualiza ambos saldos tras una liberación parcial"
+  },
+  "Read the bank change separately from the invoice": {
+    "en": "Read the bank change separately from the invoice",
+    "zh-TW": "驗收與變更收款帳戶要分開查核",
+    "es": "Separa el cambio bancario de la factura"
+  },
+  "Verify through an independent channel": {
+    "en": "Verify through an independent channel",
+    "zh-TW": "用原本就信任的管道回撥",
+    "es": "Verifica por un canal independiente"
+  },
+  "Keep a record the next reviewer can verify": {
+    "en": "Keep a record the next reviewer can verify",
+    "zh-TW": "留下覆核人可以查證的紀錄",
+    "es": "Deja pruebas para una segunda revisión"
+  },
+  "Check the event behind the date": {
+    "en": "Check the event behind the date",
+    "zh-TW": "同一個日期，出貨和到貨差在哪裡？",
+    "es": "Comprueba el evento asociado a la fecha"
+  },
+  "Draft with only the information needed": {
+    "en": "Draft with only the information needed",
+    "zh-TW": "先移除不必交給工具的資料",
+    "es": "Redacta solo con los datos necesarios"
+  },
+  "Write a reply you can support": {
+    "en": "Write a reply you can support",
+    "zh-TW": "寫出有依據的客戶回覆",
+    "es": "Redacta una respuesta con respaldo"
+  },
+  "Find the authoritative working file": {
+    "en": "Find the authoritative working file",
+    "zh-TW": "認出團隊正在維護的主檔",
+    "es": "Localiza el archivo de referencia"
+  },
+  "Recover one clause without rolling back the budget": {
+    "en": "Recover one clause without rolling back the budget",
+    "zh-TW": "只補回缺漏條款，保留新預算",
+    "es": "Recupera una cláusula sin revertir el presupuesto"
+  },
+  "Separate internal review from client delivery": {
+    "en": "Separate internal review from client delivery",
+    "zh-TW": "內部共編和客戶交付分開處理",
+    "es": "Separa la revisión interna de la entrega al cliente"
+  },
+  "Review the lessons behind your missed questions": {
+    "en": "Review the lessons behind your missed questions",
+    "zh-TW": "複習答錯題目對應的單元",
+    "es": "Repasa las lecciones de las preguntas que fallaste"
+  },
+  "Instructor resources": {
+    "en": "Instructor resources",
+    "zh-TW": "講師資源",
+    "es": "Recursos docentes"
+  },
+  "Public sample for instructors. Replace these questions before a live assessment.": {
+    "en": "Public sample for instructors. Replace these questions before a live assessment.",
+    "zh-TW": "公開教學範例含解答，正式測驗請另行出題。",
+    "es": "Ejemplo público con respuestas. Sustituye las preguntas antes de evaluar al personal."
+  },
+  "Resume review": {
+    "en": "Resume review",
+    "zh-TW": "繼續複習",
+    "es": "Continuar el repaso"
   }
 }

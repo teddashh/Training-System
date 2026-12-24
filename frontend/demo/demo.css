@@ -50,6 +50,11 @@ body .app-shell { min-height: calc(100vh - var(--demo-bar-height)); }
 }
 .demo-message[role="alert"] { background: var(--surface); color: var(--warning); }
 
+.instructor-resources { margin-top: 16px; color: var(--text-secondary); }
+.instructor-resources summary { cursor: pointer; padding-block: 12px; }
+.instructor-resources .text-btn { display: inline-block; padding-block: 12px; }
+.study-links a.btn { display: flex; justify-content: space-between; margin: 6px 0; min-height: 44px; white-space: normal; text-align: left; }
+.study-links svg { flex: none; }
 .final-exam { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--stroke-subtle); gap: 4px 12px; font-size: 14px; color: var(--text-secondary); }
 .final-exam strong { display: flex; align-items: center; gap: 6px; color: var(--brand-blue); }
 .final-exam span, .final-exam .exam-result { grid-column: 1; }

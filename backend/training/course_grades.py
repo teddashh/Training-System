@@ -250,6 +250,9 @@ def grade_report(request, pk):
             course.grade_revision += 1
             course.save(update_fields=['grade_policy', 'grade_revision'])
             audit(user, 'course.grade_policy', course.pk, {'revision': course.grade_revision})
+    # Visibility and the returned qualification must both see the completed session.
+    if course.venue == 'onsite':
+        complete_ended_sessions(roster.filter(session__course_id=course.pk))
     policy = course.grade_policy or None
     weighted = {item['id'] for item in policy['exams']} if policy else set()
     stale = bool(weighted - set(exams))
@@ -265,8 +268,6 @@ def grade_report(request, pk):
             policy = None
         exams = {key: exam for key, exam in exams.items() if policy and key in weighted}
         stale = False
-    if course.venue == 'onsite':
-        complete_ended_sessions(roster)
     roster = roster.select_related('session', 'user').order_by('user_id')
     count = roster.count()
     try:

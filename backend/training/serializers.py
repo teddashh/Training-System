@@ -301,7 +301,7 @@ class CourseSerializer(serializers.ModelSerializer):
     def get_package(self, obj):
         if obj.venue == 'onsite':
             return None
-        package = next(iter(obj.ordered_packages), None) if hasattr(obj, "ordered_packages") else obj.packages.order_by("-created_at").first()
+        package = next(iter(obj.ordered_packages), None) if hasattr(obj, "ordered_packages") else obj.packages.order_by("-created_at", "-pk").first()
         return (
             {
                 "id": str(package.id),

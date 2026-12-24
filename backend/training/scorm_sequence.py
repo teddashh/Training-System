@@ -627,10 +627,12 @@ def player_run(package, user, session_id=None, *, launch=False, content=False):
     if not package.manifest.get('managed_sequence'):
         # Older signed links predate session IDs. New launches can be sealed
         # even when the package does not need a sequencing registration.
-        if content and session_id is not None and not ScormSession.objects.filter(
-                pk=session_id, package=package, user=user,
-        ).exclude(results__has_key='_ended').exists():
-            raise PermissionDenied(translate('Invalid player session.'))
+        if content and session_id is not None:
+            sessions = ScormSession.objects.filter(package=package, user=user)
+            if not package.manifest.get('activities'):
+                sessions = sessions.filter(pk=sessions.order_by('-pk').values('pk')[:1])
+            if not sessions.filter(pk=session_id).exclude(results__has_key='_ended').exists():
+                raise PermissionDenied(translate('Invalid player session.'))
         return None
     qs = ScormRun.objects.filter(package=package, user=user)
     if launch:

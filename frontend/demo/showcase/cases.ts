@@ -28,6 +28,9 @@ export type Case = {
     fields: Copy[];
     records: {label: Copy; values: Copy[]}[];
     tip: Copy;
+    task: Copy;
+    entries: {field: number; source: number; correction: Copy; label?: Copy}[];
+    result: Copy;
   };
 };
 
@@ -123,6 +126,17 @@ export const cases: Case[] = [
       ],
       tip: tr('Receiving verifies the goods. Who verified the new payment destination?',
         '驗收紀錄能證明收到貨。誰確認過新的收款帳戶？', 'Recepción verifica la mercancía. ¿Quién verificó la cuenta nueva?'),
+      task: tr('Prepare a callback while the wire is on hold', '暫停匯款，整理回撥查證單', 'Prepara la llamada con la transferencia detenida'),
+      entries: [
+        {field:1, source:0, correction:tr('The sender supplied this extension. Use the number approved before the request.',
+          '這是來信指定的分機。請查變更前已經核准的聯絡資料。', 'El remitente indicó esta extensión. Usa el número autorizado antes de la solicitud.')},
+        {field:2, source:1, label:tr('New account to challenge','待查證的新帳號末四碼','Cuenta nueva por verificar'),
+          correction:tr('That is the existing account. Identify the proposed change without updating the vendor file.',
+            '這是原帳戶。請找出這次要求變更的帳號，先保留主檔原值。', 'Es la cuenta actual. Identifica el cambio solicitado y conserva la ficha original.')},
+      ],
+      result: tr('Call extension 420 to check the request for 5806. Keep the wire on hold and record who confirms or denies the change.',
+        '撥主檔分機 420 查證改用尾碼 5806 的要求。維持暫停付款，記錄由誰確認或否認異動。',
+        'Llama a la extensión 420 para verificar el cambio a 5806. Mantén el pago detenido y registra quién confirma o niega el cambio.'),
     },
     recovery: {
       mode: 'recover', key: [2],
@@ -203,6 +217,18 @@ export const cases: Case[] = [
       ],
       tip: tr('Compare the verb and the condition even when the dates match.',
         '兩邊的日期一樣，還要核對動作和前提。', 'Aunque coincidan las fechas, compara el verbo y la condición.'),
+      task: tr('Rebuild the customer update from supported claims', '依據紀錄重寫客戶進度通知', 'Reconstruye el aviso con hechos respaldados'),
+      entries: [
+        {field:0, source:0, correction:tr('Check what happens on July 12. The carrier has supplied no arrival date.',
+          '請核對 7 月 12 日的動作。承運商還沒給到貨日。', 'Comprueba qué ocurre el 12 de julio. El transportista aún no ha indicado la entrega.')},
+        {field:1, source:0, correction:tr('A guarantee needs a commitment from production. Preserve the original degree of certainty.',
+          '要保證時程，必須先有生管承諾。請保留原文的確定程度。', 'Una garantía requiere un compromiso de producción. Conserva la certeza del original.')},
+        {field:2, source:0, correction:tr('There is no approval on file. Keep the condition in the reply.',
+          '尚未收到核准紀錄。回覆中要保留此前提。', 'No consta aprobación. Conserva la condición en la respuesta.')},
+      ],
+      result: tr('We expect to dispatch on July 12 if the sample is approved. Customer service will confirm dispatch after approval.',
+        '若樣品通過確認，我們預計 7 月 12 日出貨。客服會在核准後確認出貨安排。',
+        'Prevemos la salida el 12 jul si se aprueba la muestra. Atención al cliente confirmará la salida tras la aprobación.'),
     },
     recovery: {
       mode: 'recover', key: [0],
@@ -282,6 +308,16 @@ export const cases: Case[] = [
       ],
       tip: tr('Which changes would you lose by restoring an entire version?',
         '如果整份還原，哪一筆修改會跟著消失？', '¿Qué cambios perderías al restaurar una versión completa?'),
+      task: tr('Assemble the change log for v10', '整理 v10 合併紀錄', 'Prepara el registro de cambios de v10'),
+      entries: [
+        {field:1, source:2, correction:tr('This rolls back the budget. Keep the latest approved amount from 14:25.',
+          '這樣會還原舊預算。請保留 14:25 核准的新金額。', 'Esto revierte el presupuesto. Conserva el último importe aprobado a las 14:25.')},
+        {field:2, source:0, correction:tr('Clause 4 is absent here. Find the last copy before the 14:05 deletion.',
+          '這個版本缺少第 4 條。請往前找到 14:05 刪除前的最後一份條款。', 'Falta la cláusula 4. Busca la última copia anterior al borrado de las 14:05.')},
+      ],
+      result: tr('v10 retains $8,920 from v9 and restores the 30-day term from v7. Send reviewers the single v10 link.',
+        'v10 保留 v9 的 $8,920 預算，從 v7 補回 30 天條款。發送統一的 v10 連結給審稿人。',
+        'v10 conserva los 8920 USD de v9 y recupera el plazo de 30 días de v7. Envía un único enlace a v10 para la revisión.'),
     },
     recovery: {
       mode: 'recover', key: [1],

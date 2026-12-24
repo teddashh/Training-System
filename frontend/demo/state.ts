@@ -59,6 +59,6 @@ export function createState(storage?: Storage, now = Date.now()) {
       ...(active.feedback ? {'cmi.comments_from_lms.0.comment': active.feedback} : {}),
     };
   }
-  return { subscribe, launchContext, get volatile() { return volatile; }, get data() { return data; }, save, reset() { data = createData(); save(); }, switchView(view: DemoData['view']) { data.learnerViewUser = null; data.view = view; data.userId = view === 'admin' ? 1 : view === 'teacher' ? 2 : 3; save(); } };
+  return { subscribe, launchContext, review: undefined as {course:number;lesson:string} | undefined, get volatile() { return volatile; }, get data() { return data; }, save, reset() { data = createData(); save(); }, switchView(view: DemoData['view']) { data.learnerViewUser = null; data.view = view; data.userId = view === 'admin' ? 1 : view === 'teacher' ? 2 : 3; save(); } };
 }
 export type DemoState = ReturnType<typeof createState>;

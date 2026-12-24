@@ -1,4 +1,4 @@
-import {tr, type Copy, type library} from './library.ts';
+import {tr, type Copy, library} from './library.ts';
 
 export type Lesson = {heading: Copy; method: Copy; example: Copy; takeaway: Copy};
 
@@ -6,7 +6,7 @@ export type Lesson = {heading: Copy; method: Copy; example: Copy; takeaway: Copy
 export const lessons: Record<keyof typeof library, Lesson[]> = {
   handover: [
     {
-      heading: tr('Separate assembled units from released units', '分清楚「已組裝」和「可出貨」', 'Distingue las piezas montadas de las autorizadas'),
+      heading: library['handover'].chapters[0],
       method: tr(
         'Read the work order number on the cart and the hold tag before adding either quantity. The production counter advances at assembly. The dispatch count advances only when inspection releases a unit.',
         '交班時先看推車標籤和待驗單的工單號碼，再加總件數。看板在組裝完成時就會累計，出貨單則只能登記品管已放行的數量。',
@@ -18,7 +18,7 @@ export const lessons: Record<keyof typeof library, Lesson[]> = {
       takeaway: tr('Match the work order, location, quantity and inspection status.', '逐筆核對工單、位置、數量和檢驗狀態。', 'Verifica orden, ubicación, cantidad y estado de inspección.'),
     },
     {
-      heading: tr('Make the next action explicit', '讓接班人知道下一步找誰', 'Identifica al responsable del siguiente paso'),
+      heading: library['handover'].chapters[1],
       method: tr(
         'Show the incoming lead the hold shelf. Name the person who can release the lot, the time to check back and what to do if that time passes. Ask the lead to repeat the shipping limit.',
         '帶接班領班到待驗架，指明放行權責、回覆時間和逾時處理方式。請接班人複述現在能出多少件，當場確認雙方理解一致。',
@@ -30,7 +30,7 @@ export const lessons: Record<keyof typeof library, Lesson[]> = {
       takeaway: tr('Record an owner, a check time and the action for a missed update.', '交班單要寫明負責人、追蹤時間和逾時處理。', 'Anota responsable, hora de control y acción en caso de retraso.'),
     },
     {
-      heading: tr('Update both counts after a partial release', '部分放行時，合格與待判要一起更新', 'Actualiza ambos saldos tras una liberación parcial'),
+      heading: library['handover'].chapters[2],
       method: tr(
         'Match the signed release to the work order and affected units. Move just that quantity from hold to accepted. Keep the original total and record the author, time and release reference.',
         '收到放行單，核對工單和適用範圍。從待判欄扣掉本次放行數，同時加到合格欄。保留原始總數、異動人員、時間和放行單號，讓下一班可回查。',
@@ -44,7 +44,7 @@ export const lessons: Record<keyof typeof library, Lesson[]> = {
   ],
   payments: [
     {
-      heading: tr('Read the bank change separately from the invoice', '驗收與變更收款帳戶要分開查核', 'Separa el cambio bancario de la factura'),
+      heading: library['payments'].chapters[0],
       method: tr(
         'In this company, receiving confirms delivery and accounts payable verifies where the money goes. Compare the request with the approved supplier record. A sender can copy a real purchase order into an altered invoice.',
         '這間公司的收貨人員確認貨物，應付帳款人員另行查證收款對象。請拿核准過的供應商主檔比對變更要求。即使附件上的採購單號正確，收款資料仍可能被改過。',
@@ -56,7 +56,7 @@ export const lessons: Record<keyof typeof library, Lesson[]> = {
       takeaway: tr('Compare the account and callback details against an approved record.', '用已核准的主檔比對帳號與回撥資料。', 'Contrasta la cuenta y el contacto con la ficha aprobada.'),
     },
     {
-      heading: tr('Verify through an independent channel', '用原本就信任的管道回撥', 'Verifica por un canal independiente'),
+      heading: library['payments'].chapters[1],
       method: tr(
         'Keep the payment on hold. Obtain a number from the existing supplier file. Ask the authorized contact to describe the change without reading the proposed details to them. A reply in the same email thread shares the same risk.',
         '維持暫停付款，從既有主檔取得電話。請有權確認的窗口主動說明異動內容，避免先念出新帳號讓對方只回答「對」。回覆原信仍會回到同一個信箱。',
@@ -68,7 +68,7 @@ export const lessons: Record<keyof typeof library, Lesson[]> = {
       takeaway: tr('Hold the transfer until an authorized contact confirms independently.', '獨立查證完成前，先保留付款。', 'Mantén el pago detenido hasta obtener una confirmación independiente.'),
     },
     {
-      heading: tr('Keep a record the next reviewer can verify', '留下覆核人可以查證的紀錄', 'Deja pruebas para una segunda revisión'),
+      heading: library['payments'].chapters[2],
       method: tr(
         'Record the source of the number, who answered, when and what they confirmed. Route verified changes through the company’s second approver before releasing a payment. If the change is denied, preserve the request and flag other pending items for that supplier.',
         '記下電話來源、接聽人、時間及確認內容。依本案例的雙人覆核程序，主檔異動要經第二人核准才能付款。若供應商否認變更，保留原信並一併檢查該供應商其他待付款項。',
@@ -82,7 +82,7 @@ export const lessons: Record<keyof typeof library, Lesson[]> = {
   ],
   ai: [
     {
-      heading: tr('Check the event behind the date', '同一個日期，出貨和到貨差在哪裡？', 'Comprueba el evento asociado a la fecha'),
+      heading: library['ai'].chapters[0],
       method: tr(
         'Treat a generated customer reply as a draft. Put the production record beside it and compare the event, level of certainty and outstanding condition. Only the source owner can confirm a change.',
         '把 AI 客戶回信當作待審稿，打開生管原文逐項核對動作、確定程度和未滿足的條件。只有負責該項資料的部門能確認異動。',
@@ -94,7 +94,7 @@ export const lessons: Record<keyof typeof library, Lesson[]> = {
       takeaway: tr('Check each verb, qualifier and condition against the dated source.', '依有日期的原始紀錄核對動詞、語氣與條件。', 'Contrasta cada verbo, matiz y condición con la fuente fechada.'),
     },
     {
-      heading: tr('Draft with only the information needed', '先移除不必交給工具的資料', 'Redacta solo con los datos necesarios'),
+      heading: library['ai'].chapters[1],
       method: tr(
         'The writing tool in this exercise accepts fictional data only. Remove identifying details before using it. If real data was submitted, stop, preserve the incident reference and follow the internal reporting procedure.',
         '本案例的寫作工具只允許虛構資料。請先整理一份不含客戶資料的範例，姓名、電話和內部訂單編號都不要送出。若已誤傳，停止使用、保留事件編號並依公司流程通報。',
@@ -106,7 +106,7 @@ export const lessons: Record<keyof typeof library, Lesson[]> = {
       takeaway: tr('Use placeholders in the draft and restore details in the approved workspace.', '草稿使用代稱，回到核准的工作區再補資料。', 'Usa marcadores y completa los datos en el entorno autorizado.'),
     },
     {
-      heading: tr('Write a reply you can support', '寫出有依據的客戶回覆', 'Redacta una respuesta con respaldo'),
+      heading: library['ai'].chapters[2],
       method: tr(
         'Separate what is confirmed from what depends on another decision. Name who will follow up. If approval arrives, update only that fact. A sample approval does not establish the carrier’s delivery date.',
         '把已確認事項和有條件的預估分開寫，再說明由誰追蹤。收到樣品核准通知時，只更新這項事實。承運商的到貨日還需要另一份依據。',
@@ -120,7 +120,7 @@ export const lessons: Record<keyof typeof library, Lesson[]> = {
   ],
   'digital-tools': [
     {
-      heading: tr('Find the authoritative working file', '認出團隊正在維護的主檔', 'Localiza el archivo de referencia'),
+      heading: library['digital-tools'].chapters[0],
       method: tr(
         'Follow the team workspace link and check its owner and version history. A filename ending in “final” cannot tell you who approved it. Use a team-owned location so the file survives a change of staff.',
         '從團隊工作區的固定連結進入，核對擁有者和版本歷程。檔名寫「最終版」看不出誰核准過。主檔放在團隊管理的位置，人員交接時才不會失去存取權。',
@@ -132,7 +132,7 @@ export const lessons: Record<keyof typeof library, Lesson[]> = {
       takeaway: tr('Confirm the team link and trace the last valid change to each field.', '確認團隊主檔，逐欄找出最後一次有效修改。', 'Confirma el enlace común y localiza el último cambio válido de cada campo.'),
     },
     {
-      heading: tr('Recover one clause without rolling back the budget', '只補回缺漏條款，保留新預算', 'Recupera una cláusula sin revertir el presupuesto'),
+      heading: library['digital-tools'].chapters[1],
       method: tr(
         'Keep the current file open for editing and open the historical version read-only. Copy the missing section into the current file. Compare references and totals with the owners before saving a new version.',
         '保留目前的編輯檔，另以唯讀方式開啟舊版。把缺漏段落補進現行版本，請條款負責人與預算負責人分別核對引用和總額，再儲存新版本。',
@@ -144,7 +144,7 @@ export const lessons: Record<keyof typeof library, Lesson[]> = {
       takeaway: tr('Merge into the current file and document both source versions.', '合併到現行主檔，留下兩個來源版本。', 'Integra en el archivo actual y registra ambas versiones de origen.'),
     },
     {
-      heading: tr('Separate internal review from client delivery', '內部共編和客戶交付分開處理', 'Separa la revisión interna de la entrega al cliente'),
+      heading: library['digital-tools'].chapters[2],
       method: tr(
         'Review permissions on both the file and its folder. In this project only the approved PDF may leave the team. Check the exported pages for comments and draft annotations, then verify access from the recipient’s perspective.',
         '同時核對檔案與上層資料夾的權限。本專案只有核准的 PDF 能對外提供。逐頁檢查匯出檔是否殘留註解或修訂痕跡，再以收件者權限確認可見範圍。',

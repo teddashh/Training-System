@@ -21,7 +21,7 @@
       {
         "prompt": "A new routing number arrives in a familiar thread. Receiving confirms delivery. What is still unresolved?",
         "choices": [
-          "Whether the shipment arrived",
+          "Whether receiving signed for the goods on the order",
           "Whether the supplier authorized the destination",
           "Whether the buyer expected that quantity"
         ],
@@ -32,7 +32,7 @@
         "prompt": "Which contact is best for checking a change requested in an attachment?",
         "choices": [
           "The sender’s new direct line in the signature",
-          "The hotline printed on the attachment",
+          "The billing office number on the attached change form",
           "The approved billing contact recorded last quarter"
         ],
         "answer": 2,
@@ -42,8 +42,8 @@
         "prompt": "The approved contact is away and the batch closes in ten minutes. What should the clerk do?",
         "choices": [
           "Keep the change pending and escalate under the payment procedure",
-          "Send a small deposit to see whether the new account works",
-          "Use the new account once and verify at month end"
+          "Test the account before releasing the batch",
+          "Verify after the first payment clears"
         ],
         "answer": 0,
         "explanation": "A successful deposit cannot identify the rightful owner. The payment lead can address the deadline."
@@ -51,8 +51,8 @@
       {
         "prompt": "What belongs in the restricted record after a callback?",
         "choices": [
-          "A note that the invoice looks genuine",
-          "A copy of the original request marked received",
+          "Invoice number, amount due and sender’s reply",
+          "The date the request arrived, the new routing details and the batch number",
           "The contact used, confirmation outcome, effective date and approval status"
         ],
         "answer": 2,
@@ -61,9 +61,9 @@
       {
         "prompt": "A vendor denies receiving yesterday’s transfer. Which response is most useful now?",
         "choices": [
-          "Wait for a written complaint before alerting the bank",
+          "Request a signed discrepancy form from the vendor before asking the lead to call the bank",
           "Notify the payment lead for immediate bank contact and preserve the evidence",
-          "Issue a replacement payment and reconcile later"
+          "Reissue to the prior account and trace later"
         ],
         "answer": 1,
         "explanation": "Prompt bank contact gives the response team an opportunity to pursue recovery and limit additional transfers."
@@ -94,7 +94,7 @@
         "prompt": "Twelve cases share a purchase order but have two lot codes. Which entry supports a future trace?",
         "choices": [
           "Two lot lines with counts linked to one receipt",
-          "One line with the first code and all twelve cases",
+          "One receipt with a single lot code",
           "One line with the purchase order and total weight"
         ],
         "answer": 0,
@@ -103,7 +103,7 @@
       {
         "prompt": "One case reads F81 while the slip says F18. What should receiving do first?",
         "choices": [
-          "Correct the label to agree with the other cases",
+          "Use the code on the delivery slip and include a photo of the case with the receipt",
           "Record both readings and apply the discrepancy hold procedure",
           "Use F18 for now and ask the next shift to check"
         ],
@@ -123,7 +123,7 @@
       {
         "prompt": "A café reports a problem with its delivery. Where should the clerk begin a backward trace?",
         "choices": [
-          "List every supplier invoice paid on delivery day",
+          "Match the café invoice date to the supplier’s billing period and list purchases",
           "Review the warehouse’s current stock count alone",
           "Find the café shipment and follow its lot lines to the receipt"
         ],
@@ -134,8 +134,8 @@
         "prompt": "A report shows 24 units shipped against a receipt of two cases. What should you check before declaring a shortage?",
         "choices": [
           "The number of units per case and how each movement was recorded",
-          "The carrier’s delivery window",
-          "The number of open customer accounts"
+          "The number of cases scanned at the dock",
+          "The total stops on the route"
         ],
         "answer": 0,
         "explanation": "Quantities must use a common unit before you can reconcile them."
@@ -165,9 +165,9 @@
       {
         "prompt": "People are still approaching the crossing. What takes priority?",
         "choices": [
-          "Finish the written report before contacting the lead",
+          "Complete a quick incident form at the desk so the lead can act on a written account",
           "Alert the designated team from a safe location using the site procedure",
-          "Stand in the crossing to direct carts yourself"
+          "Stay at the corner to photograph the sight line before the next cart arrives"
         ],
         "answer": 1,
         "explanation": "The continuing hazard needs prompt attention from the people responsible for traffic control."
@@ -175,8 +175,8 @@
       {
         "prompt": "Which sentence belongs in the witness account?",
         "choices": [
-          "The operator must have been distracted by the schedule.",
-          "The pedestrian clearly forgot the crossing rule.",
+          "The driver seemed distracted by a late delivery.",
+          "The stacks caused the pedestrian to miss the cart.",
           "I saw three stacks of cartons beside the crossing from the packing table."
         ],
         "answer": 2,
@@ -185,7 +185,7 @@
       {
         "prompt": "Nobody was hurt. Why file the close call?",
         "choices": [
-          "The report establishes who should be disciplined.",
+          "The entry confirms the driver was responsible for clearing the crossing.",
           "The same conditions could lead to an injury another time.",
           "The report proves the crossing already works well."
         ],
@@ -196,8 +196,8 @@
         "prompt": "What question best explores why the corner filled up?",
         "choices": [
           "Where do incoming cases go when the usual rack is unavailable?",
-          "Which worker can finish the report fastest?",
-          "How many employees passed orientation last year?"
+          "Which delivery crew signed off on the last weekly housekeeping check?",
+          "Who approved the floor markings last year?"
         ],
         "answer": 0,
         "explanation": "The alternate storage procedure may explain why the crew used the crossing."
@@ -205,8 +205,8 @@
       {
         "prompt": "A clear crossing passes inspection on a quiet Sunday. What would better test the fix?",
         "choices": [
-          "Close the action because a photo shows the crossing empty.",
-          "Survey the office team about the new floor markings.",
+          "Compare photographs of the empty crossing before opening for the next five days.",
+          "Confirm that all shifts received the new instructions.",
           "Observe the next peak delivery and record whether overflow stays clear."
         ],
         "answer": 2,
@@ -259,7 +259,7 @@
         "choices": [
           "Restrict access to the assigned work and schedule removal.",
           "Grant access to all open tickets until the contract expires.",
-          "Send a permanent export to a personal mailbox."
+          "Send a copy of the day’s route sheet."
         ],
         "answer": 0,
         "explanation": "Access should match the assignment and end when the need ends."
@@ -278,8 +278,8 @@
         "prompt": "A manager asks for a team update about the incident. Which approach limits further exposure?",
         "choices": [
           "Share an approved summary and keep evidence in the restricted record.",
-          "Attach the receipt so everyone can identify the mistake.",
-          "Paste the recipient’s full address into the team chat."
+          "Circulate the receipt with the payment amount masked so the team can trace it.",
+          "Share the full recipient list for a team check."
         ],
         "answer": 0,
         "explanation": "The team can learn what happened without receiving another copy of the customer’s data."
@@ -309,9 +309,9 @@
       {
         "prompt": "What should come first when only a minute remains for a handoff?",
         "choices": [
-          "A list of shipments completed earlier in the day",
+          "A timeline of carrier calls",
           "The open order, present status and next decision deadline",
-          "The history of negotiations with the carrier"
+          "The day’s shipment totals"
         ],
         "answer": 1,
         "explanation": "The next person needs enough context to act before the cutoff."
@@ -320,8 +320,8 @@
         "prompt": "The log says “check by four” and the teams work in two time zones. What is missing?",
         "choices": [
           "The date and time zone of the deadline",
-          "The number of operators on the shift",
-          "The customer’s billing ZIP code"
+          "The name of the person who set the cutoff",
+          "The local office hours for carrier dispatch"
         ],
         "answer": 0,
         "explanation": "A date and named time zone make the cutoff unambiguous across locations."
@@ -330,7 +330,7 @@
         "prompt": "The carrier has not confirmed by the agreed cutoff. Only dispatch can approve extra cost. What now?",
         "choices": [
           "Book the alternate pickup personally and request approval tomorrow.",
-          "Wait for the next carrier statement.",
+          "Log the exception for dispatch to review at the end of the shift.",
           "Contact the dispatch lead while the alternate pickup is available."
         ],
         "answer": 2,
@@ -339,9 +339,9 @@
       {
         "prompt": "The incoming coordinator repeats the wrong order number. What should the outgoing coordinator do?",
         "choices": [
-          "Mark the transfer complete because the deadline was correct.",
+          "Flag the right order in the log after the call.",
           "Correct the number against the record and ask for confirmation again.",
-          "Leave a second note without discussing the mismatch."
+          "Send the corrected order number in chat and transfer responsibility immediately."
         ],
         "answer": 1,
         "explanation": "A repeat-back helps the team catch mistakes while both people can verify the record."
@@ -350,8 +350,8 @@
         "prompt": "Nobody arrives to accept a time-sensitive order. Which action protects continuity?",
         "choices": [
           "Use the backup escalation procedure and record who accepts the work.",
-          "Assume the oldest ticket will appear first in the queue.",
-          "Assign the order to the absent person and sign out."
+          "Move the order to the top of the shared queue and mark the handoff complete.",
+          "Leave the order with the scheduled coordinator."
         ],
         "answer": 0,
         "explanation": "The named backup can confirm responsibility before the deadline passes."
@@ -381,8 +381,8 @@
       {
         "prompt": "Which detail most strongly suggests a scam?",
         "choices": [
-          "The shopper buys gifts for several relatives.",
-          "The shopper asks for separate gift receipts.",
+          "A shopper buys cards for several offices.",
+          "A shopper checks the receipt before leaving.",
           "A caller demands card codes to settle an overdue tax bill."
         ],
         "answer": 2,
@@ -391,9 +391,9 @@
       {
         "prompt": "A customer looks pressured while speaking on the phone. How can a cashier begin?",
         "choices": [
-          "Announce a possible scam across the checkout line.",
+          "Ask the caller for the company name.",
           "Ask privately whether someone directed the purchase to pay a bill.",
-          "Take the phone and question the caller."
+          "Finish loading the cards and give the shopper a printed warning with the receipt."
         ],
         "answer": 1,
         "explanation": "A neutral question gives the customer room to explain without exposing personal details."
@@ -402,8 +402,8 @@
         "prompt": "The customer says the cards will stay in their wallet. Why are photos of the codes risky?",
         "choices": [
           "Someone can use the card details without holding the plastic.",
-          "A photo automatically cancels the store receipt.",
-          "A balance can only move when the cashier rescans the card."
+          "Only a photo of the receipt lets someone redeem a card remotely.",
+          "The customer can prevent remote use by keeping the original activation slip."
         ],
         "answer": 0,
         "explanation": "The numbers and PIN may be enough to spend the funds."
@@ -411,9 +411,9 @@
       {
         "prompt": "A shopper already sent the codes. What help can you offer?",
         "choices": [
-          "Promise the store can reverse every redeemed balance.",
+          "Wait for a balance update at the service desk.",
           "Suggest immediate contact with the card company and keeping the receipts.",
-          "Tell the shopper to wait for the caller’s refund date."
+          "Ask the shopper to confirm the promised refund with the caller before reporting it."
         ],
         "answer": 1,
         "explanation": "The card company can check the balance and explain whether recovery is possible."
@@ -421,8 +421,8 @@
       {
         "prompt": "A buyer is uncomfortable discussing details at the register. What is an appropriate next step?",
         "choices": [
-          "Ask nearby shoppers to confirm the buyer’s explanation.",
-          "Write down every card PIN for the lead to check later.",
+          "Ask a second cashier to check the story in line.",
+          "Take the caller’s details at the register.",
           "Offer a private conversation with the store lead under the review procedure."
         ],
         "answer": 2,
@@ -453,9 +453,9 @@
       {
         "prompt": "Which opening tells the customer what changed?",
         "choices": [
-          "Our fulfillment process has undergone a regional change.",
+          "We have an update on your service request.",
           "Your Tuesday repair visit needs a new time because the part is delayed.",
-          "This email concerns a service allocation update."
+          "Parts delays may affect some visits in your area."
         ],
         "answer": 1,
         "explanation": "The first sentence identifies the affected appointment and the reason for the change."
@@ -474,8 +474,8 @@
         "prompt": "A customer sees the phrase “pending reallocation.” What wording best explains the next step?",
         "choices": [
           "Choose Wednesday morning or Thursday afternoon in the appointment portal.",
-          "Your service allocation awaits resource assignment.",
-          "Review the standard procedure for unresolved slots."
+          "Check the calendar for an update on your request.",
+          "Review the new schedule in the portal and wait for a technician to select a time."
         ],
         "answer": 0,
         "explanation": "The customer can act on a specific choice and knows where to make it."
@@ -483,9 +483,9 @@
       {
         "prompt": "Selecting a time only submits a request. What else should the message say?",
         "choices": [
-          "That every selection guarantees a technician immediately",
+          "That your choice replaces the old appointment",
           "When confirmation will arrive and who can help if it does not",
-          "That internal processing times depend on staffing"
+          "That the scheduling team processes requests in the order in which they arrive"
         ],
         "answer": 1,
         "explanation": "The reader needs a way to distinguish a request from a confirmed appointment."
@@ -494,8 +494,8 @@
         "prompt": "A coworker reads the notice once. What question gives the best usability check?",
         "choices": [
           "What would you do next if neither offered time worked?",
-          "Did you like the heading color?",
-          "Did every department name appear in the notice?"
+          "Does this use the terms on our form?",
+          "Are all scheduling topics covered?"
         ],
         "answer": 0,
         "explanation": "Asking the reader to handle an exception reveals whether the message provides a usable contact route."
@@ -525,8 +525,8 @@
       {
         "prompt": "Large bold section titles are missing from the document outline. Which change helps navigation?",
         "choices": [
-          "Increase the font size of each title.",
-          "Place each title inside a separate picture.",
+          "Match the font size used in the first section.",
+          "Center each title on its own page.",
           "Apply built-in heading styles at the appropriate levels."
         ],
         "answer": 2,
@@ -536,8 +536,8 @@
         "prompt": "Which link label is useful when heard on its own?",
         "choices": [
           "Open the damaged item form",
-          "Click here",
-          "More information"
+          "Follow this link",
+          "Read more about this process"
         ],
         "answer": 0,
         "explanation": "The label names the destination even when read outside the surrounding sentence."
@@ -545,8 +545,8 @@
       {
         "prompt": "A screenshot is the only place showing where to find the return number. What should the author add?",
         "choices": [
-          "The screenshot’s file size and creation date",
-          "A second screenshot with a brighter border",
+          "A caption with the screenshot title, document version and capture date",
+          "A close-up of the barcode",
           "A text instruction describing its location beneath the barcode"
         ],
         "answer": 2,
@@ -555,9 +555,9 @@
       {
         "prompt": "A table marks late returns only in red. Which change preserves the meaning without color?",
         "choices": [
-          "Use a darker shade of red for every late return.",
+          "Use darker red for late items.",
           "Add a status label such as Late in the relevant cells.",
-          "Put a red square above the table."
+          "Add a key explaining the red cells."
         ],
         "answer": 1,
         "explanation": "A status word communicates the same information when color is unavailable."
@@ -565,8 +565,8 @@
       {
         "prompt": "The source document passes its checker, but staff receive a PDF. What remains to test?",
         "choices": [
-          "Print a page and compare the margins.",
-          "Confirm the source file still opens.",
+          "Compare the printed PDF with the original document for missing paragraphs.",
+          "Run the source checker again with all the optional rules selected.",
           "Open the exported PDF and navigate the procedure and links."
         ],
         "answer": 2,
@@ -597,9 +597,9 @@
       {
         "prompt": "The backup stock list is four hours old. What should the desk do before guaranteeing pickup?",
         "choices": [
-          "Treat every listed unit as available for another order.",
+          "Subtract requests taken at your desk from the backup list.",
           "Check current availability through the approved fallback process.",
-          "Promise all callers a pickup and resolve shortages later."
+          "Confirm from the stock report and flag for review."
         ],
         "answer": 1,
         "explanation": "A stock snapshot may miss orders placed since the last update."
@@ -608,8 +608,8 @@
         "prompt": "Two staff members receive calls during downtime. What helps avoid duplicate records?",
         "choices": [
           "Use one controlled log with unique request references.",
-          "Give each worker an unnumbered personal notebook.",
-          "Ask both workers to start their own numbering at one."
+          "Keep separate call sheets and sort them by customer name at recovery.",
+          "Give both desks a copy of the next available reference number."
         ],
         "answer": 0,
         "explanation": "A shared sequence lets the recovery team distinguish separate requests."
@@ -617,8 +617,8 @@
       {
         "prompt": "A customer picks up the item while the system is offline. What detail prevents a second release?",
         "choices": [
-          "Circle the item price on a separate list.",
-          "Remove the original request from the log.",
+          "Update the quantity on the stock sheet and initial the customer’s paper copy.",
+          "Put the slip in the data entry tray.",
           "Mark the handover as completed against the request reference."
         ],
         "answer": 2,
@@ -628,8 +628,8 @@
         "prompt": "An order created a minute before the outage resembles a paper request. What should recovery do?",
         "choices": [
           "Compare the details and flag any uncertainty before creating a new order.",
-          "Enter every paper row as a new shipment immediately.",
-          "Delete the online order and keep the paper request only."
+          "Enter the paper request for billing to reconcile later.",
+          "Keep the online order and file the matching customer name as proof of fulfillment."
         ],
         "answer": 0,
         "explanation": "Matching the two records reduces the chance of shipping the same order twice."
@@ -637,9 +637,9 @@
       {
         "prompt": "Which result gives the owner useful evidence from a drill?",
         "choices": [
-          "Staff thought the drill was interesting.",
+          "Each desk signed off on the number of calls it handled.",
           "Two paper references lacked a final order number, so the lead adds a reconciliation check.",
-          "The system restarted before lunch."
+          "The team recorded the restart time and the names of staff present."
         ],
         "answer": 1,
         "explanation": "A measured gap points to a specific improvement that the next drill can test."
@@ -669,8 +669,8 @@
       {
         "prompt": "The work order lists revision B and the controlled drawing lists C. How should the inspector proceed?",
         "choices": [
-          "Use the revision with the wider tolerance.",
-          "Take the average of both tolerances.",
+          "Apply revision C and flag the mismatch in the log.",
+          "Use revision B as printed on the job packet.",
           "Ask quality to resolve the revision before making the acceptance decision."
         ],
         "answer": 2,
@@ -680,8 +680,8 @@
         "prompt": "A gauge has a current calibration sticker. What else matters before use?",
         "choices": [
           "Whether the approved method and fixture suit this measurement",
-          "Whether the gauge is the newest instrument on the bench",
-          "Whether the last shift used it for a different job"
+          "Whether the last shift obtained consistent readings with it on a different part",
+          "Whether the supplier recommends it for general use"
         ],
         "answer": 0,
         "explanation": "Calibration status alone cannot establish that a method suits the feature and tolerance."
@@ -689,9 +689,9 @@
       {
         "prompt": "The display reads 1.0024 inches. Which entry preserves the observation for review?",
         "choices": [
-          "1.002 inches with a note that it looks close",
+          "1.002 inches rounded to match the drawing",
           "1.0024 inches with the gauge ID and part reference",
-          "Acceptable with no numerical reading"
+          "Within tolerance on the batch sheet with the inspector’s initials"
         ],
         "answer": 1,
         "explanation": "Keeping the original reading and its context allows quality staff to apply the documented rule."
@@ -700,8 +700,8 @@
         "prompt": "The required fixture is missing. What should the inspector do?",
         "choices": [
           "Request an approved alternative from the quality lead.",
-          "Use a similar fixture and omit it from the report.",
-          "Accept the lot based on yesterday’s first piece."
+          "Substitute a matching fixture and note the change.",
+          "Use the last accepted piece for comparison."
         ],
         "answer": 0,
         "explanation": "A change in setup can affect the result and needs review under the inspection procedure."
@@ -709,9 +709,9 @@
       {
         "prompt": "A reviewer asks which instrument produced a reading. Which record provides the strongest link?",
         "choices": [
-          "The name of the tool supplier on the shipping box",
+          "The model number from the purchase order for all gauges issued to the inspection bench",
           "The gauge identifier linked to the measurement and its calibration record",
-          "A photo of the inspection bench taken last month"
+          "A photo of the instruments at the station and a copy of the shift assignment sheet"
         ],
         "answer": 1,
         "explanation": "A unique identifier connects this reading to the instrument history."
@@ -741,8 +741,8 @@
       {
         "prompt": "A return keeps you working past your scheduled finish and the clock is down. What should you report?",
         "choices": [
-          "The scheduled end time because it is already in the system",
-          "The time the next employee was scheduled to arrive",
+          "The planned end time with a note on the delay",
+          "The time printed on the last return receipt",
           "The time you actually finished and the reason for the missing punch"
         ],
         "answer": 2,
@@ -751,9 +751,9 @@
       {
         "prompt": "A shift ends at 2 a.m. on Monday after starting Sunday. What makes the correction clear?",
         "choices": [
-          "Only the Sunday date with two unlabeled times",
+          "The Sunday start date and the total hours worked through the following morning",
           "Both calendar dates with their respective start and finish times",
-          "The usual shift length without dates"
+          "The Monday date and the usual shift hours"
         ],
         "answer": 1,
         "explanation": "Explicit dates distinguish an overnight shift from a mistaken same-day entry."
@@ -761,8 +761,8 @@
       {
         "prompt": "You cannot recall the exact finish minute. What should you do?",
         "choices": [
-          "Choose the minute that best matches the scheduled shift.",
-          "Copy a coworker’s finish time without checking.",
+          "Use the scheduled end time and add a note that it falls close to your estimate.",
+          "Use the other cashier’s finish time.",
           "Explain the uncertainty and ask the timekeeper how to verify the entry."
         ],
         "answer": 2,
@@ -781,8 +781,8 @@
       {
         "prompt": "You find the error after the pay period closes. Which step is appropriate?",
         "choices": [
-          "Change the next shift’s start time to offset the difference.",
-          "Post the pay statement in a group chat for comparison.",
+          "Adjust the next open shift by the same number of minutes.",
+          "Hold the correction for the next routine review.",
           "Contact payroll privately with the correction reference and ask about adjustment."
         ],
         "answer": 2,
@@ -813,9 +813,9 @@
       {
         "prompt": "Which group is a fair starting point for a review campaign?",
         "choices": [
-          "Only households that praised the installer in a survey",
+          "Eligible customers with high survey scores",
           "All completed installations that week eligible under contact and platform rules",
-          "Only customers who promised to recommend the business"
+          "Households the crews expect will recommend the service"
         ],
         "answer": 1,
         "explanation": "A neutral selection rule includes people with a range of experiences."
@@ -824,8 +824,8 @@
         "prompt": "Which invitation gives the customer room to describe the visit honestly?",
         "choices": [
           "Please describe your installation experience in your own words.",
-          "Please post five stars if you want to support your installer.",
-          "Copy our description of the crew’s excellent work."
+          "Please tell future customers what went well with your installation.",
+          "A top rating helps your crew qualify for a reward."
         ],
         "answer": 0,
         "explanation": "An open request lets the customer choose both the rating and the details."
@@ -833,8 +833,8 @@
       {
         "prompt": "A manager proposes a coupon only for five-star reviews. What should the assistant do?",
         "choices": [
-          "Offer a larger coupon if the review includes a photo.",
-          "Keep the condition but mention it only after the customer clicks.",
+          "State the five-star condition in the invitation.",
+          "Move the offer to the receipt so customers see it after the service visit.",
           "Pause the offer and suggest a neutral invitation without a reward."
         ],
         "answer": 2,
@@ -844,8 +844,8 @@
         "prompt": "An agency guarantees fifty top ratings. Which question best tests its approach?",
         "choices": [
           "How do you verify real customers and handle unfavorable experiences?",
-          "How quickly can you hide the reviews that mention delays?",
-          "Which five-star template gets the most clicks?"
+          "What share of clients reach the target of fifty ratings?",
+          "How many reminders do you send?"
         ],
         "answer": 0,
         "explanation": "The agency’s methods reveal whether its reviews reflect actual customer experiences."
@@ -853,9 +853,9 @@
       {
         "prompt": "A customer posts a low rating after a missed appointment. How should the service team respond?",
         "choices": [
-          "Offer a replacement appointment only after the customer deletes the review.",
+          "Ask the customer to replace the rating with a service request so the team can schedule a visit.",
           "Arrange service under the usual policy and leave any review change to the customer.",
-          "Require the new appointment to be described as excellent in advance."
+          "Arrange a new visit and ask for a commitment to revise the rating when the crew arrives."
         ],
         "answer": 1,
         "explanation": "Service recovery should address the missed visit without making help conditional on a rating."

@@ -1,3 +1,5 @@
+import taiwan from '../../shared/curriculum/TW.json' with { type: 'json' };
+import usa from '../../shared/curriculum/US.json' with { type: 'json' };
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
@@ -18,7 +20,7 @@ function setup(now = Date.now()) {
   const entries = new Map<string, string>();
   const storage = { getItem: (key: string) => entries.get(key) || null, setItem: (key: string, value: string) => { entries.set(key, value); }, removeItem: (key: string) => { entries.delete(key); } };
   const state = createState(storage, now);
-  const route = createRouter(state, { now: () => now, appPath: path => '/Training-System/demo' + path });
+  const route = createRouter(state, { curriculum:{TW:taiwan,US:usa}, now: () => now, appPath: path => '/Training-System/demo' + path });
   const runHeaders = new Map<string, Headers>();
   const revisions = new Map<string, number>();
   async function call<T = Record<string, unknown>>(path: string, method = 'GET', body = {}) {
@@ -470,7 +472,7 @@ test('all advertised read routes respond; API authored text is translated at res
   const { state } = setup();
   const catalogue = { ...JSON.parse(readFileSync(new URL('../../shared/locales/messages.json', import.meta.url), 'utf8')), ...JSON.parse(readFileSync(new URL('./messages.json', import.meta.url), 'utf8')) };
   for (const language of ['en', 'zh-TW', 'es']) {
-    const route = createRouter(state, { t: key => { if (key) assert.ok(catalogue[key]?.[language], `${language}: ${key}`); return catalogue[key]?.[language] || key; } });
+    const route = createRouter(state, { curriculum:{US:usa}, t: key => { if (key) assert.ok(catalogue[key]?.[language], `${language}: ${key}`); return catalogue[key]?.[language] || key; } });
     const preview = await createRouter(state)('POST','exams/1/marks/regrades/',undefined,
       {scope:'exam',action:'rescore',reason:'Review'}).json();
     for (const entry of routes.filter(r => r.read)) {
@@ -2376,4 +2378,48 @@ test('mandatory assignments and personal records follow qualification without ov
   assert.equal((await assigned(true)).completed_at,null);
   assert.equal('qualification' in await assigned(true),false);
   assert.equal((await record()),undefined);
+});
+
+test('missed lessons follow the frozen question, not the shuffled position or a hidden review', async () => {
+  const {state, call} = setup();
+  state.switchView('learner');
+  for (const course of state.data.courses.filter(c => c.package)) {
+    const paper = state.data.exams.find(e => e.courses.includes(course.id))!;
+    const scorm = 'scorm/' + course.package!.id + '/';
+    const {nonce} = await call(scorm + 'launch/', 'POST');
+    await call(scorm + 'commit/', 'POST', {nonce, sequence:1, cmi:{'cmi.completion_status':'completed'}});
+    const attempt = await call<Attempt>('exams/' + paper.id + '/start/', 'POST');
+    assert.equal(attempt.study_links, undefined);
+    const path = 'attempts/' + attempt.id + '/';
+    const fail = await call<Attempt>(path, 'POST', {answers:{}});
+    const slug = course.package!.id.slice(5);
+    assert.deepEqual(fail.study_links?.map(item => item.path), [1,2,3].map(lesson => '/?course=' + slug + '&lesson=' + lesson));
+    paper.allow_response_review = false;
+    assert.equal((await call<Attempt>(path)).study_links, undefined);
+    paper.allow_response_review = true;
+    paper.courses = [];
+    assert.equal((await call<Attempt>(path)).study_links, undefined);
+  }
+});
+
+test('the gallery loads only the requested region and a cancelled install leaves no drafts', async () => {
+  const state = createState();
+  const curriculum = {};
+  const route = createRouter(state, {curriculum});
+  const origin = 'https://example.com';
+  const fetch = demoFetch(() => {throw new Error('unexpected network call');}, route, origin, '/api/', curriculum);
+  const endpoint = '/api/settings/curriculum/';
+  await fetch('/api/courses/');
+  assert.deepEqual(curriculum, {});
+  const tw = await fetch(endpoint + '?country=TW');
+  assert.deepEqual((await tw.json()).items, taiwan);
+  assert.deepEqual(Object.keys(curriculum), ['TW']);
+  const start = state.data.courses.length;
+  const controller = new AbortController();
+  const install = fetch(endpoint, {method:'POST', headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({country:'US', ids:[usa[0].id]}), signal:controller.signal});
+  controller.abort();
+  await assert.rejects(install, {name:'AbortError'});
+  assert.equal(state.data.courses.length, start);
+  assert.deepEqual((await (await fetch(endpoint + '?country=US')).json()).items, usa);
 });

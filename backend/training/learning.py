@@ -1,6 +1,6 @@
 """Corporate training levels and explicitly scoped learning relationships."""
 from django.db import IntegrityError, transaction
-from django.db.models import Count, Q
+from django.db.models import Count, F, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
@@ -14,6 +14,7 @@ from rest_framework.exceptions import (
 from rest_framework.response import Response
 
 from .access import AdminOnly, has_courses, scope, system_admin
+from .attendance import complete_ended_sessions
 from .course_grades import grade, qualifications
 from .course_sessions import released
 from .directory_pages import directory_page
@@ -262,9 +263,14 @@ def records(request, pk):
     admin = system_admin(request.user)
     user = get_object_or_404(User.objects if own or admin else reports(request.user), pk=pk)
     now = timezone.now()
-    rows = Enrollment.objects.filter(user=user, status='approved', course__published=True).select_related(
-        'session', 'course__owner__learning_profile').defer('course__blocks').order_by('course__title', 'pk')
-    rows = [row for row in rows if released(row.course, now)]
+    seats = Enrollment.objects.filter(
+        Q(course__release_at=None) | Q(course__release_at__lte=now),
+        user=user, status='approved', course__published=True,
+    )
+    # The first visit after a session ends must use the same credit for progress and exam access.
+    complete_ended_sessions(seats.filter(session__course_id=F('course_id')), now)
+    rows = list(seats.select_related('session', 'course__owner__learning_profile')
+                .defer('course__blocks').order_by('course__title', 'pk'))
     links = CourseAssessment.objects.filter(course_id__in=[row.course_id for row in rows]).values_list(
         'course_id', 'exam_id', 'release', 'exam__published')
     attached = {(course, exam) for course, exam, _, _ in links}

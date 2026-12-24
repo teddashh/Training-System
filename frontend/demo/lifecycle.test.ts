@@ -1,3 +1,4 @@
+import taiwan from '../../shared/curriculum/TW.json' with { type: 'json' };
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createState } from './state.ts';
@@ -6,7 +7,7 @@ import { createRouter } from './router.ts';
 test('deletion checks the displayed impact, preserves linked exams and supports reinstall', async () => {
   const state = createState();
   state.switchView('admin');
-  const route = createRouter(state);
+  const route = createRouter(state, {curriculum:{TW:taiwan}});
   const list = 'settings/curriculum/';
   const first = (await route('GET', list, new URLSearchParams('country=TW')).json()).items[0].id;
   const install = () => route('POST', list, undefined, {country:'TW', ids:[first]});
