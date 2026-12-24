@@ -2311,7 +2311,15 @@ test('mandatory course prerequisites do not use a pass from before current study
   state.data.attempts.push(result);
   const blocked=async()=>(await call<Course>('courses/'+next.id+'/')).enrollment_block;
   assert.equal(await blocked(),'passes');
+  const target=state.data.courses.find(c=>c.id===next.id)!;
+  target.require_exam_pass=false;
+  assert.equal(await blocked(),'prerequisite');
   result.started_at=new Date(now).toISOString();
+  result.passed=false;
+  assert.equal(await blocked(),'prerequisite');
+  result.passed=true;
+  assert.equal(await blocked(),null);
+  target.require_exam_pass=true;
   assert.equal(await blocked(),null);
 });
 

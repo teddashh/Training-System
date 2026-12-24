@@ -26,7 +26,15 @@ To try this in your own installation, download both files from one card as Admin
 
 A card now lists every available paper with its own result and retry time. To change the selection, attach or detach exams in the course editor. The demo reads at most 21 matching sessions for a 20-row activity page. In a local test with 10,000 records, median first-page processing fell from 3.051 to 0.489 ms. [Import contract](docs/OPERATIONS.md#import-a-companion-exam) · [End-to-end audit in Traditional Chinese](docs/E2E-AUDIT.zh-TW.md)
 
-In local Chromium, the median initial JavaScript size for the four cards was 582,991 decoded bytes across seven fresh sessions after warm-up. The player and workspace load on demand.
+In local Chromium, the median initial JavaScript size for the four cards was 587,164 decoded bytes across seven fresh sessions after warm-up. The player and workspace load on demand.
+
+## Require a pass for training credit
+
+For a self-paced course, select **Require a passing exam for training completion** when adding a Taiwan or US starter course or importing a sample paper. To use an existing draft, open **Course assessment → Make exam required**. The draft must belong to this course alone, use the course audience and have no invitations or attempts. Review the content and publish the course and exam separately.
+
+Learners finish the lessons before starting the exam. A direct assignment or a guest link cannot skip study. If the first attempt fails, the assignment stays open. After all published required papers pass, **Progress and grades** shows **Qualified**. The learning record keeps the lesson completion date. The assignment records when the last requirement was met. Existing courses keep their previous settings.
+
+In a local SQLite test with 120 papers, including 24 required papers, the median time to evaluate access fell from 21.09 to 15.23 ms. The two implementations returned identical results in 153 alternating comparisons. [Reproduce the workflow](docs/OPERATIONS.md#mandatory-training).
 
 ## What you can do
 

@@ -129,6 +129,7 @@ def assignment_rows(queryset):
     from .course_grades import qualifications
     required = dict(CourseAssessment.objects.filter(
         course_id__in=courses, release='required', exam__published=True).values_list('exam_id', 'course_id'))
+    mandatory_courses = set(required.values())
     evidence = qualifications(enrollments.values(), required)
     attempts = {}
     for attempt in (
@@ -152,7 +153,7 @@ def assignment_rows(queryset):
                 progress_known = enrollment.progress_known
                 progress, completed_at = enrollment.progress, enrollment.completed_at
                 status = (
-                    "completed" if progress == 100 and enrollment.status == "approved" else {
+                    "completed" if progress == 100 and item.course_id not in mandatory_courses else {
                         "approved": "in_progress",
                         "pending": "awaiting_approval",
                         "rejected": "enrollment_rejected",
@@ -160,6 +161,8 @@ def assignment_rows(queryset):
                         "cancelled": "registration_cancelled",
                     }[enrollment.status]
                 )
+                if item.course_id in mandatory_courses:
+                    completed_at = None
                 if qualification:
                     state, completed_at = qualification
                     status = {'qualified': 'completed', 'review': 'pending_review'}.get(state, 'in_progress')
